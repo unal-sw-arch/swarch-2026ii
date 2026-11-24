@@ -1,0 +1,86 @@
+# Arquitectura objetivo
+
+**Estado: objetivo aprobado; implementación pendiente.**
+
+La decisión es un **reemplazo completo**, sin mantener un backend anterior ejecutable ni una transición progresiva.
+La presencia de código anterior en el repositorio no significa que se haya implementado esta arquitectura.
+Esta documentación no ordena retirarlo ni ejecutar una migración.
+
+![Componentes y conectores de la arquitectura objetivo](../../diagrams/Components-and-connectors-view.png)
+
+El diagrama describe componentes y conexiones, no contratos completos de API, eventos o recuperación.
+Los puertos P/R expresan interfaces provistas/requeridas, no números TCP.
+
+## Componentes y responsabilidades
+
+| Componente objetivo | Responsabilidad | Persistencia o integración |
+|---|---|---|
+| Cliente operativo Flutter | Interfaz de operación para el rol mesero | HTTPS al gateway y WSS autenticado a tiempo real |
+| Cliente administrativo Flutter | Interfaz administrativa para el rol admin | HTTPS al gateway y WSS autenticado a tiempo real |
+| NGINX, API gateway | Reverse proxy y encaminamiento de solicitudes, sin lógica de negocio | Servicios REST locales mediante HTTPS/TLS |
+| Identidad y acceso, C++/Drogon | Identidad, autenticación y autorización | PostgreSQL del dominio identidad; integración con RabbitMQ |
+| Catálogo, C++/Drogon | Administración del catálogo | PostgreSQL del dominio catálogo; publicación de eventos |
+| Operación del restaurante, C++/Drogon | Operación de salones, mesas, pedidos, cobros e historial | PostgreSQL del dominio operación; publicación y consumo de eventos |
+| Reportes, C++/Drogon | Consulta y elaboración de proyecciones de reportes | MongoDB; integración por eventos |
+| Tiempo real, C++/Drogon | Conexiones WSS autenticadas y distribución a suscriptores autorizados | Identidad y acceso; suscripción a RabbitMQ |
+| RabbitMQ | Broker de publicación-suscripción | AMQP 0-9-1 sobre TLS |
+| Sincronizador local | Copia lógica de datos, sin reglas de negocio | Lectura de PostgreSQL/MongoDB y escritura de copias D1/KV por HTTPS |
+
+Son cinco servicios C++/Drogon: identidad, catálogo, operación, reportes y tiempo real.
+Los tres dominios PostgreSQL y las proyecciones MongoDB son locales.
+Operación incluye el historial; los reportes no lo sustituyen como fuente de los hechos operativos.
+Los nombres físicos de bases, esquemas y despliegues no quedan aprobados por estas etiquetas.
+
+## Recorridos aprobados
+
+### Solicitudes de los clientes
+
+Los clientes utilizan HTTPS para consultas y comandos a través del gateway hacia los servicios REST.
+NGINX no calcula pedidos, precios, pagos, permisos de negocio ni reportes.
+Servir un build web de Flutter con NGINX no equivale a implementar este gateway API.
+
+Los clientes se conectan por WSS al servicio de tiempo real, que se integra con identidad para autenticar el acceso.
+Los detalles de autenticación y autorización de suscripciones están pendientes.
+No se fijan rutas públicas, números de puerto ni formatos de mensajes en esta vista.
+
+### Integración por eventos
+
+Identidad, catálogo y operación se integran con RabbitMQ; reportes y tiempo real consumen eventos según sus responsabilidades.
+**Operación recibe el catálogo por eventos: no hay llamada directa catálogo-operación.**
+El modelo de lectura derivado del catálogo no convierte a operación en propietaria del catálogo.
+El diseño detallado de eventos y sus garantías queda pendiente.
+
+### Datos y copias
+
+Los servicios de dominio utilizan sus almacenes locales: PostgreSQL por identidad, catálogo y operación; MongoDB para proyecciones de reportes.
+Los conectores del diagrama indican PostgreSQL/TLS y MongoDB Wire/TLS.
+No se establece una base compartida para sustituir la separación por dominios.
+
+El sincronizador local realiza un backup **horario e incremental desde la última actualización confirmada**:
+PostgreSQL hacia copias lógicas D1 y documentos MongoDB hacia JSON en Workers KV.
+La comunicación con D1 y KV utiliza sus API REST sobre HTTPS/TLS.
+Cloudflare contiene **solo copias**, no servicios de negocio ni la fuente operativa.
+No se propone replicación nativa ni sincronización bidireccional.
+
+La ejecución horaria no promete un RPO de una hora ante caídas.
+Confirmación, tratamiento de borrados y recuperación requieren diseño adicional; véase [datos](datos.md).
+
+## Alcance funcional relacionado
+
+Los únicos roles aprobados son **mesero** y **admin**.
+Se admiten pagos mixtos con tarjeta, efectivo y transferencia en cualquier orden, división por productos y propina porcentual.
+Estas decisiones no aprueban nombres técnicos de roles, nuevos endpoints, estructuras de pago ni algoritmos de redondeo.
+El detalle funcional y sus pendientes se centralizan en [requisitos](../requisitos/README.md).
+
+## Límites de esta aprobación
+
+- Conservar en lo posible tablas y estructura de datos, separándolas por servicio, no autoriza pérdida de información ni aprueba un esquema físico.
+- La distribución detallada de tablas es una [propuesta](datos.md), no una decisión cerrada.
+- Los contratos HTTP, eventos y WSS, la autenticación, la configuración TLS y la política de caché deben acordarse.
+- Consistencia distribuida, fallos, idempotencia y recuperación están aplazados, no resueltos por usar RabbitMQ o PostgreSQL.
+- RPO, RTO, retención y restauración siguen pendientes.
+- No se aprueban outbox, checkpoints conjuntos, failover ni garantías de entrega por inferencia.
+- No se autoriza recrear `source/backend`, SQLite local, mDNS, mTLS ni emparejamiento QR.
+
+La [decisión de arquitectura](decisiones/0001_arquitectura_objetivo.md) distingue lo aprobado de lo pendiente.
+Las reglas de organización y verificación permanecen en [desarrollo](../development/adding-a-feature.md).

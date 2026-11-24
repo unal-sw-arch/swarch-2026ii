@@ -1,0 +1,72 @@
+# Requisitos funcionales
+
+Todos los requisitos de esta sección provienen de decisiones expresas del usuario. Comparten las convenciones y [pendientes](README.md#decisiones-pendientes) del índice; ningún requisito se marca implementado por la existencia de código anterior.
+
+## RF-001 Roles del sistema
+
+- **Descripción:** el sistema objetivo tendrá únicamente los roles **mesero** y **administrador**.
+- **Prioridad:** pendiente de priorización.
+- **Estado:** aprobado — pendiente de implementación.
+- **Criterios de aceptación:**
+  - El modelo de roles y las interfaces del sistema objetivo contemplan únicamente mesero y administrador.
+  - La configuración del sistema objetivo no ofrece kitchen, cashier o manager como roles adicionales.
+- **Pendientes:** permisos concretos, sesiones y tratamiento de usuarios con roles anteriores: PEN-01 y PEN-06; este requisito no autoriza transformar ni borrar esos usuarios.
+
+## RF-002 Medios de pago combinables
+
+- **Descripción:** se podrá pagar con tarjeta, efectivo, transferencia o una mezcla de los tres, en cualquier orden.
+- **Prioridad:** pendiente de priorización.
+- **Estado:** aprobado — pendiente de implementación.
+- **Criterios de aceptación:**
+  - Se demuestra un pago con cada medio por separado.
+  - Se demuestra la combinación de cada par y de los tres medios; ninguna de las permutaciones del orden de los medios seleccionados es rechazada por ese orden.
+  - Una combinación no se sustituye por un único medio al presentar el pago registrado.
+- **Pendientes:** importes parciales, saldo, sobrepago, cierre y aplicación a cuentas divididas: PEN-02; fallos, duplicados y confirmación del pago: PEN-05.
+
+## RF-003 Cuenta por productos seleccionados
+
+- **Descripción:** la división de cuenta se hará seleccionando los productos que se van a pagar.
+- **Prioridad:** pendiente de priorización.
+- **Estado:** aprobado — pendiente de implementación.
+- **Criterios de aceptación:**
+  - Dado un pedido con productos distintos, se puede seleccionar un subconjunto para conformar la cuenta a pagar.
+  - Antes de pagar se distinguen los productos seleccionados de los no seleccionados.
+  - La cuenta presentada para ese pago corresponde a los productos seleccionados, sin incorporar automáticamente los demás.
+- **Pendientes:** selección por línea/unidad/cantidad, fracciones o medias unidades, productos repetidos y pago mixto de esa cuenta: PEN-02 y PEN-03; no se aprueba el modelo de medias unidades del código existente.
+
+## RF-004 Propina porcentual
+
+- **Descripción:** la interfaz ofrecerá un botón para agregar propina porcentual.
+- **Prioridad:** pendiente de priorización.
+- **Estado:** aprobado — pendiente de implementación.
+- **Criterios de aceptación:**
+  - El flujo de pago expone un botón identificable para propina porcentual.
+  - Al activarlo se presenta el porcentaje y el importe resultante según la base y el redondeo que se acuerden.
+- **Pendientes:** porcentaje, base, redondeo y aplicación por cuenta o pedido: PEN-04; la aceptación del cálculo queda abierta hasta resolverlos, sin adoptar los valores del código anterior.
+
+## RF-005 Respaldo horario incremental confirmado
+
+- **Descripción:** un sincronizador local realizará el respaldo a Cloudflare con período de **una hora**, de forma incremental desde la última actualización confirmada; el checkpoint solo avanzará por una actualización confirmada.
+- **Prioridad:** pendiente de priorización.
+- **Estado:** aprobado — pendiente de implementación.
+- **Criterios de aceptación:**
+  - La planificación del sincronizador tiene un período de una hora, comprobable en configuración y en registros de ejecuciones de prueba.
+  - Partiendo de un checkpoint confirmado y de cambios posteriores, se verifica que el siguiente respaldo usa ese punto de partida incremental.
+  - Una actualización no confirmada no hace avanzar el checkpoint; su avance se puede relacionar con una actualización confirmada.
+  - El respaldo tiene como destinos D1/KV y respeta el alcance exclusivo de Cloudflare establecido en RNF-005.
+- **Pendientes:** reloj/anclaje horario, respaldo inicial, alcance multidominio y mecanismo de confirmación/snapshot/atomicidad: PEN-08; fallos: PEN-05; RPO/RTO, retención y restauración: PEN-09.
+
+## Inventario existente NO aprobado como alcance del reemplazo
+
+Estos comportamientos se observaron en el código anterior, pero no se incorporan automáticamente como requisitos nuevos ni como condiciones obligatorias de compatibilidad:
+
+| Inventario | Evidencia existente | Confirmación pendiente |
+| --- | --- | --- |
+| Salones asignados, mesas, paredes y agrupaciones; edición de layout | `apps/cloud_api/features/halls/routes.ts:13-141`; `features/admin/routes.ts:360-434` dentro de cloud_api | Flujos administrativos/operativos y restricciones por rol |
+| Menús primarios/secundarios, categorías, ingredientes, productos y orden visual | `apps/cloud_api/features/catalog/routes.ts:13-296` | Operaciones del catálogo que conservar y contratos |
+| Pedidos de mesa/externos, edición, traslado, entrega/deshacer y estados waiting/eating/closed | `apps/cloud_api/features/orders/routes.ts:133-364,548-678` | Ciclo de vida y reglas de entrega/cobro |
+| Empleados, asignaciones, registro inicial y sesiones de doce horas | `apps/cloud_api/features/admin/routes.ts:278-357`; `features/auth/routes.ts:8-119` dentro de cloud_api | Permisos, identidad y tratamiento de roles anteriores |
+| Historial, actividad, borrado de pedidos y métricas de ventas | `apps/cloud_api/features/admin/routes.ts:26-258` | Consultas/reportes, historial, borrados y retención |
+| Cuentas en medias unidades, límites y reglas particulares de propina | `apps/cloud_api/features/orders/routes.ts:367-545`; `features/orders/helpers.ts:245-279` dentro de cloud_api | Detalle de RF-002, RF-003 y RF-004 |
+
+Estas son fuentes de análisis para PEN-01 a PEN-11, no funcionalidades aprobadas ni propuestas de restaurar el backend anterior. La pantalla existente de «Varios medios de pago» está vacía (`apps/operational_client/lib/features/rooms/multiple_payment_placeholder_page.dart:3-18`), por lo que tampoco demuestra RF-002.

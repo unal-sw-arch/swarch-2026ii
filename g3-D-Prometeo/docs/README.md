@@ -1,6 +1,19 @@
 # Documentación
 
-- `architecture`: decisiones y recorridos técnicos vigentes.
-- `development`: instrucciones para ampliar y verificar el sistema.
+- [Requisitos](requisitos/README.md): alcance funcional aprobado y asuntos pendientes.
+- [Arquitectura](arquitectura/README.md): arquitectura objetivo aprobada, responsabilidades y conectores.
+- [Datos](arquitectura/datos.md): preservación de información, propuesta de distribución por dominio y copias.
+- [Tiempo real](arquitectura/tiempo_real.md): comunicación con clientes y eventos entre servicios.
+- [Decisiones](arquitectura/decisiones/README.md): decisiones explícitas y límites de lo aprobado.
+- [Desarrollo](development/adding-a-feature.md) y [verificación](development/testing.md): organización y comprobaciones.
 
-La documentación histórica que describía el backend local fue retirada para evitar que un desarrollador implemente contra una arquitectura que ya no existe.
+## Estado de la documentación
+
+La arquitectura objetivo sustituye completamente el backend anterior; su implementación está **pendiente**.
+Este cambio documental no crea servicios, migra datos ni retira código de producto.
+El código que todavía existe sirve para identificar datos y comportamientos de origen, no para redefinir el objetivo.
+No se propone mantener un backend anterior ejecutable ni una convivencia progresiva.
+
+`arquitectura/` reemplaza la documentación anterior de `architecture/`; no se mantienen dos arquitecturas normativas.
+El historial de documentos queda en Git, no en copias de respaldo dentro de `docs/`.
+Los README cercanos al código que aún describan componentes anteriores no son una especificación del nuevo backend.
