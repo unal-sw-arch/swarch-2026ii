@@ -1,0 +1,119 @@
+#include "features/auth/http_controller.h"
+#include "features/auth/crypto.h"
+#include "test_keys.h"
+#include <iostream>
+#include <set>
+#ifdef IDENTITY_DROGON_SOURCE
+#include "HttpRequestImpl.h"
+#endif
+using namespace identity;
+namespace {
+struct Memory : UserRepository, ReplayRepository {
+    StoredUser user{{1, "admin", "admin", Role::admin}, test::password_hash("admin")};
+    std::set<std::string> used;
+    std::optional<StoredUser> find(const std::string& username) override {
+        return username == "admin" ? std::optional(user) : std::nullopt;
+    }
+    bool consume(const ValidatedProof& proof, Timestamp) override {
+        return used.insert(proof.jkt + ":" + proof.jti).second;
+    }
+};
+void check(bool value, const char* message) { if (!value) throw std::runtime_error(message); }
+void expect(const drogon::HttpResponsePtr& response, int status, const std::string& code = "") {
+    if (response->statusCode() != status)
+        throw std::runtime_error("HTTP expected " + std::to_string(status) +
+            ", got " + std::to_string(response->statusCode()));
+    check(response->getHeader("cache-control") == "no-store", "no-store");
+    if (!code.empty()) {
+        auto json = strict_json(std::string(response->body()));
+        check(json.size() == 1 && json["error"] == code, "redacted contract error");
+        check(response->getHeader("www-authenticate").starts_with("DPoP"), "DPoP challenge");
+    }
+}
+}
+int main() {
+    try {
+        Timestamp now = 1800000000;
+        Clock clock = [&] { return now; };
+        auto rsa = test::private_key(true), ec = test::private_key();
+        AccessTokens tokens(rsa, "test", "prometeo", clock);
+        DpopVerifier dpop(clock, 60);
+        Memory repository;
+        AuthService service(tokens, dpop, repository, repository, clock, "https://localhost:8443");
+        WorkerPool pool;
+        bool healthy = true;
+        HttpController controller(service, tokens, pool, [&] { return healthy; });
+        auto request = drogon::HttpRequest::newHttpRequest();
+        request->setMethod(drogon::Post);
+        request->setPath("/api/v1/auth/login");
+        request->addHeader("content-type", "application/json");
+        request->setBody("{invalid");
+        expect(controller.handle(request), 400, "INVALID_JSON");
+        request->setBody(R"({"username":"admin","password":"admin","client":"web"})");
+        expect(controller.handle(request), 422, "VALIDATION_ERROR");
+        request->setBody(R"({"username":"admin","password":"admin","client":"admin"})");
+        request->addHeader("content-type", "application/jsonp");
+        expect(controller.handle(request), 400, "INVALID_JSON");
+        request->addHeader("content-type", "Application/JSON; charset=utf-8");
+        expect(controller.handle(request), 401, "INVALID_DPOP_PROOF");
+        request->addHeader("dpop", test::proof(ec, test::proof_claims(now)));
+        request->addHeader("forwarded", "host=attacker;proto=http");
+        request->addHeader("x-forwarded-host", "attacker");
+        auto response = controller.handle(request);
+        expect(response, 200);
+        auto login = strict_json(std::string(response->body()));
+        check(login["token_type"] == "DPoP" && login["user"]["id"].isInt(), "login shape");
+        auto token = login["token"].asString();
+        auto session = drogon::HttpRequest::newHttpRequest();
+        session->setPath("/api/v1/auth/session");
+        session->addHeader("authorization", "DPoP " + token);
+        session->addHeader("x-prometeo-client", "admin");
+        auto claims = test::proof_claims(now, "session", "GET", "https://localhost:8443/api/v1/auth/session");
+        claims["ath"] = sha256url(token);
+        session->addHeader("dpop", test::proof(ec, claims));
+        auto restored = controller.handle(session);
+        expect(restored, 200);
+        check(strict_json(std::string(restored->body()))["expiresAt"] == login["expiresAt"], "fixed expiration");
+        expect(controller.handle(session), 401, "DPOP_REPLAY");
+        session->setMethod(drogon::Head);
+        expect(controller.handle(session), 401, "INVALID_DPOP_PROOF");
+        session->setPath("/api/v1/auth/logout");
+        session->setMethod(drogon::Post);
+        claims = test::proof_claims(now, "logout", "POST", "https://localhost:8443/api/v1/auth/logout");
+        claims["ath"] = sha256url(token);
+        session->addHeader("dpop", test::proof(ec, claims));
+        auto logout = controller.handle(session);
+        expect(logout, 204);
+        check(logout->body().empty(), "logout body");
+#ifdef IDENTITY_DROGON_SOURCE
+        // Real pinned Drogon request parser: don't lose duplicate security headers.
+        auto raw = std::make_shared<drogon::HttpRequestImpl>(nullptr);
+        raw->setMethod(drogon::Post);
+        raw->setPath(std::string("/api/v1/auth/login"));
+        raw->addHeader("content-type", "application/json");
+        raw->setBody(R"({"username":"admin","password":"admin","client":"admin"})");
+        auto raw_claims = test::proof_claims(now, "duplicate");
+        std::string line = "DPoP: " + test::proof(ec, raw_claims);
+        raw->addHeader(line.data(), line.data() + line.find(':'), line.data() + line.size());
+        raw->addHeader(line.data(), line.data() + line.find(':'), line.data() + line.size());
+        expect(controller.handle(raw), 401, "INVALID_DPOP_PROOF");
+        raw->removeHeader("dpop");
+        const std::string encoded_path = "/api/v1/auth/%6cogin";
+        raw->setPath(std::string{});
+        raw->setPath(encoded_path.data(), encoded_path.data() + encoded_path.size());
+        check(raw->path() == "/api/v1/auth/login", "Drogon URL decoding");
+        raw_claims = test::proof_claims(now, "encoded-login", "POST",
+            "https://localhost:8443" + encoded_path);
+        raw->addHeader("dpop", test::proof(ec, raw_claims));
+        expect(controller.handle(raw), 200);
+#endif
+        request->setPath("/api/v1/auth/register");
+        expect(controller.handle(request), 404);
+        request->setMethod(drogon::Get);
+        request->setPath("/health");
+        expect(controller.handle(request), 200);
+        healthy = false;
+        expect(controller.handle(request), 503, "DATABASE_UNAVAILABLE");
+        std::cout << "PASS HTTP login/session/logout/errors/health/no-register\n";
+    } catch (const std::exception& e) { std::cerr << "FAIL " << e.what() << '\n'; return 1; }
+}

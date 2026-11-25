@@ -1,0 +1,25 @@
+#pragma once
+#include "access_tokens.h"
+#include "dpop.h"
+namespace identity {
+class AuthService {
+public:
+    AuthService(AccessTokens& tokens, DpopVerifier& dpop, UserRepository& users,
+        ReplayRepository& replays, Clock clock, std::string public_origin)
+        : tokens_(tokens), dpop_(dpop), users_(users), replays_(replays),
+          clock_(std::move(clock)), origin_(std::move(public_origin)) {}
+    LoginResult login(const std::string& username, const std::string& password,
+        Client client, const std::string& proof,
+        const std::string& external_path = "/api/v1/auth/login");
+    Session authenticate(const std::string& authorization, const std::string& proof,
+        const std::string& client, const std::string& method, const std::string& path);
+private:
+    void consume(const ValidatedProof& proof);
+    AccessTokens& tokens_;
+    DpopVerifier& dpop_;
+    UserRepository& users_;
+    ReplayRepository& replays_;
+    Clock clock_;
+    std::string origin_;
+};
+}

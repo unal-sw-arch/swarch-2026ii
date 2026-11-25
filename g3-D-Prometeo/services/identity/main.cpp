@@ -1,0 +1,40 @@
+#include "config.h"
+#include "features/auth/http_controller.h"
+#include "features/auth/postgres_repository.h"
+#include <chrono>
+#include <cstdlib>
+#include <iostream>
+int main() {
+    try {
+        auto config = identity::load_config([](const std::string& name) {
+            const auto* value = std::getenv(name.c_str());
+            return value ? std::string(value) : std::string{};
+        });
+        // Fail closed on unreadable secrets before binding a socket.
+        identity::read_file(config.tls_cert_file);
+        identity::read_file(config.tls_key_file);
+        identity::Clock clock = [] {
+            return std::chrono::duration_cast<std::chrono::seconds>(
+                std::chrono::system_clock::now().time_since_epoch()).count();
+        };
+        identity::AccessTokens tokens(identity::read_file(config.private_key_file),
+            config.key_id, config.issuer, clock);
+        identity::DpopVerifier dpop(clock, config.dpop_max_age);
+        identity::PostgresRepository repository(config.database_url);
+        identity::AuthService service(tokens, dpop, repository, repository, clock, config.public_origin);
+        identity::WorkerPool workers(2, 32);
+        identity::HttpController controller(service, tokens, workers, [&] { return repository.healthy(); });
+        controller.register_routes();
+        drogon::app().setLogLevel(trantor::Logger::kWarn)
+            .setThreadNum(2).setClientMaxBodySize(8192).setClientMaxMemoryBodySize(8192)
+            .setMaxConnectionNum(256).setIdleConnectionTimeout(30)
+            .setUploadPath("/tmp/prometeo-identity")
+            .setFileTypes({}).setDocumentRoot("/nonexistent")
+            .enableServerHeader(false)
+            .addListener("0.0.0.0", 8080, true, config.tls_cert_file, config.tls_key_file, false)
+            .run();
+    } catch (const std::exception&) {
+        std::cerr << "Identity startup failed: check configuration and readable TLS/RSA secrets\n";
+        return 1;
+    }
+}
