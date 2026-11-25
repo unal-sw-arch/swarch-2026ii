@@ -6,7 +6,10 @@
 0004 y este plan en `03d5fbd`. P1 está implementado, aceptado y documentado
 en `25023b8` (infraestructura `3d292ed`, pruebas `38d820f`/`6af4e14`).
 P2a tiene implementación, aceptación real y revisión final independiente
-aprobadas; commits pendientes del coordinador. P2 no está completo; P2b/P3–P6 pendientes.
+aprobadas y commits `08e4bb6`, `70f95a0`, `4c1b2a6`, `c7809fc`.
+P2b tiene topología/provisión, adaptador y E2E real de consulta de estado
+implementados y revisados; sin commits, cierre documental pendiente de revisión.
+P2 global y P3–P6 no están completos; posesión WSS y logout socket siguen pendientes.
 Consultar hashes vigentes con `git log` sobre las rutas afectadas.**
 Leer primero `AGENTS.md`, `CONTRIBUTING.md`, cargar `ub-mode` y revisar
 `git status` sin revertir cambios ajenos. La
@@ -28,7 +31,7 @@ No interpretar este plan como autorización general para implementar.
 | Servicio catálogo Drogon, pública JWT montada y replay propio | `185f3c4`, [contrato catálogo](../contratos/catalogo.md) |
 | Flutter administrativo con transporte DPoP; catálogo independiente de salones | `6e3115d`, [0003](../arquitectura/decisiones/0003_catalogo_administrativo_local.md) |
 | Pruebas previas por componente y E2E transporte headless, no renderizado ni keystore físico | [testing](../development/testing.md), bitácoras abajo |
-| RabbitMQ, realtime, operación mínima y sesiones de 0004 | P1 aceptado y con commits; P2a implementado con aceptación real y revisión final independiente aprobadas, commits pendientes; sesiones AMQP/P2b, realtime y operación pendientes |
+| RabbitMQ, realtime, operación mínima y sesiones de 0004 | P1/P2a aceptados y con commits; P2b consulta de estado AMQP implementada y E2E real revisado, sin commits; realtime, posesión WSS y operación pendientes |
 
 Leer [bitácora PostgreSQL](../../database/postgres/WORK_LOG.md),
 [bitácora catálogo](../../services/catalog/WORK_LOG.md) y
@@ -78,17 +81,18 @@ mapa anterior aún la describa como pendiente. Esquema físico sigue abierto.
 6. Revisión y commits locales solo según autorización; sin push ni limpieza.
    Actualizar checklist, hashes y siguiente punto de entrada.
 
-## Partes futuras, dependencias y aceptación propuesta
+## Estado vigente, dependencias y aceptación restante
 
-P1 y P2a ya se ejecutaron en sus alcances aprobados; las partes restantes
-requieren plan detallado y aprobación. Las pruebas de P1/0005 y P2a/0006 son
-resultados registrados; las de P2b/P3–P6 son aceptación prevista.
+P1, P2a y la consulta de estado P2b ya se ejecutaron en sus alcances aprobados;
+P3–P6 y el resto de P2 requieren plan detallado y aprobación. Las pruebas de
+P1/0005, P2a/0006 y E2E P2b son resultados registrados, no nuevas ejecuciones
+de este cierre documental.
 
 | Parte | Dependencias y archivos candidatos para el plan | Contratos por cerrar y aceptación prevista | División propuesta de commits |
 |---|---|---|---|
 | P1 Broker aislado — **IMPLEMENTADO Y ACEPTADO** | `docker-compose.yml`, `scripts/local/`, `infrastructure/rabbitmq/` | TLS/ACL/RPC aislados; sin productores catálogo; [0005](../arquitectura/decisiones/0005_rabbitmq_aislado_p1.md) | `3d292ed`, `38d820f`, `6af4e14`, `25023b8` |
-| P2a Sesiones HTTPS — **IMPLEMENTADO, aceptación real y revisión final aprobadas** | `services/identity/`, nueva migración identidad 0003, tests DB/HTTPS y contrato | `sid`, registro, consulta activa y logout individual; persistencia, DB caída503, TLS y regresión RS256/DPoP probados; no AMQP/WSS ni revocación catálogo. Ver 0006 | Esquema+tests DB; servicio+tests C++/HTTP; arnés/E2E+evidencia/contrato; docs objetivo. Sin commits aún |
-| P2b Sesiones AMQP — **PROPUESTA PENDIENTE** | P1+P2a; lista exacta por aprobar | Cerrar request/reply, correlación, timeout, errores, ACL y propagación; acordar perfil de posesión WSS con P5 antes de implementar. No inventar contrato ni endurecer catálogo | Proponer división pequeña tras cerrar contratos |
+| P2a Sesiones HTTPS — **IMPLEMENTADO, aceptación real y revisión final aprobadas** | `services/identity/`, migración identidad 0003, tests DB/HTTPS y contrato | `sid`, registro, consulta activa y logout individual; persistencia, DB caída503, TLS y regresión RS256/DPoP probados; alcance P2a sin AMQP/WSS ni revocación catálogo. Ver 0006 | `08e4bb6`, `70f95a0`, `4c1b2a6`, `c7809fc` |
+| P2b Consulta de estado AMQP — **IMPLEMENTADA, E2E REAL REVISADO** | P1+P2a; topología/provisionador P2b, adaptador identidad y arnés | Request/reply, correlación y errores reales descritos en [contrato identidad](../contratos/identidad.md#consulta-de-estado-amqp-p2b-laboratorio-verificado). ACTIVE no es posesión WSS; propagación/cierre socket pendientes | Sin commits; cierre documental en revisión. Propuesta solo documental: `docs(identity): document verified AMQP session queries` |
 | P3 Operación: esquema y CRUD acotado | P2 para seguridad acordada; `database/postgres/migrations/operation/`, futuro `services/operation/`, gateway y contrato HTTP por proponer | Aprobar esquema y matriz CRUD, ocultación y referencias a identidad sin DB compartida. Probar admin todos/mesero asignados, varios meseros por salón, ocultación de contenido sin borrado, geometría/enlaces y persistencia. No pedidos | Esquema; lecturas/CRUD mínimo; permisos/asignaciones con pruebas cercanas |
 | P4 Comandos layout, versiones, eventos y permisos | P1+P3; operación, migraciones nuevas necesarias, contratos HTTP/eventos, pruebas | Cerrar propiedades/comandos parciales, eventos y snapshot sin rollback. Probar cambio+versión atómicos, serialización concurrente por salón, versión cliente vieja aceptada, misma propiedad último procesado y distintas conservadas; permisos con versión separada; pérdida publicación reparable sin outbox | Comandos/versiones; eventos/permisos y sincronización, subdivididos si necesario |
 | P5 Realtime | P1+P2+P4; futuro `services/realtime/`, configuración TLS y contratos WSS/AMQP | Cerrar posesión ligada a WSS sin token URL, suscripciones, logout y fallos. Probar WSS real, JWT copiado sin clave rechazado, petición/reply identidad, expiración, logout de una sesión y otra intacta; permisos arranque/reconexión/salto/30 s, suspensión al detectar desincronización y revocación al aplicar. No prometer máximo 30 s | Autenticación/sockets; permisos/suscripciones; eventos/recuperación |
@@ -112,11 +116,12 @@ debe dejarse verificable por separado antes de integrar la siguiente.
 
 ## Pendientes que no se deben convertir en norma
 
-Topología/ACL definitivas, payloads, correlación, límites y garantías RabbitMQ;
-formatos HTTP/eventos/WSS y evolución; timeouts y confirmaciones; perfil de
-posesión WSS; validación AMQP y mecanismo/latencia de propagación logout; CRUD exacto y
-permisos restantes; snapshot consistente sin rollback; política detallada ante
-indisponibilidad. La topología y ACL de laboratorio de P1 no son norma definitiva.
+Topología/ACL de producción y garantías RabbitMQ; formatos HTTP/eventos/WSS y
+evolución; perfil de posesión WSS y mecanismo/latencia de propagación logout;
+CRUD exacto y permisos restantes; snapshot consistente sin rollback; política
+detallada de futuro realtime ante indisponibilidad. P2b ya concreta la consulta
+de estado, correlación, errores, confirm/ack y tiempos técnicos en el contrato;
+ni su laboratorio ni el de P1 son topología definitiva de producción.
 Los anteriores 16 conexiones/16 KiB y demás límites no están confirmados.
 30 s es periodicidad aprobada de comprobación de permisos/layout, no garantía
 de revocación máxima. Outbox solo es mejora posible, no implementación aprobada.
@@ -140,17 +145,21 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
 - [x] P2a: implementación y aceptación real registradas en WORK_LOG y manifiestos; concurrencia aprobada.
 - [x] P2a: tres casos deterministas de interleaving verdes con fakes; regresiones generales actuales del coordinador aprobadas (testing).
 - [x] P2a: revisión final independiente `ctx_9ec90d32752d` aprobada, sin bloqueos críticos/altos/medios.
-- [ ] P2a: commits del coordinador y confirmación de hashes por rutas pendientes.
-- [ ] P2b / P2 completo: contratos AMQP/WSS pendientes, propuesta y aprobación antes de implementar.
+- [x] P2a: hashes confirmados por rutas (`08e4bb6`, `70f95a0`, `4c1b2a6`, `c7809fc`).
+- [x] P2b: topología/provisión, adaptador y consulta de estado AMQP con E2E real revisado.
+- [x] P2b: limpieza posterior autorizada de todos los recursos nuevos del E2E; evidencia privada conservada.
+- [ ] P2b: revisión del cierre documental y commits pendientes.
+- [ ] P2 completo: posesión WSS, propagación/logout socket y aceptación restante pendientes.
 - [ ] P3: plan aprobado / implementado / pruebas / revisión / hash.
 - [ ] P4: plan aprobado / implementado / pruebas / revisión / hash.
 - [ ] P5: plan aprobado / implementado / pruebas / revisión / hash.
 - [ ] P6a–d: planes aprobados / implementación / pruebas / revisión / hashes.
 
-**Siguiente acción vigente:** confirmar los commits de P2a a cargo del coordinador;
-luego proponer P2b con contratos AMQP y perfil de posesión WSS
-pendientes antes de implementar. No repetir la revisión final de P2a ya
-aprobada, tocar catálogo ni marcar P2 completo.
+**Siguiente acción vigente:** revisión del coordinador del cierre documental P2b
+y decisión sobre commits de sus cambios aún sin versionar. No repetir aceptación
+P1/P2a/P2b, crear servicios, limpiar recursos conservados ni marcar P2 completo.
+La posesión WSS y propagación/logout socket requieren su propio contrato y aprobación.
+Las bitácoras inferiores conservan los estados históricos, no instrucciones vigentes.
 
 ### Propuesta histórica anterior a P2a (no es la siguiente acción vigente)
 
@@ -241,6 +250,14 @@ del commit documental que contendrá este mismo archivo, consultar después
 `git log --all -- docs/desarrollo/incrementos_tiempo_real_operacion.md`;
 no se inserta un hash del propio commit en su contenido para evitar una referencia
 circular.
+
+### Decisiones aprobadas trasapaso #2 (2026-11-25)
+
+- (1) Si identidad o RabbitMQ no responden, no autorizar nuevas conexiones
+  (error temporal de conexión, no contraseña incorrecta).
+- Dejar aviso de logout para la parte de tiempo real: P2b ahora solo confirma
+  consulta de estado `INVALID` tras logout; separar consulta estado de posesión
+  WSS; no considerar ACTIVE como demostración de posesión.
 
 ## Bitácora del segundo incremento documental — 2026-11-25
 
@@ -417,3 +434,199 @@ ya aprobada. Obtener hashes reales con `git log --all --` sobre las rutas de
 migración/tests DB, servicio/tests C++, arnés/E2E/contrato y documentación;
 no inventarlos ni insertar el hash del commit que contiene esta bitácora,
 evitando circularidad.
+
+## Evidencia del incremento aprobado E2E AMQP — task_052a160ec7c5
+
+2026-11-25, worker OpenCode/Orca, sin subagentes: se conservó la base P1/P2a y
+P2b Fases 1–2 sin commits. Esta entrada añade evidencia de la autorización
+posterior; no reinterpreta los pendientes históricos como decisiones nuevas.
+Cambios exclusivos: nuevos `scripts/tests/run_session_amqp_e2e.py` y
+`scripts/tests/test_run_session_amqp_e2e.py`, apéndice de
+`services/identity/README.md` y este apéndice. El diff inicial de las dos rutas
+compartidas y sus copias base están en
+`/tmp/opencode/p2b-session-e2e-worker/{base-shared.log,README.md.base,incrementos_tiempo_real_operacion.md.base}`.
+No se cambió producción, contrato, ACL, topología, Dockerfile ni Compose del repo.
+
+### TDD y comandos ejecutados
+
+Directorio de trabajo salvo indicación: raíz `g3-D-Prometeo`.
+Logs y registro agregado: `/tmp/opencode/p2b-session-e2e-worker/`.
+
+| Comando | Exit / evidencia |
+|---|---|
+| `python3 -B -m unittest discover -s scripts/tests -p test_run_session_amqp_e2e.py -v` antes del arnés | **1**, `brokerless-red.log`: ausencia esperada del módulo |
+| mismo comando tras implementación mínima | **0**, `brokerless-green.log`: 7/7 |
+| mismo comando al añadir guarda de namespace antes de implementarla | **1**, `brokerless-fresh-red.log`: falta `require_fresh` |
+| mismo comando final | **0**, `brokerless-final.log`: **9/9**, sin broker |
+| `python3 -B scripts/tests/run_session_amqp_e2e.py` final | **0**, `real-e2e-final.log`; manifiesto abajo |
+| configure CMake offline, build `--parallel 2`, CTest con opt-in DB y grupo `identity_session_amqp` | todos **0**, dentro de identidad nueva, `commands.json`, logs `identity-{configure-offline,build,ctest,amqp}.log`; **7/7**, sin skips |
+| `npm run cloud:typecheck` | **0**, `cloud-typecheck.log` |
+| `npm test` | **0**, **13/13**, `npm-test.log` |
+| `flutter analyze --no-pub`, cwd `apps/admin_client` | **0**, sin issues, `admin_client-analyze.log` |
+| `flutter test --no-pub --reporter expanded`, mismo cwd | **0**, **47/47**, `admin_client-test.log` |
+| `flutter analyze --no-pub`, cwd `apps/operational_client` | **0**, sin issues, `operational_client-analyze.log` |
+| `flutter test --no-pub --reporter expanded`, mismo cwd | **0**, **39/39**, `operational_client-test.log` |
+
+El arnés compara 41 fuentes C++/CMake del árbol con la imagen aceptada; ejecuta
+`cmake -S /src -B /build-p2b -DFETCHCONTENT_FULLY_DISCONNECTED=ON
+-DFETCHCONTENT_SOURCE_DIR_RABBITMQ_C=/build-p2b/_deps/rabbitmq_c-src`,
+`cmake --build /build-p2b --parallel 2` y
+`ctest --test-dir /build-p2b --output-on-failure`, con DB TLS nueva habilitada.
+También ejecuta CTest `-R identity_session_amqp`; los argv, cwd y exit exactos
+están en el `commands.json` del stack final. No requiere instalaciones,
+pub get, descargas ni nuevas imágenes; no incorpora herramientas auxiliares
+ub-mode no acordadas. La excepción offline esperada del test operativo no falla
+la suite.
+
+### Escenarios reales y expectativas
+
+Manifiesto final: `/tmp/opencode/session-amqp-e2e-n8cj8v0m/manifest.json`;
+proyecto `session-amqp-e2e-5a20cad98a82`. `results.json` registra:
+
+| Escenario | Expectativa y evidencia observada | Tiempo cliente / proceso |
+|---|---|---|
+| Sesión activa | Login HTTPS con DPoP **200**; se extrae el SID del JWT real; reply AMQP **ACTIVE**, mismo `sub`, cliente `admin`, username y `exp` del login | 0,069 / 0,757 s |
+| Misma sesión tras logout | Logout HTTPS/DPoP **204** con ese token; nueva consulta del **mismo SID** → **INVALID_SESSION** | 0,069 / 0,772 s |
+| SID ausente | JSON solo con correlación, propiedad AMQP igual → **INVALID_REQUEST**, no identidad/expiración en respuesta | 0,069 / 0,752 s |
+| DB inaccesible | Detención exclusiva del PostgreSQL nuevo; consulta de SID válido en formato → **UNAVAILABLE**, no sesión activa ni credenciales incorrectas; se restaura la DB | 1,857 / 2,549 s |
+| Identidad inaccesible | Identidad nueva detenida y broker disponible; no reply antes del plazo → **TEMPORARY_CONNECTION_ERROR**, `identity_timeout`, `authorized=false` | 5,024 / 5,740 s |
+| RabbitMQ inaccesible | Broker nuevo detenido; conexión no disponible → **TEMPORARY_CONNECTION_ERROR**, `broker_unavailable`, `authorized=false` | 0,011 / 0,691 s |
+
+Se comprueban ambas correlaciones y el esquema exacto de cada reply; el cliente
+usa CA/hostname verificados, usuario P2b con ACL existente, publicación mandatory
+y confirm, sin declarar recursos. Espera técnica de reply 5 s; guarda de tiempo
+de transporte ≤8 s y timeout del proceso ≤12 s. La clasificación temporal y
+rechazo de autorización pertenecen al cliente del arnés, no a un servicio
+realtime ni a una UI ya implementados. **No es prueba de posesión WSS**, cierre
+de sockets ni aviso/latencia de logout; no completa P2 global ni P3–P6.
+No se esperaron 12 h ni se añadieron escenarios reales de expiración,
+reconexión, TLS negativo, ACL negativa o cliente operativo en este incremento.
+Las pruebas brokerless y fakes C++ no sustituyen esta aceptación real.
+
+### Intentos fallidos conservados y aislamiento
+
+Los siete intentos iniciales terminaron **exit 1**, antes de completar
+aceptación; no se presentan como verdes. `real-e2e.log` y `real-e2e-2.log`
+detectaron, respectivamente, falta de red API no interna para el puerto HTTPS
+y compilación como UID no propietario. El tercero agotó el pool automático de
+redes Docker: se añadieron /28 explícitas, descartando solapamiento contra redes
+Docker y rutas host, sin borrar recursos. El cuarto detectó `IPAM.Config=null`;
+el quinto, el directorio legado `/build` de P2a en la imagen aceptada (el build
+AMQP correcto es `/build-p2b`). El sexto detectó el punto de montaje de sonda
+demasiado corto para resolver la raíz; el séptimo, el UID predeterminado de la
+imagen de sonda sin acceso a la CA privada. Se corrigió solo el arnés.
+No se encontró discrepancia del contrato/producto ni se cambió producción.
+`real-e2e-8.log` ya es **exit 0**; tras añadir la guarda de no adopción y
+evidencia explícita de login/logout se repitió desde un stack nuevo: corrida
+final **exit 0** indicada arriba.
+
+Todos los directorios/manifiestos, también fallidos, se retienen:
+
+| Directorio `/tmp/opencode/` | Proyecto `session-amqp-e2e-` |
+|---|---|
+| `session-amqp-e2e-omhkctk9` | `d6673c92248d` |
+| `session-amqp-e2e-z42tj2y4` | `36a1af34b0d3` |
+| `session-amqp-e2e-com6jlor` | `764f8efa98dd` |
+| `session-amqp-e2e-5_4nqf72` | `4cf4f0cf6980` (sin contenedores creados) |
+| `session-amqp-e2e-ersd_zlr` | `f4c4bbdccb52` |
+| `session-amqp-e2e-j7l45kam` | `db2911f57b68` |
+| `session-amqp-e2e-qgra4pmc` | `b59a40b12ce0` |
+| `session-amqp-e2e-wbija5v0` | `2bb03527de03` (primer verde) |
+| `session-amqp-e2e-n8cj8v0m` | `5a20cad98a82` (verde final) |
+
+Cada `manifest.json` enumera nombres, IDs de imágenes locales, redes, volúmenes,
+sondas y estado final. Los stacks completos tienen tres servicios, seis sondas
+terminadas, tres redes exclusivas y dos volúmenes; solo HTTPS se publica en
+loopback. En ambos verdes la DB queda arrancada, identidad/broker detenidos por
+los escenarios; otros intentos conservan servicios en ejecución. **No se
+eliminó ningún recurso ni volumen**: queda limpieza pendiente de autorización.
+Los archivos privados de TLS, secretos y envfiles permanecen fuera de Git.
+Los logs redactan secretos conocidos; no se afirma una auditoría universal de
+ausencia de filtraciones.
+
+`inventory-before.json`/`inventory-after.json` comprueban los contenedores
+preexistentes (ID, imagen, mounts, estado/tiempos, reinicios, redes, puertos) y
+la conservación de IDs de redes y nombres de volúmenes; todos los intentos
+registran `preserved_resources_unchanged=true`. El inventario no lee contenido de
+volúmenes ni secretos. También se conserva el inventario Docker inicial de
+esta tarea en `/tmp/opencode/p2b-session-e2e-worker/*-before.log`, sin env.
+No se tocó P1 ni los recursos conservados de catálogo/P2a.
+
+División futura informada, **sin staging ni commits autorizados**:
+(a) arnés/fixtures brokerless; (b) E2E real y documentación de aislamiento.
+El coordinador debe revisar delta y evidencia antes de aceptar; no se solicita
+repetir la aceptación de P1/P2a ni ampliar a WSS.
+
+Comprobaciones de cierre de este worker: `git diff --check` **exit 0**;
+`git status --short` conserva todas las entradas iniciales y añade únicamente
+los dos scripts autorizados. Los dos documentos compartidos conservan
+íntegramente sus bytes iniciales, con apéndices únicamente. El cotejo global
+del inventario de la primera corrida contra el cierre confirma **55 contenedores
+preexistentes sin cambios** en los campos inspeccionados, y redes/volúmenes
+anteriores presentes. Quedan **37 contenedores, 22 redes y 16 volúmenes nuevos**
+retenidos de todos los intentos; inventario exacto:
+`/tmp/opencode/p2b-session-e2e-worker/new-resources-final.json`.
+Historial ejecutado con exit 0:
+`git log --all --oneline -- scripts/tests/run_session_amqp_e2e.py
+scripts/tests/test_run_session_amqp_e2e.py services/identity
+scripts/local/provision_identity_amqp.py infrastructure/rabbitmq/service_definitions.json
+docs/desarrollo/incrementos_tiempo_real_operacion.md`, salida en `log-paths.log`.
+Los hashes existentes `c7809fc`, `4c1b2a6` y `70f95a0` pertenecen a P2a,
+no a este incremento; no se creó ningún commit.
+
+## Cierre documental P2b — 2026-11-25
+
+Task `task_a633b848f9dd`, worker OpenCode mediante Orca, sin subagentes.
+Leídos AGENTS/CONTRIBUTING y cargadas ub-mode/orca-cli/orchestration; capturados
+base, diff y estado iniciales antes de editar. Solo se modifican
+`docs/contratos/identidad.md`, este plan y `docs/requisitos/trazabilidad.md`.
+Se preservan las bitácoras históricas, incluido el apéndice E2E previo sin
+reescribirlo; sus pendientes y recursos describen aquel momento.
+
+Estado vigente: topología/provisión P2b y adaptador identidad aceptados; E2E
+real completado y revisado por el coordinador. El
+[contrato](../contratos/identidad.md#consulta-de-estado-amqp-p2b-laboratorio-verificado)
+enlaza código/tests locales y distingue estado de sesión, posesión WSS y
+clasificación fail-closed del cliente de aceptación. El resultado tras logout
+es `INVALID_SESSION` (el `INVALID` de la nota histórica era abreviado).
+Sin commits P2b; revisión documental del coordinador pendiente.
+
+### Limpieza posterior autorizada: completada
+
+Los **37 contenedores, 22 redes y 16 volúmenes nuevos** de los nueve intentos
+E2E fueron retirados bajo autorización posterior. Se conservaron intactos los
+**55 contenedores originales**, redes/volúmenes/imágenes ajenos y los 701
+archivos privados de evidencia/fixtures cotejados por SHA-256. No se afirma
+inspección byte a byte del contenido de volúmenes conservados.
+Informes locales: `/tmp/opencode/p2b-session-e2e-worker/cleanup-report.md` y
+`cleanup-verification.json` en el mismo directorio. Cero recursos autorizados
+restantes. Los manifiestos e inventarios E2E anteriores son históricos, **no
+servicios aún existentes**; no repetir limpieza ni aceptación. Los recursos
+conservados de P1/P2a/catálogo siguen fuera de toda autorización de esta tarea.
+
+### Verificación nueva de este cierre (no aceptación E2E nueva)
+
+| Comando | CWD relativo a `g3-D-Prometeo` | Exit / resultado |
+|---|---|---|
+| `npm run cloud:typecheck` | raíz | 0 |
+| `npm test` | raíz | 0, 13/13 |
+| `flutter analyze --no-pub` | `apps/admin_client` | 0, sin incidencias |
+| `flutter test --no-pub --reporter expanded` | `apps/admin_client` | 0, 47/47 |
+| `flutter analyze --no-pub` | `apps/operational_client` | 0, sin incidencias |
+| `flutter test --no-pub --reporter expanded` | `apps/operational_client` | 0, 39/39 |
+
+Dependencias existentes, sin instalaciones, descargas ni pub get.
+La excepción offline esperada del test operativo no falla la suite.
+Estas regresiones no prueban WSS ni sustituyen la aceptación AMQP histórica.
+Revisión cruzada contrato–implementación/tests/evidencia, enlaces relativos y
+`git diff --check` registrados en `/tmp/opencode/p2b-doc-closure/`, junto con
+base/delta exclusivo, comandos/cwd/exits, estado e historial por rutas.
+No se reejecutan CTest, Docker, servicios ni E2E real en este cierre.
+
+Límites observados, no corregidos en código: la cola reply de laboratorio es
+compartida; la carga de sesión y username usa conexiones separadas; los tiempos
+por operación no son deadline global; no hay reconexión automática. ACTIVE
+no verifica token ni posesión; WSS, logout socket, operativo AMQP real,
+expiración real y reconexión siguen pendientes, al igual que P2 global/P3–P6.
+Sin staging, commits, push, cambios de datos o recursos. Commit **solo
+propuesto**, no ejecutado: `docs(identity): document verified AMQP session queries`.

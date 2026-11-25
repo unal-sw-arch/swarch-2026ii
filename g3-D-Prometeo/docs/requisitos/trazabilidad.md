@@ -104,7 +104,8 @@ conservados. Sin commits, staging ni push.
 
 Decisión [0006](../arquitectura/decisiones/0006_sesiones_persistentes_identidad_p2a.md);
 aceptación real y revisión final independiente aprobadas; commits
-pendientes del coordinador. P2 no está completo. La evidencia procede del
+`08e4bb6`, `70f95a0`, `4c1b2a6`, `c7809fc` confirmados por historial.
+P2 no está completo. La evidencia procede del
 [WORK_LOG de identidad](../../services/identity/WORK_LOG.md) y
 [verificación P2a](../development/testing.md#resultado-de-p2a-sesiones-persistentes),
 no de ejecuciones de este worker.
@@ -115,7 +116,7 @@ no de ejecuciones de este worker.
 | RF-014 parcial, RF-009 | AuthService, sesiones y controlador HTTP de identidad | HTTPS 14/14: revocada401, otra200, segundo logout401 y JWT sin sid401; cierre WSS no implementado |
 | RNF-009 | JWT RS256/12h/cnf.jkt, DPoP y TLS existentes | Regresión HTTPS, TLS negativo y DB caída503; Flutter headless4/4 con MemoryStorage simulada, no UI/Android/keystore; expiración con fixture, no espera12h |
 | RF-014 / RNF-009 concurrencia | Consulta activa y actualización de revocación separadas, sin locks nuevos | `services/identity/tests/session_interleaving_tests.cpp`: tres casos deterministas verdes con AuthService/JWT/DPoP reales y repositorios fake, sin hilos/sleeps; solicitud ya autorizada termina tras logout, nuevas lecturas401, logout simultáneos pueden204 y secuencial repetido401; replay aún rechazado |
-| RF-013/014 restantes, RNF-004/012 | AMQP de sesiones P2b y WSS P5 | Sin implementar: contratos, posesión WSS, validación por RabbitMQ y cierre/propagación pendientes |
+| RF-013/014 restantes, RNF-004/012 | Consulta de estado AMQP P2b y futuro WSS P5 | P2b implementado y E2E real revisado, ver sección siguiente; posesión WSS y cierre/propagación pendientes |
 
 Catálogo sigue validando JWT localmente sin consultar `sessions`: puede aceptar
 pases sin `sid` y revocados hasta `exp`. No hay prueba ni garantía de
@@ -126,11 +127,42 @@ interleaving, sin bloqueos críticos, altos ni medios.
 Regresiones actuales comunicadas por coordinador: typecheck aprobado, npm13/13,
 analyze ambos sin incidencias y Flutter admin47/47, operativo39/39. Build
 interleaving: cinco grupos aprobados y DB omitida sin opt-in; no sustituye
-DB real previa 5/5. Revisión final `ctx_9ec90d32752d` aprobada; tras confirmar
-los commits del coordinador, seguir con propuesta P2b sin repetir esa revisión.
+DB real previa 5/5. Revisión final `ctx_9ec90d32752d` aprobada; con
+los commits del coordinador ya registrados, P2b avanzó según la sección siguiente;
+no repetir esa revisión.
 Manifiestos conservados:
 `/tmp/opencode/identity-sessions-m4u9irfe/manifest.json` y
 `/tmp/opencode/identity-sessions-jb01st76/manifest.json`.
+
+## Incremento P2b: consulta de estado AMQP verificada
+
+Topología/provisión y adaptador implementados y aceptados; E2E real completado
+y revisado por el coordinador, sin commits P2b. Cierre documental sujeto a su
+revisión. [Contrato vigente](../contratos/identidad.md#consulta-de-estado-amqp-p2b-laboratorio-verificado):
+**ACTIVE es estado de sesión, no posesión ni autorización WSS**.
+
+| Requisito existente | Implementación / referencia portable | Evidencia registrada y límite |
+|---|---|---|
+| RF-013 parcial / RNF-012 parcial | [Adaptador AMQP](../../services/identity/features/sessions/amqp_transport.cpp), [configuración](../../services/identity/config.cpp), [tests C++](../../services/identity/tests/session_amqp_tests.cpp) | Consulta SID por AMQP/TLS: ACTIVE; validaciones estrictas, correlación propiedad+cuerpo, confirm antes de ack y estados negativos. CTest histórico 7/7 sin skips; unitarios usan fakes, no prueban posesión WSS |
+| RF-014 parcial / RF-009 | [E2E real](../../scripts/tests/run_session_amqp_e2e.py), [9 tests brokerless del arnés](../../scripts/tests/test_run_session_amqp_e2e.py) | Login HTTPS/DPoP 200 → ACTIVE; logout 204 → INVALID_SESSION para el mismo SID. No aviso ni propagación/cierre socket |
+| RNF-009 / RNF-012 parciales | Mismo adaptador y arnés; [topología](../../infrastructure/rabbitmq/service_definitions.json), [provisión](../../scripts/local/provision_identity_amqp.py), [tests de provisión](../../scripts/local/test_provision_identity_amqp.py) | TLS con CA/hostname, ACL de laboratorio separadas P1; sin SID → INVALID_REQUEST, DB inaccesible → UNAVAILABLE. Identidad/broker inaccesibles → error temporal cerrado del cliente de aceptación, no realtime implementado. Sin SLO ni garantías de entrega |
+| RNF-004 / RF-013/014 restantes | Futuro realtime/WSS y ambos clientes | Pendientes posesión WSS, propagación/cierre socket, cliente operativo AMQP real, expiración real de 12 h y reconexión; P2 global/P3–P6 no aceptados |
+
+Resultados históricos, no reejecutados por este cierre: 9 brokerless,
+CTest 7/7, npm 13/13 y Flutter 47/47 / 39/39; analyze/typecheck exit 0.
+Detalle y distinción de nuevas regresiones documentales en
+[plan](../desarrollo/incrementos_tiempo_real_operacion.md#cierre-documental-p2b--2026-11-25).
+Evidencia local no portable: `/tmp/opencode/p2b-session-e2e-worker/report.md`
+y `/tmp/opencode/session-amqp-e2e-n8cj8v0m/results.json`. Las referencias al
+código/tests anteriores permiten revisión desde el repositorio, no certifican
+por sí solas otra ejecución de aceptación.
+
+Limpieza posterior autorizada completada: 37 contenedores, 22 redes y 16
+volúmenes nuevos retirados; 55 contenedores originales intactos en los campos
+inspeccionados. Evidencias/fixtures privados conservados; manifiestos E2E
+anteriores históricos, no inventario de servicios aún existentes. Informes
+locales `cleanup-report.md` y `cleanup-verification.json` en el directorio del
+informe E2E. No se ha repetido aceptación ni limpieza en esta tarea.
 
 ## Decisiones futuras de tiempo real y operación
 
@@ -140,20 +172,20 @@ no se reejecutó esa aceptación en este incremento documental. Identidad y
 catálogo conservan sus pruebas históricas; P2a añade sesiones y revocación
 solo en identidad según la sección anterior, sin operación ni WSS.
 
-RF-013/RF-014 son parciales por P2a; el resto de requisitos siguientes, salvo
+RF-013/RF-014 son parciales por P2a/P2b; el resto de requisitos siguientes, salvo
 el broker aislado P1, tiene estado **APROBADO PENDIENTE**. La columna describe pruebas
 futuras, no archivos de pruebas creados ni resultados obtenidos.
 
 | Requisito | Responsable objetivo | Aceptación futura / límite |
 |---|---|---|
-| RF-013 | Identidad PostgreSQL, RabbitMQ, realtime | P2a cubre registro/consulta HTTPS; quedan petición/respuesta AMQP y prueba de posesión WSS tras aprobar perfil |
+| RF-013 | Identidad PostgreSQL, RabbitMQ, realtime | P2a cubre registro/consulta HTTPS y P2b consulta de estado AMQP; queda prueba de posesión WSS tras aprobar perfil y aceptación completa |
 | RF-014 | Identidad, realtime, ambos Flutter | P2a cubre revocación en identidad; cierre WSS, mecanismo y latencia ante fallos pendientes; no revocación global |
 | RF-015 | Operación PostgreSQL, ambos Flutter | Salones, mesas, paredes, posición/tamaño, enlaces y asignaciones; admin todos, varios meseros por salón, no asignado rechazado, mesero edita layout. Otros permisos CRUD pendientes |
 | RF-016 | Operación e historial | Baja lógica de salón oculta contenido conservando registros y trazabilidad, sin borrado físico |
 | RF-017 | Operación | Cambios parciales distintos se conservan, mismo campo último procesado; versión vieja por sí sola no rechaza; orden por salón y versión atómica |
 | RF-018 | Ambos Flutter Linux, HTTPS y WSS | Eventos con versión anterior/nueva, secuencia consecutiva, descarte de duplicados/antiguos y recarga HTTPS ante hueco; snapshot consistente sin retroceso ante carreras respuesta/eventos, protocolo detallado pendiente; revisión abrir/reconectar/cada 30s visible, nueva autenticación hasta exp, sin replay garantizado |
 | RF-019 | Operación, futuro dominio de pedidos | FUTURA, excluida de aceptación actual: comprobación atómica ocupa mesa libre con un solo pedido y bloquea otro hasta liberación; detalles aplazados |
-| RNF-012 | Todos los servicios, RabbitMQ TLS, NGINX, realtime | Solo AMQP 0-9-1/TLS sin mTLS entre servicios; HTTPS por gateway y WSS directo, datos de negocio solo hacia Flutter. P1 cubre únicamente el broker de laboratorio; canales completos y WSS siguen pendientes. Sin contratos técnicos inventados |
+| RNF-012 | Todos los servicios, RabbitMQ TLS, NGINX, realtime | Solo AMQP 0-9-1/TLS sin mTLS entre servicios; HTTPS por gateway y WSS directo, datos de negocio solo hacia Flutter. P1 cubre broker de laboratorio y P2b consulta de estado identidad; canales completos y WSS siguen pendientes |
 | RNF-013 | Operación → RabbitMQ → realtime | Copia de permisos con versión aparte; sincronización al arrancar/reconectar/hueco y revisión cada 30s; suspender datos protegidos al detectar desincronía. No retirada instantánea ni máximo de 30s ante fallos |
 | RNF-014 | Operación, realtime y ambos Flutter | Publicación después de guardar puede perderse; simular pérdida y reparación periódica. Sin outbox, exactamente una vez ni replay garantizado |
 | RNF-015 / RNF-004 | Ambos clientes Flutter Linux | Ejecutar aceptación real separada en ambos; aún no verificada. Android operativo futuro pendiente, sin emulador |

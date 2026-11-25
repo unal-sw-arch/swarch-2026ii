@@ -135,14 +135,170 @@ La revocación de P2a se comprueba **en identidad**, no es revocación global.
 Catálogo conserva su validación criptográfica local y **no consulta `sessions`**:
 allí un JWT revocado en identidad o un pase anterior sin `sid` puede seguir
 aceptándose hasta `exp` si supera el perfil de autenticación de catálogo.
-No se implementan aquí validación AMQP, propagación de logout ni cierre WSS.
+P2b añade la consulta de estado AMQP descrita abajo, no propagación de logout
+ni cierre WSS.
 DPoP impide usar solamente una copia del token, no una copia de token y clave
 privada. La gestión global de credenciales, permisos y revocación queda fuera
 de este alcance.
 
+## Consulta de estado AMQP P2b (laboratorio verificado)
+
+Implementación y aceptación real revisadas por el coordinador; sin commits de
+P2b todavía. Es una **consulta de estado por SID**, no validación de JWT, DPoP
+ni posesión WSS. `ACTIVE` no autoriza por sí solo una conexión. No implementa
+realtime, aviso de logout, cierre de sockets, P2 global ni P3–P6.
+
+### Topología y provisión explícita
+
+Fuente portable: [service_definitions.json](../../infrastructure/rabbitmq/service_definitions.json).
+Vhost `prometeo-p2b-lab`, separado de P1:
+
+| Elemento | Nombre / binding |
+|---|---|
+| Exchange request, `direct` | `prometeo.p2b.session.request` |
+| Cola request | `prometeo.p2b.session.request.q`, clave `prometeo.p2b.session.query` |
+| Exchange reply, `topic` | `prometeo.p2b.session.reply` |
+| Cola reply | `prometeo.p2b.session.reply.q`, binding `prometeo.p2b.session.#` |
+| Routing de cada reply | `prometeo.p2b.session.<correlation_id>` |
+
+Exchanges y colas tienen `durable: true`, `auto_delete: false`, argumentos
+vacíos; exchanges no internos. Esto describe recursos del laboratorio, no
+garantiza durabilidad de mensajes: el adaptador no fija `delivery_mode`
+persistente. No hay DLQ/DLX, TTL, políticas, quorum, outbox ni topología de
+producción aprobada. La cola reply es compartida, no una cola privada por
+conexión; no se acredita multiplexación de consumidores futuros.
+
+El [provisionador](../../scripts/local/provision_identity_amqp.py) importa
+aditivamente las definiciones y sincroniza usuarios sin tags y ACL del vhost,
+sin iniciar servicios ni declarar recursos desde el adaptador. Es idempotente;
+ante incompatibilidad se detiene, no borra colas. No modifica P1, `guest`,
+otros vhosts, Compose ni volúmenes. ACL exactas (`configure`, `write`, `read`):
+
+| Usuario | configure | write | read |
+|---|---|---|---|
+| `prometeo_p2b_client` | `^$` | `^prometeo\.p2b\.session\.request$` | `^prometeo\.p2b\.session\.reply\.q$` |
+| `prometeo_p2b_worker` | `^$` | `^prometeo\.p2b\.session\.(request\|reply)$` | `^prometeo\.p2b\.session\.request\.q$` |
+
+El `\|` de la tabla representa la alternancia `|` de la regex del código.
+El worker puede escribir ambos exchanges; no se afirma una restricción menor.
+Credenciales explícitas en archivo regular no symlink, modo `0600`, exactamente
+`PROMETEO_P2B_CLIENT_USER`, `PROMETEO_P2B_CLIENT_PASSWORD`,
+`PROMETEO_P2B_WORKER_USER`, `PROMETEO_P2B_WORKER_PASSWORD`; usuarios fijos de la
+tabla y dos secretos distintos de 32 caracteres hexadecimales minúsculos.
+Se transmiten por stdin, sin reutilizar ni emitir secretos P1.
+`--dry-run` valida y muestra el plan offline, sin Docker; no hay `--check`
+propio de este script. Exits: 0 correcto, 2 configuración/credenciales/argumentos,
+4 broker u operación fallida. [Tests de provisión](../../scripts/local/test_provision_identity_amqp.py).
+
+### Request, correlación y reply
+
+Publicar el cuerpo JSON siguiente al exchange request con la clave indicada:
+
+```json
+{"sid":"<SID base64url canónico de 43 caracteres>","correlation_id":"rpc-1"}
+```
+
+La propiedad AMQP `correlation_id` es obligatoria y debe coincidir con el campo
+del cuerpo. Su longitud permitida es 1–234 caracteres ASCII de `[A-Za-z0-9_-]`
+(255 menos los 21 del prefijo reply). Si la propiedad no es enrutable, se
+descarta con ack **sin reply** ni consulta a DB; no se usa `reply_to`.
+Con propiedad enrutable, un cuerpo inválido devuelve `INVALID_REQUEST`.
+El objeto exige exactamente dos campos string: sin campos extra, claves
+duplicadas, comentarios, coma final ni contenido JSON sobrante. Se usa el parser
+estricto compartido (límite de pila 32); el SID debe decodificar canónicamente
+a 32 bytes. El adaptador no valida el `content_type` recibido ni define un
+límite explícito de bytes por mensaje.
+
+Reply `application/json`, propiedad y cuerpo con la misma correlación:
+
+```json
+{"correlation_id":"rpc-1","status":"ACTIVE","user_id":7,"username":"waiter","client":"operational","expires_at":200}
+```
+
+`user_id` es entero positivo, `username` no vacío, `client` es `admin` u
+`operational` según la sesión persistida y `expires_at` entero Unix en segundos
+(el ejemplo no es una sesión real). No se devuelven SID, JWT, `jkt` ni clave.
+
+| status | Condición / campos |
+|---|---|
+| `ACTIVE` | SID encontrado e igual al solicitado, sin revocación, `issued_at <= now < expires_at`; añade solo los cuatro campos de identidad/expiración del ejemplo |
+| `INVALID_SESSION` | Fila ausente, SID no coincidente, revocación, emisión futura o expiración; solo `correlation_id` y `status` |
+| `INVALID_REQUEST` | Request inválido con correlación enrutable; solo `correlation_id` y `status`; no consulta DB |
+| `UNAVAILABLE` | Excepción al consultar/validar el snapshot, incluido fallo DB o usuario de respaldo inválido; solo `correlation_id` y `status` |
+
+La consulta carga la sesión y después el username desde PostgreSQL en conexiones
+separadas; no es snapshot transaccional conjunto ni bloqueo contra logout.
+No coteja JWT/`cnf.jkt`/DPoP porque no los recibe. Una consulta que leyó la sesión
+antes de logout puede devolver estado anterior; no se promete revocación global
+ni cancelación de solicitudes ya leídas.
+
+### Transporte, tiempos y límites
+
+Fuentes: [adaptador .h](../../services/identity/features/sessions/amqp_transport.h),
+[.cpp](../../services/identity/features/sessions/amqp_transport.cpp),
+[config.h](../../services/identity/config.h),
+[config.cpp](../../services/identity/config.cpp) y
+[main.cpp](../../services/identity/main.cpp).
+Sin las cuatro variables `IDENTITY_RABBITMQ_URL`, `IDENTITY_RABBITMQ_USER`,
+`IDENTITY_RABBITMQ_PASSWORD`, `IDENTITY_RABBITMQ_TLS_CA`, AMQP queda deshabilitado.
+Si se proporciona alguna, todas son obligatorias: no vacías, sin NUL/CR/LF.
+URL `amqps://`, host y puerto válidos, sin query ni fragmento; credenciales
+embebidas, si existen, deben coincidir con las explícitas. Ejemplo de URL de
+laboratorio: `amqps://rabbitmq:5671/prometeo-p2b-lab`.
+El validador no fija ese vhost; las colas/exchange usados sí están fijados en código.
+La CA debe poder leerse al arrancar. Se verifican certificado de servidor y
+hostname, sin mTLS; no se aceptan certificados arbitrarios. Se conserva el TLS
+y aislamiento de laboratorio de P1, no una política de producción.
+
+Un hilo posee una conexión/canal, sin declaración de recursos, heartbeat 0,
+prefetch 1 y ack manual. Publica reply `mandatory`, espera publisher confirm
+positivo de secuencia esperada y **después** hace ack del request. Return,
+nack, cierre, frame inesperado o timeout fallan el transporte; si falla publicar
+no hace ack del request ni reintenta en ese canal. Un error terminal detiene
+el consumidor con log genérico, sin secretos, y sin reconexión/reintento
+automático; HTTPS no se detiene por ese error del hilo. Confirm no significa
+consumo por el destinatario ni exactly-once: no se promete entrega garantizada
+ni política de redelivery/recuperación de aplicación.
+
+El código fija 5 s para apertura/handshake/RPC/confirm y watchdog de socket por
+operación; poll de consumo 1 s. Las consultas DB usan conexión 5 s,
+`statement_timeout=5000` y `lock_timeout=3000` ms. Son límites técnicos de
+operaciones distintas, **no un deadline global de respuesta ni SLO**.
+El arnés usa espera reply 5 s, guarda transporte ≤8 s y proceso ≤12 s:
+no son contrato del servidor ni de futuro realtime.
+
+### Aceptación registrada y comprobaciones portables
+
+[Tests C++ brokerless](../../services/identity/tests/session_amqp_tests.cpp):
+estados, límites temporales simulados, formato/correlaciones, campos secretos
+ausentes, confirm antes de ack y fallo sin retry; no prueban broker real.
+[Arnés E2E](../../scripts/tests/run_session_amqp_e2e.py) y
+[sus 9 tests brokerless](../../scripts/tests/test_run_session_amqp_e2e.py)
+permiten revisar el recorrido y sus guardas; ejecutar el E2E crea servicios
+y requiere autorización aparte, no forma parte de este cierre documental.
+
+La aceptación real ya revisada obtuvo login HTTPS/DPoP 200 → `ACTIVE`,
+logout 204 → `INVALID_SESSION` para **el mismo SID**, sin SID →
+`INVALID_REQUEST`, DB inaccesible → `UNAVAILABLE`. Identidad o RabbitMQ
+inaccesibles dieron error temporal cerrado (`authorized=false`) **en el cliente
+del arnés**, no un reply del servidor ni realtime/WSS implementado.
+La compilación/CTest histórica fue 7/7 sin skips; no se reejecuta aquí.
+La evidencia local de esa corrida está en
+`/tmp/opencode/session-amqp-e2e-n8cj8v0m/results.json` y el informe en
+`/tmp/opencode/p2b-session-e2e-worker/report.md`; no son enlaces portables de
+aceptación para terceros ni sustituyen las referencias al código/tests.
+
+La limpieza posterior autorizada retiró 37 contenedores, 22 redes y 16 volúmenes
+nuevos, conservando intactos los 55 contenedores originales en los campos
+inspeccionados y las evidencias/fixtures privadas fuera del repo. Informes
+locales `cleanup-report.md` y `cleanup-verification.json` en el directorio del
+informe: los manifiestos previos son históricos, no recursos aún existentes.
+Siguen pendientes posesión WSS, propagación/logout socket, cliente operativo
+AMQP real, expiración real de 12 h, reconexión y aceptación de P2 global/P3–P6.
+
 ## Errores
 
-Cuerpo `{"error":"CODIGO"}`, sin detalles internos ni credenciales.
+Para HTTPS: cuerpo `{"error":"CODIGO"}`, sin detalles internos ni credenciales.
 
 | Estado | Código | Condición |
 |---|---|---|
