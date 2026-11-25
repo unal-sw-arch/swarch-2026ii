@@ -104,7 +104,7 @@ class PostgresIntegrationTests(unittest.TestCase):
                 WHERE schemaname = 'public' ORDER BY tablename;
             """)
             expected = (
-                "dpop_replays\nusers",
+                "dpop_replays\nsessions\nusers",
                 "category_product_positions\ndpop_replays\ningredient_categories\n"
                 "ingredients\nmenu\nmenu_categories\nmenu_halls\nproduct_halls\n"
                 "product_ingredients\nproducts",
@@ -116,6 +116,11 @@ class PostgresIntegrationTests(unittest.TestCase):
             FROM information_schema.columns
             WHERE table_schema = 'public' AND table_name = 'users';
         """), "id,name,role,username,password_hash")
+        self.assertEqual(self.query("prometeo_identity", """
+            SELECT string_agg(column_name, ',' ORDER BY ordinal_position)
+            FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'sessions';
+        """), "sid,user_id,client,jkt,issued_at,expires_at,revoked_at")
         self.query("prometeo_identity", """
             BEGIN;
             INSERT INTO public.users (name, role, username, password_hash)
@@ -150,12 +155,89 @@ class PostgresIntegrationTests(unittest.TestCase):
             SELECT count(*) FROM public.dpop_replays WHERE jti = '{jti}';
         """, self.roles[0]), "0")
 
+    def test_sessions_constraints_and_idempotent_revocation(self):
+        import secrets
+        seed(dict(self.environment, PROMETEO_ENV="development"), enabled=True)
+        user_id = self.query("prometeo_identity", """
+            SELECT id FROM public.users WHERE username = 'admin';
+        """, self.roles[0])
+        self.assertTrue(user_id.isdigit())
+        sid = secrets.token_urlsafe(32)
+        other_sid = secrets.token_urlsafe(32)
+        jkt = secrets.token_urlsafe(32)
+        self.assertEqual(len(sid), 43)
+        insert = f"""
+            INSERT INTO public.sessions (sid, user_id, client, jkt, issued_at, expires_at)
+            VALUES ('{sid}', {user_id}, 'admin', '{jkt}',
+                    CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '12 hours');
+        """
+        try:
+            self.query("prometeo_identity", insert, self.roles[0])
+            self.assertEqual(self.query("prometeo_identity", f"""
+                SELECT string_agg(indexname, ',' ORDER BY indexname)
+                FROM pg_indexes
+                WHERE schemaname = 'public' AND tablename = 'sessions';
+            """), "sessions_expires_at_idx,sessions_pkey,sessions_user_id_idx")
+            self.assertEqual(self.query("prometeo_identity", """
+                SELECT confdeltype FROM pg_constraint
+                WHERE conrelid = 'public.sessions'::regclass AND contype = 'f';
+            """), "a")
+            self.query("prometeo_identity", f"""
+                UPDATE public.sessions SET revoked_at = COALESCE(revoked_at, CURRENT_TIMESTAMP)
+                WHERE sid = '{sid}';
+            """, self.roles[0])
+            revoked_at = self.query("prometeo_identity", f"""
+                SELECT revoked_at FROM public.sessions WHERE sid = '{sid}';
+            """, self.roles[0])
+            self.query("prometeo_identity", f"""
+                UPDATE public.sessions
+                SET revoked_at = COALESCE(revoked_at, CURRENT_TIMESTAMP + INTERVAL '1 hour')
+                WHERE sid = '{sid}';
+            """, self.roles[0])
+            self.assertEqual(self.query("prometeo_identity", f"""
+                SELECT revoked_at FROM public.sessions WHERE sid = '{sid}';
+            """, self.roles[0]), revoked_at)
+            negatives = [
+                f"""INSERT INTO public.sessions (sid, user_id, client, jkt, issued_at, expires_at)
+                    VALUES ('{sid}', {user_id}, 'admin', '{jkt}',
+                            CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '12 hours');""",
+                f"""INSERT INTO public.sessions (sid, user_id, client, jkt, issued_at, expires_at)
+                    VALUES ('{other_sid[:-1]}', {user_id}, 'admin', '{jkt}',
+                            CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '12 hours');""",
+                f"""INSERT INTO public.sessions (sid, user_id, client, jkt, issued_at, expires_at)
+                    VALUES ('{other_sid}', {user_id}, 'web', '{jkt}',
+                            CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '12 hours');""",
+                f"""INSERT INTO public.sessions (sid, user_id, client, jkt, issued_at, expires_at)
+                    VALUES ('{other_sid}', {user_id}, 'admin', '{jkt}x',
+                            CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '12 hours');""",
+                f"""INSERT INTO public.sessions (sid, user_id, client, jkt, issued_at, expires_at)
+                    VALUES ('{other_sid}', {user_id}, 'admin', '{jkt}',
+                            CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);""",
+                f"""INSERT INTO public.sessions
+                        (sid, user_id, client, jkt, issued_at, expires_at, revoked_at)
+                    VALUES ('{other_sid}', {user_id}, 'admin', '{jkt}',
+                            CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '12 hours',
+                            CURRENT_TIMESTAMP - INTERVAL '1 second');""",
+                f"""INSERT INTO public.sessions (sid, user_id, client, jkt, issued_at, expires_at)
+                    VALUES ('{other_sid}', 2000000000, 'admin', '{jkt}',
+                            CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '12 hours');""",
+            ]
+            for sql in negatives:
+                with self.subTest(sql=sql):
+                    self.query("prometeo_identity", "BEGIN;\n" + sql + "\nROLLBACK;",
+                               self.roles[0], succeeds=False)
+        finally:
+            self.query("prometeo_identity", f"""
+                DELETE FROM public.sessions WHERE sid IN ('{sid}', '{other_sid}');
+            """, self.roles[0])
+
     def test_versions_are_recorded_and_changed_checksums_refused(self):
         from psql_runner import PsqlError, run_sql
+        from migrations import ROOT, migration_checksum
         self.assertEqual(self.query("prometeo_identity", """
             SELECT string_agg(version, ',' ORDER BY version)
             FROM prometeo_migrations.versions;
-        """), "0001,0002")
+        """), "0001,0002,0003")
         template = (
             Path(__file__).resolve().parents[1] / "sql/migration_transaction.sql"
         ).read_text()
@@ -166,6 +248,13 @@ class PostgresIntegrationTests(unittest.TestCase):
         )
         with self.assertRaises(PsqlError):
             run_sql(Path("0001_users.sql"), "prometeo_identity", environment,
+                    contents=template.replace("-- MIGRATION_BODY", "SELECT 1;"))
+        self.assertEqual(self.query("prometeo_identity", """
+            SELECT checksum FROM prometeo_migrations.versions WHERE version = '0003';
+        """), migration_checksum(ROOT / "migrations/identity/0003_sessions.sql"))
+        environment["PROMETEO_MIGRATION_VERSION"] = "0003"
+        with self.assertRaises(PsqlError):
+            run_sql(Path("0003_sessions.sql"), "prometeo_identity", environment,
                     contents=template.replace("-- MIGRATION_BODY", "SELECT 1;"))
 
     def test_reinitialization_and_development_seed_are_idempotent(self):
@@ -254,7 +343,7 @@ class PostgresIntegrationTests(unittest.TestCase):
             self.assertEqual(self.query(domain_role.database, """
                 SELECT string_agg(version, ',' ORDER BY version)
                 FROM prometeo_migrations.versions;
-            """), "0001,0002" if domain_role.domain == "identity" else "0001,0002,0003")
+            """), "0001,0002,0003" if domain_role.domain == "identity" else "0001,0002,0003")
             self.query(domain_role.database, """
                 BEGIN;
                 INSERT INTO public.dpop_replays VALUES ('catalog-check','jti',now());

@@ -42,7 +42,7 @@ class MigrationTests(unittest.TestCase):
     def test_each_domain_has_its_own_consecutive_version_sequence(self):
         self.assertEqual(
             [path.name for path in migration_files(ROOT / "migrations/identity")],
-            ["0001_users.sql", "0002_dpop_replays.sql"],
+            ["0001_users.sql", "0002_dpop_replays.sql", "0003_sessions.sql"],
         )
         self.assertEqual(
             [path.name for path in migration_files(ROOT / "migrations/catalog")],

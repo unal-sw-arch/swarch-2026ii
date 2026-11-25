@@ -67,6 +67,7 @@ class CommandTests(unittest.TestCase):
                 ("domain_permissions.sql", "prometeo_identity"),
                 ("0001_users.sql", "prometeo_identity"),
                 ("0002_dpop_replays.sql", "prometeo_identity"),
+                ("0003_sessions.sql", "prometeo_identity"),
                 ("domain_permissions.sql", "prometeo_catalog"),
                 ("0001_catalog.sql", "prometeo_catalog"),
                 ("0002_dpop_replays.sql", "prometeo_catalog"),
