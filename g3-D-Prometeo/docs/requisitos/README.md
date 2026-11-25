@@ -1,14 +1,19 @@
 # Requisitos de Prometeo
 
 Esta es la línea documental del sistema objetivo aprobado. Se autorizaron login
-local y el incremento administrativo de catálogo con NGINX, Drogon, PostgreSQL y
-Flutter. Login y catálogo tienen aceptación registrada, incluido E2E de transporte
-Flutter headless contra stack real; UI/web y keystore físicos siguen sin verificar.
-La aprobación de alcance no acredita por sí sola verificación.
+local, el incremento administrativo de catálogo y el broker aislado P1 con NGINX,
+Drogon, PostgreSQL, Flutter y RabbitMQ de laboratorio. Login y catálogo tienen
+aceptación registrada, incluido E2E de transporte Flutter headless contra stack
+real; el broker P1 tiene aceptación real y sigue sin commit. UI/web y keystore
+físicos siguen sin verificar. La aprobación de alcance no acredita por sí sola
+verificación.
 
-Línea base inspeccionada: **HEAD `6e3115d`**. RabbitMQ, realtime y operación
-siguen sin implementar. Las nuevas decisiones RF-013 a RF-019 y RNF-012 a
-RNF-015 están **APROBADO PENDIENTE**, con aceptación futura, no ejecutada.
+Línea base inspeccionada: **HEAD `6e3115d`** más P1 sin commit. RabbitMQ ya
+tiene un broker de laboratorio aislado y aceptado; la integración de servicios,
+realtime y operación siguen sin implementar. Las decisiones RF-013 a RF-019 y
+RNF-012 a RNF-015 están **APROBADO PENDIENTE**, con aceptación futura, no
+ejecutada. RNF-016 registra el broker P1 como implementado y aceptado, sin
+completar RNF-003 ni RNF-012.
 
 ## Lectura y autoridad
 
@@ -20,6 +25,7 @@ RNF-015 están **APROBADO PENDIENTE**, con aceptación futura, no ejecutada.
 - [Contrato de identidad](../contratos/identidad.md) y [decisión del primer recorrido](../arquitectura/decisiones/0002_login_local_y_dispositivos.md).
 - [Contrato de catálogo](../contratos/catalogo.md) y [decisión del incremento administrativo](../arquitectura/decisiones/0003_catalogo_administrativo_local.md).
 - [ADR 0004: tiempo real y operación](../arquitectura/decisiones/0004_eventos_sesiones_y_operacion_minima.md), ampliación futura de las decisiones anteriores.
+- [ADR 0005: broker RabbitMQ aislado P1](../arquitectura/decisiones/0005_rabbitmq_aislado_p1.md) y su [bitácora](../../infrastructure/rabbitmq/WORK_LOG.md).
 - [Plan de reanudación e incrementos para próximos agentes](../desarrollo/incrementos_tiempo_real_operacion.md).
 
 La fuente de aprobación son las decisiones expresas del usuario recogidas en este incremento. Un README anterior, una ruta existente o una prueba declarada no aprueban por sí mismos requisitos del reemplazo.
@@ -75,16 +81,37 @@ Los cambios de alcance, las prioridades y las decisiones pendientes deben confir
   parte del primer recorrido; hoy el contrato de identidad y su evidencia siguen
   describiendo el comportamiento implementado. No existe revocación de otros dispositivos aprobada.
 - La comunicación entre servicios será estrictamente RabbitMQ AMQP 0-9-1/TLS,
-  sin mTLS; clientes HTTPS por NGINX y WSS directo. No se aprueban todavía
-  nombres, payloads, límites ni permisos técnicos del broker.
+  sin mTLS; clientes HTTPS por NGINX y WSS directo. P1 ya aporta topología y ACL
+  de laboratorio; nombres definitivos, payloads, límites y permisos técnicos de
+  los eventos siguen sin aprobar.
 - Aceptación futura en ambos Flutter Linux; operativo Android pendiente, sin
   emulador. RF-019 es regla de un incremento posterior de pedidos y **no**
   pertenece a la aceptación actual ni al mínimo de layout.
 - Sin productores de catálogo, reportes, pagos ni backups en este recorrido;
-  RNF-003 permanece pendiente aunque un futuro incremento habilite el broker.
+  RNF-003 permanece pendiente aunque P1 haya habilitado el broker de laboratorio.
 - Cada incremento futuro exige propuesta nueva con alcance, archivos,
   aceptación, división en commits y aprobación antes de implementar.
   Esta aprobación documental no autoriza código, migraciones ni tocar datos.
+
+## Alcance del incremento P1 (broker aislado)
+
+- Implementado y aceptado el 2026-11-25, **sin commit**: servicio `rabbitmq`
+  4.4.1 fijado por digest, siempre arrancado, volumen nombrado, red `messaging`,
+  cero puertos host, único listener AMQP/TLS `5671`, 5672/15672 cerrados, 25672
+  interno no publicado y plugins desactivados.
+- TLS sin mTLS con CA de desarrollo; material del host `0700`/`0600` copiado a
+  `/run/tls/rabbitmq` con `999:999` y `0400`/`0444` por el entrypoint. Topología
+  y ACL de laboratorio; usuarios sin tags, `guest` eliminado y provisión
+  idempotente con `--dry-run`/`--check`.
+- Evidencia: RNF-016, [ADR 0005](../arquitectura/decisiones/0005_rabbitmq_aislado_p1.md),
+  [bitácora del broker](../../infrastructure/rabbitmq/WORK_LOG.md) y
+  [trazabilidad](trazabilidad.md#incremento-p1-broker-rabbitmq-aislado).
+- **No completa RNF-003 ni RNF-012**: no hay productores de catálogo,
+  consumidores, operación, sesiones, WSS ni contratos definitivos de eventos.
+  No demuestra exactly-once, entrega garantizada, confirmaciones, outbox, DLQ ni
+  durabilidad ante borrado del volumen. La topología de laboratorio no es norma
+  definitiva; 30 s sigue siendo periodicidad, no garantía, y outbox solo mejora
+  futura.
 
 ## Alcance del incremento de catálogo
 

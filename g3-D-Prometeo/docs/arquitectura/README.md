@@ -1,6 +1,6 @@
 # Arquitectura objetivo
 
-**Estado: objetivo aprobado; identidad y catálogo administrativo implementados y probados, incluido E2E de transporte Flutter headless contra stack real; demás servicios pendientes.**
+**Estado: objetivo aprobado; identidad y catálogo administrativo implementados y probados, incluido E2E de transporte Flutter headless contra stack real; broker RabbitMQ de laboratorio P1 implementado y aceptado; realtime, operación e integración por eventos pendientes.**
 
 La decisión es un **reemplazo completo**, sin mantener un backend anterior ejecutable ni una transición progresiva.
 La presencia de código anterior en el repositorio no significa que se haya implementado esta arquitectura.
@@ -63,6 +63,13 @@ aprueba las reglas sin concretarlos.
 El incremento de catálogo no publica eventos ni integra RabbitMQ u operación;
 la tabla de componentes describe el objetivo, no conectores ya implementados.
 
+El incremento P1 sí implementa y acepta un **broker de laboratorio aislado**:
+imagen fijada, único listener AMQP/TLS en `5671`, sin puertos host, volumen
+nombrado, red `messaging`, topología y ACL de laboratorio. No añade productores
+ni consumidores de negocio y no convierte esa topología en contrato definitivo.
+Véase la [decisión 0005](decisiones/0005_rabbitmq_aislado_p1.md) y su
+[bitácora](../../infrastructure/rabbitmq/WORK_LOG.md).
+
 ### Datos y copias
 
 Los servicios de dominio utilizan sus almacenes locales: PostgreSQL por identidad, catálogo y operación; MongoDB para proyecciones de reportes.
@@ -89,7 +96,7 @@ El detalle funcional y sus pendientes se centralizan en [requisitos](../requisit
 
 - Conservar en lo posible tablas y estructura de datos, separándolas por servicio, no autoriza pérdida de información ni aprueba un esquema físico.
 - La distribución fuera de los esquemas aprobados de identidad y catálogo sigue como [propuesta](datos.md); no se autoriza importar datos anteriores.
-- Los contratos fuera de identidad y catálogo administrativo, eventos, WSS y política de caché deben acordarse; JWT/DPoP y HTTPS están concretados para ambos recorridos. Las reglas de sesiones, permisos y versiones de layout aprobadas en la [decisión 0004](decisiones/0004_eventos_sesiones_y_operacion_minima.md) no los completan: nombres, topología, payloads, garantías e implementación quedan pendientes.
+- Los contratos fuera de identidad y catálogo administrativo, eventos, WSS y política de caché deben acordarse; JWT/DPoP y HTTPS están concretados para ambos recorridos. Las reglas de sesiones, permisos y versiones de layout aprobadas en la [decisión 0004](decisiones/0004_eventos_sesiones_y_operacion_minima.md) no los completan: nombres, topología definitiva, payloads, garantías e implementación quedan pendientes. El broker aislado de P1 solo aporta transporte de laboratorio y ACL de prueba.
 - Consistencia distribuida, fallos, idempotencia y recuperación están aplazados, no resueltos por usar RabbitMQ o PostgreSQL.
 - RPO, RTO, retención y restauración siguen pendientes.
 - No se aprueban outbox, checkpoints conjuntos, failover ni garantías de entrega por inferencia.
@@ -101,5 +108,8 @@ La [decisión de catálogo](decisiones/0003_catalogo_administrativo_local.md)
 concreta el siguiente incremento sin modificar las decisiones históricas.
 La [decisión de eventos, sesiones y operación mínima](decisiones/0004_eventos_sesiones_y_operacion_minima.md)
 aprueba RabbitMQ estricto con petición/respuesta, sesiones de 12 horas, permisos
-y versiones; sigue pendiente de implementación y de contratos técnicos.
+y versiones; sigue pendiente de implementación salvo el broker aislado de P1.
+La [decisión del broker aislado](decisiones/0005_rabbitmq_aislado_p1.md)
+concreta la imagen, el TLS sin mTLS, la topología y ACL de laboratorio y su
+evidencia; no completa los servicios ni los contratos de eventos.
 Las reglas de organización y verificación permanecen en [desarrollo](../development/adding-a-feature.md).

@@ -3,12 +3,15 @@
 ## Punto de entrada para el siguiente agente
 
 **Bases históricas: implementación hasta el catálogo `6e3115d`; documentos de
-0004 y este plan en `03d5fbd`. El hash vigente se consulta con
-`git log` sobre las rutas afectadas, no se fija aquí. Esta tarea entrega solo documentación.**
+0004 y este plan en `03d5fbd`. P1 está implementado y aceptado el 2026-11-25,
+pero sus cambios siguen sin commit; el hash vigente se consulta con `git log`
+sobre las rutas afectadas, no se fija aquí.**
 Leer primero `AGENTS.md`, `CONTRIBUTING.md`, cargar `ub-mode` y revisar
 `git status` sin revertir cambios ajenos. La
 [decisión 0004](../arquitectura/decisiones/0004_eventos_sesiones_y_operacion_minima.md)
-centraliza lo aprobado; [tiempo real](../arquitectura/tiempo_real.md) resume canales.
+centraliza lo aprobado; la
+[decisión 0005](../arquitectura/decisiones/0005_rabbitmq_aislado_p1.md)
+concreta P1; [tiempo real](../arquitectura/tiempo_real.md) resume canales.
 No interpretar este plan como autorización general para implementar.
 
 ### Hecho y evidencia que debe conservarse
@@ -20,7 +23,7 @@ No interpretar este plan como autorización general para implementar.
 | Servicio catálogo Drogon, pública JWT montada y replay propio | `185f3c4`, [contrato catálogo](../contratos/catalogo.md) |
 | Flutter administrativo con transporte DPoP; catálogo independiente de salones | `6e3115d`, [0003](../arquitectura/decisiones/0003_catalogo_administrativo_local.md) |
 | Pruebas previas por componente y E2E transporte headless, no renderizado ni keystore físico | [testing](../development/testing.md), bitácoras abajo |
-| RabbitMQ, realtime, operación mínima y sesiones autorizadas de 0004 | **Pendientes, no implementados** |
+| RabbitMQ, realtime, operación mínima y sesiones autorizadas de 0004 | Broker P1 **implementado y aceptado, sin commit** ([0005](../arquitectura/decisiones/0005_rabbitmq_aislado_p1.md)); realtime, operación y sesiones **pendientes** |
 
 Leer [bitácora PostgreSQL](../../database/postgres/WORK_LOG.md),
 [bitácora catálogo](../../services/catalog/WORK_LOG.md) y
@@ -31,6 +34,10 @@ bloqueo actual del catálogo. `/api/v1/halls` no está implementado en el objeti
 Manifiesto de recursos conservados:
 `/tmp/opencode/catalog-flutter-e2e-6ms5fffj/manifest.json`.
 No tocar sus contenedores, redes, volúmenes, secretos ni datos; no limpiar.
+La aceptación de P1 dejó además el proyecto `prometeo-p1-8765f99a7a`, el
+directorio `/tmp/opencode/p1-rabbitmq-8765f99a7a` con su `manifest.json`, el
+contenedor, red, volumen e imagen de pruebas homónimos, y el proyecto previo
+`p1acc7f3d6f` con su volumen. Tampoco se deben tocar ni limpiar.
 Cualquier futura prueba autorizada que requiera servicios utilizará recursos
 **nuevos y aislados**, con nombres/puertos/volúmenes propios y manifiesto.
 No ejecutar servicios, instalaciones ni migraciones desde esta tarea documental;
@@ -63,12 +70,13 @@ mapa anterior aún la describa como pendiente. Esquema físico sigue abierto.
 
 ## Partes futuras, dependencias y aceptación propuesta
 
-Todo lo siguiente está **pendiente de plan detallado y aprobación de ejecución**.
-Las pruebas son aceptación prevista, no resultados ejecutados.
+Todo lo siguiente, **salvo P1**, está pendiente de plan detallado y aprobación
+de ejecución. Las pruebas son aceptación prevista, no resultados ejecutados,
+excepto las de P1 ya registradas en la [decisión 0005](../arquitectura/decisiones/0005_rabbitmq_aislado_p1.md).
 
 | Parte | Dependencias y archivos candidatos para el plan | Contratos por cerrar y aceptación prevista | División propuesta de commits |
 |---|---|---|---|
-| P1 Broker aislado | Base actual; `docker-compose.yml`, `scripts/local/`, futura infraestructura RabbitMQ y documentación de contratos | Aprobar imagen/versión, TLS sin mTLS, credenciales/ACL, topología y límites. Probar AMQP 0-9-1 TLS real, rechazo plaintext/CA ajena/credenciales/ACL y petición/respuesta aislada; no productores de catálogo | Infraestructura/configuración; pruebas y guía reproducible si son separables |
+| P1 Broker aislado — **IMPLEMENTADO Y ACEPTADO, sin commit** | Base actual; `docker-compose.yml`, `scripts/local/`, `infrastructure/rabbitmq/` y documentación de contratos | Imagen/versión, TLS sin mTLS, credenciales/ACL, topología y límites concretados para laboratorio. Probado AMQP 0-9-1 TLS real, rechazo plaintext/CA ajena/credenciales/ACL y petición/respuesta aislada; sin productores de catálogo. Detalle en [0005](../arquitectura/decisiones/0005_rabbitmq_aislado_p1.md) | Infraestructura/configuración; pruebas, arnés y documentación |
 | P2 Sesiones en identidad | P1; `services/identity/`, migración nueva en `database/postgres/migrations/identity/`, `docs/contratos/identidad.md` | Aprobar identificador, esquema, mensajes request/reply, correlación, timeout y logout. Probar registro 12 h, validación, expiración, persistencia/reinicio, sesión revocada y otra instalación intacta; no guardar sockets. Mantener RS256/ES256/roles/pública y regresión HTTPS | Migración/invariantes; servicio y contrato; integración RabbitMQ, subdividiendo si excede revisión pequeña |
 | P3 Operación: esquema y CRUD acotado | P2 para seguridad acordada; `database/postgres/migrations/operation/`, futuro `services/operation/`, gateway y contrato HTTP por proponer | Aprobar esquema y matriz CRUD, ocultación y referencias a identidad sin DB compartida. Probar admin todos/mesero asignados, varios meseros por salón, ocultación de contenido sin borrado, geometría/enlaces y persistencia. No pedidos | Esquema; lecturas/CRUD mínimo; permisos/asignaciones con pruebas cercanas |
 | P4 Comandos layout, versiones, eventos y permisos | P1+P3; operación, migraciones nuevas necesarias, contratos HTTP/eventos, pruebas | Cerrar propiedades/comandos parciales, eventos y snapshot sin rollback. Probar cambio+versión atómicos, serialización concurrente por salón, versión cliente vieja aceptada, misma propiedad último procesado y distintas conservadas; permisos con versión separada; pérdida publicación reparable sin outbox | Comandos/versiones; eventos/permisos y sincronización, subdivididos si necesario |
@@ -93,10 +101,11 @@ debe dejarse verificable por separado antes de integrar la siguiente.
 
 ## Pendientes que no se deben convertir en norma
 
-Topología/ACL/imagen/límites RabbitMQ; formatos HTTP/eventos/WSS y evolución;
-correlación, errores, timeouts y confirmaciones; perfil de posesión WSS; ID y
-registro de sesión; mecanismo/latencia logout; CRUD exacto y permisos restantes;
-snapshot consistente sin rollback; política detallada ante indisponibilidad.
+Topología/ACL definitivas, payloads, correlación, límites y garantías RabbitMQ;
+formatos HTTP/eventos/WSS y evolución; timeouts y confirmaciones; perfil de
+posesión WSS; ID y registro de sesión; mecanismo/latencia logout; CRUD exacto y
+permisos restantes; snapshot consistente sin rollback; política detallada ante
+indisponibilidad. La topología y ACL de laboratorio de P1 no son norma definitiva.
 Los anteriores 16 conexiones/16 KiB y demás límites no están confirmados.
 30 s es periodicidad aprobada de comprobación de permisos/layout, no garantía
 de revocación máxima. Outbox solo es mejora posible, no implementación aprobada.
@@ -116,16 +125,33 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
 - [x] Entrega documental revisada y preparada para el commit local; obtener su hash con el comando indicado al final.
 - [x] Segundo incremento documental, parte documentos: CONTRIBUTING, arquitectura/README, datos y nota de diagrama en 0004 alineados con lo aprobado (bitácora del 2026-11-25, segunda entrada).
 - [x] Segundo incremento documental, parte diagrama: PNG regenerado sin HTTPS directo realtime-identidad, interfaces broker adaptadas a publicación-suscripción + petición/respuesta, y `diagrams/README.md` con la generación; PNG, modelo JSON y enlaces comprobados.
-- [ ] P1: plan aprobado / implementado / pruebas / revisión / hash.
+- [x] P1: plan aprobado, implementado, pruebas y aceptación reales; revisión y commit local pendientes del coordinador (hash no fijado aquí).
 - [ ] P2: plan aprobado / implementado / pruebas / revisión / hash.
 - [ ] P3: plan aprobado / implementado / pruebas / revisión / hash.
 - [ ] P4: plan aprobado / implementado / pruebas / revisión / hash.
 - [ ] P5: plan aprobado / implementado / pruebas / revisión / hash.
 - [ ] P6a–d: planes aprobados / implementación / pruebas / revisión / hashes.
 
-**Siguiente acción:** proponer el alcance mínimo de P1 (broker aislado) con
-lista exacta de archivos, contratos por cerrar, aceptación y división en commits,
-sujeto a aprobación; no ejecutar implementación sin esa nueva propuesta aprobada.
+**Siguiente acción:** proponer el alcance mínimo de P2 (sesiones en identidad)
+con lista exacta de archivos, contratos, aceptación y división en commits,
+sujeto a aprobación; **no implementar todavía**. La propuesta debe incluir:
+
+- Archivos candidatos: `services/identity/` (almacenamiento de sesiones,
+  consumidor/publicador AMQP y pruebas), una migración nueva en
+  `database/postgres/migrations/identity/`, `docs/contratos/identidad.md`,
+  variables/montajes acotados en `docker-compose.yml`, y actualizaciones de
+  requisitos/trazabilidad. No se reescriben migraciones ya aplicadas.
+- Contratos por cerrar: identificador y esquema de sesión, mensajes
+  petición/respuesta por RabbitMQ, correlación, timeout, errores y logout;
+  identidad no guarda sockets físicos.
+- Aceptación prevista: registrar dos sesiones de 12 h y validarlas por
+  petición/respuesta real; expiración sin renovación silenciosa; persistencia y
+  reinicio; sesión revocada rechazada y otra instalación intacta; regresión de
+  RS256/ES256, roles, clave pública montada y HTTPS. Sin prometer revocación
+  inmediata ni máximo de 30 s bajo fallos.
+- Commits propuestos: migración e invariantes; servicio y contrato; integración
+  RabbitMQ y pruebas, subdividiendo si excede una revisión pequeña.
+
 El segundo incremento documental (documentos y diagrama) quedó completo y revisado;
 su hash se consulta con `git log --all -- diagrams/` sin insertarlo aquí.
 `diagrams/prometeo-cc-final.py` y `diagrams/prometeo-cc-final.modelo.json` fueron
@@ -250,3 +276,67 @@ variable muerta de `test_diagram.py` y `diagrams/README.md` ahora declara que la
 corrida roja inicial no es reproducible porque el modelo previo no estaba
 versionado. La exportación de imagen no fue verificada visualmente por lectura
 directa, solo por píxeles y auditoría textual del SVG.
+
+## Bitácora de P1: broker aislado — 2026-11-25
+
+Task `task_415a8bf8137a`, solo documentación. Cargadas `ub-mode` y
+`orchestration`; releídos `AGENTS.md`, `CONTRIBUTING.md`, decisión 0004,
+`tiempo_real.md`, este plan, requisitos/trazabilidad, `docker-compose.yml`,
+`infrastructure/rabbitmq/**`, `scripts/local/{README.md,provision_rabbitmq.py,run_rabbitmq_tests.py}`
+y el informe `/tmp/opencode/p1-rabbitmq-acceptance-report.md`. Escritura limitada
+a la nueva [decisión 0005](../arquitectura/decisiones/0005_rabbitmq_aislado_p1.md),
+el nuevo [`infrastructure/rabbitmq/WORK_LOG.md`](../../infrastructure/rabbitmq/WORK_LOG.md),
+los índices de arquitectura/decisiones, `tiempo_real.md`, este plan,
+`no_funcionales.md`, `trazabilidad.md` y `requisitos/README.md`. Sin tocar
+código, Compose, scripts, pruebas, `.env.example`, `diagrams/`, datos,
+contenedores ni recursos conservados; sin commits, staging ni push.
+
+P1 quedó **implementado y aceptado** con: broker RabbitMQ 4.4.1 fijado por
+digest `sha256:aa82e78ca0dfa59f4eeb9e8086ac7b5c8e0b31a7bb978d948c6d32756802fb27`;
+arranque siempre con el stack; volumen nombrado `rabbitmq_data`; red exclusiva
+`messaging`; cero puertos publicados; listener único AMQP/TLS `5671` con `5672`,
+`15672` cerrados y `25672` interno no publicado; `enabled_plugins` con `[].`.
+TLS sin mTLS con CA de desarrollo, certificado EC P-256 SAN `DNS:rabbitmq` y
+EKU `serverAuth`; el material del host queda `0700`/`0600` y se copia a
+`/run/tls/rabbitmq` con `uid/gid 999` y `0400`/`0444` mediante el entrypoint,
+porque Compose no aplica `uid`/`mode` a secrets fuera de Swarm (fallo real
+observado y corregido).
+
+La topología importada es de laboratorio: vhost `prometeo-p1-lab`, topic
+`prometeo.p1.lab.topic` con cola `prometeo.p1.lab.smoke` (clave `p1.smoke`), y
+exchanges direct `prometeo.p1.lab.rpc.request`/`prometeo.p1.lab.rpc.reply` con
+sus colas. Sin usuarios en `definitions.json`, sin DLQ/DLX, TTL, políticas,
+quorum ni outbox. Usuarios `prometeo_p1_client` y `prometeo_p1_worker` sin tags,
+con ACL exactas, `guest` eliminado y provisión idempotente con
+`--dry-run`/`--check` y códigos `0`/`2`/`3`/`4`/`5`.
+
+Resultados reales registrados, no reejecutados por este worker documental:
+suite `scripts/local` 76 OK con 1 omisión antes de la provisión real;
+`test_compose` 23/23; unitarias del provisionador 19 OK + 1 omitida; ejecución
+real con `--check` sin diferencias y repetición idempotente; sonda AMQP manual
+12/12; unitarias del arnés `infrastructure/rabbitmq/tests` 42 OK con 25
+omitidas; `run_rabbitmq_tests.py` exit 0 con fases transporte/AMQP/reinicio.
+El reinicio afectó solo al contenedor propio, el marcador persistió y topología
+y ACL quedaron idénticas antes/después; no hubo puertos host ni secretos en
+manifiesto o logs.
+
+Recursos conservados sin limpieza: proyecto `prometeo-p1-8765f99a7a`, directorio
+`/tmp/opencode/p1-rabbitmq-8765f99a7a`, `manifest.json`, contenedor
+`prometeo-p1-8765f99a7a-rabbitmq-1`, red y volumen homónimos, e imagen de pruebas
+`prometeo-p1-8765f99a7a-tests`. También se conservan el proyecto previo
+`p1acc7f3d6f` y su volumen, y el manifiesto histórico
+`/tmp/opencode/catalog-flutter-e2e-6ms5fffj/manifest.json`; no se tocaron.
+
+Límites que no deben convertirse en promesa: P1 no demuestra exactly-once,
+entrega garantizada, outbox, DLQ, confirmaciones ni durabilidad ante borrado del
+volumen; no cubre contratos de sesiones, permisos o realtime. TLS 1.0/1.1 no
+completan handshake, pero parte del rechazo puede venir del cliente moderno; la
+CA ajena se representó con el almacén público del sistema. Prefetch y límites de
+cola/mensaje quedan en defaults y no son contrato aprobado. RNF-003 y RNF-012
+completos siguen pendientes. Los 30 s siguen siendo periodicidad de comprobación,
+no garantía, y outbox solo una mejora futura.
+
+Pendiente inmediato: revisión del coordinador y commit local de P1 (el hash se
+consulta después, no se fija aquí). La siguiente propuesta es P2 (sesiones en
+identidad) según el alcance y la aceptación descritos arriba, sin implementarla
+todavía.

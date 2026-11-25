@@ -27,7 +27,9 @@ Restricciones confirmadas del sistema objetivo, según la [arquitectura](../arqu
 
 - **Descripción:** la comunicación de catálogo hacia operación será exclusivamente por eventos, mediante RabbitMQ con TLS.
 - **Prioridad:** pendiente de priorización.
-- **Estado:** aprobado — pendiente de implementación.
+- **Estado:** aprobado — pendiente de implementación. El broker aislado de P1
+  no satisface este requisito: no existen productores de catálogo ni consumo en
+  operación.
 - **Criterios de aceptación:**
   - Los cambios de catálogo necesarios para operación se demuestran mediante eventos transportados por RabbitMQ con TLS.
   - La inspección de ese recorrido no encuentra una llamada síncrona ni una consulta directa al almacén de catálogo como canal alternativo hacia operación.
@@ -146,9 +148,14 @@ Restricciones confirmadas del sistema objetivo, según la [arquitectura](../arqu
 
 - **Descripción:** los servicios se comunicarán estrictamente mediante RabbitMQ, AMQP 0-9-1 sobre TLS sin mTLS, incluida petición/respuesta. Los clientes usarán HTTPS por NGINX para lecturas/comandos y WSS directo a realtime.
 - **Prioridad:** base del siguiente recorrido futuro.
-- **Estado:** APROBADO PENDIENTE.
+- **Estado:** APROBADO PENDIENTE. P1 entrega solo el broker aislado de
+  laboratorio; los canales completos entre servicios, WSS y sus contratos
+  siguen pendientes.
 - **Aceptación futura:** inspeccionar y probar recorridos sin HTTP entre servicios, acceso de clientes al broker ni consultas cruzadas de bases; verificar TLS del broker sin mTLS. WSS solo entrega datos de negocio servicio → Flutter; admite mensajes técnicos de autenticación/mantenimiento, nunca comandos de negocio del cliente.
-- **Pendientes:** exchanges, vhost, routing, payloads, límites y permisos técnicos no aprobados. Un broker funcionando no demuestra RNF-003: productores de catálogo y su integración con operación siguen fuera del recorrido mínimo.
+- **Pendientes:** exchanges, vhost, routing, payloads, límites y permisos
+  técnicos definitivos no aprobados; P1 solo fija laboratorio. Un broker
+  funcionando no demuestra RNF-003: productores de catálogo y su integración con
+  operación siguen fuera del recorrido mínimo.
 
 ## RNF-013 Copia versionada de permisos en realtime
 
@@ -172,6 +179,47 @@ Restricciones confirmadas del sistema objetivo, según la [arquitectura](../arqu
 - **Prioridad:** transversal a los próximos incrementos.
 - **Estado:** APROBADO PENDIENTE.
 - **Aceptación futura:** registrar ejecución real y resultados separados para administrativo y operativo Linux, incluyendo WSS y recuperación; no presentar pruebas headless previas, mocks, web o una sola aplicación como verificación de ambas. Android no se presume verificado.
+
+## RNF-016 Broker local AMQP 0-9-1/TLS aislado
+
+- **Descripción:** el stack local incluye un broker RabbitMQ de laboratorio que
+  arranca siempre, queda aislado del host, expone un único listener AMQP sobre
+  TLS, persiste en un volumen nombrado y se provisiona de forma idempotente con
+  topología y ACL de prueba. No es un contrato de eventos ni una configuración
+  de producción.
+- **Prioridad:** incremento P1 seleccionado por el usuario.
+- **Estado:** implementado y aceptado el 2026-11-25; cambios sin commit. Decisión
+  y evidencia en [ADR 0005](../arquitectura/decisiones/0005_rabbitmq_aislado_p1.md)
+  y [bitácora del broker](../../infrastructure/rabbitmq/WORK_LOG.md).
+- **Criterios de aceptación:**
+  - La imagen está fijada por digest
+    `rabbitmq:4.4.1@sha256:aa82e78ca0dfa59f4eeb9e8086ac7b5c8e0b31a7bb978d948c6d32756802fb27`;
+    el servicio arranca siempre con el stack, usa el volumen nombrado
+    `rabbitmq_data`, solo la red `messaging` y no publica puertos al host.
+  - El único listener de clientes es AMQP/TLS en `5671`; `5672` y `15672` están
+    cerrados, `25672` no se publica y `enabled_plugins` contiene `[].`.
+  - TLS sin mTLS: CA de desarrollo reutilizada, certificado de servidor EC P-256
+    con SAN `DNS:rabbitmq` y EKU `serverAuth`; material del host en `0700`/`0600`
+    y copia interna en `/run/tls/rabbitmq` con propietario `999:999` y modos
+    `0400`/`0444`.
+  - `definitions.json` importa el vhost `prometeo-p1-lab`, el topic
+    `prometeo.p1.lab.topic` con cola `prometeo.p1.lab.smoke`, y los exchanges
+    direct de petición/respuesta con sus colas; no declara usuarios ni define
+    DLQ/DLX, TTL, políticas, quorum u outbox.
+  - `prometeo_p1_client` y `prometeo_p1_worker` no tienen tags, llevan ACL
+    exactas, `guest` se elimina y el provisionador admite `--dry-run`/`--check`
+    con códigos `0`/`2`/`3`/`4`/`5`, sin imprimir secretos.
+  - Evidencia ejecutada: suite `scripts/local` 76 OK con 1 omisión, `test_compose`
+    23/23, provisionador 19 OK + 1 omitida, `--check` real sin diferencias,
+    sonda AMQP 12/12, arnés 42 OK con 25 omitidas y corrida completa exit 0;
+    reinicio solo del contenedor propio con topología/ACL idénticas y marcador
+    persistente, sin puertos host ni secretos en manifiesto o logs.
+- **Límites:** no demuestra exactly-once, entrega garantizada, confirmaciones,
+  outbox, DLQ ni durabilidad ante borrado del volumen. La topología y ACL son de
+  laboratorio; prefetch y límites de cola/mensaje quedan en defaults y no son
+  contrato aprobado. **No completa RNF-003 ni RNF-012**: faltan productores,
+  consumidores, canales completos entre servicios y WSS. Tampoco acredita
+  contratos de sesiones, permisos o tiempo real.
 
 ## Cualidades propuestas o pendientes, no aprobadas
 

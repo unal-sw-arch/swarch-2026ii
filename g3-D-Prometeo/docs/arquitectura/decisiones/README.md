@@ -8,12 +8,15 @@ Una referencia al código existente no es una aprobación de sus contratos ni de
 | [0001 — Arquitectura objetivo](0001_arquitectura_objetivo.md) | Aprobada como objetivo; implementación pendiente | Reemplazo completo, servicios locales y Cloudflare solo para backup |
 | [0002 — Login local y dispositivos](0002_login_local_y_dispositivos.md) | Aprobada; primer recorrido probado | Un PostgreSQL con tres bases, roles exclusivos por cliente y JWT de 12 horas ligado a una clave de instalación |
 | [0003 — Catálogo administrativo local](0003_catalogo_administrativo_local.md) | Aprobada; implementada y E2E de transporte headless verificado | API solo admin, PostgreSQL catálogo, JWT público/DPoP propio y UI independiente de salones; sin eventos ni operación |
-| [0004 — Eventos, sesiones y operación mínima](0004_eventos_sesiones_y_operacion_minima.md) | Aprobada; NO implementada | RabbitMQ interservicio, sesiones autorizadas, permisos, layout parcial/versionado y WSS; contratos detallados pendientes |
+| [0004 — Eventos, sesiones y operación mínima](0004_eventos_sesiones_y_operacion_minima.md) | Aprobada; implementación parcial: P1 broker aislado aceptado, resto pendiente | RabbitMQ interservicio, sesiones autorizadas, permisos, layout parcial/versionado y WSS; contratos detallados pendientes |
+| [0005 — Broker RabbitMQ aislado de laboratorio (P1)](0005_rabbitmq_aislado_p1.md) | Implementada y aceptada; sin commit | Imagen fijada, TLS 5671 sin mTLS, sin puertos host, volumen nombrado, topología y ACL de laboratorio; no completa RNF-003/RNF-012 |
 
 **Retomar trabajo:** [plan de incrementos y checklist](../../desarrollo/incrementos_tiempo_real_operacion.md).
 0004 concreta aprobaciones posteriores sin presentar cambios futuros como producto
-actual; su implementación requiere aprobación por parte. La alineación del
-generador y diagrama queda para un segundo incremento documental.
+actual; su implementación requiere aprobación por parte. 0005 concreta solo P1
+(broker aislado): la topología y los usuarios son de laboratorio, no un contrato
+definitivo de eventos. La alineación del generador y diagrama quedó en el
+segundo incremento documental.
 
 ## Cómo registrar decisiones posteriores
 

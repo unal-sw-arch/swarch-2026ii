@@ -71,17 +71,46 @@ Resultados, omisiones y límites concretos:
 Los nombres entre llaves en esta tabla agrupan archivos del mismo directorio,
 no designan un archivo literal.
 
+## Incremento P1: broker RabbitMQ aislado
+
+La decisión es [0005](../arquitectura/decisiones/0005_rabbitmq_aislado_p1.md).
+P1 está **implementado y aceptado** el 2026-11-25, con los cambios todavía sin
+commit. La topología y las ACL son de laboratorio: no son el contrato definitivo
+de eventos y no añaden productores ni consumidores de negocio. La evidencia
+detallada está en [infrastructure/rabbitmq/WORK_LOG.md](../../infrastructure/rabbitmq/WORK_LOG.md).
+
+| Requisito | Componentes / implementación | Pruebas y evidencia | Estado |
+|---|---|---|---|
+| [RNF-016](no_funcionales.md#rnf-016-broker-local-amqp-0-9-1tls-aislado) | `docker-compose.yml` (servicio `rabbitmq`), `infrastructure/rabbitmq/{rabbitmq.conf,definitions.json,enabled_plugins,entrypoint.sh}`, `scripts/local/{prepare_dev.py,dev_tls.py,provision_rabbitmq.py}` | Suite `scripts/local` 76 OK (1 omitida), `test_compose` 23/23, provisionador 19 OK + 1 omitida, `--check` real sin diferencias, sonda AMQP 12/12, arnés 42 OK (25 omitidas) y `run_rabbitmq_tests.py` exit 0 con reinicio propio | **Implementado y aceptado**; sin commit |
+| [RNF-012](no_funcionales.md#rnf-012-canales-exclusivos-de-comunicación) | Solo el broker aislado; sin servicios consumidores ni WSS | El arnés comprueba TLS sin mTLS, 5671 único, 5672/15672 cerrados y AMQP petición/respuesta; no prueba canales completos entre servicios | **Parcial**: P1 no completa el requisito |
+| [RNF-003](no_funcionales.md#rnf-003-eventos-entre-dominios) | Sin productores de catálogo ni consumo en operación | No hay prueba catálogo→RabbitMQ→operación; instalar el broker no satisface el requisito | **Pendiente** |
+| [RNF-010](no_funcionales.md#rnf-010-separación-de-responsabilidades-y-código-limpio) | Configuración, entrypoint, provisionador y arnés con archivos de responsabilidad acotada | Revisión de estructura; sin métricas de herramientas auxiliares | Aplicado a P1, sin métricas |
+
+El reinicio de la aceptación afectó solo al contenedor de la corrida; el marcador
+persistió y topología/ACL quedaron idénticas. No se publicaron puertos host y no
+aparecieron secretos en el manifiesto ni en los logs. No se demuestran
+exactly-once, entrega garantizada, confirmaciones, outbox, DLQ ni durabilidad
+ante borrado del volumen.
+
+### Validación de este incremento documental P1
+
+El worker documental releyó los archivos permitidos y el informe de aceptación,
+pero **no reejecutó** las pruebas ni los contenedores; los resultados de la tabla
+proceden de la corrida de aceptación y del informe. No se modificaron código,
+Compose, scripts, pruebas, `.env.example`, `diagrams/`, datos ni recursos
+conservados. Sin commits, staging ni push.
+
 ## Decisiones futuras de tiempo real y operación
 
-Línea base real: **HEAD `6e3115d`**. Se conserva toda la evidencia anterior y
-el hash histórico `8f7547fba9503ab2600624c73601cb0d0d4e9b1d`; no se reejecutó
-esa aceptación en este incremento documental. Identidad y catálogo mantienen
-sus contratos implementados, sin atribuirles registro de sesiones, revocación,
-RabbitMQ, operación o WSS todavía inexistentes.
+Línea base real: **HEAD `6e3115d`** más P1 sin commit. Se conserva toda la
+evidencia anterior y el hash histórico `8f7547fba9503ab2600624c73601cb0d0d4e9b1d`;
+no se reejecutó esa aceptación en este incremento documental. Identidad y
+catálogo mantienen sus contratos implementados, sin atribuirles registro de
+sesiones, revocación, operación o WSS todavía inexistentes.
 
-Todos los requisitos siguientes tienen estado **APROBADO PENDIENTE**.
-La columna de aceptación describe pruebas futuras, no archivos de pruebas
-creados ni resultados obtenidos.
+Todos los requisitos siguientes, salvo el broker aislado ya aceptado en P1,
+tienen estado **APROBADO PENDIENTE**. La columna de aceptación describe pruebas
+futuras, no archivos de pruebas creados ni resultados obtenidos.
 
 | Requisito | Responsable objetivo | Aceptación futura / límite |
 |---|---|---|
@@ -92,17 +121,17 @@ creados ni resultados obtenidos.
 | RF-017 | Operación | Cambios parciales distintos se conservan, mismo campo último procesado; versión vieja por sí sola no rechaza; orden por salón y versión atómica |
 | RF-018 | Ambos Flutter Linux, HTTPS y WSS | Eventos con versión anterior/nueva, secuencia consecutiva, descarte de duplicados/antiguos y recarga HTTPS ante hueco; snapshot consistente sin retroceso ante carreras respuesta/eventos, protocolo detallado pendiente; revisión abrir/reconectar/cada 30s visible, nueva autenticación hasta exp, sin replay garantizado |
 | RF-019 | Operación, futuro dominio de pedidos | FUTURA, excluida de aceptación actual: comprobación atómica ocupa mesa libre con un solo pedido y bloquea otro hasta liberación; detalles aplazados |
-| RNF-012 | Todos los servicios, RabbitMQ TLS, NGINX, realtime | Solo AMQP 0-9-1/TLS sin mTLS entre servicios; HTTPS por gateway y WSS directo, datos de negocio solo hacia Flutter. Sin contratos técnicos inventados |
+| RNF-012 | Todos los servicios, RabbitMQ TLS, NGINX, realtime | Solo AMQP 0-9-1/TLS sin mTLS entre servicios; HTTPS por gateway y WSS directo, datos de negocio solo hacia Flutter. P1 cubre únicamente el broker de laboratorio; canales completos y WSS siguen pendientes. Sin contratos técnicos inventados |
 | RNF-013 | Operación → RabbitMQ → realtime | Copia de permisos con versión aparte; sincronización al arrancar/reconectar/hueco y revisión cada 30s; suspender datos protegidos al detectar desincronía. No retirada instantánea ni máximo de 30s ante fallos |
 | RNF-014 | Operación, realtime y ambos Flutter | Publicación después de guardar puede perderse; simular pérdida y reparación periódica. Sin outbox, exactamente una vez ni replay garantizado |
 | RNF-015 / RNF-004 | Ambos clientes Flutter Linux | Ejecutar aceptación real separada en ambos; aún no verificada. Android operativo futuro pendiente, sin emulador |
 | RNF-003 | Catálogo → RabbitMQ → operación | Sigue pendiente, no satisfecha por instalar/probar broker. Productores de catálogo excluidos del mínimo |
 
-### Validación de este incremento documental
+### Validación del incremento documental anterior
 
-Se revisan IDs no colisionados, campos y aceptación futura, enlaces locales,
-coherencia con contratos vigentes y diff limitado a los cuatro documentos de
-requisitos. El registro de acciones es: lectura de AGENTS/CONTRIBUTING,
+Esta sección pertenece al incremento documental previo a P1. Se revisan IDs no
+colisionados, campos y aceptación futura, enlaces locales, coherencia con
+contratos vigentes y diff limitado a los cuatro documentos de requisitos. El registro de acciones es: lectura de AGENTS/CONTRIBUTING,
 decisiones y contratos para fijar la línea base; incorporación de decisiones
 aprobadas sin inventar contratos; actualización de pendientes y trazabilidad;
 comprobación documental final. Este worker no ejecutó servicios, instalaciones,

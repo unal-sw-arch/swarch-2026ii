@@ -1,8 +1,10 @@
 # Eventos y tiempo real
 
-**Estado: decisiones aprobadas; RabbitMQ, realtime y operación NO implementados.**
+**Estado: decisiones aprobadas; broker RabbitMQ de laboratorio P1 implementado y
+aceptado; realtime, operación e integración por eventos NO implementados.**
 Fuente normativa de las reglas nuevas:
 [decisión 0004](decisiones/0004_eventos_sesiones_y_operacion_minima.md).
+Broker aislado: [decisión 0005](decisiones/0005_rabbitmq_aislado_p1.md).
 Para continuar: [plan y punto de reanudación](../desarrollo/incrementos_tiempo_real_operacion.md).
 
 ## Canales y responsabilidades
@@ -19,6 +21,29 @@ RabbitMQ. Operación posee layout y permisos; realtime conserva copia versionada
 de permisos para autorizar envíos. No hay llamada HTTP interna a identidad.
 El diagrama ya no muestra el conector HTTPS directo realtime–identidad: el
 segundo incremento documental lo sustituyó por RabbitMQ. [Generación](../../diagrams/README.md).
+
+## Broker de laboratorio P1
+
+P1 deja un broker RabbitMQ 4.4.1 aislado y aceptado: imagen fijada por digest,
+arranque siempre con el stack, volumen nombrado `rabbitmq_data`, red exclusiva
+`messaging`, **cero puertos publicados**, único listener AMQP/TLS en `5671`
+(5672 y 15672 cerrados, 25672 interno sin publicar) y `enabled_plugins` con
+`[].`. TLS sin mTLS, CA de desarrollo reutilizada y material
+copiado a `/run/tls/rabbitmq` con propietario `999:999` y modos `0400`/`0444`.
+
+La topología importada es **de laboratorio**: vhost `prometeo-p1-lab`, topic
+`prometeo.p1.lab.topic` con cola `prometeo.p1.lab.smoke`, y exchanges direct
+`prometeo.p1.lab.rpc.request`/`prometeo.p1.lab.rpc.reply` con sus colas. Los
+usuarios `prometeo_p1_client` y `prometeo_p1_worker` no tienen tags y llevan ACL
+exactas; `guest` se elimina. No hay DLQ/DLX, TTL, políticas, colas quorum ni
+outbox, y los límites de mensaje, cola y prefetch quedan en defaults: no son
+contrato aprobado.
+
+Evidencia y recursos conservados:
+[ADR 0005](decisiones/0005_rabbitmq_aislado_p1.md) y
+[WORK_LOG del broker](../../infrastructure/rabbitmq/WORK_LOG.md). El broker no
+demuestra entrega garantizada, exactly-once ni durabilidad ante borrado del
+volumen, y no completa RNF-003 ni RNF-012.
 
 ## Lectura operativa de las decisiones
 
@@ -47,9 +72,11 @@ Catálogo→operación por eventos y proyecciones de reportes siguen siendo obje
 no productores a implementar ahora. No se incorporan pagos, pedidos ni respaldo.
 La aceptación actual usa ambos Flutter en Linux; Android se difiere sin emulador.
 
-No están aprobados nombres/payloads de eventos, endpoints nuevos, topología/ACL
-del broker, imagen, límites, retención, reintentos, confirmaciones, perfil WSS ni
-protocolo de snapshot. Números como 16 conexiones/16 KiB no son restricciones
-confirmadas. Los 30 s aprobados son periodicidad de comprobación, no garantía de
-latencia máxima. Las pruebas futuras se detallan en el plan; la
+No están aprobados nombres/payloads de eventos, endpoints nuevos, topología
+definitiva del broker, límites, retención, reintentos, confirmaciones, perfil WSS
+ni protocolo de snapshot. La topología y ACL de laboratorio de P1 están
+implementadas y aceptadas, pero no son contrato definitivo. Números como 16
+conexiones/16 KiB no son restricciones confirmadas. Los 30 s aprobados son
+periodicidad de comprobación, no garantía de latencia máxima. Las pruebas futuras
+se detallan en el plan; la
 [evidencia histórica](../development/testing.md) no acredita estos componentes.
