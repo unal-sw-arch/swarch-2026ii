@@ -15,7 +15,8 @@ import tempfile
 from urllib.parse import urlsplit
 import uuid
 
-from dev_tls import extend_catalog_material, generate_material, private_directory, write_private
+from dev_tls import (extend_catalog_material, extend_rabbitmq_material, generate_material,
+                     private_directory, write_private)
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -129,6 +130,61 @@ def environment(output, config):
     return "".join(f"{key}={dotenv_value(value)}\n" for key, value in values.items())
 
 
+RABBITMQ_USERS = {
+    "PROMETEO_RABBITMQ_CLIENT_USER": "prometeo_p1_client",
+    "PROMETEO_RABBITMQ_WORKER_USER": "prometeo_p1_worker",
+}
+RABBITMQ_PASSWORDS = (
+    "PROMETEO_RABBITMQ_CLIENT_PASSWORD",
+    "PROMETEO_RABBITMQ_WORKER_PASSWORD",
+)
+
+
+def rabbitmq_credentials():
+    values = [
+        ("PROMETEO_RABBITMQ_CLIENT_USER", RABBITMQ_USERS["PROMETEO_RABBITMQ_CLIENT_USER"]),
+        ("PROMETEO_RABBITMQ_CLIENT_PASSWORD", secrets.token_hex(16)),
+        ("PROMETEO_RABBITMQ_WORKER_USER", RABBITMQ_USERS["PROMETEO_RABBITMQ_WORKER_USER"]),
+        ("PROMETEO_RABBITMQ_WORKER_PASSWORD", secrets.token_hex(16)),
+    ]
+    return "".join(f"{key}={value}\n" for key, value in values)
+
+
+def require_broker_credentials(path):
+    if path.is_symlink() or not path.is_file() or stat.S_IMODE(path.stat().st_mode) != 0o600:
+        raise ValueError("credenciales del broker no privadas; no se sobrescriben")
+    lines = path.read_text().splitlines()
+    try:
+        values = dict(line.split("=", 1) for line in lines)
+    except ValueError as error:
+        raise ValueError("credenciales del broker con formato inesperado; no se sobrescriben") from error
+    if len(lines) != 4 or set(values) != set(RABBITMQ_USERS) | set(RABBITMQ_PASSWORDS):
+        raise ValueError("credenciales del broker con formato inesperado; no se sobrescriben")
+    for key, user in RABBITMQ_USERS.items():
+        if values[key] != user:
+            raise ValueError("credenciales del broker con usuario inesperado; no se sobrescriben")
+    for key in RABBITMQ_PASSWORDS:
+        if not re.fullmatch(r"[0-9a-f]{32}", values[key]):
+            raise ValueError("credenciales del broker con secreto inválido; no se sobrescriben")
+    if values[RABBITMQ_PASSWORDS[0]] == values[RABBITMQ_PASSWORDS[1]]:
+        raise ValueError("credenciales del broker con secretos repetidos; no se sobrescriben")
+
+
+def extend_rabbitmq_credentials(output):
+    folder = output / "rabbitmq"
+    if folder.exists() or folder.is_symlink():
+        if (folder.is_symlink() or not folder.is_dir()
+                or stat.S_IMODE(folder.stat().st_mode) != 0o700):
+            raise ValueError("directorio de credenciales del broker no privado; no se sobrescribe")
+    else:
+        private_directory(folder)
+    credentials = folder / "credentials.env"
+    if credentials.exists() or credentials.is_symlink():
+        require_broker_credentials(credentials)
+    else:
+        write_private(credentials, rabbitmq_credentials())
+
+
 def expected_files():
     files = ["dev.env", "manifest.json", "ca/private.key", "ca/ca.crt",
              "jwt/private.pem", "nginx/cors_origins.conf"]
@@ -193,14 +249,18 @@ def prepare(args):
     with preparation_lock(output):
         if can_reuse(output, config, args.overwrite):
             extend_catalog_material(output)
+            extend_rabbitmq_material(output)
+            extend_rabbitmq_credentials(output)
             print(f"Material existente conservado: {output / 'dev.env'}")
             return
         with tempfile.TemporaryDirectory(prefix=".prepare-", dir=output) as temporary:
             staging = Path(temporary)
             generate_material(staging, config["hosts"])
             private_directory(staging / "nginx")
+            private_directory(staging / "rabbitmq")
             cors = "".join(f'"{value}" "{value}";\n' for value in config["cors_origins"])
             write_private(staging / "nginx/cors_origins.conf", cors)
+            write_private(staging / "rabbitmq/credentials.env", rabbitmq_credentials())
             write_private(staging / "dev.env", environment(output, config))
             write_private(staging / "manifest.json", json.dumps(config, indent=2) + "\n")
             install_material(staging, output, args.overwrite)

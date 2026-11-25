@@ -51,8 +51,8 @@ de forma explícita.
 ## Material y permisos
 
 Se genera una CA RSA3072 de desarrollo (3650 días), certificados de servidor
-distintos EC P-256 (365 días) para gateway, `identity`, `catalog` y `postgres`, y otra clave
-**RSA3072** exclusiva para JWT RS256. Los certificados de servicio incluyen
+distintos EC P-256 (365 días) para gateway, `identity`, `catalog`, `postgres` y
+`rabbitmq` (SAN solo `rabbitmq`), y otra clave **RSA3072** exclusiva para JWT RS256. Los certificados de servicio incluyen
 SAN y EKU `serverAuth`. CA privada: `.local/ca/private.key`; pública:
 `.local/ca/ca.crt`. No se monta la CA privada en ningún servicio.
 
@@ -86,6 +86,42 @@ no cambian solas, las instalaciones dejarán de confiar en la CA anterior y los
 tokens previos no tendrán la misma clave JWT. Esta herramienta no implementa
 rotación de un servicio en uso ni recuperación de datos. No regenera ni elimina
 un directorio ajeno que carezca de su manifiesto.
+
+## Material TLS y credenciales del broker (P1)
+
+Parte de P1 (broker). `prepare_dev.py` genera, junto al resto del entorno:
+
+- `.local/tls/rabbitmq/rabbitmq.crt`, `rabbitmq.key` y `ca.crt`: certificado de
+  servidor EC P-256 de 365 días firmado por la CA de desarrollo reutilizada,
+  con SAN únicamente `DNS:rabbitmq`, EKU `serverAuth` y KU `digitalSignature`.
+  Sin mTLS, sin SAN comodín y sin SAN de IP. La clave privada de la CA no se
+  copia a ese directorio ni se monta en el contenedor.
+- `.local/rabbitmq/credentials.env`: usuarios de laboratorio
+  `prometeo_p1_client` y `prometeo_p1_worker`, cada uno con contraseña
+  hexadecimal aleatoria de 32 caracteres. No se imprime en stdout, resumen ni
+  manifiesto.
+
+Directorios `0700`, archivos `0600`. La generación es aditiva e idempotente:
+si el entorno existente no tiene aún este material se añade sin tocar el resto;
+una segunda corrida conserva bytes y secretos. Material del broker parcial o con
+permisos inseguros se rechaza sin regeneración implícita. Solo `--overwrite`,
+que ya es una rotación explícita, reemplaza certificado y credenciales
+conservando lo anterior en `backups/`.
+
+Verificación local (no arranca el broker ni valida su configuración):
+
+```sh
+openssl verify -x509_strict -purpose sslserver -verify_hostname rabbitmq \
+  -CAfile .local/tls/rabbitmq/ca.crt .local/tls/rabbitmq/rabbitmq.crt
+openssl x509 -in .local/tls/rabbitmq/rabbitmq.crt -noout -text
+stat -c '%a %n' .local/rabbitmq .local/rabbitmq/credentials.env
+python3 -B -m unittest discover -s scripts/local -p 'test_prepare_dev.py'
+```
+
+Este material habilita el broker. La topología, las ACL y el arranque se
+concretan en `infrastructure/rabbitmq/` (decisión
+[0005](../docs/arquitectura/decisiones/0005_rabbitmq_aislado_p1.md)) y en
+`docker-compose.yml`; este script no arranca servicios ni crea usuarios.
 
 ## Variables y TLS entre componentes
 

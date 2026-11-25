@@ -1,7 +1,9 @@
 """Pruebas de comportamiento; solo Python stdlib y openssl."""
+from datetime import datetime
 import json
 import os
 from pathlib import Path
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -149,6 +151,126 @@ class PrepareDevTests(unittest.TestCase):
             ], capture_output=True, text=True)
             self.assertEqual(verified.returncode, 0, verified.stderr)
 
+    def test_rabbitmq_certificate_is_a_strict_server_certificate(self):
+        folder = self.output / "tls/rabbitmq"
+        self.assertEqual((folder / "ca.crt").read_bytes(),
+                         (self.output / "ca/ca.crt").read_bytes())
+        self.assertFalse((folder / "private.key").exists())
+        verified = subprocess.run([
+            "openssl", "verify", "-x509_strict", "-purpose", "sslserver",
+            "-verify_hostname", "rabbitmq", "-CAfile", str(folder / "ca.crt"),
+            str(folder / "rabbitmq.crt"),
+        ], capture_output=True, text=True)
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+        text = subprocess.check_output([
+            "openssl", "x509", "-in", str(folder / "rabbitmq.crt"), "-noout", "-text",
+        ], text=True)
+        self.assertIn("DNS:rabbitmq", text)
+        self.assertNotIn("DNS:*", text)
+        self.assertNotIn("IP Address:", text)
+        self.assertIn("TLS Web Server Authentication", text)
+        self.assertIn("Digital Signature", text)
+        self.assertIn("prime256v1", text)
+        dates = subprocess.check_output([
+            "openssl", "x509", "-in", str(folder / "rabbitmq.crt"), "-noout", "-dates",
+        ], text=True).splitlines()
+        parsed = [datetime.strptime(line.split("=", 1)[1], "%b %d %H:%M:%S %Y %Z")
+                  for line in dates]
+        self.assertEqual((parsed[1] - parsed[0]).days, 365)
+
+    def test_rabbitmq_certificate_rejects_foreign_ca_and_wrong_hostname(self):
+        folder = self.output / "tls/rabbitmq"
+        wrong_host = subprocess.run([
+            "openssl", "verify", "-x509_strict", "-purpose", "sslserver",
+            "-verify_hostname", "identity", "-CAfile", str(folder / "ca.crt"),
+            str(folder / "rabbitmq.crt"),
+        ], capture_output=True, text=True)
+        self.assertNotEqual(wrong_host.returncode, 0)
+        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as temporary:
+            foreign = Path(temporary) / "foreign"
+            subprocess.run([
+                "openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt",
+                "ec_paramgen_curve:P-256", "-nodes", "-keyout", str(foreign.with_suffix(".key")),
+                "-out", str(foreign.with_suffix(".crt")), "-days", "1",
+                "-subj", "/CN=foreign test CA",
+            ], check=True, capture_output=True)
+            verified = subprocess.run([
+                "openssl", "verify", "-CAfile", str(foreign.with_suffix(".crt")),
+                str(folder / "rabbitmq.crt"),
+            ], capture_output=True, text=True)
+            self.assertNotEqual(verified.returncode, 0)
+
+    def test_rabbitmq_credentials_are_exact_private_and_not_leaked(self):
+        folder = self.output / "rabbitmq"
+        credentials = folder / "credentials.env"
+        self.assertEqual(stat.S_IMODE(folder.stat().st_mode), 0o700)
+        self.assertEqual(stat.S_IMODE(credentials.stat().st_mode), 0o600)
+        lines = credentials.read_text().splitlines()
+        self.assertEqual(len(lines), 4)
+        values = dict(line.split("=", 1) for line in lines)
+        self.assertEqual(set(values), {
+            "PROMETEO_RABBITMQ_CLIENT_USER", "PROMETEO_RABBITMQ_CLIENT_PASSWORD",
+            "PROMETEO_RABBITMQ_WORKER_USER", "PROMETEO_RABBITMQ_WORKER_PASSWORD",
+        })
+        self.assertEqual(values["PROMETEO_RABBITMQ_CLIENT_USER"], "prometeo_p1_client")
+        self.assertEqual(values["PROMETEO_RABBITMQ_WORKER_USER"], "prometeo_p1_worker")
+        passwords = [values["PROMETEO_RABBITMQ_CLIENT_PASSWORD"],
+                     values["PROMETEO_RABBITMQ_WORKER_PASSWORD"]]
+        for password in passwords:
+            self.assertRegex(password, r"^[0-9a-f]{32}$")
+        self.assertNotEqual(*passwords)
+        visible = (self.prepared.stdout + self.prepared.stderr
+                   + (self.output / "dev.env").read_text()
+                   + (self.output / "manifest.json").read_text())
+        for password in passwords:
+            self.assertNotIn(password, visible)
+
+    def test_rabbitmq_material_is_added_additively_without_rotation(self):
+        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as temporary:
+            output = Path(temporary) / "dev"
+            command = ["python3", str(SCRIPT), "--host", "localhost",
+                       "--output-dir", str(output)]
+            subprocess.run(command, check=True, capture_output=True)
+            shutil.rmtree(output / "tls/rabbitmq")
+            (output / "rabbitmq/credentials.env").unlink()
+            (output / "rabbitmq").rmdir()
+            before = {path: path.read_bytes() for path in output.rglob("*")
+                      if path.is_file()}
+            subprocess.run(command, check=True, capture_output=True)
+            self.assertEqual(before, {path: path.read_bytes() for path in before})
+            self.assertTrue((output / "tls/rabbitmq/rabbitmq.crt").is_file())
+            self.assertTrue((output / "tls/rabbitmq/rabbitmq.key").is_file())
+            self.assertTrue((output / "tls/rabbitmq/ca.crt").is_file())
+            self.assertTrue((output / "rabbitmq/credentials.env").is_file())
+
+    def test_partial_rabbitmq_material_is_not_overwritten(self):
+        key = self.output / "tls/rabbitmq/rabbitmq.key"
+        original = key.read_bytes()
+        try:
+            key.unlink()
+            before = {path: path.read_bytes() for path in self.output.rglob("*")
+                      if path.is_file()}
+            result = subprocess.run(self.command, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse(key.exists())
+            self.assertEqual(before, {path: path.read_bytes() for path in before})
+        finally:
+            key.write_bytes(original)
+            key.chmod(0o600)
+
+    def test_invalid_existing_broker_credentials_are_not_overwritten(self):
+        credentials = self.output / "rabbitmq/credentials.env"
+        original = credentials.read_bytes()
+        try:
+            credentials.write_text("PROMETEO_RABBITMQ_CLIENT_USER=prometeo_p1_client\n")
+            result = subprocess.run(self.command, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(credentials.read_text(),
+                             "PROMETEO_RABBITMQ_CLIENT_USER=prometeo_p1_client\n")
+        finally:
+            credentials.write_bytes(original)
+            credentials.chmod(0o600)
+
     def test_changed_host_does_not_overwrite(self):
         before = (self.output / "dev.env").read_bytes()
         result = subprocess.run(self.command + ["--host", "new.test"],
@@ -236,8 +358,14 @@ class PrepareDevTests(unittest.TestCase):
                    "--enable-development-fixtures"]
         subprocess.run(command, check=True, capture_output=True)
         before = (output / "jwt/private.pem").read_bytes()
+        before_broker_cert = (output / "tls/rabbitmq/rabbitmq.crt").read_bytes()
+        before_credentials = (output / "rabbitmq/credentials.env").read_bytes()
         subprocess.run(command + ["--overwrite"], check=True, capture_output=True)
         self.assertNotEqual(before, (output / "jwt/private.pem").read_bytes())
+        self.assertNotEqual(before_broker_cert,
+                            (output / "tls/rabbitmq/rabbitmq.crt").read_bytes())
+        self.assertNotEqual(before_credentials,
+                            (output / "rabbitmq/credentials.env").read_bytes())
         backups = list((output / "backups").iterdir())
         self.assertEqual(len(backups), 1)
         self.assertEqual(before, (backups[0] / "jwt/private.pem").read_bytes())

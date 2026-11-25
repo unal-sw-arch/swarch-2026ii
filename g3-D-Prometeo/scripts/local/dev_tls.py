@@ -72,6 +72,7 @@ def generate_material(root, hosts):
     for service, names in [
         ("gateway", gateway_hosts), ("identity", ["identity"]),
         ("postgres", ["postgres"]), ("catalog", ["catalog"]),
+        ("rabbitmq", ["rabbitmq"]),
     ]:
         make_service(root, service, names, ca_key, ca_cert)
     jwt = private_directory(root / "jwt")
@@ -82,20 +83,34 @@ def generate_material(root, hosts):
         path.chmod(0o700 if path.is_dir() else 0o600)
 
 
+def require_private(path, kind):
+    if path.is_symlink() or not path.is_file() or path.stat().st_mode & 0o777 != 0o600:
+        raise ValueError(f"{kind} incompleto/no privado; no se sobrescribe")
+
+
+def add_service_material(root, service, hosts):
+    """Add only absent service material, signed by the existing CA."""
+    folder = root / "tls" / service
+    if folder.exists() or folder.is_symlink():
+        if folder.is_symlink() or not folder.is_dir() or folder.stat().st_mode & 0o777 != 0o700:
+            raise ValueError(f"directorio {service} no privado; no se sobrescribe")
+        for name in (f"{service}.key", f"{service}.crt", "ca.crt"):
+            require_private(folder / name, f"material {service}")
+        return
+    with tempfile.TemporaryDirectory(prefix=f".{service}-", dir=root) as temporary:
+        staging = Path(temporary)
+        make_service(staging, service, hosts, root / "ca/private.key", root / "ca/ca.crt")
+        for path in (staging / "tls" / service).iterdir():
+            path.chmod(0o600)
+        private_directory(root / "tls")
+        (staging / "tls" / service).rename(folder)
+
+
 def extend_catalog_material(root):
     """Add only absent catalog material, signed by the existing CA."""
-    catalog = root / "tls/catalog"
     public = root / "jwt/public.pem"
-    if catalog.exists() or catalog.is_symlink():
-        for name in ("catalog.key", "catalog.crt", "ca.crt"):
-            path = catalog / name
-            if (catalog.is_symlink() or catalog.stat().st_mode & 0o777 != 0o700
-                    or path.is_symlink() or not path.is_file()
-                    or path.stat().st_mode & 0o777 != 0o600):
-                raise ValueError("material catálogo incompleto/no privado; no se sobrescribe")
     if public.exists() or public.is_symlink():
-        if public.is_symlink() or not public.is_file() or public.stat().st_mode & 0o777 != 0o600:
-            raise ValueError("clave pública existente no privada; no se sobrescribe")
+        require_private(public, "clave pública existente")
     # Called under preparation_lock; existing secrets are never regenerated.
     with tempfile.TemporaryDirectory(prefix=".catalog-", dir=root) as temporary:
         staging = Path(temporary)
@@ -104,11 +119,11 @@ def extend_catalog_material(root):
         generated.chmod(0o600)
         if public.exists() and public.read_bytes() != generated.read_bytes():
             raise ValueError("clave pública distinta de la privada existente; no se sobrescribe")
-        if not catalog.exists():
-            make_service(staging, "catalog", ["catalog"],
-                         root / "ca/private.key", root / "ca/ca.crt")
-            for path in (staging / "tls/catalog").iterdir():
-                path.chmod(0o600)
-            (staging / "tls/catalog").rename(catalog)
+        add_service_material(root, "catalog", ["catalog"])
         if not public.exists():
             generated.rename(public)
+
+
+def extend_rabbitmq_material(root):
+    """Add only absent broker server material, signed by the existing CA."""
+    add_service_material(root, "rabbitmq", ["rabbitmq"])
