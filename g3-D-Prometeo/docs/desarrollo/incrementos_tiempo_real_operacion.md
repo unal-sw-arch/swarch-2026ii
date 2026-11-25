@@ -174,7 +174,11 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
   con el backend como autoridad de permisos.
 - [ ] P4: eventos RabbitMQ, propagación de permisos y snapshot sin rollback
   pendientes de propuesta y aprobación.
-- [ ] P5: plan aprobado / implementado / pruebas / revisión / hash.
+- [x] P5a: contrato realtime y handshake WSS con DPoP, anti-replay local y
+  consulta AMQP de sesión; suscripciones, eventos y permisos por salón
+  pendientes.
+- [ ] P5: suscripciones, eventos, permisos/snapshot, cierre por logout e
+  integración de stack pendientes.
 - [ ] P6a–d: planes aprobados / implementación / pruebas / revisión / hashes.
 
 **Siguiente acción vigente:** P3-1, P3-2a, P3-3a, P3-3b y P4a tienen commits
@@ -1188,3 +1192,31 @@ Límites: la asignación no verifica existencia del usuario en identidad; la UI
 solo muestra ids. Eventos RabbitMQ, snapshot, historial, WSS y revocación global
 siguen pendientes. Evidencia en `/tmp/opencode/p3-5/` y `/tmp/opencode/p6c-op/`.
 Sin commits del worker; los commits son del coordinador.
+
+## Evidencia P5a: handshake WSS de realtime
+
+Task P5a, 2026-11-25, worker OpenCode/Orca sin subagentes; base `e67c552`.
+Alcance: contrato realtime y handshake WSS con DPoP; sin suscripciones,
+eventos, permisos por salón, Compose/gateway ni clientes.
+
+Implementado `services/realtime`: listener TLS, ruta fija
+`/api/v1/realtime`, rechazo de credenciales o query en URL, JWT RS256 local con
+pares aud/role aprobados, DPoP ES256 con `htu`/`ath`, anti-replay en memoria
+`(jkt,jti)` con TTL y capacidad acotada, consulta AMQP P2b a identidad y cierre
+4401 ante cualquier fallo. Solo `ping`/`pong` y `error`; sin datos de negocio.
+
+| Comando / evidencia | Resultado |
+|---|---|
+| Rojo inicial con stubs | 5/5 pruebas fallan |
+| Build CMake offline `--network none` desde cero | exit 0 |
+| CTest final | 5/5 (`security`, `replay`, `identity_contract`, `config`, `network`) |
+| WSS real con certificado efímero | handshake válido + ping/pong; 4401 sin credenciales, proof inválido, query y replay |
+| Mutantes rol/aud, htu, ath, replay y firma | pruebas fallan |
+
+Límites: el E2E real realtime→RabbitMQ→identidad **no se ejecutó**; el cliente
+AMQP se probó con fake y contrato, no con broker. La guarda anti-replay es por
+instancia y se pierde al reiniciar. Sin suscripciones, eventos, snapshot,
+permisos por salón, cierre por logout ni multi-instancia. La integración de
+stack (Compose, certificados, publicación de puerto) queda para el siguiente
+incremento. Evidencia en `/tmp/opencode/p5a/`. Sin commits del worker; el commit
+es del coordinador.

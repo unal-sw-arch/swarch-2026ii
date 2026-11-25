@@ -271,6 +271,21 @@ vista de operación, con el backend como autoridad de permisos.
 El detalle consta en el
 [plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-p3-5-asignaciones-y-gestión-administrativa).
 
+## Incremento P5a: handshake WSS de realtime
+
+Implementado el upgrade WSS con DPoP en cabeceras, anti-replay local y consulta
+de sesión a identidad por AMQP. No hay suscripciones, eventos, permisos por
+salón, cierre por logout ni integración de stack; no completa P5.
+
+| Requisito | Implementación / referencia portable | Evidencia y límite |
+|---|---|---|
+| RF-013 parcial | [`services/realtime`](../../services/realtime), [contrato](realtime.md) | JWT RS256 local con aud/role emparejados y DPoP ES256 en el upgrade; `htu` sin query, sin token en URL; anti-replay `(jkt,jti)` en memoria; solo ACTIVE de identidad acepta. Sin introspección de token ni revocación global |
+| RNF-009 parcial | Mismo servicio y pruebas | TLS de listener; consulta AMQP TLS con verificación y 5 s; fallo de identidad/broker rechaza con 4401. Sin multi-instancia segura ni persistencia del anti-replay |
+| RNF-012 parcial | WSS directo al servicio, AMQP P2b para sesión | Solo ping/pong/error; sin datos de negocio, suscripciones ni integración Compose/gateway |
+
+El detalle consta en el
+[plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-p5a-handshake-wss-de-realtime).
+
 ## Decisiones futuras de tiempo real y operación
 
 Base histórica: catálogo `6e3115d`; P1 documentado en `25023b8`. Se conserva toda la
