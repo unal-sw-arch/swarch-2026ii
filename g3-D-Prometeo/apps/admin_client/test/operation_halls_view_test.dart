@@ -11,22 +11,46 @@ class _FakeOperationApi extends OperationApi {
     this.layoutFailuresRemaining = 0,
     this.tableFailuresRemaining = 0,
     this.wallFailuresRemaining = 0,
+    this.createFailuresRemaining = 0,
+    this.visibilityFailuresRemaining = 0,
+    this.employeeFailuresRemaining = 0,
+    this.assignFailuresRemaining = 0,
     this.tableError = const OperationApiException('HTTP_503', statusCode: 503),
     this.wallError = const OperationApiException('HTTP_503', statusCode: 503),
-  }) : super(token: 'test-token');
+    this.managementError = const OperationApiException(
+      'HTTP_503',
+      statusCode: 503,
+    ),
+    Map<int, List<int>> assignments = const {},
+  }) : assignments = {
+         for (final entry in assignments.entries) entry.key: [...entry.value],
+       },
+       super(token: 'test-token');
 
-  final List<HallSummary> hallsResult;
-  final Map<int, HallLayout> layouts;
+  List<HallSummary> hallsResult;
+  Map<int, HallLayout> layouts;
   int hallsFailuresRemaining;
   int layoutFailuresRemaining;
   int tableFailuresRemaining;
   int wallFailuresRemaining;
+  int createFailuresRemaining;
+  int visibilityFailuresRemaining;
+  int employeeFailuresRemaining;
+  int assignFailuresRemaining;
+  int removeFailuresRemaining = 0;
   OperationApiException tableError;
   OperationApiException wallError;
+  OperationApiException managementError;
+  Map<int, List<int>> assignments;
   int hallsCalls = 0;
   int layoutCalls = 0;
   int tableUpdateCalls = 0;
   int wallUpdateCalls = 0;
+  int createCalls = 0;
+  int visibilityCalls = 0;
+  int employeeCalls = 0;
+  int assignCalls = 0;
+  int removeCalls = 0;
   int? lastHallId;
   int? lastTableId;
   int? lastWallId;
@@ -36,6 +60,12 @@ class _FakeOperationApi extends OperationApi {
   double? lastHeight;
   double? lastRotation;
   int? lastVersion;
+  String? createdName;
+  int? hiddenHallId;
+  bool? hiddenValue;
+  int? employeesHallId;
+  int? assignedUserId;
+  int? removedUserId;
 
   @override
   Future<List<HallSummary>> halls() async {
@@ -55,6 +85,96 @@ class _FakeOperationApi extends OperationApi {
       throw const OperationApiException('INVALID_RESPONSE');
     }
     return layouts[hallId]!;
+  }
+
+  @override
+  Future<HallSummary> createHall(String name) async {
+    createCalls++;
+    createdName = name;
+    if (createFailuresRemaining > 0) {
+      createFailuresRemaining--;
+      throw managementError;
+    }
+    final hall = HallSummary(id: 90 + createCalls, name: name, hidden: false);
+    hallsResult = [...hallsResult, hall];
+    return hall;
+  }
+
+  @override
+  Future<HallSummary> setHallHidden(int hallId, bool hidden) async {
+    visibilityCalls++;
+    hiddenHallId = hallId;
+    hiddenValue = hidden;
+    if (visibilityFailuresRemaining > 0) {
+      visibilityFailuresRemaining--;
+      throw managementError;
+    }
+    final current = hallsResult.firstWhere((hall) => hall.id == hallId);
+    final updated = HallSummary(
+      id: current.id,
+      name: current.name,
+      hidden: hidden,
+    );
+    hallsResult = [
+      for (final hall in hallsResult) hall.id == hallId ? updated : hall,
+    ];
+    final layout = layouts[hallId];
+    if (layout != null) {
+      layouts = {
+        ...layouts,
+        hallId: HallLayout(
+          hall: updated,
+          tables: layout.tables,
+          walls: layout.walls,
+          groups: layout.groups,
+        ),
+      };
+    }
+    return updated;
+  }
+
+  @override
+  Future<List<int>> employees(int hallId) async {
+    employeeCalls++;
+    employeesHallId = hallId;
+    if (employeeFailuresRemaining > 0) {
+      employeeFailuresRemaining--;
+      throw managementError;
+    }
+    return List.unmodifiable(
+      [...(assignments[hallId] ?? const <int>[])]..sort(),
+    );
+  }
+
+  @override
+  Future<void> assignEmployee(int hallId, int userId) async {
+    assignCalls++;
+    assignedUserId = userId;
+    if (assignFailuresRemaining > 0) {
+      assignFailuresRemaining--;
+      throw managementError;
+    }
+    assignments = {
+      ...assignments,
+      hallId: [...(assignments[hallId] ?? const <int>[]), userId],
+    };
+  }
+
+  @override
+  Future<void> removeEmployee(int hallId, int userId) async {
+    removeCalls++;
+    removedUserId = userId;
+    if (removeFailuresRemaining > 0) {
+      removeFailuresRemaining--;
+      throw managementError;
+    }
+    assignments = {
+      ...assignments,
+      hallId: [
+        for (final id in assignments[hallId] ?? const <int>[])
+          if (id != userId) id,
+      ],
+    };
   }
 
   void _record(
@@ -439,6 +559,231 @@ void main() {
     expect(find.text('Versión: 9'), findsOneWidget);
     expect(api.layoutCalls, 1);
   });
+
+  testWidgets('creates a hall with a non-empty name and refreshes', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(hallsResult: [_hall(1, 'Terraza')]);
+    await _pump(tester, api);
+
+    await _enterKey(tester, 'operation-hall-create-name', '   ');
+    await _tap(tester, 'operation-hall-create-submit');
+    expect(find.text('Escribe un nombre para el salón.'), findsOneWidget);
+    expect(api.createCalls, 0);
+
+    await _enterKey(tester, 'operation-hall-create-name', 'Nueva sala');
+    await _tap(tester, 'operation-hall-create-submit');
+
+    expect(api.createCalls, 1);
+    expect(api.createdName, 'Nueva sala');
+    expect(api.hallsCalls, 2);
+    expect(find.text('Nueva sala'), findsOneWidget);
+  });
+
+  testWidgets('shows a 409 when creating a hall and retries', (tester) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(1, 'Terraza')],
+      createFailuresRemaining: 1,
+      managementError: const OperationApiException(
+        'HALL_EXISTS',
+        statusCode: 409,
+      ),
+    );
+    await _pump(tester, api);
+
+    await _enterKey(tester, 'operation-hall-create-name', 'Terraza');
+    await _tap(tester, 'operation-hall-create-submit');
+    expect(find.text('Ya existe un salón con ese nombre.'), findsOneWidget);
+    expect(api.createCalls, 1);
+
+    await _tap(tester, 'operation-hall-create-submit');
+    expect(api.createCalls, 2);
+    expect(find.text('Ya existe un salón con ese nombre.'), findsNothing);
+  });
+
+  testWidgets('hides and shows a hall after confirmation', (tester) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+
+    await _tap(tester, 'operation-hall-visibility-toggle');
+    expect(
+      find.byKey(const ValueKey('operation-hall-visibility-dialog')),
+      findsOneWidget,
+    );
+    await _tap(tester, 'operation-hall-visibility-confirm');
+
+    expect(api.visibilityCalls, 1);
+    expect(api.hiddenHallId, 7);
+    expect(api.hiddenValue, isTrue);
+    expect(
+      find.byKey(const ValueKey('operation-hall-hidden-7')),
+      findsOneWidget,
+    );
+
+    await _tap(tester, 'operation-hall-visibility-toggle');
+    await _tap(tester, 'operation-hall-visibility-confirm');
+    expect(api.visibilityCalls, 2);
+    expect(api.hiddenValue, isFalse);
+    expect(find.byKey(const ValueKey('operation-hall-hidden-7')), findsNothing);
+  });
+
+  testWidgets('shows a retryable 404 when hiding a hall', (tester) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      visibilityFailuresRemaining: 1,
+      managementError: const OperationApiException(
+        'HALL_NOT_FOUND',
+        statusCode: 404,
+      ),
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+
+    await _tap(tester, 'operation-hall-visibility-toggle');
+    await _tap(tester, 'operation-hall-visibility-confirm');
+    expect(find.text('El salón ya no está disponible.'), findsOneWidget);
+    expect(api.visibilityCalls, 1);
+
+    await _tap(tester, 'operation-hall-visibility-toggle');
+    await _tap(tester, 'operation-hall-visibility-confirm');
+    expect(api.visibilityCalls, 2);
+    expect(find.text('El salón ya no está disponible.'), findsNothing);
+  });
+
+  testWidgets('lists, adds and removes hall assignments', (tester) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      assignments: {
+        7: [9, 3],
+      },
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+
+    await _tap(tester, 'operation-assignments-open');
+    expect(api.employeeCalls, 1);
+    expect(api.employeesHallId, 7);
+    expect(
+      find.byKey(const ValueKey('operation-assignment-3')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('operation-assignment-9')),
+      findsOneWidget,
+    );
+
+    await _enterKey(tester, 'operation-assignment-input', '0');
+    await _tap(tester, 'operation-assignment-add');
+    expect(find.text('Introduce un id de mesero positivo.'), findsOneWidget);
+    expect(api.assignCalls, 0);
+
+    await _enterKey(tester, 'operation-assignment-input', '12');
+    await _tap(tester, 'operation-assignment-add');
+    expect(api.assignCalls, 1);
+    expect(api.assignedUserId, 12);
+    expect(
+      find.byKey(const ValueKey('operation-assignment-12')),
+      findsOneWidget,
+    );
+    expect(api.employeeCalls, 2);
+
+    api.removeFailuresRemaining = 1;
+    api.managementError = const OperationApiException(
+      'VALIDATION_ERROR',
+      statusCode: 400,
+    );
+    await _tap(tester, 'operation-assignment-remove-12');
+    expect(
+      find.text('Los valores no son válidos para el servidor.'),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('operation-assignment-12')),
+      findsOneWidget,
+    );
+
+    await _tap(tester, 'operation-assignment-remove-12');
+    expect(api.removeCalls, 2);
+    expect(api.removedUserId, 12);
+    expect(find.byKey(const ValueKey('operation-assignment-12')), findsNothing);
+  });
+
+  testWidgets('shows a retryable error when assignments fail to load', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      assignments: {
+        7: [3],
+      },
+      employeeFailuresRemaining: 1,
+      managementError: const OperationApiException(
+        'HALL_NOT_FOUND',
+        statusCode: 404,
+      ),
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+
+    await _tap(tester, 'operation-assignments-open');
+    expect(
+      find.byKey(const ValueKey('operation-assignments-error')),
+      findsOneWidget,
+    );
+    expect(find.text('El salón ya no está disponible.'), findsOneWidget);
+
+    await _tap(tester, 'operation-assignments-retry');
+    expect(api.employeeCalls, 2);
+    expect(
+      find.byKey(const ValueKey('operation-assignment-3')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('operation-assignments-error')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('shows a 403 when assigning and retries', (tester) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      assignFailuresRemaining: 1,
+      managementError: const OperationApiException(
+        'ADMIN_REQUIRED',
+        statusCode: 403,
+      ),
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _tap(tester, 'operation-assignments-open');
+
+    await _enterKey(tester, 'operation-assignment-input', '12');
+    await _tap(tester, 'operation-assignment-add');
+    expect(
+      find.text('Solo un administrador puede gestionar salones.'),
+      findsOneWidget,
+    );
+    expect(api.assignCalls, 1);
+
+    await _tap(tester, 'operation-assignment-add');
+    expect(api.assignCalls, 2);
+    expect(
+      find.byKey(const ValueKey('operation-assignment-12')),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Solo un administrador puede gestionar salones.'),
+      findsNothing,
+    );
+  });
 }
 
 Future<void> _selectHall(WidgetTester tester, int id) async {
@@ -470,6 +815,15 @@ Future<void> _tapKey(WidgetTester tester, String key) async {
   await tester.pumpAndSettle();
   await tester.tap(finder);
   await tester.pumpAndSettle();
+}
+
+Future<void> _tap(WidgetTester tester, String key) => _tapKey(tester, key);
+
+Future<void> _enterKey(WidgetTester tester, String key, String value) async {
+  final finder = find.byKey(ValueKey(key));
+  await tester.ensureVisible(finder);
+  await tester.enterText(finder, value);
+  await tester.pump();
 }
 
 String _fieldText(WidgetTester tester, String field) => tester

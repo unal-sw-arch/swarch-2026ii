@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/operation_api/operation_api.dart';
 import 'parts/geometry_edit_dialog.dart';
+import 'parts/hall_management.dart';
 
 const _ink = Color(0xFF222326);
 const _muted = Color(0xFF7A7D82);
@@ -13,9 +14,9 @@ const _hiddenSurface = Color(0xFFFBE8E8);
 /// Vista de salones y layouts del servicio de operación.
 ///
 /// Lista los salones recibidos y muestra la distribución del seleccionado
-/// (metadatos, mesas, paredes y grupos). Permite editar la geometría de una
-/// mesa o pared mediante un diálogo; el resto de acciones siguen siendo de solo
-/// lectura.
+/// (metadatos, mesas, paredes y grupos). Permite crear y ocultar/mostrar
+/// salones, asignar meseros por id y editar la geometría de una mesa o pared
+/// mediante un diálogo.
 class OperationHallsView extends StatefulWidget {
   const OperationHallsView({
     super.key,
@@ -46,8 +47,27 @@ class _OperationHallsViewState extends State<OperationHallsView> {
   String? _layoutError;
   int _layoutRequest = 0;
   int? _layoutVersion;
+  final TextEditingController _newHallName = TextEditingController();
+  final TextEditingController _employeeId = TextEditingController();
+  bool _creatingHall = false;
+  String? _createHallError;
+  bool _togglingVisibility = false;
+  String? _visibilityError;
+  int? _assignmentsHallId;
+  List<int> _assignments = const [];
+  bool _loadingAssignments = false;
+  bool _writingAssignment = false;
+  String? _assignmentsError;
+  String? _assignmentWriteError;
 
   bool get _es => widget.spanish;
+
+  @override
+  void dispose() {
+    _newHallName.dispose();
+    _employeeId.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -99,6 +119,12 @@ class _OperationHallsViewState extends State<OperationHallsView> {
       _layoutError = null;
       _layoutVersion = null;
       _loadingLayout = true;
+      _assignmentsHallId = null;
+      _assignments = const [];
+      _loadingAssignments = false;
+      _assignmentsError = null;
+      _assignmentWriteError = null;
+      _employeeId.clear();
     });
     try {
       final layout = await _api.layout(hall.id);
@@ -124,6 +150,276 @@ class _OperationHallsViewState extends State<OperationHallsView> {
   void _retryLayout() {
     final hall = _selected;
     if (hall != null) _select(hall);
+  }
+
+  Future<void> _createHall() async {
+    if (_creatingHall) return;
+    final name = _newHallName.text.trim();
+    if (name.isEmpty) {
+      setState(() {
+        _createHallError = _es
+            ? 'Escribe un nombre para el salón.'
+            : 'Enter a hall name.';
+      });
+      return;
+    }
+    setState(() {
+      _creatingHall = true;
+      _createHallError = null;
+    });
+    try {
+      await _api.createHall(name);
+      if (!mounted) return;
+      _newHallName.clear();
+      setState(() => _creatingHall = false);
+      await _loadHalls();
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _creatingHall = false;
+        _createHallError = _managementMessage(
+          error,
+          _es ? 'No se pudo crear el salón.' : 'The hall could not be created.',
+        );
+      });
+    }
+  }
+
+  Future<void> _confirmToggleHidden(HallSummary hall) async {
+    final target = !hall.hidden;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const ValueKey('operation-hall-visibility-dialog'),
+        title: Text(
+          target
+              ? (_es ? 'Ocultar salón' : 'Hide hall')
+              : (_es ? 'Mostrar salón' : 'Show hall'),
+        ),
+        content: Text(
+          target
+              ? (_es
+                    ? 'El salón ${hall.name} dejará de estar visible para los meseros.'
+                    : '${hall.name} will no longer be visible to waiters.')
+              : (_es
+                    ? 'El salón ${hall.name} volverá a estar visible para los meseros asignados.'
+                    : '${hall.name} will be visible to assigned waiters again.'),
+        ),
+        actions: [
+          TextButton(
+            key: const ValueKey('operation-hall-visibility-cancel'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(_es ? 'Cancelar' : 'Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('operation-hall-visibility-confirm'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(
+              target ? (_es ? 'Ocultar' : 'Hide') : (_es ? 'Mostrar' : 'Show'),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _setHidden(hall, target);
+  }
+
+  Future<void> _setHidden(HallSummary hall, bool hidden) async {
+    if (_togglingVisibility) return;
+    setState(() {
+      _togglingVisibility = true;
+      _visibilityError = null;
+    });
+    try {
+      final updated = await _api.setHallHidden(hall.id, hidden);
+      if (!mounted) return;
+      setState(() => _togglingVisibility = false);
+      await _loadHalls();
+      if (!mounted) return;
+      if (_selected?.id == updated.id) await _select(updated);
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _togglingVisibility = false;
+        _visibilityError = _managementMessage(
+          error,
+          _es
+              ? 'No se pudo cambiar la visibilidad.'
+              : 'Visibility could not be changed.',
+        );
+      });
+    }
+  }
+
+  Future<void> _toggleAssignments(HallSummary hall) async {
+    if (_assignmentsHallId == hall.id) {
+      setState(() => _assignmentsHallId = null);
+      return;
+    }
+    setState(() {
+      _assignmentsHallId = hall.id;
+      _assignments = const [];
+      _assignmentsError = null;
+      _assignmentWriteError = null;
+      _employeeId.clear();
+    });
+    await _loadAssignments();
+  }
+
+  Future<void> _loadAssignments() async {
+    final hallId = _assignmentsHallId;
+    if (hallId == null) return;
+    setState(() {
+      _loadingAssignments = true;
+      _assignmentsError = null;
+    });
+    try {
+      final userIds = await _api.employees(hallId);
+      if (!mounted || _assignmentsHallId != hallId) return;
+      setState(() {
+        _assignments = userIds;
+        _loadingAssignments = false;
+      });
+    } on Object catch (error) {
+      if (!mounted || _assignmentsHallId != hallId) return;
+      setState(() {
+        _loadingAssignments = false;
+        _assignmentsError = _managementMessage(
+          error,
+          _es
+              ? 'No se pudieron cargar las asignaciones.'
+              : 'Assignments could not be loaded.',
+        );
+      });
+    }
+  }
+
+  Future<void> _addEmployee() async {
+    final hallId = _assignmentsHallId;
+    if (hallId == null || _writingAssignment) return;
+    final userId = int.tryParse(_employeeId.text.trim());
+    if (userId == null || userId <= 0) {
+      setState(() {
+        _assignmentWriteError = _es
+            ? 'Introduce un id de mesero positivo.'
+            : 'Enter a positive employee id.';
+      });
+      return;
+    }
+    setState(() {
+      _writingAssignment = true;
+      _assignmentWriteError = null;
+    });
+    try {
+      await _api.assignEmployee(hallId, userId);
+      if (!mounted) return;
+      _employeeId.clear();
+      setState(() => _writingAssignment = false);
+      await _loadAssignments();
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _writingAssignment = false;
+        _assignmentWriteError = _managementMessage(
+          error,
+          _es
+              ? 'No se pudo añadir la asignación.'
+              : 'The assignment could not be added.',
+        );
+      });
+    }
+  }
+
+  Future<void> _removeEmployee(int userId) async {
+    final hallId = _assignmentsHallId;
+    if (hallId == null || _writingAssignment) return;
+    setState(() {
+      _writingAssignment = true;
+      _assignmentWriteError = null;
+    });
+    try {
+      await _api.removeEmployee(hallId, userId);
+      if (!mounted) return;
+      setState(() => _writingAssignment = false);
+      await _loadAssignments();
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _writingAssignment = false;
+        _assignmentWriteError = _managementMessage(
+          error,
+          _es
+              ? 'No se pudo quitar la asignación.'
+              : 'The assignment could not be removed.',
+        );
+      });
+    }
+  }
+
+  String _managementMessage(Object error, String fallback) {
+    if (error is OperationApiException) {
+      switch (error.code) {
+        case 'ADMIN_REQUIRED':
+          return _es
+              ? 'Solo un administrador puede gestionar salones.'
+              : 'Only an administrator can manage halls.';
+        case 'HALL_FORBIDDEN':
+          return _es
+              ? 'No tienes permiso para este salón.'
+              : 'You cannot access this hall.';
+        case 'HALL_NOT_FOUND':
+          return _es
+              ? 'El salón ya no está disponible.'
+              : 'The hall is no longer available.';
+        case 'HALL_EXISTS':
+          return _es
+              ? 'Ya existe un salón con ese nombre.'
+              : 'A hall with that name already exists.';
+        case 'INVALID_SESSION':
+          return _es
+              ? 'La sesión no es válida. Vuelve a iniciar sesión.'
+              : 'The session is invalid. Sign in again.';
+        case 'VALIDATION_ERROR':
+          return _es
+              ? 'Los valores no son válidos para el servidor.'
+              : 'The values are not valid for the server.';
+        case 'INVALID_JSON':
+          return _es
+              ? 'El servidor rechazó los datos enviados.'
+              : 'The server rejected the submitted data.';
+        case 'DATABASE_UNAVAILABLE':
+          return _es
+              ? 'El servicio no está disponible. Inténtalo de nuevo.'
+              : 'The service is unavailable. Try again.';
+      }
+      if (error.statusCode == 400) {
+        return _es
+            ? 'Los datos enviados no son válidos.'
+            : 'The submitted data is not valid.';
+      }
+      if (error.statusCode == 403) {
+        return _es
+            ? 'No tienes permiso para esta acción.'
+            : 'You cannot perform this action.';
+      }
+      if (error.statusCode == 404) {
+        return _es
+            ? 'El recurso ya no está disponible.'
+            : 'The resource is no longer available.';
+      }
+      if (error.statusCode == 409) {
+        return _es
+            ? 'El recurso cambió o está en uso. Revisa los datos.'
+            : 'The resource changed or is in use. Check the data.';
+      }
+      if (error.statusCode == 503) {
+        return _es
+            ? 'El servicio no está disponible. Inténtalo de nuevo.'
+            : 'The service is unavailable. Try again.';
+      }
+    }
+    return fallback;
   }
 
   Future<void> _editTable(HallTable table) async {
@@ -308,6 +604,14 @@ class _OperationHallsViewState extends State<OperationHallsView> {
       children: [
         _header(),
         const SizedBox(height: 20),
+        HallCreatePanel(
+          spanish: _es,
+          controller: _newHallName,
+          busy: _creatingHall,
+          error: _createHallError,
+          onSubmit: _createHall,
+        ),
+        const SizedBox(height: 20),
         ..._hallsContent(),
         const SizedBox(height: 24),
         _layoutContent(),
@@ -415,12 +719,38 @@ class _OperationHallsViewState extends State<OperationHallsView> {
     }
     final layout = _layout;
     if (layout == null) return const SizedBox.shrink();
-    return _LayoutPanel(
-      layout: layout,
-      spanish: _es,
-      layoutVersion: _layoutVersion,
-      onEditTable: _editTable,
-      onEditWall: _editWall,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _LayoutPanel(
+          layout: layout,
+          spanish: _es,
+          layoutVersion: _layoutVersion,
+          onEditTable: _editTable,
+          onEditWall: _editWall,
+          onToggleHidden: () => _confirmToggleHidden(layout.hall),
+          onToggleAssignments: () => _toggleAssignments(layout.hall),
+          assignmentsOpen: _assignmentsHallId == layout.hall.id,
+          busy: _togglingVisibility,
+          actionError: _visibilityError,
+        ),
+        if (_assignmentsHallId == layout.hall.id) ...[
+          const SizedBox(height: 16),
+          AssignmentsPanel(
+            hall: layout.hall,
+            spanish: _es,
+            userIds: _assignments,
+            controller: _employeeId,
+            loading: _loadingAssignments,
+            busy: _writingAssignment,
+            error: _assignmentsError,
+            writeError: _assignmentWriteError,
+            onRetry: _loadAssignments,
+            onAdd: _addEmployee,
+            onRemove: _removeEmployee,
+          ),
+        ],
+      ],
     );
   }
 }
@@ -509,6 +839,11 @@ class _LayoutPanel extends StatelessWidget {
     required this.layoutVersion,
     required this.onEditTable,
     required this.onEditWall,
+    required this.onToggleHidden,
+    required this.onToggleAssignments,
+    required this.assignmentsOpen,
+    required this.busy,
+    required this.actionError,
   });
 
   final HallLayout layout;
@@ -516,6 +851,11 @@ class _LayoutPanel extends StatelessWidget {
   final int? layoutVersion;
   final ValueChanged<HallTable> onEditTable;
   final ValueChanged<HallWall> onEditWall;
+  final VoidCallback onToggleHidden;
+  final VoidCallback onToggleAssignments;
+  final bool assignmentsOpen;
+  final bool busy;
+  final String? actionError;
 
   @override
   Widget build(BuildContext context) {
@@ -563,6 +903,31 @@ class _LayoutPanel extends StatelessWidget {
                     ),
                   ),
                 ),
+              OutlinedButton.icon(
+                key: const ValueKey('operation-hall-visibility-toggle'),
+                onPressed: busy ? null : onToggleHidden,
+                icon: Icon(
+                  hidden
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  size: 18,
+                ),
+                label: Text(
+                  hidden
+                      ? (spanish ? 'Mostrar salón' : 'Show hall')
+                      : (spanish ? 'Ocultar salón' : 'Hide hall'),
+                ),
+              ),
+              OutlinedButton.icon(
+                key: const ValueKey('operation-assignments-open'),
+                onPressed: onToggleAssignments,
+                icon: const Icon(Icons.group_outlined, size: 18),
+                label: Text(
+                  assignmentsOpen
+                      ? (spanish ? 'Cerrar asignaciones' : 'Close assignments')
+                      : (spanish ? 'Asignaciones' : 'Assignments'),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -587,6 +952,14 @@ class _LayoutPanel extends StatelessWidget {
                 ),
             ],
           ),
+          if (actionError != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              actionError!,
+              key: const ValueKey('operation-hall-visibility-error'),
+              style: const TextStyle(color: _hiddenInk, fontSize: 13),
+            ),
+          ],
           const SizedBox(height: 20),
           _EntitySection(
             title: spanish ? 'Mesas' : 'Tables',

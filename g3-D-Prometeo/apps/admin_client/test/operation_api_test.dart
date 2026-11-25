@@ -569,4 +569,192 @@ void main() {
       ),
     );
   });
+
+  test('createHall POSTs the name and parses the 201 summary', () async {
+    status = 201;
+    responseBody = {'id': 9, 'name': 'Nueva sala', 'hidden': false};
+
+    final hall = await OperationApi(
+      token: token,
+      identity: identity,
+    ).createHall('Nueva sala');
+
+    expect(hall.id, 9);
+    expect(hall.name, 'Nueva sala');
+    expect(hall.hidden, isFalse);
+    final request = requests.last;
+    expect(request.method, 'POST');
+    expect(
+      request.url.toString(),
+      'https://localhost:8443/api/v1/operation/halls',
+    );
+    expect(jsonDecode(request.body), {'name': 'Nueva sala'});
+    expect(request.headers['Authorization'], 'DPoP $token');
+    expect(request.headers['Authorization'], isNot(contains('Bearer')));
+    final claims = dpopClaims(request);
+    expect(claims['htm'], 'POST');
+    expect(claims['htu'], 'https://localhost:8443/api/v1/operation/halls');
+    expect(claims['ath'], isNotEmpty);
+  });
+
+  test('setHallHidden PATCHes hidden and parses the 200 summary', () async {
+    responseBody = {'id': 7, 'name': 'Salón', 'hidden': true};
+
+    final hall = await OperationApi(
+      token: token,
+      identity: identity,
+    ).setHallHidden(7, true);
+
+    expect(hall.id, 7);
+    expect(hall.hidden, isTrue);
+    final request = requests.last;
+    expect(request.method, 'PATCH');
+    expect(
+      request.url.toString(),
+      'https://localhost:8443/api/v1/operation/halls/7',
+    );
+    expect(jsonDecode(request.body), {'hidden': true});
+    expect(dpopClaims(request)['htm'], 'PATCH');
+  });
+
+  test('employees GETs and parses the ordered userIds list', () async {
+    responseBody = {
+      'userIds': [3, 9, 12],
+    };
+
+    final userIds = await OperationApi(
+      token: token,
+      identity: identity,
+    ).employees(7);
+
+    expect(userIds, [3, 9, 12]);
+    final request = requests.last;
+    expect(request.method, 'GET');
+    expect(
+      request.url.toString(),
+      'https://localhost:8443/api/v1/operation/halls/7/employees',
+    );
+    expect(dpopClaims(request)['htm'], 'GET');
+    expect(dpopClaims(request)['ath'], isNotEmpty);
+  });
+
+  test('employees accepts an empty list', () async {
+    responseBody = {'userIds': <Object>[]};
+    expect(
+      await OperationApi(token: token, identity: identity).employees(7),
+      isEmpty,
+    );
+  });
+
+  test('employees rejects malformed payloads', () async {
+    final cases = <Object?>[
+      'not json',
+      <Object>[],
+      <String, Object?>{},
+      {'userIds': null},
+      {'userIds': '3'},
+      {
+        'userIds': [3, '9'],
+      },
+      {
+        'userIds': [3, 4.5],
+      },
+    ];
+
+    for (final payload in cases) {
+      responseBody = payload;
+      await expectLater(
+        OperationApi(token: token, identity: identity).employees(7),
+        throwsA(
+          isA<OperationApiException>().having(
+            (error) => error.code,
+            'code',
+            'INVALID_RESPONSE',
+          ),
+        ),
+      );
+    }
+  });
+
+  test('assignEmployee POSTs userId and accepts 204', () async {
+    status = 204;
+    responseBody = '';
+
+    await OperationApi(token: token, identity: identity).assignEmployee(7, 9);
+
+    final request = requests.last;
+    expect(request.method, 'POST');
+    expect(
+      request.url.toString(),
+      'https://localhost:8443/api/v1/operation/halls/7/employees',
+    );
+    expect(jsonDecode(request.body), {'userId': 9});
+    expect(request.headers['Authorization'], 'DPoP $token');
+    expect(dpopClaims(request)['htm'], 'POST');
+  });
+
+  test('removeEmployee DELETEs the assignment and accepts 204', () async {
+    status = 204;
+    responseBody = '';
+
+    await OperationApi(token: token, identity: identity).removeEmployee(7, 9);
+
+    final request = requests.last;
+    expect(request.method, 'DELETE');
+    expect(
+      request.url.toString(),
+      'https://localhost:8443/api/v1/operation/halls/7/employees/9',
+    );
+    expect(dpopClaims(request)['htm'], 'DELETE');
+  });
+
+  test('createHall rejects malformed 201 payloads', () async {
+    final valid = {'id': 9, 'name': 'Nueva', 'hidden': false};
+    final cases = <Object?>[
+      <Object>[],
+      <String, Object?>{},
+      {...valid, 'id': '9'},
+      {...valid, 'name': 9},
+      {...valid, 'hidden': null},
+    ];
+
+    for (final payload in cases) {
+      status = 201;
+      responseBody = payload;
+      await expectLater(
+        OperationApi(token: token, identity: identity).createHall('Nueva'),
+        throwsA(
+          isA<OperationApiException>().having(
+            (error) => error.code,
+            'code',
+            'INVALID_RESPONSE',
+          ),
+        ),
+      );
+    }
+  });
+
+  test('management calls keep the server error codes and statuses', () async {
+    final calls = <(int, String, Future<void> Function(OperationApi))>[
+      (400, 'VALIDATION_ERROR', (api) => api.createHall('')),
+      (403, 'ADMIN_REQUIRED', (api) => api.setHallHidden(7, true)),
+      (404, 'HALL_NOT_FOUND', (api) => api.employees(7)),
+      (409, 'HALL_EXISTS', (api) => api.createHall('Salón')),
+      (400, 'INVALID_JSON', (api) => api.assignEmployee(7, 9)),
+      (404, 'HALL_NOT_FOUND', (api) => api.removeEmployee(7, 9)),
+    ];
+
+    for (final (statusCode, code, call) in calls) {
+      status = statusCode;
+      responseBody = {'error': code};
+      await expectLater(
+        call(OperationApi(token: token, identity: identity)),
+        throwsA(
+          isA<OperationApiException>()
+              .having((error) => error.code, 'code', code)
+              .having((error) => error.statusCode, 'status', statusCode),
+        ),
+      );
+    }
+  });
 }

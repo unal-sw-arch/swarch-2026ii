@@ -1,9 +1,10 @@
 # operation_api
 
 Transporte del dominio operación del cliente administrativo:
-GET `/api/v1/operation/halls`, GET `/api/v1/operation/halls/{id}/layout` y
-PATCH parciales de geometría
-(`/halls/{id}/tables/{tableId}`, `/halls/{id}/walls/{wallId}`).
+GET `/api/v1/operation/halls`, GET `/api/v1/operation/halls/{id}/layout`,
+GET/POST/DELETE de asignaciones (`/halls/{id}/employees` y
+`/halls/{id}/employees/{userId}`), alta y ocultación de salón y PATCH parciales
+de geometría (`/halls/{id}/tables/{tableId}`, `/halls/{id}/walls/{wallId}`).
 No contiene UI ni estado de aplicación.
 
 ## Puntos de entrada
@@ -17,6 +18,10 @@ No contiene UI ni estado de aplicación.
   Devuelven `TableGeometryUpdate`/`WallGeometryUpdate` (entidad completa y
   `layoutVersion`). `version` es informativa y opcional; el cliente la envía
   únicamente si ya conoce la versión del salón.
+- `createHall(name)` (201) y `setHallHidden(hallId, hidden)` (200): devuelven el
+  `HallSummary` resultante.
+- `employees(hallId)`: lista de ids ordenada, sin identidad; `assignEmployee` y
+  `removeEmployee` aceptan 204 y no devuelven cuerpo.
 - `OperationApiException(code, statusCode)`: código del servidor
   (`HALL_FORBIDDEN` frente a `HALL_NOT_FOUND`/`TABLE_NOT_FOUND`/`WALL_NOT_FOUND`,
   `VALIDATION_ERROR`, `INVALID_SESSION`, ...) o local (`INVALID_RESPONSE`,
@@ -27,4 +32,4 @@ Reutiliza la instancia única `adminIdentity` (`device_auth`) para la cabecera
 sesión ni clave propias. `identity` solo se inyecta en pruebas. El parseo es
 estricto: campos ausentes o con otro tipo producen `INVALID_RESPONSE`.
 
-Pendiente: UI de otras escrituras de salón, WSS y cualquier otro endpoint.
+Pendiente: eventos, WSS, historial y cualquier otro endpoint.
