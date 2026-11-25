@@ -14,6 +14,14 @@ del operativo desde el administrativo; cada aplicación declara su cliente y rol
   [contrato vinculante](../../../docs/contratos/identidad.md). Construye una
   prueba nueva con `jti` aleatorio de 144 bits por solicitud y `ath` solo en
   recursos autenticados. No sigue redirecciones ni decodifica JWT para autorizar.
+- `IdentityClient.authenticatedRequest`: recibe token, método, ruta absoluta local
+  (con query opcional) y JSON opcional. Lee clave/token persistidos, exige coincidencia
+  del token y añade Authorization **DPoP**, prueba nueva con `ath` y
+  X-Prometeo-Client. Rechaza destinos externos y fragmentos antes del envío.
+  Devuelve `http.Response` sin reinterpretar estados/cuerpo de cada recurso;
+  el propietario conserva modelos y errores. Usa el mismo transporte TLS verificado.
+  La operación completa comparte la cola de login/session/logout: no se entregan
+  cabeceras reutilizables fuera de esa exclusión.
 - `SecureSessionStorage`: un único registro versionado de clave privada y token
   en `flutter_secure_storage`, separado por namespace y ligado a origen/cliente.
   El token anterior Bearer se elimina; no existe migración sin clave.
@@ -33,6 +41,7 @@ no lo eliminan y propagan un error a la pantalla de reintento.
 Logout intenta notificar y elimina localmente token y clave aun sin red; un error
 del almacén seguro no se oculta como borrado exitoso. No hay refresh ni revocación
 global anticipada; otra instalación conserva su propia sesión.
+Un logout con token obsoleto no elimina una instalación con una sesión distinta.
 
 ## Verificación y dependencias
 
@@ -53,6 +62,9 @@ restauración tras recrear el cliente, rechazo de rol/expiración/Bearer/sin cla
 almacenamiento atómico, namespaces, errores HTTP/red y logout sin red.
 Los tests HTTP usan `MockClient` inyectable; no sustituyen aceptación integrada
 contra Drogon/PostgreSQL/NGINX ni una prueba en dispositivos físicos.
+`resource_tls_test.dart` usa OpenSSL y un servidor HTTPS efímero de prueba para
+verificar confianza explícita, rechazo de CA/SAN incorrectos y no seguir 307 con
+credenciales. No implementa un backend alternativo ni arranca el stack.
 
 ### Integración HTTPS opt-in
 

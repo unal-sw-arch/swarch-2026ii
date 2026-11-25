@@ -6,7 +6,8 @@ extension _MenusCatalogActions on _MenusPageState {
   Future<void> _createMenu() async {
     final draft = await showDialog<_MenuDraft>(
       context: context,
-      builder: (_) => _MenuDialog(spanish: _es, rooms: _rooms),
+      builder: (_) =>
+          _MenuDialog(spanish: _es, rooms: _roomsAvailable ? _rooms : null),
     );
     if (draft == null) return;
     await _write(
@@ -112,9 +113,11 @@ extension _MenusCatalogActions on _MenusPageState {
       builder: (_) => _ProductDialog(
         spanish: _es,
         ingredients: _catalog.ingredients,
-        secondaryRooms: _rooms
-            .where((room) => menu.secondaryHallIds.contains(room.id))
-            .toList(),
+        secondaryRooms: !_roomsAvailable
+            ? null
+            : _rooms!
+                  .where((room) => menu.secondaryHallIds.contains(room.id))
+                  .toList(),
       ),
     );
     if (draft == null) return;
@@ -138,9 +141,11 @@ extension _MenusCatalogActions on _MenusPageState {
       builder: (_) => _ProductDialog(
         spanish: _es,
         ingredients: _catalog.ingredients,
-        secondaryRooms: _rooms
-            .where((room) => menu.secondaryHallIds.contains(room.id))
-            .toList(),
+        secondaryRooms: !_roomsAvailable
+            ? null
+            : _rooms!
+                  .where((room) => menu.secondaryHallIds.contains(room.id))
+                  .toList(),
         product: product,
         onDeactivate: () async {
           final confirmed = await showDialog<bool>(

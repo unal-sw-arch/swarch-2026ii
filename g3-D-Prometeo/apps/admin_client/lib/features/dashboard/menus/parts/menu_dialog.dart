@@ -11,7 +11,7 @@ class _MenuDraft {
 class _MenuDialog extends StatefulWidget {
   const _MenuDialog({required this.spanish, required this.rooms});
   final bool spanish;
-  final List<RoomSummary> rooms;
+  final List<RoomSummary>? rooms;
   @override
   State<_MenuDialog> createState() => _MenuDialogState();
 }
@@ -43,7 +43,13 @@ class _MenuDialogState extends State<_MenuDialog> {
               ),
             ),
             const SizedBox(height: 16),
-            for (final room in widget.rooms)
+            if (widget.rooms == null)
+              Text(
+                widget.spanish
+                    ? 'Salones no disponibles. Puedes crear el menú sin asignaciones.'
+                    : 'Halls unavailable. You can create the menu without assignments.',
+              ),
+            for (final room in widget.rooms ?? const <RoomSummary>[])
               DropdownButtonFormField<_AssignmentMode>(
                 initialValue: _modes[room.id] ?? _AssignmentMode.none,
                 decoration: InputDecoration(labelText: room.name),
@@ -85,7 +91,7 @@ class _MenuDialogState extends State<_MenuDialog> {
           Navigator.pop(
             context,
             _MenuDraft(_name.text.trim(), [
-              for (final room in widget.rooms)
+              for (final room in widget.rooms ?? const <RoomSummary>[])
                 if ((_modes[room.id] ?? _AssignmentMode.none) !=
                     _AssignmentMode.none)
                   MenuHallAssignment(

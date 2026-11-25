@@ -48,29 +48,32 @@ class IdentityClient {
     }
   }
 
-  Future<IdentitySession> login(String username, String password) =>
-      _exclusive(() async {
-        final installation = await _read() ?? Installation(DeviceKey.generate());
-        // Persist key before issuing a token bound to it. Never fall back to RAM.
-        await storage.write(installation.encode(_audience));
-        final response = await _request(
-          'POST', '/api/v1/auth/login', installation.key,
-          body: {
-            'username': username.trim().toLowerCase(),
-            'password': password,
-            'client': clientName,
-          },
-        );
-        final body = _body(response);
-        if (body['token_type'] != 'DPoP' || body['token'] is! String) {
-          throw const IdentityException('INVALID_RESPONSE');
-        }
-        final session = _parse(body, body['token'] as String);
-        await storage.write(Installation(
-          installation.key, token: session.token,
-        ).encode(_audience));
-        return session;
-      });
+  Future<IdentitySession> login(String username, String password) => _exclusive(
+    () async {
+      final installation = await _read() ?? Installation(DeviceKey.generate());
+      // Persist key before issuing a token bound to it. Never fall back to RAM.
+      await storage.write(installation.encode(_audience));
+      final response = await _request(
+        'POST',
+        '/api/v1/auth/login',
+        installation.key,
+        body: {
+          'username': username.trim().toLowerCase(),
+          'password': password,
+          'client': clientName,
+        },
+      );
+      final body = _body(response);
+      if (body['token_type'] != 'DPoP' || body['token'] is! String) {
+        throw const IdentityException('INVALID_RESPONSE');
+      }
+      final session = _parse(body, body['token'] as String);
+      await storage.write(
+        Installation(installation.key, token: session.token).encode(_audience),
+      );
+      return session;
+    },
+  );
 
   Future<IdentitySession?> restore() => _exclusive(() async {
     final installation = await _read();
@@ -84,10 +87,36 @@ class IdentityClient {
     return _verify(installation!);
   });
 
+  /// Signs and sends a same-origin resource request with the persisted installation.
+  /// The response is untouched: resource owners retain their JSON/error contracts.
+  /// Serialization includes the response, so logout cannot race credential use.
+  Future<http.Response> authenticatedRequest({
+    required String token,
+    required String method,
+    required String path,
+    Map<String, Object?>? body,
+  }) => _exclusive(() async {
+    final relative = Uri.parse(path);
+    if (!path.startsWith('/') ||
+        path.startsWith('//') ||
+        relative.hasScheme ||
+        relative.hasAuthority ||
+        relative.hasFragment) {
+      throw const FormatException('INVALID_RESOURCE_PATH');
+    }
+    final installation = await _read();
+    if (token.isEmpty || installation?.token != token) {
+      throw const IdentityException('INVALID_SESSION', statusCode: 401);
+    }
+    return _send(method, path, installation!.key, token: token, body: body);
+  });
+
   Future<IdentitySession?> _verify(Installation installation) async {
     try {
       final response = await _request(
-        'GET', '/api/v1/auth/session', installation.key,
+        'GET',
+        '/api/v1/auth/session',
+        installation.key,
         token: installation.token,
       );
       return _parse(_body(response), installation.token!);
@@ -99,11 +128,14 @@ class IdentityClient {
   }
 
   Future<void> logout(String token) => _exclusive(() async {
+    final installation = await _read();
+    if (installation?.token != token || token.isEmpty) return;
     try {
-      final installation = await _read();
-      if (installation?.token != token || token.isEmpty) return;
       await _request(
-        'POST', '/api/v1/auth/logout', installation!.key, token: token,
+        'POST',
+        '/api/v1/auth/logout',
+        installation!.key,
+        token: token,
       );
     } on Object {
       // Best effort remote notification, not global revocation.
@@ -115,7 +147,10 @@ class IdentityClient {
 
   IdentitySession _parse(Map<String, dynamic> body, String token) =>
       IdentitySession.parse(
-        body, token: token, expectedRole: expectedRole, now: _now(),
+        body,
+        token: token,
+        expectedRole: expectedRole,
+        now: _now(),
       );
 
   Map<String, dynamic> _body(http.Response response) {
@@ -129,9 +164,37 @@ class IdentityClient {
   }
 
   Future<http.Response> _request(
-    String method, String path, DeviceKey key, {
+    String method,
+    String path,
+    DeviceKey key, {
     String? token,
-    Map<String, dynamic>? body,
+    Map<String, Object?>? body,
+  }) async {
+    final response = await _send(method, path, key, token: token, body: body);
+    if (response.statusCode == 200 || response.statusCode == 204) {
+      return response;
+    }
+    String? code;
+    try {
+      final value = jsonDecode(response.body);
+      if (value is Map<String, dynamic> && value['error'] is String) {
+        code = value['error'] as String;
+      }
+    } on FormatException {
+      // Gateways need not return JSON on unavailability.
+    }
+    throw IdentityException(
+      code ?? 'HTTP_${response.statusCode}',
+      statusCode: response.statusCode,
+    );
+  }
+
+  Future<http.Response> _send(
+    String method,
+    String path,
+    DeviceKey key, {
+    String? token,
+    Map<String, Object?>? body,
   }) async {
     final uri = origin.resolve(path);
     final request = http.Request(method, uri)
@@ -150,23 +213,13 @@ class IdentityClient {
     }
     http.Response response;
     try {
-      response = await _http.send(request).then(http.Response.fromStream)
+      response = await _http
+          .send(request)
+          .then(http.Response.fromStream)
           .timeout(const Duration(seconds: 10));
     } on Object {
       throw const IdentityException('SERVER_UNAVAILABLE');
     }
-    if (response.statusCode == 200 || response.statusCode == 204) return response;
-    String? code;
-    try {
-      final value = jsonDecode(response.body);
-      if (value is Map<String, dynamic> && value['error'] is String) {
-        code = value['error'] as String;
-      }
-    } on FormatException {
-      // Gateways need not return JSON on unavailability.
-    }
-    throw IdentityException(
-      code ?? 'HTTP_${response.statusCode}', statusCode: response.statusCode,
-    );
+    return response;
   }
 }
