@@ -368,4 +368,205 @@ void main() {
   test('uses the shared administrative identity client', () {
     expect(OperationApi(token: token).identity, same(adminIdentity));
   });
+
+  test(
+    'updateTableGeometry PATCHes only the supplied fields with DPoP',
+    () async {
+      responseBody = {
+        'table': {
+          'id': 11,
+          'identifier': 'M1',
+          'x': 12.5,
+          'y': 20.5,
+          'width': 80,
+          'height': 40,
+          'rotation': 90,
+        },
+        'layoutVersion': 5,
+      };
+
+      final update = await OperationApi(
+        token: token,
+        identity: identity,
+      ).updateTableGeometry(7, 11, x: 12.5, width: 80);
+
+      expect(jsonDecode(requests.last.body), {'x': 12.5, 'width': 80});
+      expect(requests.last.method, 'PATCH');
+      expect(
+        requests.last.url.toString(),
+        'https://localhost:8443/api/v1/operation/halls/7/tables/11',
+      );
+      expect(requests.last.headers['Content-Type'], 'application/json');
+      expect(requests.last.headers['Authorization'], 'DPoP $token');
+      expect(requests.last.headers['Authorization'], isNot(contains('Bearer')));
+      final claims = dpopClaims(requests.last);
+      expect(claims['htm'], 'PATCH');
+      expect(
+        claims['htu'],
+        'https://localhost:8443/api/v1/operation/halls/7/tables/11',
+      );
+      expect(claims['ath'], isNotEmpty);
+
+      expect(update.layoutVersion, 5);
+      expect(update.table.id, 11);
+      expect(update.table.identifier, 'M1');
+      expect(update.table.x, 12.5);
+      expect(update.table.y, 20.5);
+      expect(update.table.width, 80);
+      expect(update.table.height, 40);
+      expect(update.table.rotation, 90);
+    },
+  );
+
+  test(
+    'updateTableGeometry includes the optional version when known',
+    () async {
+      responseBody = {
+        'table': {
+          'id': 11,
+          'identifier': 'M1',
+          'x': 12.5,
+          'y': 20.5,
+          'width': 30,
+          'height': 40,
+          'rotation': 90,
+        },
+        'layoutVersion': 6,
+      };
+
+      await OperationApi(
+        token: token,
+        identity: identity,
+      ).updateTableGeometry(7, 11, x: 12.5, version: 4);
+
+      expect(jsonDecode(requests.last.body), {'x': 12.5, 'version': 4});
+    },
+  );
+
+  test(
+    'updateWallGeometry PATCHes the wall route and parses the version',
+    () async {
+      responseBody = {
+        'wall': {
+          'id': 5,
+          'x': 1,
+          'y': 2,
+          'width': 250,
+          'height': 10,
+          'rotation': 0,
+        },
+        'layoutVersion': 9,
+      };
+
+      final update = await OperationApi(
+        token: token,
+        identity: identity,
+      ).updateWallGeometry(7, 5, width: 250);
+
+      expect(jsonDecode(requests.last.body), {'width': 250});
+      expect(requests.last.method, 'PATCH');
+      expect(
+        requests.last.url.toString(),
+        'https://localhost:8443/api/v1/operation/halls/7/walls/5',
+      );
+      expect(dpopClaims(requests.last)['htm'], 'PATCH');
+      expect(update.layoutVersion, 9);
+      expect(update.wall.id, 5);
+      expect(update.wall.width, 250);
+    },
+  );
+
+  test('malformed geometry update payloads are rejected', () async {
+    final validTable = {
+      'id': 11,
+      'identifier': 'M1',
+      'x': 1,
+      'y': 2,
+      'width': 3,
+      'height': 4,
+      'rotation': 0,
+    };
+    final validWall = {
+      'id': 5,
+      'x': 1,
+      'y': 2,
+      'width': 3,
+      'height': 4,
+      'rotation': 0,
+    };
+    final cases = <Object?>[
+      <Object>[],
+      {'table': validTable},
+      {'layoutVersion': 5},
+      {'table': validTable, 'layoutVersion': '5'},
+      {
+        'table': {...validTable, 'x': '1'},
+        'layoutVersion': 5,
+      },
+      {'wall': validWall, 'layoutVersion': null},
+      {
+        'wall': {...validWall, 'rotation': true},
+        'layoutVersion': 5,
+      },
+    ];
+
+    for (final payload in cases) {
+      responseBody = payload;
+      final api = OperationApi(token: token, identity: identity);
+      final expectsTable = payload is Map && payload.containsKey('table');
+      await expectLater(
+        expectsTable
+            ? api.updateTableGeometry(7, 11, x: 1)
+            : api.updateWallGeometry(7, 5, x: 1),
+        throwsA(
+          isA<OperationApiException>().having(
+            (error) => error.code,
+            'code',
+            'INVALID_RESPONSE',
+          ),
+        ),
+      );
+    }
+  });
+
+  test('geometry updates keep the server error codes and statuses', () async {
+    final cases = {
+      400: 'VALIDATION_ERROR',
+      401: 'INVALID_SESSION',
+      403: 'ADMIN_REQUIRED',
+      404: 'TABLE_NOT_FOUND',
+      409: 'RESOURCE_IN_USE',
+      503: 'DATABASE_UNAVAILABLE',
+    };
+    for (final entry in cases.entries) {
+      status = entry.key;
+      responseBody = {'error': entry.value};
+      await expectLater(
+        OperationApi(
+          token: token,
+          identity: identity,
+        ).updateTableGeometry(7, 11, x: 1),
+        throwsA(
+          isA<OperationApiException>()
+              .having((error) => error.code, 'code', entry.value)
+              .having((error) => error.statusCode, 'status', entry.key),
+        ),
+      );
+    }
+
+    status = 404;
+    responseBody = {'error': 'WALL_NOT_FOUND'};
+    await expectLater(
+      OperationApi(
+        token: token,
+        identity: identity,
+      ).updateWallGeometry(7, 5, x: 1),
+      throwsA(
+        isA<OperationApiException>()
+            .having((error) => error.code, 'code', 'WALL_NOT_FOUND')
+            .having((error) => error.code, 'code', isNot('HALL_FORBIDDEN'))
+            .having((error) => error.statusCode, 'status', 404),
+      ),
+    );
+  });
 }

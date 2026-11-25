@@ -1,7 +1,8 @@
-/// Transporte de lecturas del dominio operación a través del gateway.
+/// Transporte del dominio operación a través del gateway.
 ///
-/// Solo lectura de salones y layout; no contiene UI, estado de aplicación ni
-/// escrituras. Reutiliza la sesión y el DPoP de `device_auth`.
+/// Lecturas de salones y layout, más PATCH parciales de geometría de mesas y
+/// paredes. No contiene UI ni estado de aplicación. Reutiliza la sesión y el
+/// DPoP de `device_auth`.
 library;
 
 import 'dart:convert';

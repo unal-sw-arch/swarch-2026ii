@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/operation_api/operation_api.dart';
+import 'parts/geometry_edit_dialog.dart';
 
 const _ink = Color(0xFF222326);
 const _muted = Color(0xFF7A7D82);
@@ -9,11 +10,12 @@ const _line = Color(0xFFE3E4E4);
 const _hiddenInk = Color(0xFFB64A4A);
 const _hiddenSurface = Color(0xFFFBE8E8);
 
-/// Vista de solo lectura de salones y layouts del servicio de operación.
+/// Vista de salones y layouts del servicio de operación.
 ///
 /// Lista los salones recibidos y muestra la distribución del seleccionado
-/// (metadatos, mesas, paredes y grupos). No aplica reglas de visibilidad ni
-/// escrituras: el backend ya filtra lo que cada rol puede leer.
+/// (metadatos, mesas, paredes y grupos). Permite editar la geometría de una
+/// mesa o pared mediante un diálogo; el resto de acciones siguen siendo de solo
+/// lectura.
 class OperationHallsView extends StatefulWidget {
   const OperationHallsView({
     super.key,
@@ -43,6 +45,7 @@ class _OperationHallsViewState extends State<OperationHallsView> {
   String? _hallsError;
   String? _layoutError;
   int _layoutRequest = 0;
+  int? _layoutVersion;
 
   bool get _es => widget.spanish;
 
@@ -70,6 +73,7 @@ class _OperationHallsViewState extends State<OperationHallsView> {
           _selected = null;
           _layout = null;
           _layoutError = null;
+          _layoutVersion = null;
           _loadingLayout = false;
         }
       });
@@ -93,6 +97,7 @@ class _OperationHallsViewState extends State<OperationHallsView> {
       _selected = hall;
       _layout = null;
       _layoutError = null;
+      _layoutVersion = null;
       _loadingLayout = true;
     });
     try {
@@ -119,6 +124,161 @@ class _OperationHallsViewState extends State<OperationHallsView> {
   void _retryLayout() {
     final hall = _selected;
     if (hall != null) _select(hall);
+  }
+
+  Future<void> _editTable(HallTable table) async {
+    final layout = _layout;
+    if (layout == null) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => GeometryEditDialog(
+        title: _es
+            ? 'Editar mesa ${table.identifier}'
+            : 'Edit table ${table.identifier}',
+        spanish: _es,
+        initial: GeometryValues(
+          x: table.x,
+          y: table.y,
+          width: table.width,
+          height: table.height,
+          rotation: table.rotation,
+        ),
+        onSubmit: (edit) async {
+          try {
+            final update = await _api.updateTableGeometry(
+              layout.hall.id,
+              table.id,
+              x: edit.x,
+              y: edit.y,
+              width: edit.width,
+              height: edit.height,
+              rotation: edit.rotation,
+              version: _layoutVersion,
+            );
+            if (!mounted) return null;
+            _applyTableUpdate(update);
+            return null;
+          } on Object catch (error) {
+            return _writeMessage(error);
+          }
+        },
+      ),
+    );
+  }
+
+  Future<void> _editWall(HallWall wall) async {
+    final layout = _layout;
+    if (layout == null) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => GeometryEditDialog(
+        title: _es ? 'Editar pared #${wall.id}' : 'Edit wall #${wall.id}',
+        spanish: _es,
+        initial: GeometryValues(
+          x: wall.x,
+          y: wall.y,
+          width: wall.width,
+          height: wall.height,
+          rotation: wall.rotation,
+        ),
+        onSubmit: (edit) async {
+          try {
+            final update = await _api.updateWallGeometry(
+              layout.hall.id,
+              wall.id,
+              x: edit.x,
+              y: edit.y,
+              width: edit.width,
+              height: edit.height,
+              rotation: edit.rotation,
+              version: _layoutVersion,
+            );
+            if (!mounted) return null;
+            _applyWallUpdate(update);
+            return null;
+          } on Object catch (error) {
+            return _writeMessage(error);
+          }
+        },
+      ),
+    );
+  }
+
+  void _applyTableUpdate(TableGeometryUpdate update) {
+    final layout = _layout;
+    if (layout == null) return;
+    setState(() {
+      _layout = layout.withTable(update.table);
+      _layoutVersion = update.layoutVersion;
+    });
+  }
+
+  void _applyWallUpdate(WallGeometryUpdate update) {
+    final layout = _layout;
+    if (layout == null) return;
+    setState(() {
+      _layout = layout.withWall(update.wall);
+      _layoutVersion = update.layoutVersion;
+    });
+  }
+
+  String _writeMessage(Object error) {
+    if (error is OperationApiException) {
+      switch (error.code) {
+        case 'HALL_FORBIDDEN':
+          return _es
+              ? 'No tienes permiso para editar este salón.'
+              : 'You cannot edit this hall.';
+        case 'ADMIN_REQUIRED':
+          return _es
+              ? 'Solo un administrador puede editar la geometría.'
+              : 'Only an administrator can edit geometry.';
+        case 'HALL_NOT_FOUND':
+          return _es
+              ? 'El salón ya no está disponible.'
+              : 'The hall is no longer available.';
+        case 'TABLE_NOT_FOUND':
+          return _es
+              ? 'La mesa ya no existe en este salón.'
+              : 'The table no longer exists in this hall.';
+        case 'WALL_NOT_FOUND':
+          return _es ? 'La pared ya no existe.' : 'The wall no longer exists.';
+        case 'INVALID_SESSION':
+          return _es
+              ? 'La sesión no es válida. Vuelve a iniciar sesión.'
+              : 'The session is invalid. Sign in again.';
+        case 'VALIDATION_ERROR':
+          return _es
+              ? 'Los valores no son válidos para el servidor.'
+              : 'The values are not valid for the server.';
+        case 'INVALID_JSON':
+          return _es
+              ? 'El servidor rechazó los datos enviados.'
+              : 'The server rejected the submitted data.';
+        case 'RESOURCE_IN_USE':
+        case 'TABLE_EXISTS':
+          return _es
+              ? 'El recurso está en uso o ya existe.'
+              : 'The resource is in use or already exists.';
+        case 'DATABASE_UNAVAILABLE':
+          return _es
+              ? 'El servicio no está disponible. Inténtalo de nuevo.'
+              : 'The service is unavailable. Try again.';
+      }
+      if (error.statusCode == 409) {
+        return _es
+            ? 'El recurso cambió o está en uso. Revisa los datos.'
+            : 'The resource changed or is in use. Check the data.';
+      }
+      if (error.statusCode == 503) {
+        return _es
+            ? 'El servicio no está disponible. Inténtalo de nuevo.'
+            : 'The service is unavailable. Try again.';
+      }
+    }
+    return _es
+        ? 'No se pudo guardar la geometría.'
+        : 'The geometry could not be saved.';
   }
 
   String _message(Object error, String fallback) {
@@ -159,7 +319,7 @@ class _OperationHallsViewState extends State<OperationHallsView> {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(
-        _es ? 'Operación (solo lectura)' : 'Operation (read-only)',
+        _es ? 'Operación' : 'Operation',
         style: const TextStyle(
           fontSize: 28,
           fontWeight: FontWeight.w700,
@@ -169,8 +329,8 @@ class _OperationHallsViewState extends State<OperationHallsView> {
       const SizedBox(height: 5),
       Text(
         _es
-            ? 'Salones y distribución recibidos del servicio de operación.'
-            : 'Halls and layout received from the operation service.',
+            ? 'Salones y distribución; edita la geometría de mesas y paredes.'
+            : 'Halls and layout; edit table and wall geometry.',
         style: const TextStyle(color: _muted),
       ),
     ],
@@ -255,7 +415,13 @@ class _OperationHallsViewState extends State<OperationHallsView> {
     }
     final layout = _layout;
     if (layout == null) return const SizedBox.shrink();
-    return _LayoutPanel(layout: layout, spanish: _es);
+    return _LayoutPanel(
+      layout: layout,
+      spanish: _es,
+      layoutVersion: _layoutVersion,
+      onEditTable: _editTable,
+      onEditWall: _editWall,
+    );
   }
 }
 
@@ -337,10 +503,19 @@ class _HallTile extends StatelessWidget {
 }
 
 class _LayoutPanel extends StatelessWidget {
-  const _LayoutPanel({required this.layout, required this.spanish});
+  const _LayoutPanel({
+    required this.layout,
+    required this.spanish,
+    required this.layoutVersion,
+    required this.onEditTable,
+    required this.onEditWall,
+  });
 
   final HallLayout layout;
   final bool spanish;
+  final int? layoutVersion;
+  final ValueChanged<HallTable> onEditTable;
+  final ValueChanged<HallWall> onEditWall;
 
   @override
   Widget build(BuildContext context) {
@@ -404,6 +579,12 @@ class _LayoutPanel extends StatelessWidget {
                 '${hidden ? (spanish ? 'Oculto' : 'Hidden') : 'Visible'}',
                 style: const TextStyle(color: _muted),
               ),
+              if (layoutVersion != null)
+                Text(
+                  '${spanish ? 'Versión' : 'Version'}: $layoutVersion',
+                  key: const ValueKey('operation-layout-version'),
+                  style: const TextStyle(color: _muted),
+                ),
             ],
           ),
           const SizedBox(height: 20),
@@ -412,12 +593,25 @@ class _LayoutPanel extends StatelessWidget {
             empty: spanish ? 'Sin mesas.' : 'No tables.',
             children: [
               for (final table in layout.tables)
-                Text(
-                  '${table.identifier} · #${table.id} · '
-                  'x ${_number(table.x)}, y ${_number(table.y)} · '
-                  '${_number(table.width)}×${_number(table.height)} · '
-                  '${_number(table.rotation)}°',
-                  style: const TextStyle(color: _ink),
+                Row(
+                  key: ValueKey('operation-table-${table.id}'),
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${table.identifier} · #${table.id} · '
+                        'x ${_number(table.x)}, y ${_number(table.y)} · '
+                        '${_number(table.width)}×${_number(table.height)} · '
+                        '${_number(table.rotation)}°',
+                        style: const TextStyle(color: _ink),
+                      ),
+                    ),
+                    IconButton(
+                      key: ValueKey('operation-table-edit-${table.id}'),
+                      tooltip: spanish ? 'Editar mesa' : 'Edit table',
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      onPressed: () => onEditTable(table),
+                    ),
+                  ],
                 ),
             ],
           ),
@@ -427,12 +621,25 @@ class _LayoutPanel extends StatelessWidget {
             empty: spanish ? 'Sin paredes.' : 'No walls.',
             children: [
               for (final wall in layout.walls)
-                Text(
-                  '#${wall.id} · '
-                  'x ${_number(wall.x)}, y ${_number(wall.y)} · '
-                  '${_number(wall.width)}×${_number(wall.height)} · '
-                  '${_number(wall.rotation)}°',
-                  style: const TextStyle(color: _ink),
+                Row(
+                  key: ValueKey('operation-wall-${wall.id}'),
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '#${wall.id} · '
+                        'x ${_number(wall.x)}, y ${_number(wall.y)} · '
+                        '${_number(wall.width)}×${_number(wall.height)} · '
+                        '${_number(wall.rotation)}°',
+                        style: const TextStyle(color: _ink),
+                      ),
+                    ),
+                    IconButton(
+                      key: ValueKey('operation-wall-edit-${wall.id}'),
+                      tooltip: spanish ? 'Editar pared' : 'Edit wall',
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      onPressed: () => onEditWall(wall),
+                    ),
+                  ],
                 ),
             ],
           ),

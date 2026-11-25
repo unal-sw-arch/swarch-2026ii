@@ -64,8 +64,8 @@ class _NavigationPanel extends StatelessWidget {
             _NavItem(
               icon: Icons.visibility_outlined,
               label: spanish
-                  ? 'Operación (solo lectura)'
-                  : 'Operation (read-only)',
+                  ? 'Operación'
+                  : 'Operation',
               selected: selected == _AdminSection.operationReads,
               onTap: () => _select(context, _AdminSection.operationReads),
             ),
