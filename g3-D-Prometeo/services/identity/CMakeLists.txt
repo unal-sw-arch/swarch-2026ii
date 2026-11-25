@@ -9,6 +9,20 @@ find_package(PostgreSQL REQUIRED)
 find_package(ICU 72 REQUIRED COMPONENTS uc)
 set(JWT_CPP_INCLUDE_DIR "/opt/jwt-cpp/include" CACHE PATH "Pinned jwt-cpp headers")
 
+# rabbitmq-c v0.15.0 release commit, verified with git ls-remote.
+# Static linkage keeps the existing runtime image independent of a new .so.
+include(FetchContent)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(BUILD_STATIC_LIBS ON CACHE BOOL "" FORCE)
+set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+set(BUILD_API_DOCS OFF CACHE BOOL "" FORCE)
+set(ENABLE_SSL_SUPPORT ON CACHE BOOL "" FORCE)
+FetchContent_Declare(rabbitmq_c
+  GIT_REPOSITORY https://github.com/alanxz/rabbitmq-c.git
+  GIT_TAG 84b81cd97a1b5515d3d4b304796680da24c666d8)
+FetchContent_MakeAvailable(rabbitmq_c)
+
 add_library(identity_core
   features/auth/domain.cpp
   features/auth/username.cpp
@@ -30,13 +44,17 @@ if(BUILD_TESTING)
 endif()
 
 add_library(identity_runtime config.cpp features/auth/postgres_repository.cpp
-  features/auth/http_controller.cpp features/sessions/postgres_session_repository.cpp worker_pool.cpp)
-target_link_libraries(identity_runtime PUBLIC identity_core PostgreSQL::PostgreSQL)
+  features/auth/http_controller.cpp features/sessions/postgres_session_repository.cpp
+  features/sessions/amqp_transport.cpp worker_pool.cpp)
+target_link_libraries(identity_runtime PUBLIC identity_core PostgreSQL::PostgreSQL rabbitmq-static OpenSSL::SSL)
 target_compile_options(identity_runtime PRIVATE -Wall -Wextra -Wpedantic)
 add_executable(identity main.cpp)
 target_link_libraries(identity PRIVATE identity_runtime)
 install(TARGETS identity RUNTIME DESTINATION bin)
 if(BUILD_TESTING)
+  add_executable(identity_session_amqp_tests tests/session_amqp_tests.cpp)
+  target_link_libraries(identity_session_amqp_tests PRIVATE identity_runtime)
+  add_test(NAME identity_session_amqp COMMAND identity_session_amqp_tests)
   add_executable(identity_config_tests tests/config_tests.cpp)
   target_link_libraries(identity_config_tests PRIVATE identity_runtime)
   add_test(NAME identity_config COMMAND identity_config_tests)

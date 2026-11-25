@@ -27,9 +27,16 @@ Config load_config(const Environment& env) {
         required(env, "IDENTITY_DATABASE_URL"), required(env, "IDENTITY_TLS_CERT_FILE"),
         required(env, "IDENTITY_TLS_KEY_FILE"), required(env, "JWT_PRIVATE_KEY_FILE"),
         required(env, "JWT_KEY_ID"), required(env, "JWT_ISSUER"),
-        required(env, "PUBLIC_API_ORIGIN"), 60};
+        required(env, "PUBLIC_API_ORIGIN"), 60, std::nullopt};
     require_origin(config.public_origin);
     require_verified_database(config.database_url);
+    if (!env("IDENTITY_RABBITMQ_URL").empty() || !env("IDENTITY_RABBITMQ_USER").empty() ||
+        !env("IDENTITY_RABBITMQ_PASSWORD").empty() || !env("IDENTITY_RABBITMQ_TLS_CA").empty()) {
+        config.rabbitmq = RabbitMqConfig{
+            required(env, "IDENTITY_RABBITMQ_URL"), required(env, "IDENTITY_RABBITMQ_USER"),
+            required(env, "IDENTITY_RABBITMQ_PASSWORD"), required(env, "IDENTITY_RABBITMQ_TLS_CA")};
+        validate_rabbitmq_config(*config.rabbitmq);
+    }
     auto age = env("DPOP_MAX_AGE_SECONDS");
     if (!age.empty()) {
         auto [end, error] = std::from_chars(age.data(), age.data() + age.size(), config.dpop_max_age);

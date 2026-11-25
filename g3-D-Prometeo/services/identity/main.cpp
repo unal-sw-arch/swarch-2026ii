@@ -25,6 +25,12 @@ int main() {
         identity::PostgresRepository repository(config.database_url);
         identity::PostgresSessionRepository session_repository(config.database_url);
         identity::SessionService session_service(session_repository, clock);
+        std::unique_ptr<identity::SessionAmqpTransport> amqp;
+        if (config.rabbitmq) {
+            identity::read_file(config.rabbitmq->tls_ca);
+            amqp = std::make_unique<identity::SessionAmqpTransport>(
+                *config.rabbitmq, config.database_url, clock);
+        }
         identity::AuthService service(tokens, dpop, repository, repository, session_service,
             clock, config.public_origin);
         identity::WorkerPool workers(2, 32);
