@@ -70,6 +70,16 @@ python3 -B scripts/local/prepare_dev.py \
 docker compose --env-file .local/dev.env up --build --detach
 ```
 
+Después, con el servidor arrancado, el cliente se lanza así:
+
+```bash
+scripts/local/run_flutter.sh admin        # o operational
+```
+
+El lanzador toma la dirección y el certificado de `.local/`, comprueba que el
+servidor responde y ejecuta `flutter run -d linux`. Usa `-d chrome` u otro
+dispositivo con `--device`; `--dry-run` muestra la orden sin ejecutarla.
+
 El gateway HTTPS escucha en el puerto 8443. Solo él publica un puerto; identidad
 y PostgreSQL permanecen en redes Docker. Las tres bases son `prometeo_identity`,
 `prometeo_catalog` y `prometeo_operation`; solo identidad tiene esquema funcional.
@@ -83,7 +93,7 @@ y PostgreSQL permanecen en redes Docker. Las tres bases son `prometeo_identity`,
 opt-in al inicializar el volumen nuevo. No hay registro del primer administrador.
 
 Consulta [preparación, certificados y comandos Flutter](scripts/local/README.md)
-para confiar en la CA y compilar cada cliente con `RESTAURANT_API_URL`.
+para confiar en la CA y para la variante manual de `flutter run`.
 En web también debes declarar los orígenes permitidos con `--cors-origin`;
 no hay CORS abierto por defecto. No desactives la validación de certificados.
 La confianza de la CA y la conectividad desde otro dispositivo requieren

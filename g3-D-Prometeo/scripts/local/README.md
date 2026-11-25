@@ -119,7 +119,17 @@ dispositivo de prueba. Consultar el procedimiento de ese sistema y retirarla
 manualmente al finalizar; el script nunca modifica almacenes de confianza.
 No distribuir `private.key`, `*.key`, `private.pem` ni `dev.env`.
 
-Flutter nativo puede cargar explícitamente la CA usando el cliente implementado:
+Flutter nativo puede cargar explícitamente la CA usando el cliente implementado.
+El lanzador resuelve la URL y el certificado desde `.local/` y comprueba `/health`:
+
+```sh
+scripts/local/run_flutter.sh admin
+scripts/local/run_flutter.sh operational
+scripts/local/run_flutter.sh admin -d chrome   # otro dispositivo
+```
+
+`--dry-run` muestra la orden sin ejecutarla ni comprobar el servidor. El
+equivalente manual, por si se necesita:
 
 ```sh
 CA_BASE64="$(python3 -c 'import base64; print(base64.b64encode(open(".local/ca/ca.crt","rb").read()).decode())')"
@@ -129,10 +139,10 @@ flutter run \
   --dart-define=PROMETEO_CA_CERT_BASE64="$CA_BASE64"
 ```
 
-Empezar desde la raíz; para el cliente operativo usar `apps/operational_client`
-en vez de `apps/admin_client`. `RESTAURANT_API_URL` debe coincidir exactamente con
-`PUBLIC_API_ORIGIN`, sin path. En web, `PROMETEO_CA_CERT_BASE64` no reemplaza la
-confianza manual del navegador. No usar excepciones TLS ni callbacks permisivos.
+El lanzador parte de la raíz; para el cliente operativo usa `operational`.
+`RESTAURANT_API_URL` debe coincidir exactamente con `PUBLIC_API_ORIGIN`, sin
+path. En web, `PROMETEO_CA_CERT_BASE64` no reemplaza la confianza manual del
+navegador. No usar excepciones TLS ni callbacks permisivos.
 
 ## Verificación y alcance de la evidencia
 
@@ -146,6 +156,8 @@ SAN, cadena, tamaño RSA, secretos distintos, permisos, opt-in, idempotencia,
 rechazo sin sobreescritura, rotación con backup y bloqueo de root/concurrencia.
 Los tests Compose renderizan JSON con secretos efímeros y comprueban namespace,
 puerto único, TLS/mounts y UID requerido; no crean contenedores ni volúmenes.
+`test_run_flutter.py` cubre la interfaz de `run_flutter.sh` con un `flutter`
+sustituto y material ficticio: no abre ventanas ni contacta servidores.
 Si no hay Docker se omiten explícitamente los de Compose.
 Las pruebas Docker del gateway se describen en su README.
 

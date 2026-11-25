@@ -54,8 +54,30 @@
     al ignore; no se modificó `.gitignore` desde este worker.
 
 No se ejecutaron herramientas opcionales crapper/dryer/mutator: no están
-incorporadas ni aprobadas para este proyecto. La evidencia ejecutada no acredita
-login real ni la aceptación funcional del backend/DB/Flutter.
+incorporadas ni aprobadas para este proyecto. Los puntos 1-12 acreditan
+preparación y pruebas aisladas, no la aceptación funcional del recorrido.
+
+## Cierre del incremento de login
+
+## Cierre del incremento de login
+
+13. El coordinador añadió `scripts/local/run_flutter.sh` para que el arranque del
+    cliente no repita URL ni material de CA a mano. Verificación ejecutada:
+    `bash -n` aprobado; `--dry-run` imprime la orden con `admin` y `operational`,
+    oculta la CA y avisa en web; sin `.local` sale con código 1 y el comando de
+    preparación; cliente desconocido sale con 1 y sin argumentos con 2; un
+    `PUBLIC_API_ORIGIN` http se rechaza. Con un `flutter` sustituto en `PATH` se
+    comprobó el flujo completo contra el servidor real: `/health` respondió,
+    directorio `apps/admin_client` y define de origen y CA correctos.
+    La interfaz quedó cubierta por `test_run_flutter.py` (9 pruebas) y la suite
+    de `scripts/local` aprobó 28/28.
+14. Entorno propio generado con `--host 192.168.0.41` y arrancado con Compose;
+    `/health` devolvió `{"database":"ok","status":"ok"}` y las 4 pruebas reales
+    de `device_auth` (login, restauración, logout y rechazo de rol cruzado)
+    aprobaron contra NGINX → Drogon → PostgreSQL por HTTPS.
+15. Las pruebas reales del punto 14 usan el mismo `IdentityClient` que los
+    clientes Flutter, pero no automatizan pulsar el formulario: la comprobación
+    visual del login en la ventana nativa queda manual.
 
 ## Pendiente de integración
 
@@ -67,3 +89,7 @@ login real ni la aceptación funcional del backend/DB/Flutter.
   truststores desde scripts.
 - Consolidar integración y resultados de los otros workers; las verificaciones
   generales ejecutadas aquí ya se distinguen de la aceptación funcional.
+
+El punto 14 del cierre completó el arranque, el healthcheck y el login DPoP de
+ambos clientes con el volumen nuevo. La confianza de la CA en otros dispositivos
+o navegadores y la comprobación visual del formulario siguen manuales.
