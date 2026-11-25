@@ -235,9 +235,14 @@ La respuesta de pared es `{"wall":{...},"layoutVersion":N}`.
 
   existe 409 por versión obsoleta. La versión autoritativa es la del salón y se
   devuelve como `layoutVersion`.
-- Solo admin; un mesero válido recibe 403 `ADMIN_REQUIRED`. Salón inexistente:
-  404 `HALL_NOT_FOUND`; entidad inexistente o de otro salón: 404
-  `TABLE_NOT_FOUND`/`WALL_NOT_FOUND`.
+- Solo admin, salvo que se indique lo contrario; un mesero válido recibe 403
+  `ADMIN_REQUIRED` en el resto de escrituras. Para estos dos `PATCH`, un mesero
+  **asignado** al salón y con el salón visible también puede editar; no asignado
+  u oculto: 403 `HALL_FORBIDDEN`. Salón inexistente: 404 `HALL_NOT_FOUND`;
+  entidad inexistente o de otro salón: 404 `TABLE_NOT_FOUND`/`WALL_NOT_FOUND`.
+- La autorización de mesero se evalúa justo antes del comando; una
+  desasignación u ocultación simultánea se aplica en la siguiente petición
+  (sin prometer revocación inmediata).
 - Todas las mutaciones de un salón adquieren primero el bloqueo de su fila
   `hall` y después la entidad, en una sola transacción. Esto serializa comandos
   del mismo salón y evita ciclos de bloqueo con las escrituras estructurales;
@@ -264,9 +269,9 @@ La respuesta de pared es `{"wall":{...},"layoutVersion":N}`.
 
 P3-3b implementa alta y borrado de mesas, paredes y grupos, más enlaces
 mesa-grupo; P4a añade comandos parciales de geometría con versión atómica por
-salón. Sin pedidos, eventos RabbitMQ, historial, snapshots, versiones de
-permisos en la respuesta, clientes Flutter adaptados a escrituras, WSS ni
-revocación global. Sin verificación de existencia de usuarios de identidad. Un
-JWT local sigue válido hasta `exp`; logout/revocación no se propagan a operación
-en este incremento. La consulta no sustituye la aceptación funcional completa de
-RF-015/RF-016/RF-017.
+salón, y P4c permite al mesero asignado editar esa geometría. Sin pedidos,
+eventos RabbitMQ, historial, snapshots, versiones de permisos en la respuesta,
+UI operativa de edición, WSS ni revocación global. Sin verificación de
+existencia de usuarios de identidad. Un JWT local sigue válido hasta `exp`;
+logout/revocación no se propagan a operación en este incremento. La consulta no
+sustituye la aceptación funcional completa de RF-015/RF-016/RF-017.

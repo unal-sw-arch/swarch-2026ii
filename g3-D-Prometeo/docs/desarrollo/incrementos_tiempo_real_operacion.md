@@ -167,6 +167,8 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
 - [x] P4a: comandos parciales de geometría, versión atómica por salón y orden
   único de bloqueo verificados; eventos, permisos con versión y snapshot
   pendientes.
+- [x] P4c: mesero asignado edita geometría; estructura y salones siguen solo
+  admin. UI operativa de edición pendiente.
 - [ ] P4: eventos RabbitMQ, propagación de permisos y snapshot sin rollback
   pendientes de propuesta y aprobación.
 - [ ] P5: plan aprobado / implementado / pruebas / revisión / hash.
@@ -1111,3 +1113,38 @@ repitió el E2E porque rutas, cuerpos, códigos y respuestas no cambiaron.
 Límites: `version` no se persiste ni compara; no hay eventos, historial,
 snapshot ni permisos con versión separada. Evidencia en `/tmp/opencode/p4a/` y
 `/tmp/opencode/p4b/`. Sin commits del worker; los commits son del coordinador.
+
+## Evidencia P4c: edición de geometría por mesero
+
+Task P4c, 2026-11-25, worker OpenCode/Orca sin subagentes; base `9f3fa0b` y
+`b62208d` de otro worker en `apps/admin_client`, no tocado. Alcance: los dos
+`PATCH` parciales de geometría admiten mesero **asignado** al salón y con el
+salón visible. Crear/borrar estructura, salones, ocultación y asignaciones
+siguen solo admin.
+
+Reglas: `hall_for_user` reutiliza el resumen de salón de las lecturas;
+`can_edit_layout` decide en dominio; no asignado u oculto devuelve 403
+`HALL_FORBIDDEN`; el resto de escrituras de mesero conserva 403
+`ADMIN_REQUIRED`. El replay se consume antes de rol, permiso y cuerpo. La
+autorización se evalúa antes del comando: una desasignación u ocultación
+simultánea se aplica en la siguiente petición, sin prometer revocación
+inmediata.
+
+| Comando / evidencia | Resultado |
+|---|---|
+| Rojo de dominio, HTTP y PostgreSQL | exit 2 por símbolos ausentes (`domain-red.log`, `http-red.log`, `postgres-red.log`) |
+| Build offline `--network none` y CTest | exit 0; 5/6, `operation_postgres` omitido (opt-in) |
+| PostgreSQL real aislado | exit 0; `hall_for_user` con y sin asignación, oculto y salón inexistente |
+| E2E real por gateway, imágenes locales sin descargas | exit 0; **33 escenarios** (`e2e-run.log`, `e2e-results.json`) |
+| Regresiones del coordinador | typecheck 0; npm 13/13; Flutter 71/71 y 53/53 |
+
+Escenarios: mesero no asignado 403 sin mutación; reutilizar ese proof devuelve
+401 `INVALID_DPOP_PROOF`; tras asignar, `PATCH` de mesa y pared 200 con
+`layoutVersion` incrementada y campos no enviados intactos; repetir el mismo
+valor no cambia versión ni `updated_at`; mesero no puede crear/borrar
+estructura, crear salón, ocultar ni asignar; salón oculto 403 para mesero y 200
+para admin; 404 de scoping; layout final verificado como mesero.
+
+Límites: sin UI operativa de edición, eventos RabbitMQ, snapshot, historial,
+WSS ni revocación global. Evidencia en `/tmp/opencode/p4c/`. Sin commits del
+worker; los commits son del coordinador.

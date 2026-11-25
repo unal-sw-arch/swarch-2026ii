@@ -242,6 +242,20 @@ El detalle consta en el
 Eventos RabbitMQ, permiso con versión separada, snapshot sin rollback e historial
 siguen pendientes.
 
+## Incremento P4c: edición de geometría por mesero asignado
+
+Los dos `PATCH` de geometría admiten ahora al mesero **asignado** al salón y con
+el salón visible; el resto de escrituras siguen siendo solo de administrador. No
+se declaran completas RF-015/RF-017 ni la aceptación funcional.
+
+| Requisito | Implementación / referencia portable | Evidencia y límite |
+|---|---|---|
+| RF-015 parcial | `can_edit_layout` + `hall_for_user` en [`services/operation/features/halls`](../../services/operation/features/halls), [contrato](operacion.md) | Mesero asignado y visible edita geometría; no asignado u oculto 403 `HALL_FORBIDDEN`; estructura, salones y asignaciones 403 `ADMIN_REQUIRED`. Sin UI operativa de edición ni permisos adicionales |
+| RF-017 parcial | Reutiliza los `PATCH` de P4a | Se conservan cuerpo parcial, `layoutVersion` atómica, no-op y orden único de bloqueo. La autorización se evalúa antes del comando; la revocación no es inmediata |
+
+El detalle consta en el
+[plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-p4c-edición-de-geometría-por-mesero).
+
 ## Decisiones futuras de tiempo real y operación
 
 Base histórica: catálogo `6e3115d`; P1 documentado en `25023b8`. Se conserva toda la
@@ -258,7 +272,7 @@ futuras, no archivos de pruebas creados ni resultados obtenidos.
 |---|---|---|
 | RF-013 | Identidad PostgreSQL, RabbitMQ, realtime | P2a cubre registro/consulta HTTPS y P2b consulta de estado AMQP; queda prueba de posesión WSS tras aprobar perfil y aceptación completa |
 | RF-014 | Identidad, realtime, ambos Flutter | P2a cubre revocación en identidad; cierre WSS, mecanismo y latencia ante fallos pendientes; no revocación global |
-| RF-015 | Operación PostgreSQL, ambos Flutter | Lecturas P3-2a, escrituras de salón P3-3a, estructura P3-3b y comandos parciales P4a implementados: admin todos (ocultos visibles), waiter asignados no ocultos, 403/404 de layout, CRUD acotado y edición de geometría por propiedad. Pendientes: UI de escrituras, eventos, otros permisos CRUD y aceptación funcional completa |
+| RF-015 | Operación PostgreSQL, ambos Flutter | Lecturas P3-2a, escrituras de salón P3-3a, estructura P3-3b y comandos parciales P4a/P4c implementados: admin todos (ocultos visibles), waiter asignados no ocultos, 403/404 de layout, CRUD acotado y edición de geometría por admin o mesero asignado. Pendientes: UI operativa de edición, eventos, otros permisos CRUD y aceptación funcional completa |
 | RF-016 | Operación e historial | P3-3a oculta y desoculta lógicamente conservando contenido y trazabilidad, sin borrado físico; P3-3b borra estructura explícitamente y no borra enlaces implícitamente al borrar una mesa. Historial y eventos siguen pendientes |
 | RF-017 | Operación | **PARCIAL**: P4a cubre cambios parciales, mismo campo último procesado, aceptación de versión vieja y versión atómica serializada por salón. Pendientes: eventos con versión, detección de huecos y snapshot sin rollback |
 | RF-018 | Ambos Flutter Linux, HTTPS y WSS | Eventos con versión anterior/nueva, secuencia consecutiva, descarte de duplicados/antiguos y recarga HTTPS ante hueco; snapshot consistente sin retroceso ante carreras respuesta/eventos, protocolo detallado pendiente; revisión abrir/reconectar/cada 30s visible, nueva autenticación hasta exp, sin replay garantizado |
