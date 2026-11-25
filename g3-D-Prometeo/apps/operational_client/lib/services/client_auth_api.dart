@@ -15,6 +15,10 @@ final _identity = IdentityClient(
   storage: clientSessionStorage,
 );
 
+/// Instancia única ligada a la instalación; otros transportes del cliente la
+/// reutilizan para no duplicar sesión ni DPoP.
+IdentityClient get clientIdentity => _identity;
+
 ClientSession _session(IdentitySession session) => ClientSession(
   token: session.token,
   expiresAt: session.expiresAt,
