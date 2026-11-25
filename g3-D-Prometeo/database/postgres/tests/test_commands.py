@@ -55,7 +55,7 @@ class CommandTests(unittest.TestCase):
                 initialize(environment)
             run.assert_not_called()
 
-    def test_initializer_runs_bootstrap_then_domain_security_and_identity_migration(self):
+    def test_initializer_runs_bootstrap_then_each_domain_security_and_migrations(self):
         environment = configured_environment()
         environment["PGUSER"] = "bootstrap"
         with patch("initialize.run_sql") as run, patch("migrations.run_sql", side_effect=run):
@@ -68,6 +68,9 @@ class CommandTests(unittest.TestCase):
                 ("0001_users.sql", "prometeo_identity"),
                 ("0002_dpop_replays.sql", "prometeo_identity"),
                 ("domain_permissions.sql", "prometeo_catalog"),
+                ("0001_catalog.sql", "prometeo_catalog"),
+                ("0002_dpop_replays.sql", "prometeo_catalog"),
+                ("0003_product_value_bigint.sql", "prometeo_catalog"),
                 ("domain_permissions.sql", "prometeo_operation"),
             ],
         )
@@ -80,20 +83,18 @@ class CommandTests(unittest.TestCase):
                 seed(environment, enabled=True)
             run.assert_not_called()
 
-    def test_seed_uses_identity_credentials_only(self):
-        environment = {
-            key: value for key, value in configured_environment().items()
-            if "IDENTITY" in key
-        }
+    def test_seed_uses_each_domain_own_credentials(self):
+        environment = configured_environment()
         environment["PROMETEO_ENV"] = "development"
         with patch("seed_development.run_sql") as run:
             seed(environment, enabled=True)
-        self.assertEqual(run.call_count, 1)
-        call = run.call_args
-        self.assertEqual(call.args[1], "prometeo_identity")
-        self.assertEqual(call.args[2]["PGUSER"], "test_identity")
-        self.assertEqual(call.args[2]["PGPASSWORD"], "secret-identity")
-        self.assertEqual(call.args[2]["PROMETEO_ENABLE_DEVELOPMENT_FIXTURES"], "1")
+        calls = run.call_args_list
+        self.assertEqual([call.args[1] for call in calls],
+                         ["prometeo_identity", "prometeo_catalog"])
+        for call, domain in zip(calls, ("identity", "catalog")):
+            self.assertEqual(call.args[2]["PGUSER"], f"test_{domain}")
+            self.assertEqual(call.args[2]["PGPASSWORD"], f"secret-{domain}")
+            self.assertEqual(call.args[2]["PROMETEO_ENABLE_DEVELOPMENT_FIXTURES"], "1")
 
     def test_psql_uses_noninteractive_clean_session_without_password_arguments(self):
         script = Path(__file__).resolve().parents[1] / "sql/bootstrap.sql"

@@ -103,7 +103,14 @@ class PostgresIntegrationTests(unittest.TestCase):
                 SELECT tablename FROM pg_tables
                 WHERE schemaname = 'public' ORDER BY tablename;
             """)
-            self.assertEqual(tables, "dpop_replays\nusers" if index == 0 else "")
+            expected = (
+                "dpop_replays\nusers",
+                "category_product_positions\ndpop_replays\ningredient_categories\n"
+                "ingredients\nmenu\nmenu_categories\nmenu_halls\nproduct_halls\n"
+                "product_ingredients\nproducts",
+                "",
+            )
+            self.assertEqual(tables, expected[index])
         self.assertEqual(self.query("prometeo_identity", """
             SELECT string_agg(column_name, ',' ORDER BY ordinal_position)
             FROM information_schema.columns
@@ -154,6 +161,7 @@ class PostgresIntegrationTests(unittest.TestCase):
         ).read_text()
         environment = dict(
             self.environment, PROMETEO_MIGRATION_VERSION="0001",
+            PROMETEO_MIGRATION_DOMAIN="identity",
             PROMETEO_MIGRATION_CHECKSUM="intentionally-different",
         )
         with self.assertRaises(PsqlError):
@@ -175,6 +183,177 @@ class PostgresIntegrationTests(unittest.TestCase):
         for row, password in zip(rows, ("admin", "1234567890@Bc")):
             self.assertTrue(verify_password(password, row["password_hash"]))
 
+    def test_catalog_constraints_and_seed_preserve_existing_data(self):
+        role = self.roles[1]
+        environment = dict(self.environment, PROMETEO_ENV="development")
+        seed(environment, enabled=True)
+        snapshot_sql = """
+            SELECT json_build_array(
+                (SELECT json_agg(m) FROM public.menu m),
+                (SELECT json_agg(c) FROM public.menu_categories c),
+                (SELECT json_agg(p) FROM public.products p));
+        """
+        before = self.query(role.database, snapshot_sql, role)
+        seed(environment, enabled=True)
+        self.assertEqual(self.query(role.database, snapshot_sql, role), before)
+        # Every negative case is rolled back by connection close, including
+        # the setup statements before the rejected operation.
+        setup = """
+            BEGIN;
+            INSERT INTO public.menu(name) VALUES ('constraint-test') RETURNING id \\gset m_
+            INSERT INTO public.menu_categories(menu_id,name,position)
+                VALUES (:m_id,'root',0) RETURNING id \\gset root_
+            INSERT INTO public.menu_categories(menu_id,name,parent_category_id,position)
+                VALUES (:m_id,'child',:root_id,0) RETURNING id \\gset child_
+        """
+        negatives = [
+            "UPDATE public.menu_categories SET parent_category_id=:child_id WHERE id=:root_id;",
+            "UPDATE public.menu_categories SET is_special=true WHERE id=:child_id;",
+            "INSERT INTO public.menu_categories(menu_id,name,position) VALUES (:m_id,'duplicate',0);",
+            "INSERT INTO public.products(name,value,menu_id,category_id) VALUES ('bad',-1,:m_id,:root_id);",
+            "INSERT INTO public.menu_halls(menu_id,hall_id) VALUES (:m_id,0);",
+            """INSERT INTO public.menu_halls(menu_id,hall_id,is_primary) VALUES (:m_id,99,true);
+               INSERT INTO public.menu(name) VALUES ('other-menu') RETURNING id \\gset other_
+               INSERT INTO public.menu_halls(menu_id,hall_id,is_primary) VALUES (:other_id,99,true);""",
+            """INSERT INTO public.menu(name) VALUES ('other-menu') RETURNING id \\gset other_
+               INSERT INTO public.products(name,value,menu_id,category_id)
+               VALUES ('bad',1,:other_id,:root_id);""",
+            """INSERT INTO public.products(name,value,menu_id,category_id)
+               VALUES ('a',0,:m_id,:root_id) RETURNING id \\gset p_
+               INSERT INTO public.category_product_positions VALUES (:root_id,:p_id,0);
+               INSERT INTO public.products(name,value,menu_id,category_id)
+               VALUES ('b',0,:m_id,:root_id) RETURNING id \\gset q_
+               INSERT INTO public.category_product_positions VALUES (:root_id,:q_id,0);""",
+        ]
+        for sql in negatives:
+            with self.subTest(sql=sql):
+                self.query(role.database, setup + sql, role, succeeds=False)
+        self.query(role.database, setup + """
+            INSERT INTO public.products(name,value,menu_id,category_id)
+                VALUES ('valid',0,:m_id,:root_id) RETURNING id \\gset p_
+            UPDATE public.products SET is_active=false WHERE id=:p_id;
+            ROLLBACK;
+        """, role)
+        from concurrent.futures import ThreadPoolExecutor
+        from psql_runner import run_sql
+        catalog_environment = dict(
+            environment, PGUSER=role.username, PGPASSWORD=role.password,
+            PROMETEO_ENABLE_DEVELOPMENT_FIXTURES="1",
+        )
+        catalog_environment.pop("PGPASSFILE", None)
+        script = Path(__file__).resolve().parents[1] / "seeds/catalog_development.sql"
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            attempts = [
+                executor.submit(run_sql, script, role.database, catalog_environment)
+                for _ in range(2)
+            ]
+            for attempt in attempts:
+                attempt.result()
+        self.assertEqual(self.query(role.database, snapshot_sql, role), before)
+        for domain_role in self.roles[:2]:
+            self.assertEqual(self.query(domain_role.database, """
+                SELECT string_agg(version, ',' ORDER BY version)
+                FROM prometeo_migrations.versions;
+            """), "0001,0002" if domain_role.domain == "identity" else "0001,0002,0003")
+            self.query(domain_role.database, """
+                BEGIN;
+                INSERT INTO public.dpop_replays VALUES ('catalog-check','jti',now());
+                INSERT INTO public.dpop_replays VALUES ('catalog-check','jti',now());
+            """, domain_role, succeeds=False)
+
+    def test_product_value_safe_integer_limits_and_migration_reexecution(self):
+        from migrations import migrate_catalog
+        from psql_runner import PsqlError, run_sql
+        role = self.roles[1]
+        self.assertEqual(self.query(role.database, """
+            SELECT data_type FROM information_schema.columns
+            WHERE table_schema='public' AND table_name='products' AND column_name='value';
+        """), "bigint")
+        statement = """
+            BEGIN;
+            INSERT INTO public.products(name,value,menu_id,category_id)
+            SELECT 'value-boundary', {value}, menu_id, id
+            FROM public.menu_categories ORDER BY id LIMIT 1
+            RETURNING value;
+            ROLLBACK;
+        """
+        # Seed guarantees at least one category without changing existing data.
+        seed(dict(self.environment, PROMETEO_ENV="development"), enabled=True)
+        for value in (2147483648, 9007199254740991):
+            with self.subTest(value=value):
+                self.assertIn(str(value), self.query(
+                    role.database, statement.format(value=value), role,
+                ))
+        for value in (-1, 9007199254740992):
+            with self.subTest(value=value):
+                self.query(role.database, statement.format(value=value), role, succeeds=False)
+        versions = "SELECT version,checksum,applied_at FROM prometeo_migrations.versions ORDER BY version;"
+        before = self.query(role.database, versions)
+        migrate_catalog(self.environment)
+        self.assertEqual(self.query(role.database, versions), before)
+        template = (Path(__file__).resolve().parents[1] / "sql/migration_transaction.sql").read_text()
+        with self.assertRaises(PsqlError):
+            run_sql(Path("0003_product_value_bigint.sql"), role.database, dict(
+                self.environment, PROMETEO_MIGRATION_DOMAIN="catalog",
+                PROMETEO_MIGRATION_VERSION="0003",
+                PROMETEO_MIGRATION_CHECKSUM="intentionally-different",
+            ), contents=template.replace("-- MIGRATION_BODY", "SELECT 1;"))
+        self.assertEqual(self.query(role.database, versions), before)
+
+    def test_concurrent_catalog_reparenting_cannot_create_cycle(self):
+        for isolation in ("READ COMMITTED", "REPEATABLE READ"):
+            with self.subTest(isolation=isolation):
+                self.check_concurrent_reparenting(isolation)
+
+    def check_concurrent_reparenting(self, isolation):
+        from concurrent.futures import ThreadPoolExecutor
+        import uuid
+        role = self.roles[1]
+        name = "race-" + uuid.uuid4().hex
+        ids = self.query(role.database, f"""
+            WITH m AS (
+                INSERT INTO public.menu(name) VALUES ('{name}') RETURNING id
+            )
+            INSERT INTO public.menu_categories(menu_id,name,position)
+            SELECT id, 'a', 0 FROM m
+            UNION ALL SELECT id, 'b', 1 FROM m
+            RETURNING id;
+        """, role).splitlines()
+        # psql also emits its command tag.
+        a, b = [int(value) for value in ids if value.isdigit()]
+
+        def reparent(child, parent):
+            environment = dict(
+                self.environment, PGUSER=role.username, PGPASSWORD=role.password,
+                PGHOST=self.environment.get("PROMETEO_POSTGRES_TEST_HOST", "postgres"),
+                PGSSLMODE="verify-full",
+                PGSSLROOTCERT=self.environment.get("PGSSLROOTCERT", "/run/postgres_tls/ca.crt"),
+            )
+            environment.pop("PGPASSFILE", None)
+            environment.pop("PGHOSTADDR", None)
+            return subprocess.run(
+                ["psql", "-X", "--no-password", "--dbname", role.database,
+                 "-v", "ON_ERROR_STOP=1", "-At"],
+                input=f"""BEGIN ISOLATION LEVEL {isolation};
+                    SET LOCAL statement_timeout='5s';
+                    UPDATE public.menu_categories SET parent_category_id={parent}
+                    WHERE id={child};
+                    SELECT pg_sleep(0.2);
+                    COMMIT;""",
+                text=True, capture_output=True, env=environment,
+            )
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            first = executor.submit(reparent, a, b)
+            second = executor.submit(reparent, b, a)
+            results = [first.result(), second.result()]
+        self.assertEqual(sorted(result.returncode == 0 for result in results), [False, True])
+        self.assertTrue(any(
+            "cycles" in result.stderr or "deadlock" in result.stderr
+            or "serialize" in result.stderr
+            for result in results if result.returncode
+        ))
+
     def test_seed_sql_itself_rejects_production_even_with_explicit_marker(self):
         from psql_runner import PsqlError, run_sql
         environment = dict(
@@ -190,6 +369,11 @@ class PostgresIntegrationTests(unittest.TestCase):
         with self.assertRaises(PsqlError):
             run_sql(Path(__file__).resolve().parents[1] / "seeds/development.sql",
                     "prometeo_identity", environment)
+        catalog = self.roles[1]
+        environment.update(PGUSER=catalog.username, PGPASSWORD=catalog.password)
+        with self.assertRaises(PsqlError):
+            run_sql(Path(__file__).resolve().parents[1] / "seeds/catalog_development.sql",
+                    catalog.database, environment)
 
 
 if __name__ == "__main__":

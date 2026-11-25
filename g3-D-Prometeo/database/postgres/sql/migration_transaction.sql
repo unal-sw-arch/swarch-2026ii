@@ -1,8 +1,10 @@
+\getenv migration_domain PROMETEO_MIGRATION_DOMAIN
 \getenv migration_version PROMETEO_MIGRATION_VERSION
 \getenv migration_checksum PROMETEO_MIGRATION_CHECKSUM
 
 BEGIN;
-SELECT pg_advisory_xact_lock(hashtext('prometeo.identity.migrations')::bigint);
+SELECT pg_advisory_xact_lock(
+    hashtext('prometeo.' || :'migration_domain' || '.migrations')::bigint);
 CREATE SCHEMA IF NOT EXISTS prometeo_migrations;
 REVOKE ALL ON SCHEMA prometeo_migrations FROM PUBLIC;
 CREATE TABLE IF NOT EXISTS prometeo_migrations.versions (

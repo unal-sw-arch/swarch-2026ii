@@ -27,6 +27,7 @@ def development_fixtures():
 def seed(environment, enabled=False):
     require_development(environment, enabled)
     identity = load_role(environment, "identity")
+    catalog = load_role(environment, "catalog")
     connection = dict(
         environment, PGUSER=identity.username, PGPASSWORD=identity.password,
         PROMETEO_ENABLE_DEVELOPMENT_FIXTURES="1",
@@ -37,6 +38,12 @@ def seed(environment, enabled=False):
             connection[f"PROMETEO_FIXTURE_{index}_{key.upper()}"] = value
     script = Path(__file__).resolve().parent / "seeds/development.sql"
     run_sql(script, identity.database, connection)
+    catalog_connection = dict(
+        environment, PGUSER=catalog.username, PGPASSWORD=catalog.password,
+        PROMETEO_ENABLE_DEVELOPMENT_FIXTURES="1",
+    )
+    catalog_connection.pop("PGPASSFILE", None)
+    run_sql(script.with_name("catalog_development.sql"), catalog.database, catalog_connection)
 
 
 if __name__ == "__main__":

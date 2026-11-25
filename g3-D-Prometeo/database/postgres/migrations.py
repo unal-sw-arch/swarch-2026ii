@@ -1,4 +1,4 @@
-"""Apply ordered identity migrations transactionally, checking immutable checksums."""
+"""Apply ordered domain migrations transactionally, checking immutable checksums."""
 import hashlib
 from pathlib import Path
 import re
@@ -25,12 +25,23 @@ def migration_checksum(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def migrate_identity(environment):
+def migrate_domain(environment, domain):
+    if domain not in ("identity", "catalog"):
+        raise ValueError("Dominio sin migraciones aprobadas")
     template = (ROOT / "sql/migration_transaction.sql").read_text(encoding="utf-8")
-    for path in migration_files(ROOT / "migrations/identity"):
+    for path in migration_files(ROOT / "migrations" / domain):
         connection = dict(
-            environment, PROMETEO_MIGRATION_VERSION=path.name[:4],
+            environment, PROMETEO_MIGRATION_DOMAIN=domain,
+            PROMETEO_MIGRATION_VERSION=path.name[:4],
             PROMETEO_MIGRATION_CHECKSUM=migration_checksum(path),
         )
         contents = template.replace("-- MIGRATION_BODY", path.read_text(encoding="utf-8"))
-        run_sql(path, "prometeo_identity", connection, contents=contents)
+        run_sql(path, f"prometeo_{domain}", connection, contents=contents)
+
+
+def migrate_identity(environment):
+    migrate_domain(environment, "identity")
+
+
+def migrate_catalog(environment):
+    migrate_domain(environment, "catalog")

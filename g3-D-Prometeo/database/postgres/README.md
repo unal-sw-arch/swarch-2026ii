@@ -1,4 +1,4 @@
-# PostgreSQL: primer recorrido de identidad
+# PostgreSQL: identidad y catálogo
 
 Un servidor **`postgres:17-bookworm`**, tres bases nuevas, sin importar ni modificar
 D1 ni los datos anteriores. Contrato funcional:
@@ -7,7 +7,7 @@ D1 ni los datos anteriores. Contrato funcional:
 | Base | Esquema de negocio | Credencial |
 |---|---|---|
 | `prometeo_identity` | `public.users`, `public.dpop_replays` | identidad |
-| `prometeo_catalog` | vacío | catálogo |
+| `prometeo_catalog` | nueve tablas catálogo + `public.dpop_replays` | catálogo |
 | `prometeo_operation` | vacío | operación |
 
 Los tres usuarios son distintos y sus contraseñas deben ser distintas entre sí
@@ -106,7 +106,7 @@ En un volumen nuevo, `/docker-entrypoint-initdb.d/10_prometeo.sh`:
 1. Fuerza `PGHOST=/var/run/postgresql`, `PGUSER=postgres`,
    `PGDATABASE=postgres`, sin `PGHOSTADDR`/servicios libpq externos.
 2. Ejecuta `initialize.py`: valida todas las credenciales antes de conectar,
-   prepara roles/bases, aplica permisos y migraciones de identidad ordenadas.
+   prepara roles/bases, aplica permisos y migraciones de identidad y catálogo ordenadas.
 3. Solo con ambos gates, invoca `seed_development.py`.
 4. Escribe `PGDATA/.prometeo_initialized` **después** del éxito completo.
 
@@ -156,7 +156,44 @@ Identidad puede insertar la tupla de replay con `INSERT ... ON CONFLICT DO
 NOTHING RETURNING ...` y purgar vencidos con `DELETE`; la unicidad está en
 PostgreSQL, no en memoria. La validación, frescura y purga corresponden al
 backend. No hay sesiones, tokens, dispositivos emparejados, QR ni tablas mTLS.
-Catálogo y operación no reciben tablas de negocio ni registro de migraciones.
+Operación no recibe tablas de negocio ni registro de migraciones.
+
+### Catálogo
+
+`migrations/catalog/0001_catalog.sql` conserva `ingredient_categories`,
+`ingredients`, `menu`, `menu_categories`, `products`,
+`category_product_positions`, `product_ingredients`, `menu_halls` y
+`product_halls`. IDs `INTEGER IDENTITY`, precios `value` en pesos enteros
+no negativos, flags booleanos, productos dados de baja mediante `is_active`.
+No hay FK externa para salones: `hall_id` entero positivo.
+
+El padre de una categoría debe pertenecer al mismo menú y al mismo grupo
+`is_special`; FK compuesta y trigger rechazan ciclos. Las modificaciones del
+árbol escriben la fila del menú para serializar escritores concurrentes;
+el consumidor debe poder reintentar deadlocks/fallos de serialización.
+Las posiciones de categorías son únicas entre hermanos (también raíces),
+por menú y `is_special`; las posiciones de productos son únicas por categoría.
+Una FK compuesta impide que el producto y su categoría pertenezcan a menús
+distintos. Un índice parcial permite como máximo un menú primario por salón.
+`0002_dpop_replays.sql` tiene exactamente el perfil de replay de identidad.
+`0003_product_value_bigint.sql` amplía `products.value` a `BIGINT` sin
+reescribir `0001`: conserva el CHECK no negativo y limita el máximo a
+`9007199254740991`, compatible con `Number.isSafeInteger` de la fuente D1.
+Los IDs siguen siendo `INTEGER IDENTITY`; solo cambia el tipo del precio.
+
+El servicio usa exclusivamente el usuario catálogo y la base
+`prometeo_catalog`, esquema `public` (su adaptador configura
+`CATALOG_DATABASE_URL`). Inicialización sigue usando administrador separado;
+ningún servicio recibe DDL ni acceso al registro de migraciones.
+
+Con los mismos dos gates de desarrollo, `seeds/catalog_development.sql`
+agrega un menú, categoría, producto de 10000 pesos, categoría de ingredientes,
+ingrediente y sus relaciones. Solo actúa si no existen menús ni categorías
+de ingredientes; no completa ni altera catálogos existentes. No presupone
+salones. Usa IDs generados, jamás IDs fijos ni `setval`, y serializa seeds
+concurrentes con advisory lock y locks de tablas. Un seed repetido conserva
+todos los datos (las secuencias pueden avanzar tras transacciones abortadas,
+como es normal en PostgreSQL).
 
 Los datos entran a SQL mediante variables `psql` escapadas como `:'literal'`,
 `:"identificador"` o `format('%I'/'%L', ...)`. No se interpolan credenciales en

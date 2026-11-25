@@ -2,12 +2,22 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from migrations import migration_files, migration_checksum
+from migrations import migration_files, migration_checksum, migrate_domain
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class MigrationTests(unittest.TestCase):
+    def test_unapproved_domain_never_opens_connection(self):
+        for domain in ("operation", "../identity", "", "unknown"):
+            with self.subTest(domain=domain), patch("migrations.run_sql") as run:
+                with self.assertRaises(ValueError):
+                    migrate_domain({}, domain)
+                run.assert_not_called()
+
     def test_orders_numbered_migrations_and_checksum_changes_when_content_changes(self):
         with tempfile.TemporaryDirectory(dir="/tmp/opencode") as directory:
             root = Path(directory)
@@ -28,3 +38,13 @@ class MigrationTests(unittest.TestCase):
                         Path(directory, name).write_text("SELECT 1;\n")
                     with self.assertRaises(ValueError):
                         migration_files(Path(directory))
+
+    def test_each_domain_has_its_own_consecutive_version_sequence(self):
+        self.assertEqual(
+            [path.name for path in migration_files(ROOT / "migrations/identity")],
+            ["0001_users.sql", "0002_dpop_replays.sql"],
+        )
+        self.assertEqual(
+            [path.name for path in migration_files(ROOT / "migrations/catalog")],
+            ["0001_catalog.sql", "0002_dpop_replays.sql", "0003_product_value_bigint.sql"],
+        )

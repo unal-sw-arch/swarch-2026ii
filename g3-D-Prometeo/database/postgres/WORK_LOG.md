@@ -1,5 +1,104 @@
 # Registro de trabajo y evidencia
 
+## Ampliación de precios — task_5656004d3037 (2026-11-25)
+
+- Cargada nuevamente `ub-mode`; alcance exclusivo de `database/postgres`.
+  Se agregaron primero expectativas de versión 0003 y prueba SQL real de
+  límites, reejecución y checksum. Rojo: 27 unitarias con 2 fallos por
+  migración ausente; integración focalizada con 3 fallos, incluyendo rechazo
+  real de `2147483648` y `9007199254740991` por el antiguo INTEGER.
+- La primera prueba roja de checksum llegó a registrar una versión sintética
+  `0003/intentionally-different` porque todavía no existía esa migración.
+  Se corrigió el arnés para exigir primero tipo BIGINT y se retiró **solo**
+  ese registro creado por esta prueba mediante DELETE filtrado por versión,
+  checksum sintético y tipo INTEGER todavía presente (DELETE 1). No se
+  tocaron versiones aplicadas previamente ni datos de negocio existentes.
+- Añadida exclusivamente la migración nueva
+  `migrations/catalog/0003_product_value_bigint.sql`: ALTER a BIGINT,
+  CHECK máximo `9007199254740991`; el CHECK original no negativo permanece.
+  No se editaron `0001`, `0002`, identity ni D1. Actualizados README y tests
+  de descubrimiento, comandos y versiones por dominio.
+- Verde: `python -B -m unittest discover -s
+  g3-D-Prometeo/database/postgres/tests -p 'test_*.py'`: **27 tests,
+  6.231s, OK**.
+- Verde SQL real: `docker exec -u postgres -e PGUSER=postgres
+  -e PGHOST=/var/run/postgresql -e PROMETEO_POSTGRES_INTEGRATION=1
+  prometeo-catalog-db-task8da511 python3 -B -m unittest discover
+  -s /opt/prometeo/postgres/tests -p integration_postgres.py -v`:
+  **10 tests, 15.401s, OK**. Verificados INSERT+RETURNING de
+  `2147483648` y `9007199254740991`, rechazo de `-1` y `9007199254740992`,
+  tipo BIGINT, reejecución sin alterar checksums/fechas y rechazo de checksum
+  cambiado para 0003 sin modificar el registro.
+- El contenedor aislado anterior permanece ejecutándose con su tmpfs intacto
+  para pruebas posteriores del servicio. Sin instalaciones, commits ni push;
+  sin cambios fuera del alcance. No se repitieron npm/Flutter (worker DB).
+
+## Incremento catálogo — task_8da51179e084 (2026-11-25)
+
+### Acciones y decisiones
+
+1. Leídos `AGENTS.md`, `CONTRIBUTING.md`, D1 (solo lectura), módulos y pruebas
+   PostgreSQL; cargadas `ub-mode` y `orchestration` antes del código.
+   Se preservaron los cambios parciales del coordinador en `migrations.py`,
+   template transaccional y tests. No se editaron migraciones identity ni D1.
+2. **Rojo antes de implementar:** `python -B -m unittest discover -s
+   g3-D-Prometeo/database/postgres/tests -v`: 26 tests, 2 failures
+   (initialize aún no migra catálogo, seed aún usa solo identidad) y 1 error
+   (faltaba el directorio de migraciones catálogo).
+3. Añadidas `migrations/catalog/0001_catalog.sql` y `0002_dpop_replays.sql`;
+   conexión por dominio, inicialización identity+catalog y rechazo de dominios
+   no aprobados. Conservados nombres/columnas D1 y perfil replay confirmado
+   por el coordinador; operación permanece vacía.
+4. Invariantes: FK compuesta árbol mismo menú/is_special; trigger anticiclos
+   con escritura real de fila de menú para serialización incluso bajo
+   repeatable-read; FK producto/categoría mismo menú; posiciones únicas,
+   raíces incluidas; precio entero no negativo, booleanos, hall positivo y
+   un primario por salón. No hay FK hacia operación.
+5. Seed catálogo con credencial propia, los dos gates existentes y defensa
+   SQL; catálogo mínimo únicamente cuando faltan menús y categorías de
+   ingredientes. No sobreescribe ni completa datos previos. IDs generados,
+   sin IDs explícitos ni reajuste de secuencias; advisory/table locks
+   serializan semillas. No se inventaron vínculos con salones.
+6. Ampliadas integraciones reales para restricciones, secuencias (inserciones
+   generadas posteriores al seed), reejecución, seeds concurrentes, replay
+   catálogo y carrera de reparenting con conexiones distintas bajo
+   READ COMMITTED y REPEATABLE READ. Se actualizó README del componente.
+7. Docker nuevo `prometeo-catalog-db-task8da511`,
+   ID `f0368ac2f6bc3d96f366dd67445c9e93a15704f207095019e0967773e3624607`,
+   imagen local `prometeologin-postgres:latest`, código actual montado read-only,
+   PGDATA tmpfs nuevo, TLS efímero generado dentro del contenedor y sin puertos
+   publicados. No se usaron datos/volúmenes anteriores ni instalaciones host.
+   El primer comando tuvo un typo de imagen (`prometologin-postgres`) y
+   Docker rechazó el pull; se corrigió usando la imagen local con `--pull never`.
+   El contenedor propio queda **ejecutándose**, sin borrar recursos.
+
+### Evidencia final exacta
+
+```sh
+python -B -m unittest discover -s g3-D-Prometeo/database/postgres/tests -p 'test_*.py' -v
+# Ran 27 tests in 6.269s — OK
+
+docker exec -u postgres -e PGUSER=postgres -e PGHOST=/var/run/postgresql \
+  -e PROMETEO_POSTGRES_INTEGRATION=1 prometeo-catalog-db-task8da511 \
+  python3 -B -m unittest discover -s /opt/prometeo/postgres/tests \
+  -p integration_postgres.py -v
+# Ran 9 tests in 13.326s — OK (última ejecución; también 8 y 9 verdes antes)
+
+bash -n g3-D-Prometeo/database/postgres/container/10_prometeo.sh
+git diff --check -- g3-D-Prometeo/database/postgres
+# Ambos exit 0.
+```
+
+Las 9 integraciones ejecutan PostgreSQL real: TLS/CA/hostname, ACL y aislamiento,
+esquema, migraciones/checksums, replays, seed/invariantes y concurrencia.
+Los mocks unitarios solo prueban coordinación de comandos, no SQL.
+No se verificó aquí el servicio C++, clientes, migración/importación de datos
+previos, restauración, carga ni reinicio del tmpfs nuevo. No se ejecutaron
+npm/Flutter ni herramientas crapper/dryer/mutator: fuera del alcance de este
+worker y sin incorporación autorizada de herramientas. Sin commits ni push.
+Quedan revisión del coordinador, integración servicio/clientes y decisión
+explícita sobre la vida del contenedor de prueba; ningún bloqueo DB pendiente.
+
 ## Acciones y motivo
 
 1. Se cargaron `ub-mode` y `orchestration`, y la guía de la versión de Orca del
