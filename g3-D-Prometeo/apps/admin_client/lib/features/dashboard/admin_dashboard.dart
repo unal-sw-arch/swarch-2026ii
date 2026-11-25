@@ -9,6 +9,7 @@ import 'halls/halls_page.dart';
 import 'history/order_history_page.dart';
 import 'menus/menus_page.dart';
 import 'ingredients/ingredients_page.dart';
+import '../operation_reads/operation_halls_view.dart';
 import '../../services/admin_api.dart';
 import '../../services/admin_realtime.dart';
 import '../../utils/money.dart';
@@ -42,7 +43,15 @@ Future<AdminOverviewMetrics> _loadOverview(
     ? Future.value(_emptyOverview)
     : getAdminOverview(token, period: period, range: range);
 
-enum _AdminSection { overview, menus, ingredients, halls, employees, history }
+enum _AdminSection {
+  overview,
+  menus,
+  ingredients,
+  halls,
+  operationReads,
+  employees,
+  history,
+}
 
 typedef LoadAdminActivities =
     Future<List<AdminActivity>> Function(String token);
@@ -244,6 +253,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
         token: widget.sessionToken,
       ),
       _AdminSection.halls => HallsPage(
+        spanish: _es,
+        token: widget.sessionToken,
+      ),
+      _AdminSection.operationReads => OperationHallsView(
         spanish: _es,
         token: widget.sessionToken,
       ),

@@ -6,6 +6,7 @@ import '../../models/client_room.dart';
 import '../../models/client_user.dart';
 import '../../services/client_realtime.dart';
 import '../../services/client_rooms_api.dart';
+import '../operation_reads/operation_halls_view.dart';
 import 'live_room_page.dart';
 
 typedef LoadAssignedRooms =
@@ -59,6 +60,26 @@ class _RoomsPageState extends State<RoomsPage> {
     } finally {
       if (mounted) setState(() => _loggingOut = false);
     }
+  }
+
+  void _openOperationReads() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => Scaffold(
+          appBar: AppBar(
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
+            title: Text(
+              widget.spanish ? 'Salones (solo lectura)' : 'Halls (read-only)',
+            ),
+          ),
+          body: OperationHallsView(
+            token: widget.session.token,
+            spanish: widget.spanish,
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -182,6 +203,14 @@ class _RoomsPageState extends State<RoomsPage> {
         ],
       ),
       actions: [
+        IconButton(
+          key: const ValueKey('open-operation-reads'),
+          onPressed: _openOperationReads,
+          tooltip: widget.spanish
+              ? 'Salones (solo lectura)'
+              : 'Halls (read-only)',
+          icon: const Icon(Icons.table_restaurant_outlined),
+        ),
         IconButton(
           key: const ValueKey('refresh-assigned-rooms'),
           onPressed: _loading ? null : _load,
