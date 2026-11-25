@@ -363,4 +363,226 @@ void main() {
   test('reuses the shared operational identity client without duplication', () {
     expect(OperationApi(token: token).identity, same(clientIdentity));
   });
+
+  Map<String, dynamic> requestBody(http.Request request) =>
+      jsonDecode(request.body) as Map<String, dynamic>;
+
+  test('updateTableGeometry PATCHes only supplied fields with DPoP', () async {
+    responseBody = {
+      'table': {
+        'id': 11,
+        'identifier': 'M1',
+        'x': 12.5,
+        'y': 20.5,
+        'width': 80,
+        'height': 40,
+        'rotation': 90,
+      },
+      'layoutVersion': 5,
+    };
+    final update = await OperationApi(
+      token: token,
+      identity: identity,
+    ).updateTableGeometry(7, 11, x: 12.5, width: 80);
+
+    expect(update.table.id, 11);
+    expect(update.table.identifier, 'M1');
+    expect(update.table.x, 12.5);
+    expect(update.table.y, 20.5);
+    expect(update.table.width, 80.0);
+    expect(update.table.rotation, 90.0);
+    expect(update.layoutVersion, 5);
+
+    final request = requests.last;
+    expect(request.method, 'PATCH');
+    expect(
+      request.url.toString(),
+      'https://localhost:8443/api/v1/operation/halls/7/tables/11',
+    );
+    expect(request.headers['Authorization'], 'DPoP $token');
+    expect(request.headers['Authorization'], isNot(contains('Bearer')));
+    expect(request.headers['X-Prometeo-Client'], 'operational');
+    expect(request.headers['Content-Type'], startsWith('application/json'));
+    expect(requestBody(request), {'x': 12.5, 'width': 80});
+    final claims = dpopClaims(request);
+    expect(claims['htm'], 'PATCH');
+    expect(
+      claims['htu'],
+      'https://localhost:8443/api/v1/operation/halls/7/tables/11',
+    );
+    expect(claims['ath'], isNotEmpty);
+  });
+
+  test('updateWallGeometry sends version only when provided', () async {
+    responseBody = {
+      'wall': {
+        'id': 5,
+        'x': 0,
+        'y': 0,
+        'width': 250,
+        'height': 10,
+        'rotation': 0,
+      },
+      'layoutVersion': 9,
+    };
+    final update = await OperationApi(
+      token: token,
+      identity: identity,
+    ).updateWallGeometry(7, 5, width: 250, rotation: 0, version: 4);
+
+    expect(update.wall.id, 5);
+    expect(update.wall.width, 250.0);
+    expect(update.wall.height, 10.0);
+    expect(update.layoutVersion, 9);
+
+    final request = requests.last;
+    expect(request.method, 'PATCH');
+    expect(
+      request.url.toString(),
+      'https://localhost:8443/api/v1/operation/halls/7/walls/5',
+    );
+    expect(requestBody(request), {'width': 250, 'rotation': 0, 'version': 4});
+    final claims = dpopClaims(request);
+    expect(claims['htm'], 'PATCH');
+    expect(
+      claims['htu'],
+      'https://localhost:8443/api/v1/operation/halls/7/walls/5',
+    );
+    expect(claims['ath'], isNotEmpty);
+  });
+
+  test('omits version when it is not known', () async {
+    responseBody = {
+      'wall': {
+        'id': 5,
+        'x': 0,
+        'y': 0,
+        'width': 200,
+        'height': 10,
+        'rotation': 0,
+      },
+      'layoutVersion': 2,
+    };
+    await OperationApi(
+      token: token,
+      identity: identity,
+    ).updateWallGeometry(3, 5, x: 0);
+
+    expect(requestBody(requests.last), {'x': 0});
+  });
+
+  test('rejects malformed geometry update responses strictly', () async {
+    final table = {
+      'id': 11,
+      'identifier': 'M1',
+      'x': 1,
+      'y': 2,
+      'width': 3,
+      'height': 4,
+      'rotation': 0,
+    };
+    final wall = {'id': 5, 'x': 0, 'y': 0, 'width': 200, 'height': 10};
+    final tableCases = <Object?>[
+      'not json',
+      <Object>[],
+      {'table': table},
+      {'layoutVersion': 5},
+      {
+        'table': {...table, 'x': '1'},
+        'layoutVersion': 5,
+      },
+      {
+        'table': {...table, 'identifier': 7},
+        'layoutVersion': 5,
+      },
+      {'table': <Object>[], 'layoutVersion': 5},
+      {'table': table, 'layoutVersion': '5'},
+      {'table': table, 'layoutVersion': 5.5},
+      {'table': table, 'layoutVersion': true},
+    ];
+    for (final payload in tableCases) {
+      responseBody = payload;
+      await expectLater(
+        OperationApi(
+          token: token,
+          identity: identity,
+        ).updateTableGeometry(7, 11, x: 1),
+        throwsA(
+          isA<OperationApiException>().having(
+            (error) => error.code,
+            'code',
+            'INVALID_RESPONSE',
+          ),
+        ),
+      );
+    }
+
+    final wallCases = <Object?>[
+      'not json',
+      {
+        'wall': {...wall, 'rotation': null},
+        'layoutVersion': 9,
+      },
+      {'wall': wall, 'layoutVersion': 9},
+      {'wall': wall, 'layoutVersion': '9'},
+      {
+        'wall': {...wall, 'rotation': 0},
+        'layoutVersion': null,
+      },
+    ];
+    for (final payload in wallCases) {
+      responseBody = payload;
+      await expectLater(
+        OperationApi(
+          token: token,
+          identity: identity,
+        ).updateWallGeometry(7, 5, x: 0),
+        throwsA(
+          isA<OperationApiException>().having(
+            (error) => error.code,
+            'code',
+            'INVALID_RESPONSE',
+          ),
+        ),
+      );
+    }
+  });
+
+  test('maps geometry update 400, 403, 404 and 401 failures', () async {
+    final cases = {
+      400: 'VALIDATION_ERROR',
+      403: 'HALL_FORBIDDEN',
+      404: 'TABLE_NOT_FOUND',
+      401: 'INVALID_SESSION',
+    };
+    for (final entry in cases.entries) {
+      status = entry.key;
+      responseBody = {'error': entry.value};
+      await expectLater(
+        OperationApi(
+          token: token,
+          identity: identity,
+        ).updateTableGeometry(7, 11, x: 1),
+        throwsA(
+          isA<OperationApiException>()
+              .having((error) => error.code, 'code', entry.value)
+              .having((error) => error.statusCode, 'status', entry.key),
+        ),
+      );
+    }
+
+    status = 404;
+    responseBody = {'error': 'WALL_NOT_FOUND'};
+    await expectLater(
+      OperationApi(
+        token: token,
+        identity: identity,
+      ).updateWallGeometry(7, 5, x: 0),
+      throwsA(
+        isA<OperationApiException>()
+            .having((error) => error.code, 'code', 'WALL_NOT_FOUND')
+            .having((error) => error.statusCode, 'status', 404),
+      ),
+    );
+  });
 }

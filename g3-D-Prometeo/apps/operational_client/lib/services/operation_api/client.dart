@@ -25,13 +25,88 @@ class OperationApi {
   Future<HallLayout> layout(int hallId) async =>
       HallLayout.fromJson(await _get('/api/v1/operation/halls/$hallId/layout'));
 
-  Future<Map<String, dynamic>> _get(String path) async {
+  /// Envía un PATCH con solo los campos de geometría modificados.
+  Future<TableGeometryUpdate> updateTableGeometry(
+    int hallId,
+    int tableId, {
+    double? x,
+    double? y,
+    double? width,
+    double? height,
+    double? rotation,
+    int? version,
+  }) async {
+    final body = await _request(
+      'PATCH',
+      '/api/v1/operation/halls/$hallId/tables/$tableId',
+      body: _geometryBody(
+        x: x,
+        y: y,
+        width: width,
+        height: height,
+        rotation: rotation,
+        version: version,
+      ),
+    );
+    return TableGeometryUpdate.fromJson(body);
+  }
+
+  /// Envía un PATCH con solo los campos de geometría modificados.
+  Future<WallGeometryUpdate> updateWallGeometry(
+    int hallId,
+    int wallId, {
+    double? x,
+    double? y,
+    double? width,
+    double? height,
+    double? rotation,
+    int? version,
+  }) async {
+    final body = await _request(
+      'PATCH',
+      '/api/v1/operation/halls/$hallId/walls/$wallId',
+      body: _geometryBody(
+        x: x,
+        y: y,
+        width: width,
+        height: height,
+        rotation: rotation,
+        version: version,
+      ),
+    );
+    return WallGeometryUpdate.fromJson(body);
+  }
+
+  Map<String, Object?> _geometryBody({
+    double? x,
+    double? y,
+    double? width,
+    double? height,
+    double? rotation,
+    int? version,
+  }) => {
+    'x': ?x,
+    'y': ?y,
+    'width': ?width,
+    'height': ?height,
+    'rotation': ?rotation,
+    'version': ?version,
+  };
+
+  Future<Map<String, dynamic>> _get(String path) => _request('GET', path);
+
+  Future<Map<String, dynamic>> _request(
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+  }) async {
     final http.Response response;
     try {
       response = await identity.authenticatedRequest(
         token: token,
-        method: 'GET',
+        method: method,
         path: path,
+        body: body,
       );
     } on IdentityException catch (error) {
       throw OperationApiException(error.code, statusCode: error.statusCode);

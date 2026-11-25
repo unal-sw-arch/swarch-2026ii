@@ -52,6 +52,26 @@ class HallLayout {
   final List<HallTable> tables;
   final List<HallWall> walls;
   final List<HallGroup> groups;
+
+  /// Reemplaza una mesa por id y conserva el resto del layout.
+  HallLayout withTable(HallTable table) => HallLayout(
+    hall: hall,
+    tables: List.unmodifiable(
+      tables.map((value) => value.id == table.id ? table : value),
+    ),
+    walls: walls,
+    groups: groups,
+  );
+
+  /// Reemplaza una pared por id y conserva el resto del layout.
+  HallLayout withWall(HallWall wall) => HallLayout(
+    hall: hall,
+    tables: tables,
+    walls: List.unmodifiable(
+      walls.map((value) => value.id == wall.id ? wall : value),
+    ),
+    groups: groups,
+  );
 }
 
 class HallTable {
@@ -109,6 +129,34 @@ class HallWall {
   final double width;
   final double height;
   final double rotation;
+}
+
+/// Resultado 200 de un PATCH parcial de geometría de mesa.
+class TableGeometryUpdate {
+  const TableGeometryUpdate({required this.table, required this.layoutVersion});
+
+  factory TableGeometryUpdate.fromJson(Map<String, dynamic> json) =>
+      TableGeometryUpdate(
+        table: HallTable.fromJson(_object(json['table'])),
+        layoutVersion: _intField(json, 'layoutVersion'),
+      );
+
+  final HallTable table;
+  final int layoutVersion;
+}
+
+/// Resultado 200 de un PATCH parcial de geometría de pared.
+class WallGeometryUpdate {
+  const WallGeometryUpdate({required this.wall, required this.layoutVersion});
+
+  factory WallGeometryUpdate.fromJson(Map<String, dynamic> json) =>
+      WallGeometryUpdate(
+        wall: HallWall.fromJson(_object(json['wall'])),
+        layoutVersion: _intField(json, 'layoutVersion'),
+      );
+
+  final HallWall wall;
+  final int layoutVersion;
 }
 
 class HallGroup {
