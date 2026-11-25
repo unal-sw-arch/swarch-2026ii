@@ -50,15 +50,18 @@ Los nombres identifican información de origen; solo las filas de identidad y
 catálogo tienen concreción aprobada para la base nueva indicada.
 La base de origen se reconstruye leyendo las migraciones acumulativamente, no tomando solo la primera.
 El primer recorrido concreta las tres bases; identidad y catálogo ya tienen
-esquema, pero este mapa no aprueba el de operación ni migración de datos anteriores.
+esquema. De operación, la [decisión 0004](decisiones/0004_eventos_sesiones_y_operacion_minima.md)
+aprueba la propiedad de salones, mesas, paredes, posiciones, enlaces lógicos y
+asignaciones de meseros, pero no aprueba un esquema físico ni migración de datos anteriores.
 
 | Información de origen | Dominio candidato | Revisión pendiente |
 |---|---|---|
 | `users`, `cloud_sessions` | Identidad | El primer recorrido usa `users` en una base nueva y JWT/DPoP; no importa `cloud_sessions`. La eventual importación de usuarios sigue pendiente |
+| Sesiones autorizadas de 12 horas | Identidad (futuro) | Aprobadas en [0004](decisiones/0004_eventos_sesiones_y_operacion_minima.md) como registro en PostgreSQL durante la vigencia del JWT; sin esquema ni implementación, no copiar `cloud_sessions` |
 | `ingredient_categories`, `ingredients`, `menu`, `menu_categories`, `products`, `category_product_positions`, `product_ingredients` | Catálogo aprobado | Esquema PostgreSQL nuevo y pesos BIGINT aprobados arriba; importación previa pendiente |
 | `menu_halls`, `product_halls` | Catálogo aprobado, por sus asignaciones de oferta | Referencia externa hall sin FK; transporte futuro por eventos pendiente, no implementado |
 | `hall`, `hall_tables`, `hall_walls`, `table_groups`, `table_group_members` | Operación | Preservar salones, geometría y relaciones sin aprobar todavía un esquema físico |
-| `employee_halls` | Responsabilidad entre identidad y operación por decidir | Propiedad de asignaciones y comprobación de acceso sin una FK compartida |
+| `employee_halls` | Operación, asignaciones de meseros aprobadas en [0004](decisiones/0004_eventos_sesiones_y_operacion_minima.md) | Esquema físico pendiente; comprobación de acceso sin una FK compartida |
 | `orders`, `order_items`, `order_item_deliveries`, `order_item_removed_ingredients`, `removed_order_items`, `order_modifications` | Operación, incluido historial | Referencias a catálogo e identidad, snapshots y conservación de hechos históricos |
 | `order_split_accounts`, `order_split_allocations` | Operación | Adaptación a pagos mixtos, división por productos y propina porcentual, sin asumir que el esquema actual los cubre |
 | `activity_log` | Operación como candidato inicial | Alcance de la actividad de otros dominios, autoría y preservación histórica |

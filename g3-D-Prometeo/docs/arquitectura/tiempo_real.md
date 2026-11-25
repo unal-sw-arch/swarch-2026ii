@@ -17,7 +17,8 @@ Los clientes no acceden a broker ni bases. Identidad posee sesiones autorizadas
 de 12 horas en PostgreSQL; realtime posee sockets y consulta validación por
 RabbitMQ. Operación posee layout y permisos; realtime conserva copia versionada
 de permisos para autorizar envíos. No hay llamada HTTP interna a identidad.
-El conector anterior del diagrama se corregirá en otro incremento documental.
+El diagrama ya no muestra el conector HTTPS directo realtime–identidad: el
+segundo incremento documental lo sustituyó por RabbitMQ. [Generación](../../diagrams/README.md).
 
 ## Lectura operativa de las decisiones
 

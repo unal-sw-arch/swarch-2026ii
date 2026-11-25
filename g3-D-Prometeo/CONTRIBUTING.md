@@ -5,7 +5,9 @@
 La [arquitectura objetivo](docs/arquitectura/README.md) y la
 [decisión 0001](docs/arquitectura/decisiones/0001_arquitectura_objetivo.md)
 sustituyen la regla anterior de backend exclusivo `apps/cloud_api`.
-El objetivo está aprobado; sus servicios todavía no están implementados.
+El objetivo está aprobado; identidad y catálogo administrativo ya están
+implementados y probados, mientras que operación, reportes, tiempo real,
+RabbitMQ y las sesiones ampliadas siguen pendientes de incremento aprobado.
 
 - Los clientes Flutter presentan y coordinan la interacción; consumen HTTPS para lecturas y comandos y WSS para tiempo real.
 - NGINX es el gateway y reverse proxy de API, sin lógica de negocio.

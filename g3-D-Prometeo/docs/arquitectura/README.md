@@ -41,7 +41,10 @@ Los clientes utilizan HTTPS para consultas y comandos a través del gateway haci
 NGINX no calcula pedidos, precios, pagos, permisos de negocio ni reportes.
 Servir un build web de Flutter con NGINX no equivale a implementar este gateway API.
 
-Los clientes se conectan por WSS al servicio de tiempo real, que se integra con identidad para autenticar el acceso.
+Los clientes se conectan por WSS al servicio de tiempo real, que valida las
+sesiones autorizadas con identidad mediante petición/respuesta RabbitMQ según la
+[decisión 0004](decisiones/0004_eventos_sesiones_y_operacion_minima.md);
+no existe HTTP interno realtime→identidad y ese conector sigue sin implementar.
 El login del primer recorrido está concretado en el [contrato de identidad](../contratos/identidad.md).
 El [contrato de catálogo](../contratos/catalogo.md) concreta lecturas y comandos
 administrativos por gateway HTTPS, sin ampliar permisos a mesero.
@@ -51,9 +54,12 @@ No se fijan rutas públicas, números de puerto ni formatos de mensajes en esta 
 ### Integración por eventos
 
 Identidad, catálogo y operación se integran con RabbitMQ; reportes y tiempo real consumen eventos según sus responsabilidades.
+**Toda comunicación interservicio es estrictamente RabbitMQ** (AMQP 0-9-1 sobre TLS, sin mTLS), incluida la petición/respuesta; los HTTPS y WSS de los clientes no son comunicación interservicio.
 **Operación recibe el catálogo por eventos: no hay llamada directa catálogo-operación.**
 El modelo de lectura derivado del catálogo no convierte a operación en propietaria del catálogo.
-El diseño detallado de eventos y sus garantías queda pendiente.
+El diseño detallado de topología, eventos y garantías queda pendiente; la
+[decisión 0004](decisiones/0004_eventos_sesiones_y_operacion_minima.md)
+aprueba las reglas sin concretarlos.
 El incremento de catálogo no publica eventos ni integra RabbitMQ u operación;
 la tabla de componentes describe el objetivo, no conectores ya implementados.
 
@@ -83,7 +89,7 @@ El detalle funcional y sus pendientes se centralizan en [requisitos](../requisit
 
 - Conservar en lo posible tablas y estructura de datos, separándolas por servicio, no autoriza pérdida de información ni aprueba un esquema físico.
 - La distribución fuera de los esquemas aprobados de identidad y catálogo sigue como [propuesta](datos.md); no se autoriza importar datos anteriores.
-- Los contratos fuera de identidad y catálogo administrativo, eventos, WSS y política de caché deben acordarse; JWT/DPoP y HTTPS están concretados para ambos recorridos.
+- Los contratos fuera de identidad y catálogo administrativo, eventos, WSS y política de caché deben acordarse; JWT/DPoP y HTTPS están concretados para ambos recorridos. Las reglas de sesiones, permisos y versiones de layout aprobadas en la [decisión 0004](decisiones/0004_eventos_sesiones_y_operacion_minima.md) no los completan: nombres, topología, payloads, garantías e implementación quedan pendientes.
 - Consistencia distribuida, fallos, idempotencia y recuperación están aplazados, no resueltos por usar RabbitMQ o PostgreSQL.
 - RPO, RTO, retención y restauración siguen pendientes.
 - No se aprueban outbox, checkpoints conjuntos, failover ni garantías de entrega por inferencia.
@@ -93,4 +99,7 @@ La [decisión de arquitectura](decisiones/0001_arquitectura_objetivo.md) disting
 La [decisión de identidad](decisiones/0002_login_local_y_dispositivos.md) concreta PostgreSQL, login y protección de tokens para el primer recorrido.
 La [decisión de catálogo](decisiones/0003_catalogo_administrativo_local.md)
 concreta el siguiente incremento sin modificar las decisiones históricas.
+La [decisión de eventos, sesiones y operación mínima](decisiones/0004_eventos_sesiones_y_operacion_minima.md)
+aprueba RabbitMQ estricto con petición/respuesta, sesiones de 12 horas, permisos
+y versiones; sigue pendiente de implementación y de contratos técnicos.
 Las reglas de organización y verificación permanecen en [desarrollo](../development/adding-a-feature.md).

@@ -2,7 +2,9 @@
 
 ## Punto de entrada para el siguiente agente
 
-**Base observada: HEAD `6e3115d`. Esta tarea entrega solo documentación.**
+**Bases históricas: implementación hasta el catálogo `6e3115d`; documentos de
+0004 y este plan en `03d5fbd`. El hash vigente se consulta con
+`git log` sobre las rutas afectadas, no se fija aquí. Esta tarea entrega solo documentación.**
 Leer primero `AGENTS.md`, `CONTRIBUTING.md`, cargar `ub-mode` y revisar
 `git status` sin revertir cambios ajenos. La
 [decisión 0004](../arquitectura/decisiones/0004_eventos_sesiones_y_operacion_minima.md)
@@ -112,7 +114,8 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
 - [x] Plan de partes con dependencias y aceptación futura, sin ejecución global.
 - [x] Revisión del coordinador y revisión independiente del incremento documental.
 - [x] Entrega documental revisada y preparada para el commit local; obtener su hash con el comando indicado al final.
-- [ ] Segundo incremento documental: alinear generador y diagrama.
+- [x] Segundo incremento documental, parte documentos: CONTRIBUTING, arquitectura/README, datos y nota de diagrama en 0004 alineados con lo aprobado (bitácora del 2026-11-25, segunda entrada).
+- [x] Segundo incremento documental, parte diagrama: PNG regenerado sin HTTPS directo realtime-identidad, interfaces broker adaptadas a publicación-suscripción + petición/respuesta, y `diagrams/README.md` con la generación; PNG, modelo JSON y enlaces comprobados.
 - [ ] P1: plan aprobado / implementado / pruebas / revisión / hash.
 - [ ] P2: plan aprobado / implementado / pruebas / revisión / hash.
 - [ ] P3: plan aprobado / implementado / pruebas / revisión / hash.
@@ -120,12 +123,14 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
 - [ ] P5: plan aprobado / implementado / pruebas / revisión / hash.
 - [ ] P6a–d: planes aprobados / implementación / pruebas / revisión / hashes.
 
-**Siguiente acción tras confirmar el commit en Git:** proponer el
-segundo incremento documental del diagrama/generador y las alineaciones menores
-indicadas abajo, sujeto a aprobación, no arrancar P1 por defecto.
-`diagrams/prometeo-cc-final.py` es UNTRACKED preexistente: inspeccionado, no editado,
-ejecutado ni añadido. El PNG fue inspeccionado, no modificado. La discrepancia
-HTTPS realtime-identidad queda explícita en 0004 hasta ese incremento.
+**Siguiente acción:** proponer el alcance mínimo de P1 (broker aislado) con
+lista exacta de archivos, contratos por cerrar, aceptación y división en commits,
+sujeto a aprobación; no ejecutar implementación sin esa nueva propuesta aprobada.
+El segundo incremento documental (documentos y diagrama) quedó completo y revisado;
+su hash se consulta con `git log --all -- diagrams/` sin insertarlo aquí.
+`diagrams/prometeo-cc-final.py` y `diagrams/prometeo-cc-final.modelo.json` fueron
+añadidos por el usuario, autorizados e incorporados con la guía de generación.
+El HTTPS realtime–identidad ya no aparece en el diagrama; queda anotado en 0004.
 
 ## Bitácora de esta tarea documental — 2026-11-25
 
@@ -170,22 +175,78 @@ revisión ni commit.
 
 ### Observaciones bajas para un incremento posterior
 
-El revisor identificó alineaciones menores que se propone incluir con el segundo
-incremento documental de diagrama/generador, **sujeto a aprobación**:
+El revisor identificó alineaciones menores que se propuso incluir con el segundo
+incremento documental de diagrama/generador, **sujeto a aprobación**. Las tres
+alineaciones de texto fueron aplicadas por `task_8282fc6e6b5f` el 2026-11-25:
 
-- `CONTRIBUTING.md:8`: la afirmación genérica de servicios pendientes no distingue
-  identidad y catálogo ya implementados.
-- `docs/arquitectura/datos.md:61`: la propiedad de `employee_halls` aún figura
-  pendiente, aunque ADR 0004 la concreta en operación.
-- `docs/arquitectura/README.md:47-48,86-87`: pendientes genéricos sin enlace a las
-  concreciones de ADR 0004.
+- [x] `CONTRIBUTING.md`: distingue identidad y catálogo implementados del resto pendiente.
+- [x] `docs/arquitectura/datos.md`: `employee_halls` como propiedad de operación aprobada con esquema físico pendiente; sesiones de 12 horas como futuro de identidad sin copiar `cloud_sessions`.
+- [x] `docs/arquitectura/README.md`: RabbitMQ estricto con petición/respuesta realtime-identidad y reglas de permisos/versiones enlazadas a 0004.
+- [x] Diagrama y generador realineados en `diagrams/` por `task_25a713932d06`.
 
-Estas rutas no se editaron desde este worker; las líneas son referencias de
-revisión, no posiciones estables. El autor de requisitos completó los ajustes
-de prioridad de RF-015 y snapshot de RF-018; el coordinador revisó esas correcciones.
+Estas líneas eran referencias de revisión, no posiciones estables.
+El autor de requisitos completó los ajustes de prioridad de RF-015 y snapshot
+de RF-018; el coordinador revisó esas correcciones.
 
 Esta actualización registra la revisión sin crear commits. Para obtener el hash
 del commit documental que contendrá este mismo archivo, consultar después
 `git log --all -- docs/desarrollo/incrementos_tiempo_real_operacion.md`;
 no se inserta un hash del propio commit en su contenido para evitar una referencia
 circular.
+
+## Bitácora del segundo incremento documental — 2026-11-25
+
+Task `task_8282fc6e6b5f`, solo documentación: cargadas `ub-mode` y
+`orchestration`, releídos `AGENTS.md`, `CONTRIBUTING.md`, decisiones 0001–0004,
+`tiempo_real.md`, este plan y `datos.md`. Escritura exclusiva en
+`CONTRIBUTING.md`, `docs/arquitectura/README.md`, `docs/arquitectura/datos.md`,
+la nota de discrepancia de diagrama en 0004 y este plan. Alineaciones aplicadas:
+estado de implementación identidad/catálogo frente a lo pendiente, comunicación
+interservicio estrictamente RabbitMQ con petición/respuesta realtime-identidad,
+reglas de permisos/versiones enlazadas a 0004 sin fingir implementación,
+`employee_halls` como propiedad de operación con esquema físico pendiente y
+sesiones de 12 horas como futuro de identidad sin copiar `cloud_sessions`.
+
+Restricciones respetadas: sin código, infraestructura, servicios, datos,
+instalaciones, commits, staging ni push; sin editar `diagrams/`, generador,
+modelo JSON, PNG, requisitos u otros documentos; outbox sigue siendo solo una
+mejora futura, los 30 segundos no son garantía, los comandos de layout son
+parciales y la posesión técnica WSS sigue pendiente de contrato. Comprobaciones
+de este worker: relección del diff final, whitespace y enlaces relativos de los
+cinco archivos editados. No se ejecutaron pruebas funcionales ni suites
+npm/Flutter; no se atribuyen pruebas históricas del coordinador.
+
+Pendientes que quedan registrados para el siguiente agente:
+propuesta de P1 broker aislado con archivos y aceptación exactos, y contratos
+técnicos de 0004 que siguen abiertos. No marcar P1–P6 sin plan aprobado,
+ejecución y revisión.
+
+## Segunda parte: diagrama y cierre del incremento — 2026-11-25
+
+Task `task_25a713932d06` (solo `diagrams/`): con autorización expresa del usuario
+sobre los archivos que aportó, se incorporaron `prometeo-cc-final.py` y
+`prometeo-cc-final.modelo.json`, se añadieron `diagrams/README.md` y
+`diagrams/test_diagram.py`, y se regeneró
+`Components-and-connectors-view.png`. Se retiró el conector `C09`
+(HTTPS directo realtime→identidad) con sus dos puertos (50→48) y quedaron 25
+conectores: los cinco servicio–broker siguen siendo `AMQP 0-9-1 / TLS`, con las
+interfaces renombradas para reflejar petición/respuesta. Los 18 componentes, los
+conectores de base de datos `C10–C13`, los del gateway `C05–C08` y las copias
+`C19–C26` se conservan. No se añadió topología, payload ni ACL.
+
+Verificación del coordinador en esta sesión: `python3 diagrams/test_diagram.py`
+terminó **exit 0 con 29/29 PASS**, incluidas las dos corridas del generador con
+SVG idéntico (`sha256 75a0ed22d8dd3ea4…`). Lectura propia del modelo confirmó
+18 nodos, 48 puertos, 25 conectores y que `IdentityPort` es ahora un puerto del
+broker, no un enlace directo a identidad.
+
+Revisión independiente `ctx_dd1ed7399fcd` (solo lectura): regeneró el PNG en
+`/tmp/opencode` y obtuvo bytes idénticos al del repositorio
+(`sha256 445c494424e50362fa7e0934c89d51dcf406f0e1ac7feb2e4465c3f386ae758b`,
+9000×8850), auditó el SVG sin rastros de `C09`/`rt_identity`/`id_rt`/`AuthPort`,
+y no halló bloqueos. Sus ajustes se aplicaron antes de integrar: se corrigieron
+las cláusulas desactualizadas de `0004` y `tiempo_real.md`, se eliminó una
+variable muerta de `test_diagram.py` y `diagrams/README.md` ahora declara que la
+corrida roja inicial no es reproducible porque el modelo previo no estaba
+versionado. La exportación de imagen no fue verificada visualmente por lectura
+directa, solo por píxeles y auditoría textual del SVG.

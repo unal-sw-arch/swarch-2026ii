@@ -107,10 +107,13 @@ rollback. Valores anteriores como 16 conexiones o 16 KiB son propuestas no
 confirmadas: no son norma. Solo se confirma aquí la periodicidad de 30 segundos,
 no un SLO. No se aprueban implícitamente DLQ, retención ni idempotencia de negocio.
 
-El [diagrama](../../../diagrams/Components-and-connectors-view.png) aún muestra
-el conector HTTPS realtime-identidad anterior: esta decisión lo sustituye por
-RabbitMQ. Su generador y dibujo se alinearán en un segundo incremento documental,
-no en esta tarea.
+El [diagrama](../../../diagrams/Components-and-connectors-view.png) ya no
+muestra el conector HTTPS directo realtime-identidad: esta decisión lo sustituye
+por RabbitMQ y el segundo incremento documental alineó el dibujo, el generador
+`diagrams/prometeo-cc-final.py` y el modelo
+`diagrams/prometeo-cc-final.modelo.json`, añadidos por el usuario y autorizados.
+La guía de generación y sus límites están en `diagrams/README.md`. El diagrama
+sigue sin definir topología, payloads ni ACL, que continúan pendientes.
 
 ## Consecuencias y comprobación
 
