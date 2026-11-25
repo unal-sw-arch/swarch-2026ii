@@ -1,0 +1,160 @@
+#include "postgres.h"
+#include "repository.h"
+#include <charconv>
+#include <cmath>
+#include <cstdlib>
+namespace operation {
+void require_verified_database(const std::string& conninfo) {
+    char* raw_error = nullptr;
+    auto* raw = PQconninfoParse(conninfo.c_str(), &raw_error);
+    std::unique_ptr<char, decltype(&PQfreemem)> error(raw_error, PQfreemem);
+    std::unique_ptr<PQconninfoOption, decltype(&PQconninfoFree)> options(raw, PQconninfoFree);
+    if (!options) throw std::invalid_argument("invalid OPERATION_DATABASE_URL");
+    std::string sslmode, root, host, database;
+    for (auto* item = options.get(); item->keyword; ++item) {
+        if (!item->val) continue;
+        std::string key(item->keyword);
+        if (key == "sslmode") sslmode = item->val;
+        if (key == "sslrootcert") root = item->val;
+        if (key == "host") host = item->val;
+        if (key == "dbname") database = item->val;
+    }
+    if (sslmode != "verify-full" || root.empty() || host.empty() || host.front() == '/' ||
+        database != "prometeo_operation")
+        throw std::invalid_argument("operation database requires prometeo_operation, TLS verify-full, root CA and TCP host");
+}
+Database::Database(const std::string& conninfo) : conn_(nullptr, PQfinish) {
+    const char* names[] = {"dbname", "connect_timeout", "options", nullptr};
+    const char* values[] = {conninfo.c_str(), "5",
+        "-c statement_timeout=5000 -c lock_timeout=3000 -c search_path=public", nullptr};
+    conn_.reset(PQconnectdbParams(names, values, 1));
+    if (!conn_ || PQstatus(conn_.get()) != CONNECTION_OK || !PQsslInUse(conn_.get()))
+        throw AuthError(503, "DATABASE_UNAVAILABLE");
+}
+Result Database::query(const std::string& sql, const Params& params) {
+    std::vector<const char*> values;
+    for (const auto& value : params) {
+        if (value && value->find('\0') != std::string::npos) throw AuthError(422, "VALIDATION_ERROR");
+        values.push_back(value ? value->c_str() : nullptr);
+    }
+    Result result(PQexecParams(conn_.get(), sql.c_str(), values.size(), nullptr,
+        values.data(), nullptr, nullptr, 0), PQclear);
+    if (!result) throw AuthError(503, "DATABASE_UNAVAILABLE");
+    if (PQresultStatus(result.get()) != PGRES_COMMAND_OK && PQresultStatus(result.get()) != PGRES_TUPLES_OK) {
+        auto state = PQresultErrorField(result.get(), PG_DIAG_SQLSTATE);
+        auto constraint = PQresultErrorField(result.get(), PG_DIAG_CONSTRAINT_NAME);
+        throw DatabaseError(state ? state : "", constraint ? constraint : "");
+    }
+    return result;
+}
+std::string number(int value) { return std::to_string(value); }
+int integer(const Result& result, int row, int column) {
+    int value = 0;
+    const char* text = PQgetvalue(result.get(), row, column);
+    auto size = PQgetlength(result.get(), row, column);
+    auto [end, error] = std::from_chars(text, text + size, value);
+    if (PQgetisnull(result.get(), row, column) || error != std::errc{} || end != text + size)
+        throw AuthError(503, "DATABASE_UNAVAILABLE");
+    return value;
+}
+std::string text(const Result& result, int row, int column) {
+    if (PQgetisnull(result.get(), row, column)) throw AuthError(503, "DATABASE_UNAVAILABLE");
+    auto* value = PQgetvalue(result.get(), row, column);
+    return {value, static_cast<std::size_t>(PQgetlength(result.get(), row, column))};
+}
+double decimal(const Result& result, int row, int column) {
+    if (PQgetisnull(result.get(), row, column)) throw AuthError(503, "DATABASE_UNAVAILABLE");
+    const char* value = PQgetvalue(result.get(), row, column);
+    char* end = nullptr;
+    double parsed = std::strtod(value, &end);
+    if (end != value + PQgetlength(result.get(), row, column) || !std::isfinite(parsed))
+        throw AuthError(503, "DATABASE_UNAVAILABLE");
+    return parsed;
+}
+bool boolean(const Result& result, int row, int column) {
+    auto value = text(result, row, column);
+    if (value == "t") return true;
+    if (value == "f") return false;
+    throw AuthError(503, "DATABASE_UNAVAILABLE");
+}
+namespace {
+Hall read_hall(const Result& result, int row) {
+    return {integer(result, row, 0), text(result, row, 1),
+        boolean(result, row, 2), boolean(result, row, 3)};
+}
+std::string hall_summary_sql() {
+    return "SELECT h.id,h.name,(h.hidden_at IS NOT NULL),"
+        "EXISTS(SELECT 1 FROM public.employee_halls e "
+        "WHERE e.hall_id=h.id AND e.user_id=$1) "
+        "FROM public.hall h";
+}
+}  // namespace
+std::optional<Layout> read_layout(Database& db, int user_id, int hall_id) {
+    auto hall = db.query(hall_summary_sql() + " WHERE h.id=$2", {number(user_id), number(hall_id)});
+    if (PQntuples(hall.get()) == 0) return std::nullopt;
+    Layout layout;
+    layout.hall = read_hall(hall, 0);
+    auto tables = db.query(
+        "SELECT id,identifier,x,y,width,height,rotation FROM public.hall_tables "
+        "WHERE hall_id=$1 ORDER BY id", {number(hall_id)});
+    for (int row = 0; row < PQntuples(tables.get()); ++row) {
+        layout.tables.push_back({integer(tables, row, 0), text(tables, row, 1),
+            decimal(tables, row, 2), decimal(tables, row, 3), decimal(tables, row, 4),
+            decimal(tables, row, 5), decimal(tables, row, 6)});
+    }
+    auto walls = db.query(
+        "SELECT id,x,y,width,height,rotation FROM public.hall_walls "
+        "WHERE hall_id=$1 ORDER BY id", {number(hall_id)});
+    for (int row = 0; row < PQntuples(walls.get()); ++row) {
+        layout.walls.push_back({integer(walls, row, 0), decimal(walls, row, 1),
+            decimal(walls, row, 2), decimal(walls, row, 3), decimal(walls, row, 4),
+            decimal(walls, row, 5)});
+    }
+    auto groups = db.query(
+        "SELECT g.id,g.visible_identifier,m.table_id FROM public.table_groups g "
+        "LEFT JOIN public.table_group_members m ON m.group_id=g.id "
+        "WHERE g.hall_id=$1 ORDER BY g.id,m.table_id", {number(hall_id)});
+    for (int row = 0; row < PQntuples(groups.get()); ++row) {
+        auto id = integer(groups, row, 0);
+        if (layout.groups.empty() || layout.groups.back().id != id)
+            layout.groups.push_back({id, text(groups, row, 1), {}});
+        if (!PQgetisnull(groups.get(), row, 2))
+            layout.groups.back().table_ids.push_back(integer(groups, row, 2));
+    }
+    return layout;
+}
+PostgresRepository::PostgresRepository(std::string conninfo) : conninfo_(std::move(conninfo)) {
+    require_verified_database(conninfo_);
+}
+bool PostgresRepository::healthy() {
+    try { Database db(conninfo_); db.query("SELECT 1"); return true; }
+    catch (const AuthError&) { return false; }
+}
+bool PostgresRepository::consume(const ValidatedProof& proof, Timestamp now) {
+    Database db(conninfo_);
+    db.query("BEGIN");
+    db.query("DELETE FROM public.dpop_replays WHERE expires_at <= to_timestamp($1::bigint)", {std::to_string(now)});
+    auto result = db.query("INSERT INTO public.dpop_replays(jkt,jti,expires_at) "
+        "VALUES($1,$2,to_timestamp($3::bigint)) ON CONFLICT(jkt,jti) DO NOTHING RETURNING jti",
+        {proof.jkt, proof.jti, std::to_string(proof.expires_at)});
+    bool accepted = PQntuples(result.get()) == 1;
+    db.query("COMMIT");
+    return accepted;
+}
+std::vector<Hall> PostgresRepository::halls(int user_id) {
+    Database db(conninfo_);
+    db.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    auto result = db.query(hall_summary_sql() + " ORDER BY h.id", {number(user_id)});
+    std::vector<Hall> halls;
+    for (int row = 0; row < PQntuples(result.get()); ++row) halls.push_back(read_hall(result, row));
+    db.query("COMMIT");
+    return halls;
+}
+std::optional<Layout> PostgresRepository::layout(int user_id, int hall_id) {
+    Database db(conninfo_);
+    db.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    auto layout = read_layout(db, user_id, hall_id);
+    db.query("COMMIT");
+    return layout;
+}
+}  // namespace operation

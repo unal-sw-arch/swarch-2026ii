@@ -1,0 +1,40 @@
+#pragma once
+#include "../auth/domain.h"
+#include <json/json.h>
+#include <optional>
+#include <string>
+#include <vector>
+namespace operation {
+struct Hall {
+    int id;
+    std::string name;
+    bool hidden;
+    bool assigned;  // Present in employee_halls for the authenticated user.
+};
+struct Table {
+    int id;
+    std::string identifier;
+    double x, y, width, height, rotation;
+};
+struct Wall {
+    int id;
+    double x, y, width, height, rotation;
+};
+struct Group {
+    int id;
+    std::string visible_identifier;
+    std::vector<int> table_ids;
+};
+struct Layout {
+    Hall hall;
+    std::vector<Table> tables;
+    std::vector<Wall> walls;
+    std::vector<Group> groups;
+};
+// Pure authorization rules. Administrators keep every hall and see hidden ones;
+// waiters see only assigned, non-hidden halls.
+bool can_list_hall(const ValidatedProof& principal, const Hall& hall);
+bool can_view_layout(const ValidatedProof& principal, const Hall& hall);
+Json::Value hall_json(const Hall& hall);
+Json::Value layout_json(const Layout& layout);
+}  // namespace operation
