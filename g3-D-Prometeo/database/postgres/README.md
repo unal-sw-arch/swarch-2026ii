@@ -8,7 +8,7 @@ D1 ni los datos anteriores. Contrato funcional:
 |---|---|---|
 | `prometeo_identity` | `public.users`, `public.dpop_replays` | identidad |
 | `prometeo_catalog` | nueve tablas catálogo + `public.dpop_replays` | catálogo |
-| `prometeo_operation` | layout: `public.hall`, `hall_tables`, `hall_walls`, `table_groups`, `table_group_members`, `employee_halls` | operación |
+| `prometeo_operation` | layout: `public.hall`, `hall_tables`, `hall_walls`, `table_groups`, `table_group_members`, `employee_halls` + `public.dpop_replays` | operación |
 
 Los tres usuarios son distintos y sus contraseñas deben ser distintas entre sí
 y de la contraseña administrativa. No son propietarios de las bases, no tienen
@@ -207,8 +207,14 @@ rotación en `[0, 360)`), `hall_walls` con la misma geometría, `table_groups`
 pertenece como máximo a un grupo) y `employee_halls` (varios meseros por salón).
 Las FK usan `ON DELETE RESTRICT`; no hay cascadas, columna `status`, tablas de
 historial/eventos ni FK a usuarios de identidad, porque son bases separadas.
-`user_id` solo exige entero positivo. El esquema no implementa HTTP, CRUD,
-eventos, permisos ni historial; esos contratos siguen pendientes.
+`user_id` solo exige entero positivo.
+
+`migrations/operation/0002_dpop_replays.sql` añade el replay DPoP propio de
+operación con la misma forma que identidad/catálogo: `jkt`, `jti`, `expires_at`,
+PK `(jkt,jti)` e índice por `expires_at`. El servicio `services/operation` usa
+exclusivamente este usuario/base y lee salones/layout con reglas de rol; no
+implementa escrituras, CRUD, pedidos, eventos ni historial. Esos contratos
+siguen pendientes.
 
 Los datos entran a SQL mediante variables `psql` escapadas como `:'literal'`,
 `:"identificador"` o `format('%I'/'%L', ...)`. No se interpolan credenciales en

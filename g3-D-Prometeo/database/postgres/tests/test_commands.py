@@ -74,6 +74,7 @@ class CommandTests(unittest.TestCase):
                 ("0003_product_value_bigint.sql", "prometeo_catalog"),
                 ("domain_permissions.sql", "prometeo_operation"),
                 ("0001_operation_layout.sql", "prometeo_operation"),
+                ("0002_dpop_replays.sql", "prometeo_operation"),
             ],
         )
 

@@ -108,7 +108,7 @@ class PostgresIntegrationTests(unittest.TestCase):
                 "category_product_positions\ndpop_replays\ningredient_categories\n"
                 "ingredients\nmenu\nmenu_categories\nmenu_halls\nproduct_halls\n"
                 "product_ingredients\nproducts",
-                "employee_halls\nhall\nhall_tables\nhall_walls\n"
+                "dpop_replays\nemployee_halls\nhall\nhall_tables\nhall_walls\n"
                 "table_group_members\ntable_groups",
             )
             self.assertEqual(tables, expected[index])
@@ -358,6 +358,7 @@ class PostgresIntegrationTests(unittest.TestCase):
                               ORDER BY table_name, ordinal_position)
             FROM information_schema.columns WHERE table_schema = 'public';
         """), (
+            "dpop_replays:jkt,dpop_replays:jti,dpop_replays:expires_at,"
             "employee_halls:user_id,employee_halls:hall_id,"
             "hall:id,hall:name,hall:hidden_at,hall:layout_version,"
             "hall:permissions_version,hall:created_at,hall:updated_at,"
@@ -394,6 +395,7 @@ class PostgresIntegrationTests(unittest.TestCase):
             FROM pg_constraint
             WHERE contype = 'p' AND connamespace = 'public'::regnamespace;
         """), (
+            "dpop_replays:PRIMARY KEY (jkt, jti),"
             "employee_halls:PRIMARY KEY (user_id, hall_id),"
             "hall:PRIMARY KEY (id),hall_tables:PRIMARY KEY (id),"
             "hall_walls:PRIMARY KEY (id),"
@@ -465,6 +467,28 @@ class PostgresIntegrationTests(unittest.TestCase):
             ROLLBACK;
         """, role).splitlines())
 
+    def test_operation_replay_uniqueness_and_expired_cleanup_are_atomic(self):
+        role = self.roles[2]
+        import uuid
+        jti = str(uuid.uuid4())
+        insert = f"""
+            INSERT INTO public.dpop_replays (jkt, jti, expires_at)
+            VALUES ('operation-key', '{jti}', CURRENT_TIMESTAMP - INTERVAL '1 second')
+            ON CONFLICT (jkt, jti) DO NOTHING RETURNING jti;
+        """
+        self.assertIn(jti, self.query(role.database, insert, role))
+        self.assertNotIn(jti, self.query(role.database, insert, role))
+        self.assertEqual(self.query(role.database, """
+            SELECT indexdef FROM pg_indexes WHERE schemaname = 'public'
+              AND indexname = 'dpop_replays_expires_at_idx';
+        """).split(" USING ")[-1], "btree (expires_at)")
+        self.query(role.database, """
+            DELETE FROM public.dpop_replays WHERE expires_at < CURRENT_TIMESTAMP;
+        """, role)
+        self.assertEqual(self.query(role.database, f"""
+            SELECT count(*) FROM public.dpop_replays WHERE jti = '{jti}';
+        """, role), "0")
+
     def test_operation_versions_are_recorded_and_reexecution_is_idempotent(self):
         from migrations import ROOT, migrate_operation, migration_checksum
         from psql_runner import PsqlError, run_sql
@@ -477,8 +501,15 @@ class PostgresIntegrationTests(unittest.TestCase):
         migrate_operation(self.environment)
         self.assertEqual(self.query(role.database, versions), before)
         self.assertEqual(self.query(role.database, """
+            SELECT string_agg(version, ',' ORDER BY version)
+            FROM prometeo_migrations.versions;
+        """), "0001,0002")
+        self.assertEqual(self.query(role.database, """
             SELECT checksum FROM prometeo_migrations.versions WHERE version = '0001';
         """), migration_checksum(ROOT / "migrations/operation/0001_operation_layout.sql"))
+        self.assertEqual(self.query(role.database, """
+            SELECT checksum FROM prometeo_migrations.versions WHERE version = '0002';
+        """), migration_checksum(ROOT / "migrations/operation/0002_dpop_replays.sql"))
         template = (
             Path(__file__).resolve().parents[1] / "sql/migration_transaction.sql"
         ).read_text()

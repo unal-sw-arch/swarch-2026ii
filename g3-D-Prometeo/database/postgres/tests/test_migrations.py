@@ -33,14 +33,19 @@ class MigrationTests(unittest.TestCase):
         paths = migration_files(ROOT / "migrations/operation")
         with patch("migrations.run_sql") as run:
             migrate_domain({}, "operation")
-        args, kwargs = run.call_args
-        self.assertEqual(args[0], paths[0])
-        self.assertEqual(args[1], "prometeo_operation")
-        self.assertEqual(args[2]["PROMETEO_MIGRATION_VERSION"], "0001")
         self.assertEqual(
-            args[2]["PROMETEO_MIGRATION_CHECKSUM"], migration_checksum(paths[0]),
+            [(path.name, call.args[2]["PROMETEO_MIGRATION_VERSION"])
+             for path, call in zip(paths, run.call_args_list)],
+            [("0001_operation_layout.sql", "0001"), ("0002_dpop_replays.sql", "0002")],
         )
-        self.assertIn("CREATE TABLE public.hall", kwargs["contents"])
+        for path, call in zip(paths, run.call_args_list):
+            self.assertEqual(call.args[0], path)
+            self.assertEqual(call.args[1], "prometeo_operation")
+            self.assertEqual(
+                call.args[2]["PROMETEO_MIGRATION_CHECKSUM"], migration_checksum(path),
+            )
+        self.assertIn("CREATE TABLE public.hall", run.call_args_list[0].kwargs["contents"])
+        self.assertIn("CREATE TABLE public.dpop_replays", run.call_args_list[1].kwargs["contents"])
 
     def test_orders_numbered_migrations_and_checksum_changes_when_content_changes(self):
         with tempfile.TemporaryDirectory(dir="/tmp/opencode") as directory:
@@ -74,5 +79,5 @@ class MigrationTests(unittest.TestCase):
         )
         self.assertEqual(
             [path.name for path in migration_files(ROOT / "migrations/operation")],
-            ["0001_operation_layout.sql"],
+            ["0001_operation_layout.sql", "0002_dpop_replays.sql"],
         )
