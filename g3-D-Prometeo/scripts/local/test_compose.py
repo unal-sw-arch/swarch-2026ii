@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import tempfile
 import unittest
@@ -10,6 +11,33 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = Path(__file__).with_name("prepare_dev.py")
+RABBITMQ_DIR = ROOT / "infrastructure" / "rabbitmq"
+ENTRYPOINT_SCRIPT = RABBITMQ_DIR / "entrypoint.sh"
+ENTRYPOINT_TARGET = "/usr/local/bin/prometeo-rabbitmq-entrypoint.sh"
+ENABLED_PLUGINS = RABBITMQ_DIR / "enabled_plugins"
+RABBITMQ_IMAGE = (
+    "rabbitmq:4.4.1@sha256:"
+    "aa82e78ca0dfa59f4eeb9e8086ac7b5c8e0b31a7bb978d948c6d32756802fb27"
+)
+RABBITMQ_VHOST = "prometeo-p1-lab"
+
+
+def resolve(path):
+    """Ruta real aunque el destino aún no exista (antes de preparar TLS)."""
+    return Path(os.path.realpath(path))
+
+
+def parse_duration(text):
+    """Convierte las duraciones de Compose ("60s", "1m30s") a segundos."""
+    units = {"h": 3600, "m": 60, "s": 1, "ms": 0.001}
+    total, number = 0.0, ""
+    for character in str(text):
+        if character.isdigit() or character == ".":
+            number += character
+            continue
+        total += float(number) * units[character]
+        number = ""
+    return total
 
 
 @unittest.skipUnless(shutil.which("docker"), "requiere docker compose")
@@ -38,8 +66,9 @@ class ComposeTests(unittest.TestCase):
 
     def test_only_gateway_publishes_port(self):
         services = self.config["services"]
-        self.assertEqual(set(services), {"postgres", "identity", "catalog", "gateway"})
-        for name in ("postgres", "identity", "catalog"):
+        self.assertEqual(
+            set(services), {"postgres", "identity", "catalog", "gateway", "rabbitmq"})
+        for name in ("postgres", "identity", "catalog", "rabbitmq"):
             self.assertFalse(services[name].get("ports"))
         self.assertEqual(len(services["gateway"]["ports"]), 1)
         published = services["gateway"]["ports"][0]
@@ -109,6 +138,227 @@ class ComposeTests(unittest.TestCase):
         ], cwd=ROOT, env=self.environment, capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("PROMETEO_RUNTIME_UID", result.stderr)
+
+    def test_rabbitmq_publishes_no_port_and_is_pinned_by_digest(self):
+        rabbitmq = self.config["services"]["rabbitmq"]
+        self.assertEqual(rabbitmq["image"], RABBITMQ_IMAGE)
+        self.assertNotIn("ports", rabbitmq)
+        self.assertNotIn("expose", rabbitmq)
+        rendered = json.dumps(self.config)
+        self.assertNotIn("15672", rendered)
+        self.assertNotIn("rabbitmq_management", rendered)
+
+    def test_rabbitmq_runs_only_on_dedicated_messaging_network(self):
+        rabbitmq = self.config["services"]["rabbitmq"]
+        self.assertEqual(set(rabbitmq["networks"]), {"messaging"})
+        self.assertEqual(set(self.config["networks"]), {"api", "database", "messaging"})
+        self.assertNotIn("default", self.config["networks"])
+        self.assertTrue(self.config["networks"]["messaging"]["internal"])
+        self.assertTrue(self.config["networks"]["database"]["internal"])
+        expected = {
+            "postgres": {"database"},
+            "identity": {"api", "database"},
+            "catalog": {"api", "database"},
+            "gateway": {"api"},
+        }
+        for name, networks in expected.items():
+            self.assertEqual(set(self.config["services"][name]["networks"]), networks)
+        for name, service in self.config["services"].items():
+            if name != "rabbitmq":
+                self.assertNotIn("messaging", service["networks"])
+
+    def test_rabbitmq_uses_dedicated_named_volume(self):
+        volume = self.config["volumes"]["rabbitmq_data"]
+        self.assertEqual(volume["name"], "prometeologin_rabbitmq_data")
+        rabbitmq = self.config["services"]["rabbitmq"]
+        data = [mount for mount in rabbitmq["volumes"] if mount["type"] == "volume"]
+        self.assertEqual(
+            [(mount["source"], mount["target"]) for mount in data],
+            [("rabbitmq_data", "/var/lib/rabbitmq")])
+        for name, service in self.config["services"].items():
+            if name != "rabbitmq":
+                self.assertFalse(any(mount.get("source") == "rabbitmq_data"
+                                     for mount in service.get("volumes", [])))
+
+    def test_rabbitmq_config_binds_are_read_only(self):
+        rabbitmq = self.config["services"]["rabbitmq"]
+        mounts = {mount["target"]: mount for mount in rabbitmq["volumes"]}
+        expected = {
+            "/etc/rabbitmq/rabbitmq.conf": RABBITMQ_DIR / "rabbitmq.conf",
+            "/etc/rabbitmq/definitions.json": RABBITMQ_DIR / "definitions.json",
+            "/etc/rabbitmq/enabled_plugins": ENABLED_PLUGINS,
+        }
+        for target, source in expected.items():
+            mount = mounts[target]
+            self.assertEqual(mount["type"], "bind")
+            self.assertTrue(mount["read_only"])
+            self.assertFalse(mount.get("bind", {}).get("create_host_path", False))
+            self.assertEqual(resolve(mount["source"]), resolve(source))
+        self.assertNotIn("/run/tls/rabbitmq", mounts)
+        self.assertNotIn("RABBITMQ_ENABLED_PLUGINS", rabbitmq.get("environment") or {})
+
+    def test_rabbitmq_tls_directory_is_a_read_only_bind(self):
+        rabbitmq = self.config["services"]["rabbitmq"]
+        mounts = {mount["target"]: mount for mount in rabbitmq["volumes"]}
+        mount = mounts["/run/tls-in"]
+        self.assertEqual(mount["type"], "bind")
+        self.assertTrue(mount["read_only"])
+        self.assertFalse(mount.get("bind", {}).get("create_host_path", False))
+        self.assertEqual(resolve(mount["source"]),
+                         resolve(self.output / "tls" / "rabbitmq"))
+        self.assertNotIn("secrets", rabbitmq)
+        self.assertNotIn("secrets", self.config)
+
+    def test_rabbitmq_runs_versioned_entrypoint_wrapper(self):
+        rabbitmq = self.config["services"]["rabbitmq"]
+        self.assertEqual(rabbitmq["entrypoint"], [ENTRYPOINT_TARGET])
+        mounts = {mount["target"]: mount for mount in rabbitmq["volumes"]}
+        mount = mounts[ENTRYPOINT_TARGET]
+        self.assertEqual(mount["type"], "bind")
+        self.assertTrue(mount["read_only"])
+        self.assertFalse(mount.get("bind", {}).get("create_host_path", False))
+        self.assertEqual(resolve(mount["source"]), resolve(ENTRYPOINT_SCRIPT))
+        self.assertEqual(stat.S_IMODE(ENTRYPOINT_SCRIPT.stat().st_mode) & 0o777, 0o755)
+
+    def test_rabbitmq_never_mounts_the_prepared_tls_directory_in_place(self):
+        tls_root = resolve(self.output / "tls" / "rabbitmq")
+        for service in self.config["services"].values():
+            for mount in service.get("volumes", []):
+                self.assertNotEqual(mount["target"], "/run/tls/rabbitmq")
+                self.assertFalse(resolve(mount["source"]).is_relative_to(tls_root)
+                                 and mount["target"] != "/run/tls-in")
+
+    def test_rabbitmq_healthcheck_and_restart_match_stack(self):
+        rabbitmq = self.config["services"]["rabbitmq"]
+        healthcheck = rabbitmq["healthcheck"]
+        self.assertEqual(
+            healthcheck["test"], ["CMD", "rabbitmq-diagnostics", "-q", "ping"])
+        self.assertGreaterEqual(parse_duration(healthcheck["start_period"]), 30)
+        self.assertLessEqual(parse_duration(healthcheck["start_period"]), 120)
+        self.assertGreaterEqual(parse_duration(healthcheck["interval"]), 5)
+        self.assertGreaterEqual(int(healthcheck["retries"]), 3)
+        self.assertEqual(rabbitmq.get("restart"),
+                         self.config["services"]["postgres"].get("restart"))
+
+
+class RabbitmqFilesTests(unittest.TestCase):
+    """Comprobaciones de configuración que no necesitan Docker ni contenedores."""
+
+    def setUp(self):
+        self.conf_text = (RABBITMQ_DIR / "rabbitmq.conf").read_text()
+        self.conf = {}
+        for line in self.conf_text.splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            key, value = line.split("=", 1)
+            self.conf[key.strip()] = value.strip()
+        self.definitions_text = (RABBITMQ_DIR / "definitions.json").read_text()
+        self.definitions = json.loads(self.definitions_text)
+
+    def assert_sorted_keys(self, value, path="$"):
+        if isinstance(value, dict):
+            self.assertEqual(list(value), sorted(value), f"claves desordenadas en {path}")
+            for key, item in value.items():
+                self.assert_sorted_keys(item, f"{path}.{key}")
+        elif isinstance(value, list):
+            for index, item in enumerate(value):
+                self.assert_sorted_keys(item, f"{path}[{index}]")
+
+    def test_single_tls_listener_and_no_plaintext_tcp(self):
+        self.assertEqual(self.conf["listeners.ssl.default"], "5671")
+        self.assertEqual(self.conf["listeners.tcp"].lower(), "none")
+        self.assertNotIn("listeners.tcp.default", self.conf)
+        self.assertEqual(self.conf["ssl_options.certfile"],
+                         "/run/tls/rabbitmq/rabbitmq.crt")
+        self.assertEqual(self.conf["ssl_options.keyfile"],
+                         "/run/tls/rabbitmq/rabbitmq.key")
+        self.assertEqual(self.conf["ssl_options.cacertfile"],
+                         "/run/tls/rabbitmq/ca.crt")
+
+    def test_tls_versions_and_no_client_certificate_required(self):
+        versions = {value.lower() for key, value in self.conf.items()
+                    if key.startswith("ssl_options.versions.")}
+        self.assertEqual(versions, {"tlsv1.2", "tlsv1.3"})
+        self.assertEqual(self.conf["ssl_options.verify"], "verify_none")
+        self.assertIn(self.conf["ssl_options.fail_if_no_peer_cert"].lower(),
+                      {"false", "0"})
+
+    def test_definitions_are_imported_from_the_local_filesystem(self):
+        self.assertEqual(self.conf["definitions.import_backend"], "local_filesystem")
+        self.assertEqual(self.conf["definitions.local.path"],
+                         "/etc/rabbitmq/definitions.json")
+
+    def test_no_management_or_resource_limits(self):
+        self.assertFalse([key for key in self.conf if key.startswith("management.")])
+        self.assertNotIn("prefetch", self.conf_text)
+        self.assertNotIn("channel_max", self.conf_text)
+        self.assertNotIn("vm_memory_high_watermark", self.conf_text)
+        self.assertNotIn("disk_free_limit", self.conf_text)
+
+    def test_no_plugins_are_enabled(self):
+        self.assertEqual(ENABLED_PLUGINS.read_bytes(), b"[].\n")
+        enabled = ENABLED_PLUGINS.read_text()
+        for plugin in ("rabbitmq_management", "rabbitmq_prometheus",
+                       "management_agent", "web_dispatch"):
+            self.assertNotIn(plugin, enabled)
+
+    def test_entrypoint_wrapper_prepares_a_private_tls_copy(self):
+        script = ENTRYPOINT_SCRIPT.read_text()
+        self.assertEqual(stat.S_IMODE(ENTRYPOINT_SCRIPT.stat().st_mode) & 0o777, 0o755)
+        subprocess.run(["sh", "-n", str(ENTRYPOINT_SCRIPT)], check=True)
+        for value in ("/run/tls-in", "/run/tls/rabbitmq", "chown 999:999",
+                      "chmod 0400", "chmod 0444",
+                      "exec /usr/local/bin/docker-entrypoint.sh rabbitmq-server"):
+            self.assertIn(value, script)
+        for command in ("curl", "wget", "http://", "https://", "apt-get",
+                        "git clone", "pip install"):
+            self.assertNotIn(command, script)
+
+    def test_definitions_are_valid_sorted_json(self):
+        self.assert_sorted_keys(self.definitions)
+        self.assertEqual(self.definitions["rabbit_version"], "4.4.1")
+        self.assertEqual(self.definitions["vhosts"], [{"name": RABBITMQ_VHOST}])
+
+    def test_definitions_declare_only_the_lab_topology(self):
+        exchanges = {
+            item["name"]: (item["type"], item["durable"])
+            for item in self.definitions["exchanges"]}
+        self.assertEqual(exchanges, {
+            "prometeo.p1.lab.topic": ("topic", True),
+            "prometeo.p1.lab.rpc.request": ("direct", True),
+            "prometeo.p1.lab.rpc.reply": ("direct", True),
+        })
+        queues = {
+            item["name"]: (item["durable"], item["arguments"].get("x-queue-type"))
+            for item in self.definitions["queues"]}
+        self.assertEqual(queues, {
+            "prometeo.p1.lab.smoke": (True, "classic"),
+            "prometeo.p1.lab.rpc.request.q": (True, "classic"),
+            "prometeo.p1.lab.rpc.reply.q": (True, "classic"),
+        })
+        bindings = {
+            (item["source"], item["destination"], item["destination_type"],
+             item["routing_key"])
+            for item in self.definitions["bindings"]}
+        self.assertEqual(bindings, {
+            ("prometeo.p1.lab.topic", "prometeo.p1.lab.smoke", "queue", "p1.smoke"),
+            ("prometeo.p1.lab.rpc.request", "prometeo.p1.lab.rpc.request.q",
+             "queue", "p1.rpc.request"),
+            ("prometeo.p1.lab.rpc.reply", "prometeo.p1.lab.rpc.reply.q",
+             "queue", "p1.rpc.reply"),
+        })
+        self.assertTrue(all(item["vhost"] == RABBITMQ_VHOST
+                            for section in ("exchanges", "queues", "bindings")
+                            for item in self.definitions[section]))
+
+    def test_definitions_have_no_users_policies_or_message_controls(self):
+        for section in ("users", "permissions", "topic_permissions",
+                        "parameters", "global_parameters", "policies"):
+            self.assertEqual(self.definitions[section], [], section)
+        for forbidden in ("guest", "password", "x-dead-letter", "x-message-ttl",
+                          "x-expires", "quorum", "ha-mode", "delivery-limit"):
+            self.assertNotIn(forbidden, self.definitions_text.lower(), forbidden)
 
 
 if __name__ == "__main__":
