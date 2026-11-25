@@ -253,6 +253,15 @@ La respuesta de pared es `{"wall":{...},"layoutVersion":N}`.
 - Campos distintos enviados por comandos concurrentes se conservan; en el mismo
   campo gana el último comando procesado.
 
+### Asignaciones de meseros (solo admin)
+
+`GET /api/v1/operation/halls/{hallId}/employees` devuelve
+`{"userIds":[int,...]}` ordenado ascendente. Solo ids: no incluye nombres ni
+datos de identidad, porque las bases siguen separadas. Un mesero válido recibe
+403 `ADMIN_REQUIRED`; salón inexistente o id mal formado: 404
+`HALL_NOT_FOUND`. Las altas y bajas usan los `POST`/`DELETE` de asignación ya
+documentados y son idempotentes.
+
 ## Permisos y semántica de lectura
 
 - `admin` lista todos los salones existentes, incluidos los ocultos con
@@ -269,9 +278,11 @@ La respuesta de pared es `{"wall":{...},"layoutVersion":N}`.
 
 P3-3b implementa alta y borrado de mesas, paredes y grupos, más enlaces
 mesa-grupo; P4a añade comandos parciales de geometría con versión atómica por
-salón, y P4c permite al mesero asignado editar esa geometría. Sin pedidos,
-eventos RabbitMQ, historial, snapshots, versiones de permisos en la respuesta,
-UI operativa de edición, WSS ni revocación global. Sin verificación de
-existencia de usuarios de identidad. Un JWT local sigue válido hasta `exp`;
-logout/revocación no se propagan a operación en este incremento. La consulta no
-sustituye la aceptación funcional completa de RF-015/RF-016/RF-017.
+salón, y P4c permite al mesero asignado editar esa geometría. La UI
+administrativa permite crear/ocultar salones y gestionar asignaciones por id, y
+ambos clientes permiten editar geometría desde su vista de operación. Sin
+pedidos, eventos RabbitMQ, historial, snapshots, versiones de permisos en la
+respuesta, WSS ni revocación global. Sin verificación de existencia de usuarios
+de identidad. Un JWT local sigue válido hasta `exp`; logout/revocación no se
+propagan a operación en este incremento. La consulta no sustituye la aceptación
+funcional completa de RF-015/RF-016/RF-017.

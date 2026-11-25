@@ -169,6 +169,9 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
   pendientes.
 - [x] P4c: mesero asignado edita geometría; estructura y salones siguen solo
   admin. UI operativa de edición pendiente.
+- [x] P3-5: consulta de asignaciones y gestión administrativa de salones en UI.
+- [x] P6c: edición de geometría en ambos clientes (administrativo y operativo),
+  con el backend como autoridad de permisos.
 - [ ] P4: eventos RabbitMQ, propagación de permisos y snapshot sin rollback
   pendientes de propuesta y aprobación.
 - [ ] P5: plan aprobado / implementado / pruebas / revisión / hash.
@@ -1148,3 +1151,40 @@ para admin; 404 de scoping; layout final verificado como mesero.
 Límites: sin UI operativa de edición, eventos RabbitMQ, snapshot, historial,
 WSS ni revocación global. Evidencia en `/tmp/opencode/p4c/`. Sin commits del
 worker; los commits son del coordinador.
+
+## Evidencia P3-5: asignaciones y gestión administrativa
+
+Task P3-5, 2026-11-25, worker OpenCode/Orca sin subagentes; base `f6da899` y
+`c242b58` de otro worker en `apps/operational_client`, no tocado. Alcance:
+`GET /api/v1/operation/halls/{hallId}/employees` solo admin, más UI
+administrativa de alta/ocultación y asignaciones. Sin eventos, WSS, historial,
+migraciones, gateway ni Compose.
+
+Backend: consulta única `LEFT JOIN public.employee_halls` dentro de
+`REPEATABLE READ READ ONLY`, orden ascendente y `nullopt` si el salón no existe.
+Solo ids, sin nombres. Mesero válido 403 `ADMIN_REQUIRED`; 404 de scoping;
+`Cache-Control: no-store`. UI: crear salón, ocultar/mostrar con confirmación,
+listar/añadir/quitar asignaciones por id y errores reintentables.
+
+| Comando / evidencia | Resultado |
+|---|---|
+| Rojo dominio/HTTP/PostgreSQL/UI | exit 2/1 por símbolos y widgets ausentes |
+| Build offline `--network none` y CTest | exit 0; 5/6, `operation_postgres` omitido (opt-in) |
+| PostgreSQL real aislado | exit 0; ids ordenados, scoping y salón inexistente |
+| E2E real por gateway, imágenes locales sin descargas | exit 0; **17 escenarios** |
+| Flutter admin | analyze 0; **87/87** pruebas |
+| Regresiones del coordinador | typecheck 0; npm 13/13; Flutter admin 87/87 y operativo 65/65 |
+
+E2E: 401 sin autenticar, `{"userIds":[]}` en salón vacío, 403 de mesero, 404 de
+salón/id, asignación y listado ascendente sin nombres, scoping entre salones y
+bajas idempotentes.
+
+Además, P6c completó la edición de geometría en ambos clientes: el
+administrativo y el operativo envían PATCH parciales, actualizan
+`layoutVersion` en sitio y distinguen 403/404/401; no replican reglas locales de
+asignación. Pruebas: admin 87/87 y operativo 65/65.
+
+Límites: la asignación no verifica existencia del usuario en identidad; la UI
+solo muestra ids. Eventos RabbitMQ, snapshot, historial, WSS y revocación global
+siguen pendientes. Evidencia en `/tmp/opencode/p3-5/` y `/tmp/opencode/p6c-op/`.
+Sin commits del worker; los commits son del coordinador.
