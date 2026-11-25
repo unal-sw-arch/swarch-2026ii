@@ -148,17 +148,21 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
 - [x] P2a: hashes confirmados por rutas (`08e4bb6`, `70f95a0`, `4c1b2a6`, `c7809fc`).
 - [x] P2b: topología/provisión, adaptador y consulta de estado AMQP con E2E real revisado.
 - [x] P2b: limpieza posterior autorizada de todos los recursos nuevos del E2E; evidencia privada conservada.
-- [ ] P2b: revisión del cierre documental y commits pendientes.
+- [x] P2b: revisión del cierre documental y commits locales `8376da9`, `c845488`, `b90700e`, `3686338`.
 - [ ] P2 completo: posesión WSS, propagación/logout socket y aceptación restante pendientes.
-- [ ] P3: plan aprobado / implementado / pruebas / revisión / hash.
+- [x] P3-1: esquema de operación aprobado, migración implementada y pruebas
+  unitarias/integración ejecutadas; revisión del coordinador y commits locales.
+- [ ] P3: CRUD, permisos, aceptación funcional y commits pendientes (el esquema
+  P3-1 no completa P3).
 - [ ] P4: plan aprobado / implementado / pruebas / revisión / hash.
 - [ ] P5: plan aprobado / implementado / pruebas / revisión / hash.
 - [ ] P6a–d: planes aprobados / implementación / pruebas / revisión / hashes.
 
-**Siguiente acción vigente:** revisión del coordinador del cierre documental P2b
-y decisión sobre commits de sus cambios aún sin versionar. No repetir aceptación
-P1/P2a/P2b, crear servicios, limpiar recursos conservados ni marcar P2 completo.
-La posesión WSS y propagación/logout socket requieren su propio contrato y aprobación.
+**Siguiente acción vigente:** P3-1 queda revisado y con commits locales. El resto
+de P3 (contrato HTTP, CRUD mínimo, permisos) requiere propuesta y aprobación.
+No repetir aceptación P1/P2a/P2b, crear servicios, limpiar recursos conservados
+ni marcar P3/P2 completos. La posesión WSS y propagación/logout socket requieren
+su propio contrato y aprobación.
 Las bitácoras inferiores conservan los estados históricos, no instrucciones vigentes.
 
 ### Propuesta histórica anterior a P2a (no es la siguiente acción vigente)
@@ -630,3 +634,96 @@ no verifica token ni posesión; WSS, logout socket, operativo AMQP real,
 expiración real y reconexión siguen pendientes, al igual que P2 global/P3–P6.
 Sin staging, commits, push, cambios de datos o recursos. Commit **solo
 propuesto**, no ejecutado: `docs(identity): document verified AMQP session queries`.
+
+## Evidencia P3-1: esquema de operación
+
+Task `task_ab760953971f`, 2026-11-25, worker OpenCode/Orca sin subagentes.
+Alcance ejecutado: solo esquema de layout; sin HTTP, gateway, CRUD, eventos,
+permisos de aplicación, historial ni clientes. Cargadas `ub-mode`, `orca-cli` y
+`orchestration`; leídos `AGENTS.md`, `CONTRIBUTING.md`, `migrations.py`,
+`initialize.py`, `configuration.py`, `sql/`, pruebas DB, migraciones de
+identidad/catálogo, README de PostgreSQL, `datos.md` y este plan. Base
+`3686338` con árbol limpio; sin commits, staging, push, despliegues ni
+instalaciones/descargas.
+
+### Archivos y TDD
+
+Archivos modificados: nueva
+`database/postgres/migrations/operation/0001_operation_layout.sql`;
+`database/postgres/{migrations.py,initialize.py}`; pruebas
+`tests/{test_migrations.py,integration_postgres.py}`; `README.md` de PostgreSQL;
+`docs/arquitectura/datos.md`; `docs/requisitos/trazabilidad.md`; este plan.
+Con autorización expresa del coordinador (`msg_ff6d2de88c19`) se editó además
+`database/postgres/tests/test_commands.py` solo para añadir la llamada esperada
+`("0001_operation_layout.sql", "prometeo_operation")`, sin borrar, relajar ni
+reordenar casos. `bootstrap.sql` y `domain_permissions.sql` ya incluían operación:
+no hubo discrepancia que corregir.
+
+TDD unitario del runner, cwd `g3-D-Prometeo`:
+
+| Comando | Exit / resultado |
+|---|---|
+| `python3 -B -m unittest discover -s database/postgres/tests -p 'test_migrations.py' -v` antes de implementar | **1**, 6 tests, 3 errores esperados: `operation` no aprobado y falta `migrations/operation/`; log `unit-red.log` |
+| mismo comando tras la implementación mínima | **0**, 6/6; log `unit-green.log` |
+| suite unitaria completa, antes de la autorización de `test_commands.py` | **1**, 29 tests, 1 fallo esperado por la lista exacta de llamadas; log `unit-all-pre-commands.log` |
+| `python3 -B -m unittest discover -s database/postgres/tests -p 'test_*.py' -v` final | **0**, **29/29**; log `unit-all-final.log` |
+
+El rojo se comprobó por el motivo esperado (`ValueError: Dominio sin migraciones
+aprobadas` y secuencia ausente), no por errores ajenos. Los casos existentes de
+versiones consecutivas, duplicados y checksum se conservan; el caso que exigía
+rechazar `operation` ahora rechaza `operations`, `../identity`, vacío y
+`unknown`.
+
+### Integración PostgreSQL nueva y aislada
+
+Se construyó una imagen propia desde la imagen local `postgres:17-bookworm`
+(`DOCKER_BUILDKIT=0 docker build --network=none -t prometeo-p3-schema-postgres:local
+-f database/postgres/Dockerfile .`, cwd `g3-D-Prometeo`, **exit 0**, sin red ni
+descargas; la capa `apt` vino de caché local). Stack propio
+`prometeo-p3schema-d62bc3f9`: contenedor homónimo `-postgres`, volumen `-data`,
+red `-net`, certificado efímero propio con SAN `DNS:postgres`, credenciales
+nuevas aleatorias fuera de Git y **cero puertos publicados**. No se reutilizó ni
+tocó ningún contenedor, volumen, red o imagen conservado de P1/P2a/P2b/catálogo.
+
+Comando ejecutado (cwd host `/tmp/opencode/p3-schema`, exit **0**,
+14/14, log `integration-final.log`):
+
+```sh
+docker exec -u postgres -e PGUSER=postgres -e PGHOST=/var/run/postgresql \
+  -e PROMETEO_POSTGRES_INTEGRATION=1 prometeo-p3schema-d62bc3f9-postgres \
+  python3 -B -m unittest discover -s /opt/prometeo/postgres/tests \
+  -p integration_postgres.py -v
+```
+
+Cubre las 11 integraciones previas más tres nuevas de operación: forma exacta de
+las seis tablas y columnas, ausencia de `status` y de tablas
+historial/evento/log/auditoría, seis FK con `confdeltype = 'r'` (sin cascadas),
+PKs de asignaciones, unicidad de nombre/identificador por salón/grupo,
+dimensiones y rotación rechazadas fuera de rango, `user_id > 0`, baja lógica que
+conserva filas, reejecución idempotente y checksum alterado rechazado. Evidencia
+de esquema: `operation-schema-evidence.log` y `operation-constraints.log`.
+
+### Regresiones y estado
+
+| Comando | CWD | Exit / resultado |
+|---|---|---|
+| `npm run cloud:typecheck` | `g3-D-Prometeo` | **0** |
+| `npm test` | `g3-D-Prometeo` | **0**, 13/13 |
+| `flutter analyze --no-pub` | `apps/admin_client` | **0**, sin incidencias |
+| `flutter test --no-pub --reporter expanded` | `apps/admin_client` | **0**, 47/47 |
+| `flutter analyze --no-pub` | `apps/operational_client` | **0**, sin incidencias |
+| `flutter test --no-pub --reporter expanded` | `apps/operational_client` | **0**, 39/39 |
+
+Dependencias existentes; sin instalaciones ni `pub get`. La excepción offline
+esperada del test operativo no falla la suite. El stack se retiró por completo:
+contenedor, volumen, red e imagen propios (`stack-removal.log`); el inventario
+anterior de 55 contenedores, 16 volúmenes y 25 redes sigue presente y no quedan
+recursos nuevos (`docker-*-before/after`, `docker-preserved-check.log`).
+Estado Git: solo las rutas listadas arriba modificadas/nueva, sin commits;
+`git diff --check` exit 0. Evidencia privada completa:
+`/tmp/opencode/p3-schema/` (`report.md`, logs, manifiesto y base/delta).
+
+Límites: P3-1 no implementa ni prueba CRUD, permisos, ocultación como
+autorización, eventos, historial, versiones concurrentes, clientes o gateway;
+`hidden_at`, las dos versiones y `employee_halls` son solo persistencia. No se
+importan datos anteriores ni se completan P3, RF-015/RF-016 ni RNF-013/RNF-014.

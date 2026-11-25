@@ -1,4 +1,4 @@
-# PostgreSQL: identidad y catálogo
+# PostgreSQL: identidad, catálogo y operación
 
 Un servidor **`postgres:17-bookworm`**, tres bases nuevas, sin importar ni modificar
 D1 ni los datos anteriores. Contrato funcional:
@@ -8,7 +8,7 @@ D1 ni los datos anteriores. Contrato funcional:
 |---|---|---|
 | `prometeo_identity` | `public.users`, `public.dpop_replays` | identidad |
 | `prometeo_catalog` | nueve tablas catálogo + `public.dpop_replays` | catálogo |
-| `prometeo_operation` | vacío | operación |
+| `prometeo_operation` | layout: `public.hall`, `hall_tables`, `hall_walls`, `table_groups`, `table_group_members`, `employee_halls` | operación |
 
 Los tres usuarios son distintos y sus contraseñas deben ser distintas entre sí
 y de la contraseña administrativa. No son propietarios de las bases, no tienen
@@ -106,7 +106,7 @@ En un volumen nuevo, `/docker-entrypoint-initdb.d/10_prometeo.sh`:
 1. Fuerza `PGHOST=/var/run/postgresql`, `PGUSER=postgres`,
    `PGDATABASE=postgres`, sin `PGHOSTADDR`/servicios libpq externos.
 2. Ejecuta `initialize.py`: valida todas las credenciales antes de conectar,
-   prepara roles/bases, aplica permisos y migraciones de identidad y catálogo ordenadas.
+   prepara roles/bases, aplica permisos y migraciones de identidad, catálogo y operación ordenadas.
 3. Solo con ambos gates, invoca `seed_development.py`.
 4. Escribe `PGDATA/.prometeo_initialized` **después** del éxito completo.
 
@@ -156,7 +156,8 @@ Identidad puede insertar la tupla de replay con `INSERT ... ON CONFLICT DO
 NOTHING RETURNING ...` y purgar vencidos con `DELETE`; la unicidad está en
 PostgreSQL, no en memoria. La validación, frescura y purga corresponden al
 backend. No hay sesiones, tokens, dispositivos emparejados, QR ni tablas mTLS.
-Operación no recibe tablas de negocio ni registro de migraciones.
+Cada dominio aprobado registra sus versiones en `prometeo_migrations.versions`
+dentro de su propia base.
 
 ### Catálogo
 
@@ -194,6 +195,20 @@ salones. Usa IDs generados, jamás IDs fijos ni `setval`, y serializa seeds
 concurrentes con advisory lock y locks de tablas. Un seed repetido conserva
 todos los datos (las secuencias pueden avanzar tras transacciones abortadas,
 como es normal en PostgreSQL).
+
+### Operación
+
+`migrations/operation/0001_operation_layout.sql` crea en `prometeo_operation`
+el esquema mínimo de layout: `hall` (nombre único, `hidden_at` para baja lógica,
+`layout_version` y `permissions_version` separadas, marcas de tiempo),
+`hall_tables` (identificador único por salón, posición y dimensiones positivas,
+rotación en `[0, 360)`), `hall_walls` con la misma geometría, `table_groups`
+(identificador visible único por salón), `table_group_members` (una mesa
+pertenece como máximo a un grupo) y `employee_halls` (varios meseros por salón).
+Las FK usan `ON DELETE RESTRICT`; no hay cascadas, columna `status`, tablas de
+historial/eventos ni FK a usuarios de identidad, porque son bases separadas.
+`user_id` solo exige entero positivo. El esquema no implementa HTTP, CRUD,
+eventos, permisos ni historial; esos contratos siguen pendientes.
 
 Los datos entran a SQL mediante variables `psql` escapadas como `:'literal'`,
 `:"identificador"` o `format('%I'/'%L', ...)`. No se interpolan credenciales en
@@ -233,7 +248,8 @@ bash -n database/postgres/container/10_prometeo.sh
 La suite verifica validaciones y gates reales de CLI, configuración de llamadas
 psql con mocks (no SQL real), scrypt con verificación en el backend TypeScript
 original vía Node, TLS con certificados **efímeros de prueba** y OpenSSL, copia
-sin alterar el origen, permisos y selección/checksum de migraciones.
+sin alterar el origen, permisos y selección/checksum/secuencia de migraciones,
+incluido el dominio operación.
 Los tests TLS usan `/tmp/opencode` y requieren OpenSSL; Node >= 22.13 para el
 comprobador TypeScript. No se instalan herramientas desde las pruebas.
 
@@ -248,7 +264,8 @@ PROMETEO_POSTGRES_INTEGRATION=1 python3 -B -m unittest discover -s database/post
 Estos tests inicializan y escriben fixtures/replays en ese clúster de prueba:
 no apuntarlos a datos reales. Comprueban conexiones propias/cruzadas,
 ausencia de PUBLIC CONNECT, esquema/roles, reejecución sin sobrescribir hashes,
-registro/checksum, unicidad y purga de replays y guard SQL de producción.
+registro/checksum, unicidad y purga de replays, restricciones y baja lógica del
+layout de operación y guard SQL de producción.
 También prueban TCP con `verify-full`, rechazo sin TLS, CA no confiable y
 hostname incorrecto. `PROMETEO_POSTGRES_TEST_HOST` selecciona el nombre TCP
 (por defecto `postgres`); `PGSSLROOTCERT` indica su CA (por defecto

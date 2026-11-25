@@ -164,6 +164,19 @@ anteriores históricos, no inventario de servicios aún existentes. Informes
 locales `cleanup-report.md` y `cleanup-verification.json` en el directorio del
 informe E2E. No se ha repetido aceptación ni limpieza en esta tarea.
 
+## Incremento P3-1: esquema de operación
+
+El esquema físico mínimo de layout está **implementado y probado**; no se
+declara aceptado P3 ni satisfechas las aceptaciones funcionales de RF-015/RF-016.
+
+| Requisito | Implementación / referencia portable | Evidencia y límite |
+|---|---|---|
+| RF-015 parcial / RF-016 parcial | [`0001_operation_layout.sql`](../../database/postgres/migrations/operation/0001_operation_layout.sql), [`migrations.py`](../../database/postgres/migrations.py), [`initialize.py`](../../database/postgres/initialize.py) | `hall`, `hall_tables`, `hall_walls`, `table_groups`, `table_group_members`, `employee_halls`; nombre único, identificador único por salón, dimensiones/rotación, PKs de asignaciones, baja lógica por `hidden_at`, versiones separadas. Sin HTTP, CRUD, permisos, eventos, historial ni UI |
+| RNF-002 parcial | Base `prometeo_operation` con usuario propio y migraciones registradas en su `prometeo_migrations.versions` | Unitarios del runner (dominio aprobado, secuencia y checksum) e integración PostgreSQL opt-in: tablas/constraints, reejecución idempotente, checksum alterado rechazado y ausencia de `status`/historial. Sin importación ni copia a D1 |
+
+El detalle de comandos, resultados y límites consta en el
+[plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-p3-1-esquema-de-operación).
+
 ## Decisiones futuras de tiempo real y operación
 
 Base histórica: catálogo `6e3115d`; P1 documentado en `25023b8`. Se conserva toda la

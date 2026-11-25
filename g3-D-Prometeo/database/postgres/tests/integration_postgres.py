@@ -97,7 +97,7 @@ class PostgresIntegrationTests(unittest.TestCase):
                 if other != own:
                     self.query(other.database, "SELECT 1;", own, succeeds=False)
 
-    def test_only_identity_users_table_and_expected_shape(self):
+    def test_expected_tables_per_domain_identity_shape_and_no_service_ddl(self):
         for index, role in enumerate(self.roles):
             tables = self.query(role.database, """
                 SELECT tablename FROM pg_tables
@@ -108,7 +108,8 @@ class PostgresIntegrationTests(unittest.TestCase):
                 "category_product_positions\ndpop_replays\ningredient_categories\n"
                 "ingredients\nmenu\nmenu_categories\nmenu_halls\nproduct_halls\n"
                 "product_ingredients\nproducts",
-                "",
+                "employee_halls\nhall\nhall_tables\nhall_walls\n"
+                "table_group_members\ntable_groups",
             )
             self.assertEqual(tables, expected[index])
         self.assertEqual(self.query("prometeo_identity", """
@@ -349,6 +350,145 @@ class PostgresIntegrationTests(unittest.TestCase):
                 INSERT INTO public.dpop_replays VALUES ('catalog-check','jti',now());
                 INSERT INTO public.dpop_replays VALUES ('catalog-check','jti',now());
             """, domain_role, succeeds=False)
+
+    def test_operation_schema_shape_and_absent_status_or_history(self):
+        role = self.roles[2]
+        self.assertEqual(self.query(role.database, """
+            SELECT string_agg(table_name || ':' || column_name, ','
+                              ORDER BY table_name, ordinal_position)
+            FROM information_schema.columns WHERE table_schema = 'public';
+        """), (
+            "employee_halls:user_id,employee_halls:hall_id,"
+            "hall:id,hall:name,hall:hidden_at,hall:layout_version,"
+            "hall:permissions_version,hall:created_at,hall:updated_at,"
+            "hall_tables:id,hall_tables:hall_id,hall_tables:identifier,"
+            "hall_tables:x,hall_tables:y,hall_tables:width,hall_tables:height,"
+            "hall_tables:rotation,"
+            "hall_walls:id,hall_walls:hall_id,hall_walls:x,hall_walls:y,"
+            "hall_walls:width,hall_walls:height,hall_walls:rotation,"
+            "table_group_members:group_id,table_group_members:table_id,"
+            "table_groups:id,table_groups:hall_id,table_groups:visible_identifier,"
+            "table_groups:created_at"
+        ))
+        self.assertEqual(self.query(role.database, """
+            SELECT count(*) FROM information_schema.columns
+            WHERE table_schema = 'public' AND column_name = 'status';
+        """), "0")
+        self.assertEqual(self.query(role.database, """
+            SELECT count(*) FROM pg_tables WHERE schemaname = 'public'
+              AND tablename ~ '(history|event|log|audit)';
+        """), "0")
+        self.assertEqual(self.query(role.database, """
+            SELECT count(*) FROM pg_constraint
+            WHERE contype = 'f' AND connamespace = 'public'::regnamespace;
+        """), "6")
+        self.assertEqual(self.query(role.database, """
+            SELECT count(*) FROM pg_constraint
+            WHERE contype = 'f' AND connamespace = 'public'::regnamespace
+              AND confdeltype <> 'r';
+        """), "0")
+        self.assertEqual(self.query(role.database, """
+            SELECT string_agg(conrelid::regclass::text || ':' ||
+                              pg_get_constraintdef(oid), ','
+                              ORDER BY conrelid::regclass::text)
+            FROM pg_constraint
+            WHERE contype = 'p' AND connamespace = 'public'::regnamespace;
+        """), (
+            "employee_halls:PRIMARY KEY (user_id, hall_id),"
+            "hall:PRIMARY KEY (id),hall_tables:PRIMARY KEY (id),"
+            "hall_walls:PRIMARY KEY (id),"
+            "table_group_members:PRIMARY KEY (group_id, table_id),"
+            "table_groups:PRIMARY KEY (id)"
+        ))
+        self.assertIn("1|1|t|t|t", self.query(role.database, """
+            BEGIN;
+            INSERT INTO public.hall(name) VALUES ('defaults-check')
+            RETURNING layout_version, permissions_version,
+                      hidden_at IS NULL, created_at IS NOT NULL,
+                      updated_at IS NOT NULL;
+            ROLLBACK;
+        """, role).splitlines())
+
+    def test_operation_constraints_and_logical_hiding(self):
+        role = self.roles[2]
+        setup = """
+            BEGIN;
+            INSERT INTO public.hall(name) VALUES ('layout-a') RETURNING id \\gset h_
+            INSERT INTO public.hall_tables(hall_id,identifier,x,y,width,height)
+                VALUES (:h_id,'T1',0,0,80,80) RETURNING id \\gset t_
+            INSERT INTO public.hall_walls(hall_id,x,y,width,height)
+                VALUES (:h_id,0,0,200,100);
+            INSERT INTO public.table_groups(hall_id,visible_identifier)
+                VALUES (:h_id,'G1') RETURNING id \\gset g_
+            INSERT INTO public.table_group_members(group_id,table_id)
+                VALUES (:g_id,:t_id);
+            INSERT INTO public.employee_halls(user_id,hall_id) VALUES (7,:h_id);
+        """
+        negatives = [
+            "INSERT INTO public.hall(name) VALUES ('layout-a');",
+            "INSERT INTO public.hall_tables(hall_id,identifier,x,y,width,height)"
+            " VALUES (:h_id,'T1',1,1,10,10);",
+            "INSERT INTO public.hall_tables(hall_id,identifier,x,y,width,height)"
+            " VALUES (:h_id,'T2',1,1,0,10);",
+            "INSERT INTO public.hall_tables(hall_id,identifier,x,y,width,height)"
+            " VALUES (:h_id,'T3',1,1,10,-1);",
+            "INSERT INTO public.hall_tables(hall_id,identifier,x,y,width,height,rotation)"
+            " VALUES (:h_id,'T4',1,1,10,10,360);",
+            "INSERT INTO public.hall_tables(hall_id,identifier,x,y,width,height,rotation)"
+            " VALUES (:h_id,'T5',1,1,10,10,-1);",
+            "INSERT INTO public.hall_walls(hall_id,x,y,width,height,rotation)"
+            " VALUES (:h_id,0,0,0,10,0);",
+            "INSERT INTO public.table_groups(hall_id,visible_identifier)"
+            " VALUES (:h_id,'G1');",
+            "INSERT INTO public.table_group_members(group_id,table_id)"
+            " VALUES (999999,:t_id);",
+            "INSERT INTO public.hall_tables(hall_id,identifier,x,y,width,height)"
+            " VALUES (999999,'orphan',0,0,10,10);",
+            "INSERT INTO public.table_group_members(group_id,table_id)"
+            " SELECT :g_id, id FROM public.hall_tables WHERE identifier = 'T1';",
+            "INSERT INTO public.employee_halls(user_id,hall_id) VALUES (0,:h_id);",
+            "DELETE FROM public.hall WHERE id = :h_id;",
+        ]
+        for sql in negatives:
+            with self.subTest(sql=sql):
+                self.query(role.database, setup + sql, role, succeeds=False)
+        self.query(role.database, setup + """
+            INSERT INTO public.hall(name) VALUES ('layout-b') RETURNING id \\gset o_
+            INSERT INTO public.hall_tables(hall_id,identifier,x,y,width,height)
+                VALUES (:o_id,'T1',0,0,10,10);
+            ROLLBACK;
+        """, role)
+        self.assertIn("1:1", self.query(role.database, setup + """
+            UPDATE public.hall SET hidden_at = CURRENT_TIMESTAMP WHERE id = :h_id;
+            SELECT count(*) || ':' || (SELECT count(*) FROM public.hall_tables)
+            FROM public.hall WHERE id = :h_id AND hidden_at IS NOT NULL;
+            ROLLBACK;
+        """, role).splitlines())
+
+    def test_operation_versions_are_recorded_and_reexecution_is_idempotent(self):
+        from migrations import ROOT, migrate_operation, migration_checksum
+        from psql_runner import PsqlError, run_sql
+        role = self.roles[2]
+        versions = (
+            "SELECT version,checksum,applied_at "
+            "FROM prometeo_migrations.versions ORDER BY version;"
+        )
+        before = self.query(role.database, versions)
+        migrate_operation(self.environment)
+        self.assertEqual(self.query(role.database, versions), before)
+        self.assertEqual(self.query(role.database, """
+            SELECT checksum FROM prometeo_migrations.versions WHERE version = '0001';
+        """), migration_checksum(ROOT / "migrations/operation/0001_operation_layout.sql"))
+        template = (
+            Path(__file__).resolve().parents[1] / "sql/migration_transaction.sql"
+        ).read_text()
+        with self.assertRaises(PsqlError):
+            run_sql(Path("0001_operation_layout.sql"), role.database, dict(
+                self.environment, PROMETEO_MIGRATION_DOMAIN="operation",
+                PROMETEO_MIGRATION_VERSION="0001",
+                PROMETEO_MIGRATION_CHECKSUM="intentionally-different",
+            ), contents=template.replace("-- MIGRATION_BODY", "SELECT 1;"))
+        self.assertEqual(self.query(role.database, versions), before)
 
     def test_product_value_safe_integer_limits_and_migration_reexecution(self):
         from migrations import migrate_catalog

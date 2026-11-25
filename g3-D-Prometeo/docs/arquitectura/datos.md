@@ -1,12 +1,13 @@
 # Datos, distribución por dominio y copias
 
-**Estado: esquemas identidad y catálogo aprobados e implementados; operación y demás reparto detallado, importación y copias pendientes.**
+**Estado: esquemas identidad, catálogo y layout de operación aprobados e implementados; pedidos, historial, demás reparto detallado, importación y copias pendientes.**
 
 El [primer recorrido de identidad](decisiones/0002_login_local_y_dispositivos.md)
 concreta un servidor PostgreSQL con tres bases y una base nueva, sin importación
 de datos anteriores. `database/postgres/` contiene su inicialización y pruebas.
 El incremento de [catálogo](decisiones/0003_catalogo_administrativo_local.md)
-añade su esquema funcional; el mapa sigue siendo propuesta fuera de esos dos dominios.
+añade su esquema funcional y el incremento P3-1 añade el layout de operación; el
+mapa sigue siendo propuesta fuera de esos tres esquemas.
 
 ## Decisiones aprobadas
 
@@ -36,7 +37,7 @@ Las categorías y productos pertenecen al mismo menú mediante FK compuesta
 por bloqueo asesor transaccional entre instancias. La baja de producto es lógica.
 `menu_halls.hall_id` y `product_halls.hall_id` son referencias externas positivas:
 sin FK compartida, consulta a operación ni comprobación de existencia.
-Operación sigue sin esquema funcional; tampoco hay proyección por eventos.
+Operación tiene esquema de layout, sin pedidos ni proyección por eventos.
 
 La semilla mínima `database/postgres/seeds/catalog_development.sql` exige
 opt-in de desarrollo y catálogo vacío; no llena datos parciales, sobreescribe
@@ -44,24 +45,42 @@ datos existentes ni asigna salones. IDs generados sin reajustar secuencias.
 La evidencia aislada de migraciones, límites y concurrencia consta en
 `database/postgres/WORK_LOG.md`; no certifica importación ni restauración.
 
+## Esquema aprobado de operación (layout)
+
+`prometeo_operation.public` contiene `hall`, `hall_tables`, `hall_walls`,
+`table_groups`, `table_group_members` y `employee_halls`, creadas por
+`database/postgres/migrations/operation/0001_operation_layout.sql`. Un salón
+tiene nombre único, baja lógica mediante `hidden_at` y versiones separadas
+`layout_version`/`permissions_version` (enteros positivos con valor inicial 1).
+Mesas y paredes guardan posición, dimensiones positivas y rotación en `[0, 360)`;
+el identificador de mesa es único por salón y la mesa pertenece como máximo a un
+grupo. `employee_halls` vincula un `user_id` positivo con sus salones, admite
+varios meseros por salón y no tiene FK a identidad porque son bases separadas.
+Todas las FK usan `ON DELETE RESTRICT`; no se copian estados de mesa, cascadas ni
+tablas de historial/eventos. Este esquema no implementa HTTP, CRUD, permisos,
+eventos ni historial: P3-1 solo habilita persistencia y sigue pendiente el resto
+de operación.
+
 ## Mapa de origen: aprobado parcialmente, resto propuesto
 
 Los nombres identifican información de origen; solo las filas de identidad y
-catálogo tienen concreción aprobada para la base nueva indicada.
+catálogo y el layout de operación tienen concreción aprobada para la base nueva indicada.
 La base de origen se reconstruye leyendo las migraciones acumulativamente, no tomando solo la primera.
-El primer recorrido concreta las tres bases; identidad y catálogo ya tienen
-esquema. De operación, la [decisión 0004](decisiones/0004_eventos_sesiones_y_operacion_minima.md)
+El primer recorrido concreta las tres bases; identidad, catálogo y layout de
+operación ya tienen esquema. De operación, la
+[decisión 0004](decisiones/0004_eventos_sesiones_y_operacion_minima.md)
 aprueba la propiedad de salones, mesas, paredes, posiciones, enlaces lógicos y
-asignaciones de meseros, pero no aprueba un esquema físico ni migración de datos anteriores.
+asignaciones de meseros; el esquema físico de layout está en P3-1, pero pedidos,
+historial y migración de datos anteriores siguen sin aprobación.
 
 | Información de origen | Dominio candidato | Revisión pendiente |
 |---|---|---|
 | `users`, `cloud_sessions` | Identidad | El primer recorrido usa `users` en una base nueva y JWT/DPoP; no importa `cloud_sessions`. La eventual importación de usuarios sigue pendiente |
-| Sesiones autorizadas de 12 horas | Identidad (futuro) | Aprobadas en [0004](decisiones/0004_eventos_sesiones_y_operacion_minima.md) como registro en PostgreSQL durante la vigencia del JWT; sin esquema ni implementación, no copiar `cloud_sessions` |
+| Sesiones autorizadas de 12 horas | Identidad, implementado en P2a/P2b | `public.sessions` registra `sid`, cliente, `jkt`, emisión, expiración y revocación individual; la consulta AMQP responde estado por SID. Sin cierre WSS ni revocación global; no copiar `cloud_sessions` |
 | `ingredient_categories`, `ingredients`, `menu`, `menu_categories`, `products`, `category_product_positions`, `product_ingredients` | Catálogo aprobado | Esquema PostgreSQL nuevo y pesos BIGINT aprobados arriba; importación previa pendiente |
 | `menu_halls`, `product_halls` | Catálogo aprobado, por sus asignaciones de oferta | Referencia externa hall sin FK; transporte futuro por eventos pendiente, no implementado |
-| `hall`, `hall_tables`, `hall_walls`, `table_groups`, `table_group_members` | Operación | Preservar salones, geometría y relaciones sin aprobar todavía un esquema físico |
-| `employee_halls` | Operación, asignaciones de meseros aprobadas en [0004](decisiones/0004_eventos_sesiones_y_operacion_minima.md) | Esquema físico pendiente; comprobación de acceso sin una FK compartida |
+| `hall`, `hall_tables`, `hall_walls`, `table_groups`, `table_group_members` | Operación, layout aprobado | Esquema físico en `0001_operation_layout.sql`; CRUD, permisos, eventos e importación pendientes |
+| `employee_halls` | Operación, asignaciones de meseros aprobadas en [0004](decisiones/0004_eventos_sesiones_y_operacion_minima.md) | Esquema físico en `0001_operation_layout.sql`, sin FK a identidad; comprobación de acceso pendiente |
 | `orders`, `order_items`, `order_item_deliveries`, `order_item_removed_ingredients`, `removed_order_items`, `order_modifications` | Operación, incluido historial | Referencias a catálogo e identidad, snapshots y conservación de hechos históricos |
 | `order_split_accounts`, `order_split_allocations` | Operación | Adaptación a pagos mixtos, división por productos y propina porcentual, sin asumir que el esquema actual los cubre |
 | `activity_log` | Operación como candidato inicial | Alcance de la actividad de otros dominios, autoría y preservación histórica |
@@ -123,8 +142,9 @@ No se han aprobado garantías de completitud ni consistencia entre dominios dura
 
 ## Pendientes explícitos
 
-- Esquema operativo, proyecciones de reportes, transformaciones e importación;
-  identidad y catálogo ya tienen esquema aprobado en bases nuevas.
+- Pedidos e historial de operación, proyecciones de reportes, transformaciones e
+  importación; identidad, catálogo y layout de operación ya tienen esquema
+  aprobado en bases nuevas.
 - Migración y validación sin pérdida de datos; conservación de historial y credenciales.
 - Captura incremental, primera copia, cambios de esquema, borrados y confirmación de avance.
 - Serialización PostgreSQL → D1 y MongoDB → JSON KV.
