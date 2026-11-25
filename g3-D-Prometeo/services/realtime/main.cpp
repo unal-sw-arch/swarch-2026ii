@@ -1,0 +1,63 @@
+#include "config.h"
+#include "features/auth/authenticator.h"
+#include "features/auth/dpop.h"
+#include "features/auth/replay_guard.h"
+#include "features/auth/tokens.h"
+#include "features/identity/amqp_client.h"
+#include "features/identity/session_status.h"
+#include "features/ws/ws_controller.h"
+#include <chrono>
+#include <cstdlib>
+#include <iostream>
+#include <memory>
+
+int main() {
+    try {
+        auto config = realtime::load_config([](const std::string& name) {
+            const auto* value = std::getenv(name.c_str());
+            return value ? std::string(value) : std::string{};
+        });
+        // Fail closed before binding the listener.
+        realtime::read_file(config.tls_cert_file);
+        realtime::read_file(config.tls_key_file);
+        auto jwt_public_key = realtime::read_file(config.jwt_public_key_file);
+
+        realtime::Clock clock = [] {
+            return std::chrono::duration_cast<std::chrono::seconds>(
+                std::chrono::system_clock::now().time_since_epoch()).count();
+        };
+        realtime::Tokens tokens(jwt_public_key, config.key_id, config.issuer, clock);
+        realtime::DpopVerifier dpop(clock, config.dpop_max_age);
+        realtime::ReplayGuard replay(clock, config.replay_margin);
+
+        std::unique_ptr<realtime::SessionStatusClient> sessions;
+        if (config.rabbitmq) {
+            realtime::read_file(config.rabbitmq->tls_ca);
+            sessions = std::make_unique<realtime::AmqpSessionStatusClient>(
+                *config.rabbitmq, clock);
+        } else {
+            // Configuration is disableable: without AMQP no session can become
+            // ACTIVE, so every handshake is rejected instead of authorized.
+            std::cerr << "Realtime identity validation disabled: all handshakes will close 4401\n";
+            sessions = std::make_unique<realtime::DisabledSessionStatusClient>();
+        }
+
+        realtime::Authenticator authenticator(tokens, dpop, replay, *sessions,
+            config.ws_origin, clock);
+        auto controller = std::make_shared<realtime::RealtimeController>(authenticator);
+        drogon::app().setLogLevel(trantor::Logger::kWarn)
+            .setThreadNum(4).setClientMaxBodySize(16384).setClientMaxMemoryBodySize(16384)
+            .setClientMaxWebSocketMessageSize(4096)
+            .setMaxConnectionNum(256).setIdleConnectionTimeout(30)
+            .setUploadPath("/tmp/prometeo-realtime")
+            .setFileTypes({}).setDocumentRoot("/nonexistent")
+            .enableServerHeader(false)
+            .registerController(controller)
+            .addListener(config.listen_address, config.listen_port, true,
+                config.tls_cert_file, config.tls_key_file, false)
+            .run();
+    } catch (const std::exception&) {
+        std::cerr << "Realtime startup failed: check configuration and readable TLS/JWT files\n";
+        return 1;
+    }
+}
