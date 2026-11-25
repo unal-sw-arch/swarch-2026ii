@@ -72,6 +72,7 @@ def generate_material(root, hosts):
     for service, names in [
         ("gateway", gateway_hosts), ("identity", ["identity"]),
         ("postgres", ["postgres"]), ("catalog", ["catalog"]),
+        ("operation", ["operation"]),
         ("rabbitmq", ["rabbitmq"]),
     ]:
         make_service(root, service, names, ca_key, ca_cert)
@@ -127,3 +128,8 @@ def extend_catalog_material(root):
 def extend_rabbitmq_material(root):
     """Add only absent broker server material, signed by the existing CA."""
     add_service_material(root, "rabbitmq", ["rabbitmq"])
+
+
+def extend_operation_material(root):
+    """Add only absent operation material, signed by the existing CA."""
+    add_service_material(root, "operation", ["operation"])

@@ -60,6 +60,7 @@ class PrepareDevTests(unittest.TestCase):
             "identity": ["DNS:identity"],
             "postgres": ["DNS:postgres"],
             "catalog": ["DNS:catalog"],
+            "operation": ["DNS:operation"],
         }
         public_keys = []
         for service, names in expected.items():
@@ -78,7 +79,7 @@ class PrepareDevTests(unittest.TestCase):
             public_keys.append(subprocess.check_output([
                 "openssl", "pkey", "-in", str(folder / f"{service}.key"), "-pubout",
             ]))
-        self.assertEqual(len(set(public_keys)), 4)
+        self.assertEqual(len(set(public_keys)), 5)
         jwt = subprocess.check_output([
             "openssl", "pkey", "-in", str(self.output / "jwt/private.pem"),
             "-text", "-noout",
@@ -100,15 +101,31 @@ class PrepareDevTests(unittest.TestCase):
             for path in (output / "tls/catalog").iterdir():
                 path.unlink()
             (output / "tls/catalog").rmdir()
+            shutil.rmtree(output / "tls/operation")
             (output / "jwt/public.pem").unlink()
             before = {p: p.read_bytes() for p in output.rglob("*") if p.is_file()}
             subprocess.run(command, check=True, capture_output=True)
             self.assertEqual(before, {p: p.read_bytes() for p in before})
             self.assertTrue((output / "tls/catalog/catalog.crt").is_file())
+            self.assertTrue((output / "tls/operation/operation.crt").is_file())
             self.assertTrue((output / "jwt/public.pem").is_file())
 
     def test_partial_catalog_material_is_not_overwritten(self):
         key = self.output / "tls/catalog/catalog.key"
+        original = key.read_bytes()
+        try:
+            key.unlink()
+            before = {p: p.read_bytes() for p in self.output.rglob("*") if p.is_file()}
+            result = subprocess.run(self.command, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse(key.exists())
+            self.assertEqual(before, {p: p.read_bytes() for p in before})
+        finally:
+            key.write_bytes(original)
+            key.chmod(0o600)
+
+    def test_partial_operation_material_is_not_overwritten(self):
+        key = self.output / "tls/operation/operation.key"
         original = key.read_bytes()
         try:
             key.unlink()
@@ -141,7 +158,7 @@ class PrepareDevTests(unittest.TestCase):
     def test_service_certificates_pass_strict_chain_and_hostname_validation(self):
         for service, hostname in (
             ("gateway", "localhost"), ("identity", "identity"), ("postgres", "postgres"),
-            ("catalog", "catalog"),
+            ("catalog", "catalog"), ("operation", "operation"),
         ):
             folder = self.output / "tls" / service
             verified = subprocess.run([

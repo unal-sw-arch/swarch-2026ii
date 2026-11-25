@@ -15,7 +15,8 @@ import tempfile
 from urllib.parse import urlsplit
 import uuid
 
-from dev_tls import (extend_catalog_material, extend_rabbitmq_material, generate_material,
+from dev_tls import (extend_catalog_material, extend_operation_material,
+                     extend_rabbitmq_material, generate_material,
                      private_directory, write_private)
 
 
@@ -188,10 +189,16 @@ def extend_rabbitmq_credentials(output):
 def expected_files():
     files = ["dev.env", "manifest.json", "ca/private.key", "ca/ca.crt",
              "jwt/private.pem", "nginx/cors_origins.conf"]
-    for service in ("gateway", "identity", "postgres"):
+    for service in ("gateway", "identity", "postgres", "operation"):
         files.extend(f"tls/{service}/{name}" for name in
                      (f"{service}.crt", f"{service}.key", "ca.crt"))
     return files
+
+
+def additive_files():
+    """Extended material may be absent in a directory prepared earlier."""
+    return [f"tls/operation/{name}" for name in
+            ("operation.crt", "operation.key", "ca.crt")]
 
 
 def can_reuse(output, config, overwrite):
@@ -206,10 +213,13 @@ def can_reuse(output, config, overwrite):
         return False
     if existing != config:
         raise ValueError("configuración distinta; no se sobrescribe (rotación explícita: --overwrite)")
-    if any(not (output / name).is_file() for name in expected_files()):
+    missing = [name for name in expected_files() if not (output / name).is_file()]
+    if any(name not in additive_files() for name in missing):
         raise ValueError("material incompleto; no se repara ni rota sin --overwrite")
     for name in expected_files():
         path = output / name
+        if not path.exists():
+            continue  # Additive material is created by extend_* below.
         if path.is_symlink() or stat.S_IMODE(path.stat().st_mode) != 0o600:
             raise ValueError("material existente no privado; revisar permisos/enlaces manualmente")
     return True
@@ -249,6 +259,7 @@ def prepare(args):
     with preparation_lock(output):
         if can_reuse(output, config, args.overwrite):
             extend_catalog_material(output)
+            extend_operation_material(output)
             extend_rabbitmq_material(output)
             extend_rabbitmq_credentials(output)
             print(f"Material existente conservado: {output / 'dev.env'}")

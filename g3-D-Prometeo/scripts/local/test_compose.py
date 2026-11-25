@@ -67,8 +67,8 @@ class ComposeTests(unittest.TestCase):
     def test_only_gateway_publishes_port(self):
         services = self.config["services"]
         self.assertEqual(
-            set(services), {"postgres", "identity", "catalog", "gateway", "rabbitmq"})
-        for name in ("postgres", "identity", "catalog", "rabbitmq"):
+            set(services), {"postgres", "identity", "catalog", "operation", "gateway", "rabbitmq"})
+        for name in ("postgres", "identity", "catalog", "operation", "rabbitmq"):
             self.assertFalse(services[name].get("ports"))
         self.assertEqual(len(services["gateway"]["ports"]), 1)
         published = services["gateway"]["ports"][0]
@@ -93,6 +93,24 @@ class ComposeTests(unittest.TestCase):
         self.assertEqual(env["CATALOG_TLS_KEY_FILE"], "/run/tls/catalog.key")
         self.assertFalse(any("private.pem" in mount["source"]
                              for mount in catalog["volumes"]))
+
+    def test_operation_uses_own_database_public_key_and_shared_identity_profile(self):
+        operation = self.config["services"]["operation"]
+        env = operation["environment"]
+        identity = self.config["services"]["identity"]["environment"]
+        self.assertEqual(set(operation["networks"]), {"api", "database"})
+        for value in ("dbname=prometeo_operation", "user=prometeo_operation_service",
+                      "sslmode=verify-full", "sslrootcert=/run/tls/ca.crt"):
+            self.assertIn(value, env["OPERATION_DATABASE_URL"])
+        for name in ("JWT_KEY_ID", "JWT_ISSUER", "PUBLIC_API_ORIGIN",
+                     "DPOP_MAX_AGE_SECONDS"):
+            self.assertEqual(env[name], identity[name])
+        self.assertEqual(env["JWT_PUBLIC_KEY_FILE"], "/run/secrets/jwt_public.pem")
+        self.assertNotIn("JWT_PRIVATE_KEY_FILE", env)
+        self.assertEqual(env["OPERATION_TLS_CERT_FILE"], "/run/tls/operation.crt")
+        self.assertEqual(env["OPERATION_TLS_KEY_FILE"], "/run/tls/operation.key")
+        self.assertFalse(any("private.pem" in mount["source"]
+                             for mount in operation["volumes"]))
 
     def test_database_namespace_and_context_are_new(self):
         self.assertEqual(self.config["name"], "prometeologin")
@@ -159,6 +177,7 @@ class ComposeTests(unittest.TestCase):
             "postgres": {"database"},
             "identity": {"api", "database"},
             "catalog": {"api", "database"},
+            "operation": {"api", "database"},
             "gateway": {"api"},
         }
         for name, networks in expected.items():

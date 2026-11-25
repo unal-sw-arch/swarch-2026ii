@@ -119,6 +119,44 @@ services:
       - api
       - database
 
+  operation:
+    build:
+      context: ./services/operation
+    user: "${PROMETEO_RUNTIME_UID:?Falta UID no root preparado}:${PROMETEO_RUNTIME_GID:?Falta GID preparado}"
+    environment:
+      PROMETEO_ENV: ${PROMETEO_ENV:?Se requiere entorno explícito}
+      OPERATION_DATABASE_URL: >-
+        host=postgres port=5432 dbname=prometeo_operation
+        user=${PROMETEO_OPERATION_DB_USER:?Falta usuario operación}
+        password=${PROMETEO_OPERATION_DB_PASSWORD:?Falta secreto operación}
+        sslmode=verify-full sslrootcert=/run/tls/ca.crt connect_timeout=5
+      OPERATION_TLS_CERT_FILE: /run/tls/operation.crt
+      OPERATION_TLS_KEY_FILE: /run/tls/operation.key
+      JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public.pem
+      JWT_KEY_ID: ${JWT_KEY_ID:?Falta kid}
+      JWT_ISSUER: ${JWT_ISSUER:?Falta emisor}
+      PUBLIC_API_ORIGIN: ${PUBLIC_API_ORIGIN:?Falta origen HTTPS externo}
+      DPOP_MAX_AGE_SECONDS: ${DPOP_MAX_AGE_SECONDS:-60}
+    volumes:
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/tls/operation
+        target: /run/tls
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/jwt/public.pem
+        target: /run/secrets/jwt_public.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - api
+      - database
+
   gateway:
     build:
       context: ./api_gateway
@@ -144,6 +182,8 @@ services:
       identity:
         condition: service_started
       catalog:
+        condition: service_started
+      operation:
         condition: service_started
     networks:
       - api
