@@ -1,0 +1,20 @@
+{
+  "bindings": [],
+  "exchanges": [
+    {
+      "arguments": {},
+      "auto_delete": false,
+      "durable": true,
+      "internal": false,
+      "name": "prometeo.operation.events",
+      "type": "topic",
+      "vhost": "prometeo-operation-lab"
+    }
+  ],
+  "queues": [],
+  "vhosts": [
+    {
+      "name": "prometeo-operation-lab"
+    }
+  ]
+}
