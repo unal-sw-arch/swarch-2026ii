@@ -13,6 +13,7 @@ public:
     drogon::HttpResponsePtr handle(const drogon::HttpRequestPtr& request);
 private:
     void dispatch(const drogon::HttpRequestPtr& request, Callback callback);
+    void authorize_layout_edit(const ValidatedProof& principal, int hall_id);
     Security& security_;
     Repository& repository_;
     WorkerPool& pool_;

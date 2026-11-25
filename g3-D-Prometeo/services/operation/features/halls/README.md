@@ -1,7 +1,8 @@
 # Feature salones, layout y asignaciones (operación)
 
 - `http_controller`: transporte HTTPS, autorización DPoP, consumo del replay,
-  comprobación de rol admin y cuerpos JSON estrictos para las escrituras.
+  comprobación de rol y de permiso de edición por salón, y cuerpos JSON
+  estrictos para las escrituras.
 - `domain`: reglas puras de visibilidad por rol, serialización del layout y de
   cada entidad, y validación/parseo de los cuerpos de salón, asignación y
   estructura del layout.
@@ -30,12 +31,23 @@ misma condición. Una mesa enlazada no se borra (409 `RESOURCE_IN_USE`), un
 grupo se borra con sus enlaces en la misma transacción y las entidades de otro
 salón no se alcanzan.
 
-Comandos parciales P4a, solo administrador: `PATCH` de mesa y pared con al menos
-un campo de `x`, `y`, `width`, `height`, `rotation` y una `version` opcional e
-informativa. Solo cambian los campos enviados. La transacción bloquea la fila de
-`hall` con `FOR UPDATE` antes de leer o escribir, así que los comandos del mismo
-salón se serializan y los de salones distintos no comparten bloqueo.
-`layout_version` sube una vez por cambio efectivo en la misma transacción y no
-cambia en un no-op; `permissions_version` permanece intacta. Las respuestas
-devuelven la entidad resultante y `layoutVersion`; las entidades de otro salón
-no se alcanzan.
+Comandos parciales P4a: `PATCH` de mesa y pared con al menos un campo de `x`,
+`y`, `width`, `height`, `rotation` y una `version` opcional e informativa. Solo
+cambian los campos enviados. La transacción bloquea la fila de `hall` con
+`FOR UPDATE` antes de leer o escribir, así que los comandos del mismo salón se
+serializan y los de salones distintos no comparten bloqueo. `layout_version`
+sube una vez por cambio efectivo en la misma transacción y no cambia en un
+no-op; `permissions_version` permanece intacta. Las respuestas devuelven la
+entidad resultante y `layoutVersion`; las entidades de otro salón no se
+alcanzan.
+
+Edición por mesero P4c: solo esos dos `PATCH` de geometría admiten `waiter`. El
+administrador conserva el acceso a cualquier salón, incluido uno oculto. El
+mesero requiere una asignación en `employee_halls` para su `sub` y que el salón
+no esté oculto; si no está asignado u oculto responde 403 `HALL_FORBIDDEN`. La
+visibilidad se consulta con el resumen de salón justo antes del comando y la
+decisión se toma con la regla pura `can_edit_layout`; después se ejecuta el
+mismo `UPDATE` transaccional de P4a. Una desasignación u ocultación simultánea
+no revoca la petición ya autorizada: se aplica en la siguiente petición. Altas,
+bajas, ocultación, asignaciones y grupos siguen siendo exclusivos de
+administrador (403 `ADMIN_REQUIRED` para un mesero).

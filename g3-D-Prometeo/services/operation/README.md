@@ -36,10 +36,10 @@ operación sin privilegios DDL; migraciones las aplica el componente DB aparte.
 | POST `/api/v1/operation/halls/{id}/employees` | admin | 204 asignar mesero |
 | DELETE `/api/v1/operation/halls/{id}/employees/{userId}` | admin | 204 desasignar mesero |
 | POST `/api/v1/operation/halls/{id}/tables` | admin | 201 alta de mesa |
-| PATCH `/api/v1/operation/halls/{id}/tables/{tableId}` | admin | 200 geometría parcial y `layoutVersion` |
+| PATCH `/api/v1/operation/halls/{id}/tables/{tableId}` | admin, waiter asignado | 200 geometría parcial y `layoutVersion` |
 | DELETE `/api/v1/operation/halls/{id}/tables/{tableId}` | admin | 204 borrar mesa sin enlaces |
 | POST `/api/v1/operation/halls/{id}/walls` | admin | 201 alta de pared |
-| PATCH `/api/v1/operation/halls/{id}/walls/{wallId}` | admin | 200 geometría parcial y `layoutVersion` |
+| PATCH `/api/v1/operation/halls/{id}/walls/{wallId}` | admin, waiter asignado | 200 geometría parcial y `layoutVersion` |
 | DELETE `/api/v1/operation/halls/{id}/walls/{wallId}` | admin | 204 borrar pared |
 | POST `/api/v1/operation/halls/{id}/groups` | admin | 201 alta de grupo |
 | DELETE `/api/v1/operation/halls/{id}/groups/{groupId}` | admin | 204 borrar grupo y enlaces |
@@ -48,9 +48,16 @@ operación sin privilegios DDL; migraciones las aplica el componente DB aparte.
 | GET `/health` | sin auth | Probe de base |
 
 Las escrituras exigen `Content-Type: application/json` y cuerpo estricto. Un
-`waiter` válido recibe 403 `ADMIN_REQUIRED`; JWT/DPoP inválidos siguen dando
-401. El replay DPoP se consume antes de comprobar rol o cuerpo, igual que en
-catálogo.
+`waiter` válido recibe 403 `ADMIN_REQUIRED` en toda escritura salvo los dos
+comandos parciales de geometría P4c: ahí puede editar solo un salón asignado en
+`employee_halls` y no oculto. Si el salón no existe responde 404
+`HALL_NOT_FOUND`; si existe pero no está asignado u oculto, 403
+`HALL_FORBIDDEN`. El administrador conserva el acceso a cualquier salón. La
+visibilidad se consulta justo antes del comando y la regla es pura; el mismo
+`UPDATE` transaccional de P4a se ejecuta después. Una desasignación u ocultación
+simultánea se aplica en la siguiente petición, no revoca la ya autorizada.
+JWT/DPoP inválidos siguen dando 401. El replay DPoP se consume antes de
+comprobar rol, permiso o cuerpo, igual que en catálogo.
 
 Los comandos parciales P4a aceptan al menos un campo de `x`, `y`, `width`,
 `height`, `rotation` y una `version` opcional e informativa; una versión antigua
@@ -100,7 +107,10 @@ Para P4a cubren actualización de un campo y de varios, conservación de campos 
 enviados, versión una sola vez por cambio, no-op estable, rotación en el límite
 válido, scoping de mesa y pared, dos `PATCH` concurrentes al mismo salón sin
 pérdidas ni incrementos duplicados y un `PATCH` a otro salón que progresa
-mientras el primero está bloqueado.
+mientras el primero está bloqueado. Para P4c cubren la visibilidad por usuario
+asignado y oculto reutilizando el resumen del salón, y que la asignación se
+refleja o desaparece para el mesero después de `assign_employee` y
+`remove_employee`.
 
 Las escrituras P3-3b parametrizan todas las consultas y usan transacción cuando
 hay más de una sentencia; el alta y el borrado ajustan `layout_version` y

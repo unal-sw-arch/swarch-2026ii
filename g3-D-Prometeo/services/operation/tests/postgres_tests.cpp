@@ -99,6 +99,20 @@ int main() {
         check(hidden_layout.has_value() && hidden_layout->hall.hidden);
         check(!repo.layout(7, 9999999).has_value());
 
+        // P4c: the authorization lookup reuses the hall summary and reports
+        // per-user assignment independently of the stored hall row.
+        auto visible_hall = repo.hall_for_user(7, visible);
+        check(visible_hall.has_value() && visible_hall->id == visible &&
+            !visible_hall->hidden && visible_hall->assigned);
+        auto hidden_hall = repo.hall_for_user(7, hidden);
+        check(hidden_hall.has_value() && hidden_hall->hidden && hidden_hall->assigned);
+        auto unassigned_hall = repo.hall_for_user(7, other);
+        check(unassigned_hall.has_value() && !unassigned_hall->hidden &&
+            !unassigned_hall->assigned);
+        auto admin_hall = repo.hall_for_user(1, hidden);
+        check(admin_hall.has_value() && admin_hall->hidden && !admin_hall->assigned);
+        check(!repo.hall_for_user(7, 9999999).has_value());
+
         // P3-3a writes: real uniqueness, logical hiding, assignments and versions.
         auto created = repo.create_hall("P3-3a Sala");
         check(created.id > 0 && created.name == "P3-3a Sala" && !created.hidden && !created.assigned);
@@ -133,8 +147,10 @@ int main() {
         auto visible_stamp = state.updated_at;
         check(!repo.update_hall_hidden(9999999, true).has_value());
 
+        check(!repo.hall_for_user(41, created.id)->assigned);
         repo.assign_employee(created.id, 41);
         check(assigned(db, created.id, 41));
+        check(repo.hall_for_user(41, created.id)->assigned);
         state = hall_state(db, created.id);
         check(state.permissions_version == 4 && state.updated_at != visible_stamp);
         auto assigned_stamp = state.updated_at;
@@ -153,6 +169,7 @@ int main() {
 
         repo.remove_employee(created.id, 41);
         check(!assigned(db, created.id, 41));
+        check(!repo.hall_for_user(41, created.id)->assigned);
         state = hall_state(db, created.id);
         check(state.permissions_version == 6 && state.updated_at != assigned_stamp);
         auto removed_stamp = state.updated_at;

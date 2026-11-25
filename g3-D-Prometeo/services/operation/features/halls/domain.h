@@ -52,6 +52,9 @@ struct GeometryPatch {
 // waiters see only assigned, non-hidden halls.
 bool can_list_hall(const ValidatedProof& principal, const Hall& hall);
 bool can_view_layout(const ValidatedProof& principal, const Hall& hall);
+// Geometry edits: administrators always; waiters only in assigned, visible
+// halls. The rule is pure so the transport can decide before any write.
+bool can_edit_layout(const ValidatedProof& principal, const Hall& hall);
 Json::Value hall_json(const Hall& hall);
 Json::Value layout_json(const Layout& layout);
 Json::Value table_json(const Table& table);

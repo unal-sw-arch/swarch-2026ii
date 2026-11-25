@@ -194,6 +194,13 @@ std::optional<Layout> PostgresRepository::layout(int user_id, int hall_id) {
     db.query("COMMIT");
     return layout;
 }
+std::optional<Hall> PostgresRepository::hall_for_user(int user_id, int hall_id) {
+    Database db(conninfo_);
+    auto result = db.query(hall_summary_sql() + " WHERE h.id=$2",
+        {number(user_id), number(hall_id)});
+    if (PQntuples(result.get()) == 0) return std::nullopt;
+    return read_hall(result, 0);
+}
 Hall PostgresRepository::create_hall(const std::string& name) {
     Database db(conninfo_);
     try {

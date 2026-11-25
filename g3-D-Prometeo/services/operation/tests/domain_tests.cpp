@@ -31,6 +31,12 @@ int main() {
         check(can_view_layout(waiter, visible));
         check(!can_view_layout(waiter, hidden));
         check(!can_view_layout(waiter, other));
+        // P4c: waiters edit layout only in assigned, non-hidden halls.
+        check(can_edit_layout(admin, visible) && can_edit_layout(admin, hidden) &&
+            can_edit_layout(admin, other));
+        check(can_edit_layout(waiter, visible));
+        check(!can_edit_layout(waiter, hidden));
+        check(!can_edit_layout(waiter, other));
         auto summary = hall_json(hidden);
         check(summary["id"].asInt() == 2 && summary["name"] == "Hall 2" && summary["hidden"].asBool());
         Layout layout{visible,

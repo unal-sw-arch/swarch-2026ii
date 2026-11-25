@@ -54,6 +54,9 @@ bool can_list_hall(const ValidatedProof& principal, const Hall& hall) {
 bool can_view_layout(const ValidatedProof& principal, const Hall& hall) {
     return visible_to(principal, hall);
 }
+bool can_edit_layout(const ValidatedProof& principal, const Hall& hall) {
+    return visible_to(principal, hall);
+}
 Json::Value hall_json(const Hall& hall) {
     Json::Value value;
     value["id"] = hall.id;

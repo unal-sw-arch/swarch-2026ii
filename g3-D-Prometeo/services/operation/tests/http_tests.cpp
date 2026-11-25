@@ -15,6 +15,7 @@ public:
     int table_creates = 0, table_deletes = 0, wall_creates = 0, wall_deletes = 0;
     int group_creates = 0, group_deletes = 0, links = 0, unlinks = 0;
     int table_updates = 0, wall_updates = 0, table_effective = 0, wall_effective = 0;
+    int hall_lookups = 0;
     int last_user = 0;
     std::map<int, long long> layout_versions;
     bool accept = true, health = true, failure = false;
@@ -38,6 +39,15 @@ public:
         if (failure) throw std::runtime_error("SECRET MUST NOT ESCAPE");
         if (!stored_layout || stored_layout->hall.id != hall_id) return std::nullopt;
         return stored_layout;
+    }
+    std::optional<Hall> hall_for_user(int user_id, int hall_id) override {
+        ++hall_lookups; last_user = user_id;
+        for (auto hall : stored)
+            if (hall.id == hall_id) {
+                hall.assigned = assignments.count({hall_id, user_id}) != 0;
+                return hall;
+            }
+        return std::nullopt;
     }
     Hall create_hall(const std::string& name) override {
         ++creates;
@@ -704,10 +714,10 @@ int main() {
         auto p4_proofs = repo.proofs;
         response = controller.handle(authenticated(session, waiter_token, p4_table_path,
             drogon::Patch, "PATCH", R"({"x":5})"));
-        expect_error(response, 403, "ADMIN_REQUIRED");
+        expect_error(response, 403, "HALL_FORBIDDEN");
         response = controller.handle(authenticated(session, waiter_token, p4_wall_path,
             drogon::Patch, "PATCH", R"({"x":5})"));
-        expect_error(response, 403, "ADMIN_REQUIRED");
+        expect_error(response, 403, "HALL_FORBIDDEN");
         if (repo.proofs != p4_proofs + 2 || repo.table_updates || repo.wall_updates) return 1;
         for (const auto& body : {R"({})", R"({"version":9})"}) {
             response = controller.handle(authenticated(session, admin_token, p4_table_path,
@@ -805,6 +815,98 @@ int main() {
         if (status(response) != 200 || other_patch["layoutVersion"].asInt() != 2 ||
             other_patch["table"]["width"].asDouble() != 99 ||
             other_patch["table"]["height"].asDouble() != 1) return 1;
+
+        // P4c: an assigned waiter edits geometry only in an assigned, visible
+        // hall. Unassigned or hidden halls answer HALL_FORBIDDEN, not
+        // ADMIN_REQUIRED, and every structural write stays admin-only.
+        auto p4c_table_updates = repo.table_updates, p4c_wall_updates = repo.wall_updates;
+        auto p4c_proofs = repo.proofs;
+        response = controller.handle(authenticated(session, waiter_token, p4_table_path,
+            drogon::Patch, "PATCH", R"({"x":8})"));
+        expect_error(response, 403, "HALL_FORBIDDEN");
+        response = controller.handle(authenticated(session, waiter_token, p4_wall_path,
+            drogon::Patch, "PATCH", R"({"x":8})"));
+        expect_error(response, 403, "HALL_FORBIDDEN");
+        if (repo.proofs != p4c_proofs + 2 ||
+            repo.table_updates != p4c_table_updates || repo.wall_updates != p4c_wall_updates)
+            return 1;
+
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1/employees", drogon::Post, "POST", R"({"userId":7})"));
+        expect_empty(response, 204);
+        auto p4c_visible_before = repo.layout_version(1);
+        response = controller.handle(authenticated(session, waiter_token, p4_table_path,
+            drogon::Patch, "PATCH", R"({"x":8})"));
+        if (status(response) != 200) return 1;
+        auto waiter_table_patch = *response->getJsonObject();
+        if (waiter_table_patch["table"]["x"].asDouble() != 8 ||
+            waiter_table_patch["table"]["y"].asDouble() != 7 ||
+            waiter_table_patch["layoutVersion"].asInt() != p4c_visible_before + 1) return 1;
+        auto p4c_after_table = repo.layout_version(1);
+        response = controller.handle(authenticated(session, waiter_token, p4_wall_path,
+            drogon::Patch, "PATCH", R"({"rotation":15})"));
+        if (status(response) != 200) return 1;
+        auto waiter_wall_patch = *response->getJsonObject();
+        if (waiter_wall_patch["wall"]["rotation"].asDouble() != 15 ||
+            waiter_wall_patch["layoutVersion"].asInt() != p4c_after_table + 1) return 1;
+
+        auto p4c_table_creates = repo.table_creates;
+        response = controller.handle(authenticated(session, waiter_token,
+            "/api/v1/operation/halls/1/tables", drogon::Post, "POST",
+            R"({"identifier":"W","x":0,"y":0,"width":1,"height":1})"));
+        expect_error(response, 403, "ADMIN_REQUIRED");
+        response = controller.handle(authenticated(session, waiter_token,
+            "/api/v1/operation/halls/1/tables/" + std::to_string(p4_table["id"].asInt()),
+            drogon::Delete, "DELETE"));
+        expect_error(response, 403, "ADMIN_REQUIRED");
+        response = controller.handle(authenticated(session, waiter_token,
+            "/api/v1/operation/halls/1/walls/" + std::to_string(p4_wall["id"].asInt()),
+            drogon::Delete, "DELETE"));
+        expect_error(response, 403, "ADMIN_REQUIRED");
+        if (repo.table_creates != p4c_table_creates) return 1;
+
+        // A hidden assigned hall is forbidden to the waiter but remains
+        // editable by an administrator.
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1", drogon::Patch, "PATCH", R"({"hidden":true})"));
+        if (status(response) != 200) return 1;
+        auto p4c_hidden_updates = repo.table_updates;
+        response = controller.handle(authenticated(session, waiter_token, p4_table_path,
+            drogon::Patch, "PATCH", R"({"x":9})"));
+        expect_error(response, 403, "HALL_FORBIDDEN");
+        if (repo.table_updates != p4c_hidden_updates) return 1;
+        response = controller.handle(authenticated(session, admin_token, p4_table_path,
+            drogon::Patch, "PATCH", R"({"x":9})"));
+        if (status(response) != 200 ||
+            (*response->getJsonObject())["table"]["x"].asDouble() != 9) return 1;
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1", drogon::Patch, "PATCH", R"({"hidden":false})"));
+        if (status(response) != 200) return 1;
+
+        // Visible but unassigned: the waiter is forbidden.
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/3/tables", drogon::Post, "POST",
+            R"({"identifier":"U","x":0,"y":0,"width":1,"height":1})"));
+        if (status(response) != 201) return 1;
+        auto unassigned_table = *response->getJsonObject();
+        response = controller.handle(authenticated(session, waiter_token,
+            "/api/v1/operation/halls/3/tables/" +
+                std::to_string(unassigned_table["id"].asInt()),
+            drogon::Patch, "PATCH", R"({"x":2})"));
+        expect_error(response, 403, "HALL_FORBIDDEN");
+
+        // Missing hall is 404 for the waiter; a missing entity inside an
+        // assigned hall keeps the entity-specific 404.
+        response = controller.handle(authenticated(session, waiter_token,
+            "/api/v1/operation/halls/999/tables/" + std::to_string(p4_table["id"].asInt()),
+            drogon::Patch, "PATCH", R"({"x":2})"));
+        expect_error(response, 404, "HALL_NOT_FOUND");
+        response = controller.handle(authenticated(session, waiter_token,
+            "/api/v1/operation/halls/1/tables/999", drogon::Patch, "PATCH", R"({"x":2})"));
+        expect_error(response, 404, "TABLE_NOT_FOUND");
+        response = controller.handle(authenticated(session, waiter_token,
+            "/api/v1/operation/halls/1/walls/zero", drogon::Patch, "PATCH", R"({"x":2})"));
+        expect_error(response, 404, "WALL_NOT_FOUND");
 
         repo.accept = false;
         proofs = repo.proofs;
