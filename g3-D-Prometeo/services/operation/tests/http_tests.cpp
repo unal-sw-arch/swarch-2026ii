@@ -1,7 +1,10 @@
 #include "features/halls/http_controller.h"
 #include "features/auth/crypto.h"
 #include "fixtures.h"
+#include <algorithm>
 #include <iostream>
+#include <iterator>
+#include <map>
 #include <set>
 #include <utility>
 using namespace operation;
@@ -9,11 +12,17 @@ namespace {
 class FakeRepository : public Repository {
 public:
     int proofs = 0, reads = 0, layouts = 0, creates = 0, updates = 0, assigns = 0, removes = 0;
+    int table_creates = 0, table_deletes = 0, wall_creates = 0, wall_deletes = 0;
+    int group_creates = 0, group_deletes = 0, links = 0, unlinks = 0;
     int last_user = 0;
     bool accept = true, health = true, failure = false;
     std::vector<Hall> stored;
     std::optional<Layout> stored_layout;
     std::set<std::pair<int, int>> assignments;
+    std::vector<Table> table_store;
+    std::vector<Wall> wall_store;
+    std::vector<Group> group_store;
+    std::map<int, int> table_hall, wall_hall, group_hall, table_group;
     int next_id = 10;
     bool healthy() override { return health; }
     bool consume(const ValidatedProof&, Timestamp) override { ++proofs; return accept; }
@@ -62,6 +71,94 @@ public:
                 return;
             }
         throw AuthError(404, "HALL_NOT_FOUND");
+    }
+    bool has_hall(int hall_id) const {
+        return std::any_of(stored.begin(), stored.end(),
+            [&](const Hall& hall) { return hall.id == hall_id; });
+    }
+    Table create_table(int hall_id, const TableDraft& draft) override {
+        if (!has_hall(hall_id)) throw AuthError(404, "HALL_NOT_FOUND");
+        for (const auto& table : table_store)
+            if (table_hall[table.id] == hall_id && table.identifier == draft.identifier)
+                throw AuthError(409, "TABLE_EXISTS");
+        Table table{next_id++, draft.identifier, draft.x, draft.y, draft.width,
+            draft.height, draft.rotation};
+        table_store.push_back(table);
+        table_hall[table.id] = hall_id;
+        ++table_creates;
+        return table;
+    }
+    void delete_table(int hall_id, int table_id) override {
+        auto found = std::find_if(table_store.begin(), table_store.end(),
+            [&](const Table& table) { return table.id == table_id; });
+        if (found == table_store.end() || table_hall[table_id] != hall_id)
+            throw AuthError(404, "TABLE_NOT_FOUND");
+        if (table_group.count(table_id)) throw AuthError(409, "RESOURCE_IN_USE");
+        table_store.erase(found);
+        table_hall.erase(table_id);
+        ++table_deletes;
+    }
+    Wall create_wall(int hall_id, const WallDraft& draft) override {
+        if (!has_hall(hall_id)) throw AuthError(404, "HALL_NOT_FOUND");
+        Wall wall{next_id++, draft.x, draft.y, draft.width, draft.height, draft.rotation};
+        wall_store.push_back(wall);
+        wall_hall[wall.id] = hall_id;
+        ++wall_creates;
+        return wall;
+    }
+    void delete_wall(int hall_id, int wall_id) override {
+        auto found = std::find_if(wall_store.begin(), wall_store.end(),
+            [&](const Wall& wall) { return wall.id == wall_id; });
+        if (found == wall_store.end() || wall_hall[wall_id] != hall_id)
+            throw AuthError(404, "WALL_NOT_FOUND");
+        wall_store.erase(found);
+        wall_hall.erase(wall_id);
+        ++wall_deletes;
+    }
+    Group create_group(int hall_id, const std::string& visible_identifier) override {
+        if (!has_hall(hall_id)) throw AuthError(404, "HALL_NOT_FOUND");
+        for (const auto& group : group_store)
+            if (group_hall[group.id] == hall_id &&
+                group.visible_identifier == visible_identifier)
+                throw AuthError(409, "GROUP_EXISTS");
+        Group group{next_id++, visible_identifier, {}};
+        group_store.push_back(group);
+        group_hall[group.id] = hall_id;
+        ++group_creates;
+        return group;
+    }
+    void delete_group(int hall_id, int group_id) override {
+        auto found = std::find_if(group_store.begin(), group_store.end(),
+            [&](const Group& group) { return group.id == group_id; });
+        if (found == group_store.end() || group_hall[group_id] != hall_id)
+            throw AuthError(404, "GROUP_NOT_FOUND");
+        for (auto it = table_group.begin(); it != table_group.end();)
+            it = it->second == group_id ? table_group.erase(it) : std::next(it);
+        group_store.erase(found);
+        group_hall.erase(group_id);
+        ++group_deletes;
+    }
+    void add_table_to_group(int hall_id, int group_id, int table_id) override {
+        if (!group_hall.count(group_id) || group_hall[group_id] != hall_id)
+            throw AuthError(404, "GROUP_NOT_FOUND");
+        if (!table_hall.count(table_id) || table_hall[table_id] != hall_id)
+            throw AuthError(404, "TABLE_NOT_FOUND");
+        auto existing = table_group.find(table_id);
+        if (existing != table_group.end()) {
+            if (existing->second == group_id) return;
+            throw AuthError(409, "RESOURCE_IN_USE");
+        }
+        table_group[table_id] = group_id;
+        ++links;
+    }
+    void remove_table_from_group(int hall_id, int group_id, int table_id) override {
+        if (!group_hall.count(group_id) || group_hall[group_id] != hall_id)
+            throw AuthError(404, "GROUP_NOT_FOUND");
+        auto existing = table_group.find(table_id);
+        if (existing != table_group.end() && existing->second == group_id) {
+            table_group.erase(existing);
+            ++unlinks;
+        }
     }
 };
 drogon::HttpRequestPtr authenticated(const fixture::Session& session, const std::string& token,
@@ -265,6 +362,271 @@ int main() {
             drogon::Delete, "DELETE"));
         expect_empty(response, 204);
         if (repo.removes != 2 || repo.assignments.count({1, 7})) return 1;
+
+        // P3-3b: all layout structure writes are admin-only. The proof is
+        // consumed before the role check, and no repository mutation occurs.
+        auto table_creates = repo.table_creates, table_deletes = repo.table_deletes;
+        auto wall_creates = repo.wall_creates, wall_deletes = repo.wall_deletes;
+        auto group_creates = repo.group_creates, group_deletes = repo.group_deletes;
+        auto links = repo.links, unlinks = repo.unlinks;
+        auto proofs_before = repo.proofs;
+        auto waiter_writes = 0;
+        response = controller.handle(authenticated(session, waiter_token, "/api/v1/operation/halls/1/tables",
+            drogon::Post, "POST", R"({"identifier":"T1","x":0,"y":0,"width":1,"height":1})"));
+        expect_error(response, 403, "ADMIN_REQUIRED"); ++waiter_writes;
+        response = controller.handle(authenticated(session, waiter_token, "/api/v1/operation/halls/1/tables/1",
+            drogon::Delete, "DELETE"));
+        expect_error(response, 403, "ADMIN_REQUIRED"); ++waiter_writes;
+        response = controller.handle(authenticated(session, waiter_token, "/api/v1/operation/halls/1/walls",
+            drogon::Post, "POST", R"({"x":0,"y":0,"width":1,"height":1})"));
+        expect_error(response, 403, "ADMIN_REQUIRED"); ++waiter_writes;
+        response = controller.handle(authenticated(session, waiter_token, "/api/v1/operation/halls/1/walls/1",
+            drogon::Delete, "DELETE"));
+        expect_error(response, 403, "ADMIN_REQUIRED"); ++waiter_writes;
+        response = controller.handle(authenticated(session, waiter_token, "/api/v1/operation/halls/1/groups",
+            drogon::Post, "POST", R"({"visibleIdentifier":"G1"})"));
+        expect_error(response, 403, "ADMIN_REQUIRED"); ++waiter_writes;
+        response = controller.handle(authenticated(session, waiter_token, "/api/v1/operation/halls/1/groups/1",
+            drogon::Delete, "DELETE"));
+        expect_error(response, 403, "ADMIN_REQUIRED"); ++waiter_writes;
+        response = controller.handle(authenticated(session, waiter_token,
+            "/api/v1/operation/halls/1/groups/1/tables", drogon::Post, "POST", R"({"tableId":1})"));
+        expect_error(response, 403, "ADMIN_REQUIRED"); ++waiter_writes;
+        response = controller.handle(authenticated(session, waiter_token,
+            "/api/v1/operation/halls/1/groups/1/tables/1", drogon::Delete, "DELETE"));
+        expect_error(response, 403, "ADMIN_REQUIRED"); ++waiter_writes;
+        if (repo.proofs != proofs_before + waiter_writes) return 1;
+        if (repo.table_creates != table_creates || repo.table_deletes != table_deletes ||
+            repo.wall_creates != wall_creates || repo.wall_deletes != wall_deletes ||
+            repo.group_creates != group_creates || repo.group_deletes != group_deletes ||
+            repo.links != links || repo.unlinks != unlinks) return 1;
+
+        // Tables: strict body, real per-hall uniqueness and 201 shape.
+        for (const auto& body : {R"({})", R"({"identifier":"T1"})",
+                 R"({"identifier":7,"x":0,"y":0,"width":1,"height":1})",
+                 R"({"identifier":"T1","x":"0","y":0,"width":1,"height":1})",
+                 R"({"identifier":"T1","x":0,"y":0,"width":1,"height":1,"extra":1})"}) {
+            response = controller.handle(authenticated(session, admin_token,
+                "/api/v1/operation/halls/1/tables", drogon::Post, "POST", body));
+            expect_error(response, 400, "INVALID_JSON");
+        }
+        for (const auto& body : {
+                 R"({"identifier":"","x":0,"y":0,"width":1,"height":1})",
+                 R"({"identifier":"a\u0000b","x":0,"y":0,"width":1,"height":1})",
+                 R"({"identifier":"T1","x":0,"y":0,"width":0,"height":1})",
+                 R"({"identifier":"T1","x":0,"y":0,"width":1,"height":0})",
+                 R"({"identifier":"T1","x":0,"y":0,"width":1,"height":1,"rotation":360})"}) {
+            response = controller.handle(authenticated(session, admin_token,
+                "/api/v1/operation/halls/1/tables", drogon::Post, "POST", body));
+            expect_error(response, 400, "VALIDATION_ERROR");
+        }
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/1/tables",
+            drogon::Post, "POST", R"({"identifier":"T1","x":0,"y":0,"width":1,"height":1})", "text/plain"));
+        expect_error(response, 400, "INVALID_JSON");
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/999/tables",
+            drogon::Post, "POST", R"({"identifier":"T1","x":0,"y":0,"width":1,"height":1})"));
+        expect_error(response, 404, "HALL_NOT_FOUND");
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/zero/tables",
+            drogon::Post, "POST", R"({"identifier":"T1","x":0,"y":0,"width":1,"height":1})"));
+        expect_error(response, 404, "HALL_NOT_FOUND");
+        if (repo.table_creates != table_creates) return 1;
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/1/tables",
+            drogon::Post, "POST", R"({"identifier":"T1","x":1.5,"y":2,"width":80,"height":60})"));
+        if (status(response) != 201 || repo.table_creates != table_creates + 1) return 1;
+        auto table_one = *response->getJsonObject();
+        if (table_one["identifier"] != "T1" || table_one["x"].asDouble() != 1.5 ||
+            table_one["y"].asDouble() != 2 || table_one["width"].asDouble() != 80 ||
+            table_one["height"].asDouble() != 60 || table_one["rotation"].asDouble() != 0) return 1;
+        if (table_one.isMember("layout_version") || table_one.isMember("permissions_version")) return 1;
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/1/tables",
+            drogon::Post, "POST", R"({"identifier":"T1","x":0,"y":0,"width":1,"height":1})"));
+        expect_error(response, 409, "TABLE_EXISTS");
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/1/tables",
+            drogon::Post, "POST", R"({"identifier":"T2","x":0,"y":0,"width":10,"height":20,"rotation":45})"));
+        if (status(response) != 201 || (*response->getJsonObject())["rotation"].asDouble() != 45) return 1;
+        auto table_two = *response->getJsonObject();
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/2/tables",
+            drogon::Post, "POST", R"({"identifier":"T1","x":0,"y":0,"width":1,"height":1})"));
+        if (status(response) != 201) return 1;
+        auto table_other_hall = *response->getJsonObject();
+
+        // Walls: strict geometry and scoped deletion.
+        for (const auto& body : {R"({})", R"({"x":0,"y":0,"width":1,"height":1,"extra":1})",
+                 R"({"x":0,"y":0,"width":"1","height":1})"}) {
+            response = controller.handle(authenticated(session, admin_token,
+                "/api/v1/operation/halls/1/walls", drogon::Post, "POST", body));
+            expect_error(response, 400, "INVALID_JSON");
+        }
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/1/walls",
+            drogon::Post, "POST", R"({"x":0,"y":0,"width":1,"height":1,"rotation":360})"));
+        expect_error(response, 400, "VALIDATION_ERROR");
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/999/walls",
+            drogon::Post, "POST", R"({"x":0,"y":0,"width":1,"height":1})"));
+        expect_error(response, 404, "HALL_NOT_FOUND");
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/1/walls",
+            drogon::Post, "POST", R"({"x":0,"y":0,"width":200,"height":100})"));
+        if (status(response) != 201) return 1;
+        auto wall_one = *response->getJsonObject();
+        if (wall_one["width"].asDouble() != 200 || wall_one["rotation"].asDouble() != 0) return 1;
+        if (wall_one.isMember("identifier") || wall_one.isMember("layout_version")) return 1;
+        auto wall_id = wall_one["id"].asInt();
+
+        // Groups: unique visible identifier per hall and empty member list.
+        for (const auto& body : {R"({})", R"({"visibleIdentifier":7})",
+                 R"({"visibleIdentifier":"G1","extra":1})"}) {
+            response = controller.handle(authenticated(session, admin_token,
+                "/api/v1/operation/halls/1/groups", drogon::Post, "POST", body));
+            expect_error(response, 400, "INVALID_JSON");
+        }
+        for (const auto& body : {R"({"visibleIdentifier":""})", R"({"visibleIdentifier":"a\u0000b"})"}) {
+            response = controller.handle(authenticated(session, admin_token,
+                "/api/v1/operation/halls/1/groups", drogon::Post, "POST", body));
+            expect_error(response, 400, "VALIDATION_ERROR");
+        }
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/999/groups",
+            drogon::Post, "POST", R"({"visibleIdentifier":"G1"})"));
+        expect_error(response, 404, "HALL_NOT_FOUND");
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/1/groups",
+            drogon::Post, "POST", R"({"visibleIdentifier":"G1"})"));
+        if (status(response) != 201) return 1;
+        auto group_one = *response->getJsonObject();
+        if (group_one["visibleIdentifier"] != "G1" || !group_one["tableIds"].isArray() ||
+            !group_one["tableIds"].empty()) return 1;
+        if (group_one.isMember("layout_version")) return 1;
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/1/groups",
+            drogon::Post, "POST", R"({"visibleIdentifier":"G1"})"));
+        expect_error(response, 409, "GROUP_EXISTS");
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/1/groups",
+            drogon::Post, "POST", R"({"visibleIdentifier":"G2"})"));
+        if (status(response) != 201) return 1;
+        auto group_two = *response->getJsonObject();
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/2/groups",
+            drogon::Post, "POST", R"({"visibleIdentifier":"G1"})"));
+        if (status(response) != 201) return 1;
+        auto group_other_hall = *response->getJsonObject();
+
+        // Link a table: strict body, scoping, idempotency and 409 on conflict.
+        for (const auto& body : {R"({})", R"({"tableId":0})", R"({"tableId":-1})",
+                 R"({"tableId":1.5})", R"({"tableId":"1"})", R"({"tableId":1,"extra":1})"}) {
+            response = controller.handle(authenticated(session, admin_token,
+                "/api/v1/operation/halls/1/groups/" + std::to_string(group_one["id"].asInt()) +
+                "/tables", drogon::Post, "POST", body));
+            expect_error(response, 400, "INVALID_JSON");
+        }
+        auto group_one_path = "/api/v1/operation/halls/1/groups/" +
+            std::to_string(group_one["id"].asInt()) + "/tables";
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1/groups/999/tables", drogon::Post, "POST",
+            R"({"tableId":1})"));
+        expect_error(response, 404, "GROUP_NOT_FOUND");
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1/groups/zero/tables", drogon::Post, "POST",
+            R"({"tableId":1})"));
+        expect_error(response, 404, "GROUP_NOT_FOUND");
+        response = controller.handle(authenticated(session, admin_token, group_one_path,
+            drogon::Post, "POST", R"({"tableId":999})"));
+        expect_error(response, 404, "TABLE_NOT_FOUND");
+        response = controller.handle(authenticated(session, admin_token, group_one_path,
+            drogon::Post, "POST", "{\"tableId\":" +
+            std::to_string(table_other_hall["id"].asInt()) + "}"));
+        expect_error(response, 404, "TABLE_NOT_FOUND");
+        auto links_before = repo.links;
+        response = controller.handle(authenticated(session, admin_token, group_one_path,
+            drogon::Post, "POST", "{\"tableId\":" + std::to_string(table_one["id"].asInt()) + "}"));
+        expect_empty(response, 204);
+        if (repo.links != links_before + 1) return 1;
+        response = controller.handle(authenticated(session, admin_token, group_one_path,
+            drogon::Post, "POST", "{\"tableId\":" + std::to_string(table_one["id"].asInt()) + "}"));
+        expect_empty(response, 204);
+        if (repo.links != links_before + 1) return 1;
+        auto group_two_path = "/api/v1/operation/halls/1/groups/" +
+            std::to_string(group_two["id"].asInt()) + "/tables";
+        response = controller.handle(authenticated(session, admin_token, group_two_path,
+            drogon::Post, "POST", "{\"tableId\":" + std::to_string(table_two["id"].asInt()) + "}"));
+        expect_empty(response, 204);
+        response = controller.handle(authenticated(session, admin_token, group_one_path,
+            drogon::Post, "POST", "{\"tableId\":" + std::to_string(table_two["id"].asInt()) + "}"));
+        expect_error(response, 409, "RESOURCE_IN_USE");
+
+        // Deleting a linked table must not drop the link implicitly.
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1/tables/" + std::to_string(table_one["id"].asInt()),
+            drogon::Delete, "DELETE"));
+        expect_error(response, 409, "RESOURCE_IN_USE");
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1/tables/" + std::to_string(table_two["id"].asInt()),
+            drogon::Delete, "DELETE"));
+        expect_error(response, 409, "RESOURCE_IN_USE");
+
+        // Unlink is idempotent; scoped group errors take precedence.
+        auto unlinks_before = repo.unlinks;
+        response = controller.handle(authenticated(session, admin_token,
+            group_one_path + "/" + std::to_string(table_one["id"].asInt()), drogon::Delete, "DELETE"));
+        expect_empty(response, 204);
+        if (repo.unlinks != unlinks_before + 1) return 1;
+        response = controller.handle(authenticated(session, admin_token,
+            group_one_path + "/" + std::to_string(table_one["id"].asInt()), drogon::Delete, "DELETE"));
+        expect_empty(response, 204);
+        if (repo.unlinks != unlinks_before + 1) return 1;
+        response = controller.handle(authenticated(session, admin_token,
+            group_one_path + "/zero", drogon::Delete, "DELETE"));
+        expect_empty(response, 204);
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1/groups/999/tables/" + std::to_string(table_one["id"].asInt()),
+            drogon::Delete, "DELETE"));
+        expect_error(response, 404, "GROUP_NOT_FOUND");
+
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1/tables/" + std::to_string(table_one["id"].asInt()),
+            drogon::Delete, "DELETE"));
+        expect_empty(response, 204);
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1/tables/" + std::to_string(table_one["id"].asInt()),
+            drogon::Delete, "DELETE"));
+        expect_error(response, 404, "TABLE_NOT_FOUND");
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/2/tables/" +
+            std::to_string(table_two["id"].asInt()), drogon::Delete, "DELETE"));
+        expect_error(response, 404, "TABLE_NOT_FOUND");
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/1/tables/zero",
+            drogon::Delete, "DELETE"));
+        expect_error(response, 404, "TABLE_NOT_FOUND");
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1/tables/" + std::to_string(table_other_hall["id"].asInt()),
+            drogon::Delete, "DELETE"));
+        expect_error(response, 404, "TABLE_NOT_FOUND");
+
+        // Group deletion removes its links in the repository before the group.
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/1/groups/" +
+            std::to_string(group_two["id"].asInt()), drogon::Delete, "DELETE"));
+        expect_empty(response, 204);
+        if (repo.table_group.count(table_two["id"].asInt())) return 1;
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/1/groups/" +
+            std::to_string(group_two["id"].asInt()), drogon::Delete, "DELETE"));
+        expect_error(response, 404, "GROUP_NOT_FOUND");
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/1/groups/" +
+            std::to_string(group_other_hall["id"].asInt()), drogon::Delete, "DELETE"));
+        expect_error(response, 404, "GROUP_NOT_FOUND");
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/1/groups/zero",
+            drogon::Delete, "DELETE"));
+        expect_error(response, 404, "GROUP_NOT_FOUND");
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1/tables/" + std::to_string(table_two["id"].asInt()),
+            drogon::Delete, "DELETE"));
+        expect_empty(response, 204);
+
+        // Wall deletion is scoped and not idempotent on a missing wall.
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/2/walls/" + std::to_string(wall_id), drogon::Delete, "DELETE"));
+        expect_error(response, 404, "WALL_NOT_FOUND");
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1/walls/zero", drogon::Delete, "DELETE"));
+        expect_error(response, 404, "WALL_NOT_FOUND");
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1/walls/" + std::to_string(wall_id), drogon::Delete, "DELETE"));
+        expect_empty(response, 204);
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1/walls/" + std::to_string(wall_id), drogon::Delete, "DELETE"));
+        expect_error(response, 404, "WALL_NOT_FOUND");
 
         repo.accept = false;
         proofs = repo.proofs;

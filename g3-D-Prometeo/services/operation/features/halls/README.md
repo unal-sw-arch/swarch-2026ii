@@ -2,8 +2,9 @@
 
 - `http_controller`: transporte HTTPS, autorización DPoP, consumo del replay,
   comprobación de rol admin y cuerpos JSON estrictos para las escrituras.
-- `domain`: reglas puras de visibilidad por rol, serialización del layout y
-  validación/parseo de los cuerpos de alta, ocultación y asignación.
+- `domain`: reglas puras de visibilidad por rol, serialización del layout y de
+  cada entidad, y validación/parseo de los cuerpos de salón, asignación y
+  estructura del layout.
 - `repository`: puerto de persistencia de salones, layout y mutaciones.
 - `postgres`: consultas libpq TLS verify-full, flags de oculto/asignado,
   snapshot transaccional de solo lectura y escrituras paramétricas con
@@ -18,6 +19,14 @@ Escrituras P3-3a, solo administrador: alta de salón (201, nombre único),
 ocultación lógica con `hidden_at` (PATCH 200), asignación idempotente (POST 204)
 y desasignación idempotente (DELETE 204). `permissions_version` se incrementa
 solo cuando la ocultación o la asignación cambia; `updated_at` refleja cualquier
-cambio de la fila. No hay geometría, pedidos, eventos ni historial. La
-asignación se guarda en `employee_halls`; no se consulta identidad ni se valida
-que el usuario exista (bases separadas, sin FK).
+cambio de la fila. La asignación se guarda en `employee_halls`; no se consulta
+identidad ni se valida que el usuario exista (bases separadas, sin FK).
+
+Estructura P3-3b, solo administrador: alta (201) y borrado (204) de mesas y
+paredes, alta (201) y borrado (204) de grupos, y alta/baja idempotente (204) de
+enlaces mesa-grupo. `layout_version` sube exactamente una vez por entidad o
+enlace efectivo; `permissions_version` no cambia; `updated_at` cambia con la
+misma condición. Una mesa enlazada no se borra (409 `RESOURCE_IN_USE`), un
+grupo se borra con sus enlaces en la misma transacción y las entidades de otro
+salón no se alcanzan. No se actualizan posición, tamaño ni rotación de
+entidades existentes: los comandos parciales y las versiones atómicas son P4.

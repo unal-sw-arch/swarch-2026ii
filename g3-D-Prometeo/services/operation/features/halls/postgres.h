@@ -19,6 +19,7 @@ private:
     std::unique_ptr<PGconn, decltype(&PQfinish)> conn_;
 };
 std::string number(int value);
+std::string number(double value);
 int integer(const Result& result, int row, int column);
 std::string text(const Result& result, int row, int column);
 double decimal(const Result& result, int row, int column);

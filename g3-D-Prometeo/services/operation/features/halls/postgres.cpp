@@ -3,6 +3,7 @@
 #include <charconv>
 #include <cmath>
 #include <cstdlib>
+#include <limits>
 namespace operation {
 void require_verified_database(const std::string& conninfo) {
     char* raw_error = nullptr;
@@ -48,6 +49,13 @@ Result Database::query(const std::string& sql, const Params& params) {
     return result;
 }
 std::string number(int value) { return std::to_string(value); }
+std::string number(double value) {
+    char buffer[64];
+    auto [end, error] = std::to_chars(buffer, buffer + sizeof buffer, value,
+        std::chars_format::general, std::numeric_limits<double>::max_digits10);
+    if (error != std::errc{}) throw AuthError(422, "VALIDATION_ERROR");
+    return {buffer, end};
+}
 int integer(const Result& result, int row, int column) {
     int value = 0;
     const char* text = PQgetvalue(result.get(), row, column);
@@ -81,6 +89,19 @@ namespace {
 Hall read_hall(const Result& result, int row) {
     return {integer(result, row, 0), text(result, row, 1),
         boolean(result, row, 2), boolean(result, row, 3)};
+}
+Table read_table(const Result& result, int row) {
+    return {integer(result, row, 0), text(result, row, 1), decimal(result, row, 2),
+        decimal(result, row, 3), decimal(result, row, 4), decimal(result, row, 5),
+        decimal(result, row, 6)};
+}
+Wall read_wall(const Result& result, int row) {
+    return {integer(result, row, 0), decimal(result, row, 1), decimal(result, row, 2),
+        decimal(result, row, 3), decimal(result, row, 4), decimal(result, row, 5)};
+}
+void touch_layout(Database& db, int hall_id) {
+    db.query("UPDATE public.hall SET layout_version=layout_version+1,"
+        "updated_at=now() WHERE id=$1", {number(hall_id)});
 }
 std::string hall_summary_sql() {
     return "SELECT h.id,h.name,(h.hidden_at IS NOT NULL),"
@@ -217,6 +238,129 @@ void PostgresRepository::remove_employee(int hall_id, int user_id) {
         auto hall = db.query("SELECT 1 FROM public.hall WHERE id=$1", {number(hall_id)});
         if (PQntuples(hall.get()) == 0) throw AuthError(404, "HALL_NOT_FOUND");
     }
+    db.query("COMMIT");
+}
+Table PostgresRepository::create_table(int hall_id, const TableDraft& draft) {
+    Database db(conninfo_);
+    db.query("BEGIN");
+    try {
+        auto result = db.query("INSERT INTO public.hall_tables"
+            "(hall_id,identifier,x,y,width,height,rotation) "
+            "VALUES($1,$2,$3,$4,$5,$6,$7) "
+            "RETURNING id,identifier,x,y,width,height,rotation",
+            {number(hall_id), draft.identifier, number(draft.x), number(draft.y),
+             number(draft.width), number(draft.height), number(draft.rotation)});
+        auto table = read_table(result, 0);
+        touch_layout(db, hall_id);
+        db.query("COMMIT");
+        return table;
+    } catch (const DatabaseError& error) {
+        if (error.state == "23503") throw AuthError(404, "HALL_NOT_FOUND");
+        if (error.state == "23505") throw AuthError(409, "TABLE_EXISTS");
+        throw;
+    }
+}
+void PostgresRepository::delete_table(int hall_id, int table_id) {
+    Database db(conninfo_);
+    db.query("BEGIN");
+    try {
+        auto removed = db.query("DELETE FROM public.hall_tables "
+            "WHERE id=$1 AND hall_id=$2 RETURNING id",
+            {number(table_id), number(hall_id)});
+        if (PQntuples(removed.get()) == 0) throw AuthError(404, "TABLE_NOT_FOUND");
+        touch_layout(db, hall_id);
+        db.query("COMMIT");
+    } catch (const DatabaseError& error) {
+        if (error.state == "23503") throw AuthError(409, "RESOURCE_IN_USE");
+        throw;
+    }
+}
+Wall PostgresRepository::create_wall(int hall_id, const WallDraft& draft) {
+    Database db(conninfo_);
+    db.query("BEGIN");
+    try {
+        auto result = db.query("INSERT INTO public.hall_walls"
+            "(hall_id,x,y,width,height,rotation) VALUES($1,$2,$3,$4,$5,$6) "
+            "RETURNING id,x,y,width,height,rotation",
+            {number(hall_id), number(draft.x), number(draft.y), number(draft.width),
+             number(draft.height), number(draft.rotation)});
+        auto wall = read_wall(result, 0);
+        touch_layout(db, hall_id);
+        db.query("COMMIT");
+        return wall;
+    } catch (const DatabaseError& error) {
+        if (error.state == "23503") throw AuthError(404, "HALL_NOT_FOUND");
+        throw;
+    }
+}
+void PostgresRepository::delete_wall(int hall_id, int wall_id) {
+    Database db(conninfo_);
+    db.query("BEGIN");
+    auto removed = db.query("DELETE FROM public.hall_walls "
+        "WHERE id=$1 AND hall_id=$2 RETURNING id", {number(wall_id), number(hall_id)});
+    if (PQntuples(removed.get()) == 0) throw AuthError(404, "WALL_NOT_FOUND");
+    touch_layout(db, hall_id);
+    db.query("COMMIT");
+}
+Group PostgresRepository::create_group(int hall_id, const std::string& visible_identifier) {
+    Database db(conninfo_);
+    db.query("BEGIN");
+    try {
+        auto result = db.query("INSERT INTO public.table_groups"
+            "(hall_id,visible_identifier) VALUES($1,$2) RETURNING id,visible_identifier",
+            {number(hall_id), visible_identifier});
+        Group group{integer(result, 0, 0), text(result, 0, 1), {}};
+        touch_layout(db, hall_id);
+        db.query("COMMIT");
+        return group;
+    } catch (const DatabaseError& error) {
+        if (error.state == "23503") throw AuthError(404, "HALL_NOT_FOUND");
+        if (error.state == "23505") throw AuthError(409, "GROUP_EXISTS");
+        throw;
+    }
+}
+void PostgresRepository::delete_group(int hall_id, int group_id) {
+    Database db(conninfo_);
+    db.query("BEGIN");
+    auto group = db.query("SELECT id FROM public.table_groups "
+        "WHERE id=$1 AND hall_id=$2 FOR UPDATE", {number(group_id), number(hall_id)});
+    if (PQntuples(group.get()) == 0) throw AuthError(404, "GROUP_NOT_FOUND");
+    db.query("DELETE FROM public.table_group_members WHERE group_id=$1", {number(group_id)});
+    db.query("DELETE FROM public.table_groups WHERE id=$1 AND hall_id=$2",
+        {number(group_id), number(hall_id)});
+    touch_layout(db, hall_id);
+    db.query("COMMIT");
+}
+void PostgresRepository::add_table_to_group(int hall_id, int group_id, int table_id) {
+    Database db(conninfo_);
+    db.query("BEGIN");
+    auto group = db.query("SELECT id FROM public.table_groups "
+        "WHERE id=$1 AND hall_id=$2 FOR UPDATE", {number(group_id), number(hall_id)});
+    if (PQntuples(group.get()) == 0) throw AuthError(404, "GROUP_NOT_FOUND");
+    auto table = db.query("SELECT id FROM public.hall_tables "
+        "WHERE id=$1 AND hall_id=$2 FOR UPDATE", {number(table_id), number(hall_id)});
+    if (PQntuples(table.get()) == 0) throw AuthError(404, "TABLE_NOT_FOUND");
+    try {
+        auto inserted = db.query("INSERT INTO public.table_group_members(group_id,table_id) "
+            "VALUES($1,$2) ON CONFLICT(group_id,table_id) DO NOTHING RETURNING table_id",
+            {number(group_id), number(table_id)});
+        if (PQntuples(inserted.get()) == 1) touch_layout(db, hall_id);
+        db.query("COMMIT");
+    } catch (const DatabaseError& error) {
+        if (error.state == "23505") throw AuthError(409, "RESOURCE_IN_USE");
+        throw;
+    }
+}
+void PostgresRepository::remove_table_from_group(int hall_id, int group_id, int table_id) {
+    Database db(conninfo_);
+    db.query("BEGIN");
+    auto group = db.query("SELECT id FROM public.table_groups "
+        "WHERE id=$1 AND hall_id=$2 FOR UPDATE", {number(group_id), number(hall_id)});
+    if (PQntuples(group.get()) == 0) throw AuthError(404, "GROUP_NOT_FOUND");
+    auto removed = db.query("DELETE FROM public.table_group_members "
+        "WHERE group_id=$1 AND table_id=$2 RETURNING table_id",
+        {number(group_id), number(table_id)});
+    if (PQntuples(removed.get()) == 1) touch_layout(db, hall_id);
     db.query("COMMIT");
 }
 }  // namespace operation

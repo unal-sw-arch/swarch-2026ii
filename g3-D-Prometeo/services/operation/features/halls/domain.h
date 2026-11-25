@@ -25,6 +25,14 @@ struct Group {
     std::string visible_identifier;
     std::vector<int> table_ids;
 };
+// Persistence-neutral drafts: the database owns ids and hall membership.
+struct TableDraft {
+    std::string identifier;
+    double x, y, width, height, rotation;
+};
+struct WallDraft {
+    double x, y, width, height, rotation;
+};
 struct Layout {
     Hall hall;
     std::vector<Table> tables;
@@ -37,9 +45,16 @@ bool can_list_hall(const ValidatedProof& principal, const Hall& hall);
 bool can_view_layout(const ValidatedProof& principal, const Hall& hall);
 Json::Value hall_json(const Hall& hall);
 Json::Value layout_json(const Layout& layout);
+Json::Value table_json(const Table& table);
+Json::Value wall_json(const Wall& wall);
+Json::Value group_json(const Group& group);
 // Strict write bodies. They reject extra/missing/wrongly typed fields with
-// INVALID_JSON, and semantic name errors with VALIDATION_ERROR.
+// INVALID_JSON, and semantic name/geometry errors with VALIDATION_ERROR.
 std::string parse_create_hall(const Json::Value& body);
 bool parse_update_hall(const Json::Value& body);
 int parse_assignment_user(const Json::Value& body);
+TableDraft parse_create_table(const Json::Value& body);
+WallDraft parse_create_wall(const Json::Value& body);
+std::string parse_create_group(const Json::Value& body);
+int parse_group_table(const Json::Value& body);
 }  // namespace operation

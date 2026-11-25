@@ -154,6 +154,156 @@ int main() {
         check(state.permissions_version == 6 && state.updated_at == removed_stamp);
         rejects([&] { repo.remove_employee(9999999, 41); }, 404, "HALL_NOT_FOUND");
 
+        // P3-3b: layout structure writes, strict hall scoping and versions.
+        auto layout_hall = repo.create_hall("P3-3b Sala");
+        auto empty_state = hall_state(db, layout_hall.id);
+        check(empty_state.layout_version == 1 && empty_state.permissions_version == 1);
+        auto first_table = repo.create_table(layout_hall.id, {"T1", 1.5, 2, 80, 60, 0});
+        check(first_table.id > 0 && first_table.identifier == "T1");
+        check(first_table.x == 1.5 && first_table.rotation == 0);
+        auto table_state = hall_state(db, layout_hall.id);
+        check(table_state.layout_version == 2 && table_state.permissions_version == 1);
+        check(table_state.updated_at != empty_state.updated_at);
+        auto table_stamp = table_state.updated_at;
+        rejects([&] { repo.create_table(layout_hall.id, {"T1", 0, 0, 1, 1, 0}); },
+            409, "TABLE_EXISTS");
+        state = hall_state(db, layout_hall.id);
+        check(state.layout_version == 2 && state.updated_at == table_stamp);
+        auto second_layout_table = repo.create_table(layout_hall.id, {"T2", 0, 0, 10, 20, 45});
+        check(second_layout_table.rotation == 45);
+        auto foreign_table = repo.create_table(other, {"T1", 0, 0, 1, 1, 0});
+        check(foreign_table.id > 0);
+        rejects([&] { repo.create_table(9999999, {"T1", 0, 0, 1, 1, 0}); },
+            404, "HALL_NOT_FOUND");
+
+        auto first_wall = repo.create_wall(layout_hall.id, {0, 0, 200, 100, 0});
+        check(first_wall.id > 0 && first_wall.width == 200 && first_wall.rotation == 0);
+        rejects([&] { repo.create_wall(9999999, {0, 0, 1, 1, 0}); }, 404, "HALL_NOT_FOUND");
+
+        auto first_group = repo.create_group(layout_hall.id, "G1");
+        check(first_group.id > 0 && first_group.visible_identifier == "G1" &&
+            first_group.table_ids.empty());
+        rejects([&] { repo.create_group(layout_hall.id, "G1"); }, 409, "GROUP_EXISTS");
+        rejects([&] { repo.create_group(9999999, "G1"); }, 404, "HALL_NOT_FOUND");
+        auto second_group = repo.create_group(layout_hall.id, "G2");
+        auto foreign_group = repo.create_group(other, "G1");
+        check(foreign_group.id > 0);
+
+        auto before_link = hall_state(db, layout_hall.id);
+        repo.add_table_to_group(layout_hall.id, first_group.id, first_table.id);
+        auto linked = hall_state(db, layout_hall.id);
+        check(linked.layout_version == before_link.layout_version + 1);
+        check(linked.permissions_version == 1 &&
+            linked.updated_at != before_link.updated_at);
+        auto linked_stamp = linked.updated_at;
+        repo.add_table_to_group(layout_hall.id, first_group.id, first_table.id);
+        linked = hall_state(db, layout_hall.id);
+        check(linked.layout_version == before_link.layout_version + 1 &&
+            linked.updated_at == linked_stamp);
+        repo.add_table_to_group(layout_hall.id, second_group.id, second_layout_table.id);
+        rejects([&] { repo.add_table_to_group(layout_hall.id, first_group.id, second_layout_table.id); },
+            409, "RESOURCE_IN_USE");
+        rejects([&] { repo.add_table_to_group(layout_hall.id, first_group.id, foreign_table.id); },
+            404, "TABLE_NOT_FOUND");
+        rejects([&] { repo.add_table_to_group(layout_hall.id, foreign_group.id, first_table.id); },
+            404, "GROUP_NOT_FOUND");
+        rejects([&] { repo.add_table_to_group(layout_hall.id, 9999999, first_table.id); },
+            404, "GROUP_NOT_FOUND");
+        rejects([&] { repo.add_table_to_group(layout_hall.id, first_group.id, 9999999); },
+            404, "TABLE_NOT_FOUND");
+        rejects([&] { repo.delete_table(layout_hall.id, first_table.id); },
+            409, "RESOURCE_IN_USE");
+        auto still_linked = db.query("SELECT 1 FROM public.table_group_members "
+            "WHERE group_id=$1 AND table_id=$2", {number(first_group.id), number(first_table.id)});
+        check(PQntuples(still_linked.get()) == 1);
+
+        auto before_unlink = hall_state(db, layout_hall.id);
+        repo.remove_table_from_group(layout_hall.id, first_group.id, first_table.id);
+        auto unlinked = hall_state(db, layout_hall.id);
+        check(unlinked.layout_version == before_unlink.layout_version + 1 &&
+            unlinked.updated_at != before_unlink.updated_at);
+        auto unlinked_stamp = unlinked.updated_at;
+        repo.remove_table_from_group(layout_hall.id, first_group.id, first_table.id);
+        unlinked = hall_state(db, layout_hall.id);
+        check(unlinked.layout_version == before_unlink.layout_version + 1 &&
+            unlinked.updated_at == unlinked_stamp);
+        repo.remove_table_from_group(layout_hall.id, first_group.id, foreign_table.id);
+        check(hall_state(db, layout_hall.id).layout_version ==
+            before_unlink.layout_version + 1);
+        rejects([&] { repo.remove_table_from_group(layout_hall.id, 9999999, first_table.id); },
+            404, "GROUP_NOT_FOUND");
+
+        auto before_delete = hall_state(db, layout_hall.id);
+        repo.delete_table(layout_hall.id, first_table.id);
+        auto deleted = hall_state(db, layout_hall.id);
+        check(deleted.layout_version == before_delete.layout_version + 1 &&
+            deleted.permissions_version == 1 && deleted.updated_at != before_delete.updated_at);
+        rejects([&] { repo.delete_table(layout_hall.id, first_table.id); },
+            404, "TABLE_NOT_FOUND");
+        rejects([&] { repo.delete_table(other, second_layout_table.id); }, 404, "TABLE_NOT_FOUND");
+        rejects([&] { repo.delete_table(layout_hall.id, foreign_table.id); }, 404, "TABLE_NOT_FOUND");
+        auto scoped_layout = repo.layout(1, layout_hall.id);
+        check(scoped_layout.has_value() && scoped_layout->tables.size() == 1);
+        check(scoped_layout->tables[0].id == second_layout_table.id);
+
+        // Deleting a group removes its links in the same transaction.
+        auto before_group_delete = hall_state(db, layout_hall.id);
+        repo.delete_group(layout_hall.id, second_group.id);
+        auto group_deleted = hall_state(db, layout_hall.id);
+        check(group_deleted.layout_version == before_group_delete.layout_version + 1 &&
+            group_deleted.permissions_version == 1 &&
+            group_deleted.updated_at != before_group_delete.updated_at);
+        auto members = db.query("SELECT 1 FROM public.table_group_members WHERE group_id=$1",
+            {number(second_group.id)});
+        check(PQntuples(members.get()) == 0);
+        rejects([&] { repo.delete_group(layout_hall.id, second_group.id); },
+            404, "GROUP_NOT_FOUND");
+        rejects([&] { repo.delete_group(layout_hall.id, foreign_group.id); },
+            404, "GROUP_NOT_FOUND");
+        rejects([&] { repo.delete_group(9999999, first_group.id); }, 404, "GROUP_NOT_FOUND");
+        repo.delete_table(layout_hall.id, second_layout_table.id);
+
+        auto before_wall_delete = hall_state(db, layout_hall.id);
+        repo.delete_wall(layout_hall.id, first_wall.id);
+        auto wall_deleted = hall_state(db, layout_hall.id);
+        check(wall_deleted.layout_version == before_wall_delete.layout_version + 1 &&
+            wall_deleted.permissions_version == 1 &&
+            wall_deleted.updated_at != before_wall_delete.updated_at);
+        rejects([&] { repo.delete_wall(layout_hall.id, first_wall.id); }, 404, "WALL_NOT_FOUND");
+        rejects([&] { repo.delete_wall(other, first_wall.id); }, 404, "WALL_NOT_FOUND");
+        check(hall_state(db, layout_hall.id).permissions_version == 1);
+
+        // Concurrent writes must still keep uniqueness and one effective link.
+        auto concurrent_table = [&](const char* identifier) -> std::string {
+            try { repo.create_table(layout_hall.id, {identifier, 0, 0, 1, 1, 0}); return "created"; }
+            catch (const AuthError& error) { return error.what(); }
+        };
+        auto first_table_create = std::async(std::launch::async,
+            [&] { return concurrent_table("TC"); });
+        auto second_table_create = std::async(std::launch::async,
+            [&] { return concurrent_table("TC"); });
+        auto first_table_result = first_table_create.get(), second_table_result = second_table_create.get();
+        check((first_table_result == "created") != (second_table_result == "created"));
+        check(first_table_result == "TABLE_EXISTS" || second_table_result == "TABLE_EXISTS");
+        auto concurrent_table_id = db.query("SELECT id FROM public.hall_tables "
+            "WHERE hall_id=$1 AND identifier='TC'", {number(layout_hall.id)});
+        check(PQntuples(concurrent_table_id.get()) == 1);
+        auto concurrent_table_value = integer(concurrent_table_id, 0, 0);
+        auto concurrent_group = repo.create_group(layout_hall.id, "GC");
+        auto before_concurrent_links = hall_state(db, layout_hall.id);
+        auto add_link = [&] { repo.add_table_to_group(layout_hall.id, concurrent_group.id,
+            concurrent_table_value); };
+        auto first_link = std::async(std::launch::async, add_link);
+        auto second_link = std::async(std::launch::async, add_link);
+        first_link.get(); second_link.get();
+        auto after_concurrent_links = hall_state(db, layout_hall.id);
+        check(after_concurrent_links.layout_version ==
+            before_concurrent_links.layout_version + 1);
+        auto concurrent_members = db.query("SELECT 1 FROM public.table_group_members "
+            "WHERE group_id=$1 AND table_id=$2", {number(concurrent_group.id),
+            number(concurrent_table_value)});
+        check(PQntuples(concurrent_members.get()) == 1);
+
         ValidatedProof replay{Role::Waiter, 7, "jkt", "jti", 1700000061};
         auto first = std::async(std::launch::async, [&] { return repo.consume(replay, 1700000000); });
         auto second = std::async(std::launch::async, [&] { return repo.consume(replay, 1700000000); });

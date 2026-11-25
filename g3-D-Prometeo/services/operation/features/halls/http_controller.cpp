@@ -62,9 +62,9 @@ Json::Value listed_halls(const std::vector<Hall>& halls, const ValidatedProof& p
     for (const auto* hall : visible) body["halls"].append(hall_json(*hall));
     return body;
 }
-int required_id(const std::string& raw) {
+int required_id(const std::string& raw, const char* missing = "HALL_NOT_FOUND") {
     int id = 0;
-    if (!positive_id(raw, id)) throw AuthError(404, "HALL_NOT_FOUND");
+    if (!positive_id(raw, id)) throw AuthError(404, missing);
     return id;
 }
 }  // namespace
@@ -141,6 +141,71 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             int id = required_id(match[1].str());
             int user_id = required_id(match[2].str());
             repository_.remove_employee(id, user_id);
+            return response(204);
+        }
+        if (verb == "POST" &&
+            std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/tables)"))) {
+            require_admin(proof);
+            int id = required_id(match[1].str());
+            auto table = repository_.create_table(id, parse_create_table(json_body(request)));
+            return response(201, table_json(table));
+        }
+        if (verb == "DELETE" &&
+            std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/tables/([^/]+))"))) {
+            require_admin(proof);
+            int id = required_id(match[1].str());
+            int table_id = required_id(match[2].str(), "TABLE_NOT_FOUND");
+            repository_.delete_table(id, table_id);
+            return response(204);
+        }
+        if (verb == "POST" &&
+            std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/walls)"))) {
+            require_admin(proof);
+            int id = required_id(match[1].str());
+            auto wall = repository_.create_wall(id, parse_create_wall(json_body(request)));
+            return response(201, wall_json(wall));
+        }
+        if (verb == "DELETE" &&
+            std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/walls/([^/]+))"))) {
+            require_admin(proof);
+            int id = required_id(match[1].str());
+            int wall_id = required_id(match[2].str(), "WALL_NOT_FOUND");
+            repository_.delete_wall(id, wall_id);
+            return response(204);
+        }
+        if (verb == "POST" &&
+            std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/groups)"))) {
+            require_admin(proof);
+            int id = required_id(match[1].str());
+            auto group = repository_.create_group(id, parse_create_group(json_body(request)));
+            return response(201, group_json(group));
+        }
+        if (verb == "DELETE" &&
+            std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/groups/([^/]+))"))) {
+            require_admin(proof);
+            int id = required_id(match[1].str());
+            int group_id = required_id(match[2].str(), "GROUP_NOT_FOUND");
+            repository_.delete_group(id, group_id);
+            return response(204);
+        }
+        if (verb == "POST" &&
+            std::regex_match(path, match,
+                std::regex(R"(/api/v1/operation/halls/([^/]+)/groups/([^/]+)/tables)"))) {
+            require_admin(proof);
+            int id = required_id(match[1].str());
+            int group_id = required_id(match[2].str(), "GROUP_NOT_FOUND");
+            repository_.add_table_to_group(id, group_id, parse_group_table(json_body(request)));
+            return response(204);
+        }
+        if (verb == "DELETE" &&
+            std::regex_match(path, match,
+                std::regex(R"(/api/v1/operation/halls/([^/]+)/groups/([^/]+)/tables/([^/]+))"))) {
+            require_admin(proof);
+            int id = required_id(match[1].str());
+            int group_id = required_id(match[2].str(), "GROUP_NOT_FOUND");
+            int table_id = 0;
+            positive_id(match[3].str(), table_id);  // A malformed id is simply absent.
+            repository_.remove_table_from_group(id, group_id, table_id);
             return response(204);
         }
         return error_response(404, "NOT_FOUND");

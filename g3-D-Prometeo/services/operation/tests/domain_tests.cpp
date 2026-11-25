@@ -1,6 +1,7 @@
 #include "features/halls/domain.h"
 #include "features/auth/crypto.h"
 #include <iostream>
+#include <limits>
 using namespace operation;
 namespace {
 void check(bool ok) { if (!ok) throw std::runtime_error("check failed"); }
@@ -72,6 +73,87 @@ int main() {
         rejects([] { parse_assignment_user(strict_json(R"({"userId":1.5})")); }, 400, "INVALID_JSON");
         rejects([] { parse_assignment_user(strict_json(R"({"userId":"7"})")); }, 400, "INVALID_JSON");
         rejects([] { parse_assignment_user(strict_json(R"({"userId":7,"x":1})")); }, 400, "INVALID_JSON");
+
+        // P3-3b: layout structure bodies, geometry bounds and response shapes.
+        auto created_table = parse_create_table(strict_json(
+            R"({"identifier":"T4","x":1.5,"y":2,"width":80,"height":60})"));
+        check(created_table.identifier == "T4" && created_table.x == 1.5 && created_table.y == 2);
+        check(created_table.width == 80 && created_table.height == 60 && created_table.rotation == 0);
+        auto rotated_table = parse_create_table(strict_json(
+            R"({"identifier":"T5","x":0,"y":0,"width":10,"height":20,"rotation":359.5})"));
+        check(rotated_table.rotation == 359.5);
+        auto created_wall = parse_create_wall(strict_json(
+            R"({"x":0,"y":0,"width":200,"height":100})"));
+        check(created_wall.width == 200 && created_wall.rotation == 0);
+        check(parse_create_group(strict_json(R"({"visibleIdentifier":"G1"})")) == "G1");
+        check(parse_group_table(strict_json(R"({"tableId":9})")) == 9);
+        for (const auto& body : {R"({})", R"({"identifier":"T"})",
+                 R"({"identifier":7,"x":0,"y":0,"width":1,"height":1})",
+                 R"({"identifier":"T","x":"0","y":0,"width":1,"height":1})",
+                 R"({"identifier":"T","x":0,"y":0,"width":1,"height":1,"extra":1})"}) {
+            rejects([&] { parse_create_table(strict_json(body)); }, 400, "INVALID_JSON");
+        }
+        rejects([] { parse_create_table(strict_json(
+            R"({"identifier":"","x":0,"y":0,"width":1,"height":1})")); }, 400, "VALIDATION_ERROR");
+        rejects([] { parse_create_table(strict_json(
+            R"({"identifier":"a\u0000b","x":0,"y":0,"width":1,"height":1})")); },
+            400, "VALIDATION_ERROR");
+        for (const auto& body : {
+                 R"({"identifier":"T","x":0,"y":0,"width":0,"height":1})",
+                 R"({"identifier":"T","x":0,"y":0,"width":1,"height":0})",
+                 R"({"identifier":"T","x":0,"y":0,"width":-1,"height":1})",
+                 R"({"identifier":"T","x":0,"y":0,"width":1,"height":-1})",
+                 R"({"identifier":"T","x":0,"y":0,"width":1,"height":1,"rotation":-0.1})",
+                 R"({"identifier":"T","x":0,"y":0,"width":1,"height":1,"rotation":360})"}) {
+            rejects([&] { parse_create_table(strict_json(body)); }, 400, "VALIDATION_ERROR");
+        }
+        Json::Value not_finite;
+        not_finite["identifier"] = "T";
+        not_finite["x"] = 0;
+        not_finite["y"] = 0;
+        not_finite["width"] = std::numeric_limits<double>::quiet_NaN();
+        not_finite["height"] = 1;
+        rejects([&] { parse_create_table(not_finite); }, 400, "VALIDATION_ERROR");
+        not_finite["width"] = 1;
+        not_finite["height"] = std::numeric_limits<double>::infinity();
+        rejects([&] { parse_create_table(not_finite); }, 400, "VALIDATION_ERROR");
+        not_finite["height"] = 1;
+        not_finite["x"] = -std::numeric_limits<double>::infinity();
+        rejects([&] { parse_create_table(not_finite); }, 400, "VALIDATION_ERROR");
+        for (const auto& body : {R"({})", R"({"x":0})", R"({"x":0,"y":0,"width":"1","height":1})",
+                 R"({"x":0,"y":0,"width":1,"height":1,"extra":1})"}) {
+            rejects([&] { parse_create_wall(strict_json(body)); }, 400, "INVALID_JSON");
+        }
+        rejects([] { parse_create_wall(strict_json(
+            R"({"x":0,"y":0,"width":1,"height":1,"rotation":360})")); },
+            400, "VALIDATION_ERROR");
+        for (const auto& body : {R"({})", R"({"visibleIdentifier":7})",
+                 R"({"visibleIdentifier":"G1","extra":1})"}) {
+            rejects([&] { parse_create_group(strict_json(body)); }, 400, "INVALID_JSON");
+        }
+        rejects([] { parse_create_group(strict_json(R"({"visibleIdentifier":""})")); },
+            400, "VALIDATION_ERROR");
+        rejects([] { parse_create_group(strict_json(R"({"visibleIdentifier":"a\u0000b"})")); },
+            400, "VALIDATION_ERROR");
+        for (const auto& body : {R"({})", R"({"tableId":0})", R"({"tableId":-1})",
+                 R"({"tableId":1.5})", R"({"tableId":"7"})", R"({"tableId":7,"extra":1})"}) {
+            rejects([&] { parse_group_table(strict_json(body)); }, 400, "INVALID_JSON");
+        }
+        Table table{4, "T4", 1.5, 2, 80, 60, 45};
+        auto table_body = table_json(table);
+        check(table_body["id"].asInt() == 4 && table_body["identifier"] == "T4");
+        check(table_body["x"].asDouble() == 1.5 && table_body["rotation"].asDouble() == 45);
+        check(!table_body.isMember("layout_version") && !table_body.isMember("permissions_version"));
+        Wall wall{6, 1, 2, 200, 100, 30};
+        auto wall_body = wall_json(wall);
+        check(wall_body["id"].asInt() == 6 && wall_body["width"].asDouble() == 200);
+        check(wall_body["rotation"].asDouble() == 30 && !wall_body.isMember("identifier"));
+        Group group{7, "G1", {4, 5}};
+        auto group_body = group_json(group);
+        check(group_body["id"].asInt() == 7 && group_body["visibleIdentifier"] == "G1");
+        check(group_body["tableIds"].size() == 2 && group_body["tableIds"][1].asInt() == 5);
+        Group empty{8, "G2", {}};
+        check(group_json(empty)["tableIds"].isArray() && group_json(empty)["tableIds"].empty());
         std::cout << "domain passed\n";
     } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
 }

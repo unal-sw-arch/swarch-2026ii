@@ -16,6 +16,14 @@ public:
     virtual std::optional<Hall> update_hall_hidden(int hall_id, bool hidden) = 0;
     virtual void assign_employee(int hall_id, int user_id) = 0;
     virtual void remove_employee(int hall_id, int user_id) = 0;
+    virtual Table create_table(int hall_id, const TableDraft& draft) = 0;
+    virtual void delete_table(int hall_id, int table_id) = 0;
+    virtual Wall create_wall(int hall_id, const WallDraft& draft) = 0;
+    virtual void delete_wall(int hall_id, int wall_id) = 0;
+    virtual Group create_group(int hall_id, const std::string& visible_identifier) = 0;
+    virtual void delete_group(int hall_id, int group_id) = 0;
+    virtual void add_table_to_group(int hall_id, int group_id, int table_id) = 0;
+    virtual void remove_table_from_group(int hall_id, int group_id, int table_id) = 0;
 };
 class PostgresRepository final : public Repository {
 public:
@@ -28,6 +36,14 @@ public:
     std::optional<Hall> update_hall_hidden(int hall_id, bool hidden) override;
     void assign_employee(int hall_id, int user_id) override;
     void remove_employee(int hall_id, int user_id) override;
+    Table create_table(int hall_id, const TableDraft& draft) override;
+    void delete_table(int hall_id, int table_id) override;
+    Wall create_wall(int hall_id, const WallDraft& draft) override;
+    void delete_wall(int hall_id, int wall_id) override;
+    Group create_group(int hall_id, const std::string& visible_identifier) override;
+    void delete_group(int hall_id, int group_id) override;
+    void add_table_to_group(int hall_id, int group_id, int table_id) override;
+    void remove_table_from_group(int hall_id, int group_id, int table_id) override;
 private:
     std::string conninfo_;
 };

@@ -3,9 +3,10 @@
 Lecturas HTTPS/TLS de layout y escrituras acotadas de salón en `8080`,
 PostgreSQL propio `prometeo_operation`, tablas `public`. P3-2a expone listas y
 layout; P3-3a añade alta de salón, ocultación/desocultación y
-asignación/desasignación de meseros, todas exclusivas de administrador. No hay
-geometría editable, pedidos, eventos, historial, WSS ni migración automática al
-arrancar. Contrato:
+asignación/desasignación de meseros; P3-3b añade alta/borrado de mesas, paredes
+y grupos, y enlaces mesa-grupo. Todas las escrituras son exclusivas de
+administrador. No hay actualización de posición/tamaño, comandos parciales,
+pedidos, eventos, historial, WSS ni migración automática al arrancar. Contrato:
 [`../../docs/contratos/operacion.md`](../../docs/contratos/operacion.md).
 
 ## Configuración requerida
@@ -33,6 +34,14 @@ operación sin privilegios DDL; migraciones las aplica el componente DB aparte.
 | PATCH `/api/v1/operation/halls/{id}` | admin | 200 ocultar/desocultar |
 | POST `/api/v1/operation/halls/{id}/employees` | admin | 204 asignar mesero |
 | DELETE `/api/v1/operation/halls/{id}/employees/{userId}` | admin | 204 desasignar mesero |
+| POST `/api/v1/operation/halls/{id}/tables` | admin | 201 alta de mesa |
+| DELETE `/api/v1/operation/halls/{id}/tables/{tableId}` | admin | 204 borrar mesa sin enlaces |
+| POST `/api/v1/operation/halls/{id}/walls` | admin | 201 alta de pared |
+| DELETE `/api/v1/operation/halls/{id}/walls/{wallId}` | admin | 204 borrar pared |
+| POST `/api/v1/operation/halls/{id}/groups` | admin | 201 alta de grupo |
+| DELETE `/api/v1/operation/halls/{id}/groups/{groupId}` | admin | 204 borrar grupo y enlaces |
+| POST `/api/v1/operation/halls/{id}/groups/{groupId}/tables` | admin | 204 enlazar mesa |
+| DELETE `/api/v1/operation/halls/{id}/groups/{groupId}/tables/{tableId}` | admin | 204 desenlazar mesa |
 | GET `/health` | sin auth | Probe de base |
 
 Las escrituras exigen `Content-Type: application/json` y cuerpo estricto. Un
@@ -66,7 +75,15 @@ OPERATION_TEST_DATABASE_URL='host=... dbname=prometeo_operation user=... sslmode
 
 Las pruebas PostgreSQL cubren persistencia de alta, unicidad concurrente,
 ocultación lógica, idempotencia de asignaciones, incrementos de
-`permissions_version` solo ante cambios y `updated_at`.
+`permissions_version` solo ante cambios y `updated_at`. Para P3-3b cubren
+unicidad de identificador de mesa por salón, scoping por salón, conflictos de
+enlace (409 `RESOURCE_IN_USE`), idempotencia, borrado de grupo con enlaces,
+`layout_version` solo ante cambios efectivos y concurrencia de alta/enlace.
+
+Las escrituras P3-3b parametrizan todas las consultas y usan transacción cuando
+hay más de una sentencia; el alta y el borrado ajustan `layout_version` y
+`updated_at` del salón en la misma transacción, sin tocar `permissions_version`
+ni devolver versiones en la respuesta.
 
 ## Límites operativos
 
