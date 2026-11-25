@@ -225,6 +225,23 @@ geometría, comandos parciales, UI y eventos siguen pendientes.
 El detalle de comandos, resultados y límites consta en el
 [plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-p3-3b-estructura-del-layout).
 
+## Incremento P4a: comandos parciales de geometría
+
+Implementados `PATCH` parciales de mesa y pared, exclusivos de administrador,
+con versión de layout atómica y serialización por salón. No se declaran eventos,
+historial, snapshots ni aceptación completa de RF-017.
+
+| Requisito | Implementación / referencia portable | Evidencia y límite |
+|---|---|---|
+| RF-017 parcial | [`services/operation/features/halls`](../../services/operation/features/halls), [contrato](operacion.md) | Solo se actualizan propiedades enviadas; propiedades distintas concurrentes se conservan y en el mismo campo gana el último procesado. `version` de cliente es informativa: una versión vieja no rechaza. `layout_version` sube una vez por cambio efectivo; no-op no incrementa |
+| RF-015 parcial | Mismas rutas y pruebas | Solo admin; waiter 403 `ADMIN_REQUIRED`; 404 de hall/entidad y scoping estricto por salón. Sin UI de edición ni escrituras en clientes |
+| RNF-002 parcial | `postgres.cpp`, pruebas PostgreSQL opt-in | Todas las mutaciones bloquean primero la fila `hall` y después la entidad; pruebas deterministas de `PATCH` concurrente con `DELETE` y con alta sin deadlock ni pérdida de actualizaciones/incrementos. SQL paramétrico con columnas fijas |
+
+El detalle consta en el
+[plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-p4a-comandos-parciales-de-geometría).
+Eventos RabbitMQ, permiso con versión separada, snapshot sin rollback e historial
+siguen pendientes.
+
 ## Decisiones futuras de tiempo real y operación
 
 Base histórica: catálogo `6e3115d`; P1 documentado en `25023b8`. Se conserva toda la
@@ -241,9 +258,9 @@ futuras, no archivos de pruebas creados ni resultados obtenidos.
 |---|---|---|
 | RF-013 | Identidad PostgreSQL, RabbitMQ, realtime | P2a cubre registro/consulta HTTPS y P2b consulta de estado AMQP; queda prueba de posesión WSS tras aprobar perfil y aceptación completa |
 | RF-014 | Identidad, realtime, ambos Flutter | P2a cubre revocación en identidad; cierre WSS, mecanismo y latencia ante fallos pendientes; no revocación global |
-| RF-015 | Operación PostgreSQL, ambos Flutter | Lecturas P3-2a, escrituras de salón P3-3a y estructura P3-3b implementadas: admin todos (ocultos visibles), waiter asignados no ocultos, 403/404 de layout, CRUD acotado de mesas/paredes/grupos y enlaces, todo solo admin. Pendientes: actualización de posición/tamaño, comandos parciales, UI Linux real, otros permisos CRUD y aceptación funcional completa |
+| RF-015 | Operación PostgreSQL, ambos Flutter | Lecturas P3-2a, escrituras de salón P3-3a, estructura P3-3b y comandos parciales P4a implementados: admin todos (ocultos visibles), waiter asignados no ocultos, 403/404 de layout, CRUD acotado y edición de geometría por propiedad. Pendientes: UI de escrituras, eventos, otros permisos CRUD y aceptación funcional completa |
 | RF-016 | Operación e historial | P3-3a oculta y desoculta lógicamente conservando contenido y trazabilidad, sin borrado físico; P3-3b borra estructura explícitamente y no borra enlaces implícitamente al borrar una mesa. Historial y eventos siguen pendientes |
-| RF-017 | Operación | Cambios parciales distintos se conservan, mismo campo último procesado; versión vieja por sí sola no rechaza; orden por salón y versión atómica |
+| RF-017 | Operación | **PARCIAL**: P4a cubre cambios parciales, mismo campo último procesado, aceptación de versión vieja y versión atómica serializada por salón. Pendientes: eventos con versión, detección de huecos y snapshot sin rollback |
 | RF-018 | Ambos Flutter Linux, HTTPS y WSS | Eventos con versión anterior/nueva, secuencia consecutiva, descarte de duplicados/antiguos y recarga HTTPS ante hueco; snapshot consistente sin retroceso ante carreras respuesta/eventos, protocolo detallado pendiente; revisión abrir/reconectar/cada 30s visible, nueva autenticación hasta exp, sin replay garantizado |
 | RF-019 | Operación, futuro dominio de pedidos | FUTURA, excluida de aceptación actual: comprobación atómica ocupa mesa libre con un solo pedido y bloquea otro hasta liberación; detalles aplazados |
 | RNF-012 | Todos los servicios, RabbitMQ TLS, NGINX, realtime | Solo AMQP 0-9-1/TLS sin mTLS entre servicios; HTTPS por gateway y WSS directo, datos de negocio solo hacia Flutter. P1 cubre broker de laboratorio y P2b consulta de estado identidad; canales completos y WSS siguen pendientes |

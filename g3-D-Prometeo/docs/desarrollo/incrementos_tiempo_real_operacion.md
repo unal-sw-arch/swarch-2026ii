@@ -164,17 +164,21 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
 - [ ] P3: actualización de geometría/edición de layout, comandos parciales, UI
   Linux real y aceptación funcional completa pendientes (P3-2a, P3-3a y P3-3b no
   completan P3).
-- [ ] P4: plan aprobado / implementado / pruebas / revisión / hash.
+- [x] P4a: comandos parciales de geometría, versión atómica por salón y orden
+  único de bloqueo verificados; eventos, permisos con versión y snapshot
+  pendientes.
+- [ ] P4: eventos RabbitMQ, propagación de permisos y snapshot sin rollback
+  pendientes de propuesta y aprobación.
 - [ ] P5: plan aprobado / implementado / pruebas / revisión / hash.
 - [ ] P6a–d: planes aprobados / implementación / pruebas / revisión / hashes.
 
-**Siguiente acción vigente:** P3-1 queda revisado y con commits locales. P3-2a,
-P3-3a y P3-3b están implementados y probados, pendientes de revisión del
-coordinador y de su división de commits. El resto de P3 (actualización de
-geometría, comandos parciales, permisos adicionales, UI) requiere propuesta y
-aprobación. No repetir aceptación P1/P2a/P2b, crear servicios, limpiar recursos
-conservados ni marcar P3/P2 completos. La posesión WSS y propagación/logout
-socket requieren su propio contrato y aprobación.
+**Siguiente acción vigente:** P3-1, P3-2a, P3-3a, P3-3b y P4a tienen commits
+locales; P6a/P6b añaden transporte y UI de solo lectura. Quedan pendientes los
+eventos RabbitMQ y la sincronización de permisos (resto de P4), la UI de
+escrituras, WSS/P5 y la aceptación funcional completa. No repetir aceptación
+P1/P2a/P2b, crear servicios, limpiar recursos conservados ni marcar P3/P2
+completos. La posesión WSS y propagación/logout socket requieren su propio
+contrato y aprobación.
 Las bitácoras inferiores conservan los estados históricos, no instrucciones vigentes.
 
 ### Propuesta histórica anterior a P2a (no es la siguiente acción vigente)
@@ -1060,3 +1064,50 @@ coordinador y a otro worker, y prohíbe tocar `apps/**`.
 - No se tocaron recursos conservados de P1/P2a/P2b/catálogo ni se repitieron
   sus aceptaciones. Sin commits, staging ni push; evidencia completa en
   `/tmp/opencode/p3-3b/`.
+
+## Evidencia P4a: comandos parciales de geometría
+
+Task P4a, 2026-11-25, worker OpenCode/Orca sin subagentes; base `cd2331f` y
+`3bfc658` de otro worker en `apps/**`, no tocado. Alcance: `PATCH` parcial de
+mesas y paredes, solo admin, con `version` informativa del cliente. Sin eventos,
+outbox, historial, snapshots, migraciones, gateway, Compose ni UI.
+
+### Contrato y verificación
+
+Respuestas 200 `{table|wall, layoutVersion}`. Campos enviados únicamente;
+400 `INVALID_JSON`/`VALIDATION_ERROR`, 401, 403 `ADMIN_REQUIRED`, 404 de
+hall/entidad. `layout_version` sube una vez por cambio efectivo, no en no-ops;
+`permissions_version` no cambia. SQL paramétrico con columnas fijas.
+
+| Comando / evidencia | Resultado |
+|---|---|
+| Rojo de dominio, HTTP y PostgreSQL antes de implementar | exit 2 por símbolos ausentes (`domain-red.log`, `http-red.log`, `postgres-red.log`) |
+| Build offline `--network none` y CTest | exit 0; 5/6, `operation_postgres` omitido (opt-in) |
+| PostgreSQL real aislado, cuatro ejecuciones | exit 0; actualización parcial, no-op, scoping, límites y concurrencia |
+| E2E real por gateway, stack nuevo sin descargas | exit 0; **39 escenarios** (`e2e-run.log`, `e2e-results.json`) |
+| Regresiones del coordinador | typecheck 0; npm 13/13; Flutter 61/61 y 53/53 (P6b) |
+
+Los escenarios E2E cubren versión antigua aceptada, no-op, rotación límite,
+404 de scoping, 403 de mesero, `PATCH` concurrentes al mismo y distinto salón,
+`permissions_version` estable y `Cache-Control: no-store`.
+
+### Corrección de orden de bloqueo (P4b)
+
+La revisión del coordinador detectó que P4a bloqueaba `hall` antes de la
+entidad, mientras las escrituras estructurales P3-3b hacían lo contrario: un
+`DELETE` de mesa concurrente con un `PATCH` del mismo salón podía provocar
+`40P01` y un 500. Se unificó el orden: `lock_hall` adquiere la fila `hall` con
+`FOR UPDATE` antes de leer o mutar cualquier entidad en **todas** las
+mutaciones (empleados, mesas, paredes, grupos y enlaces). Se conservaron
+versiones, idempotencia, no-ops y códigos para salones existentes.
+
+Verificación: rojo con el código anterior (404 y aserción de orden), build
+offline y CTest 5/6 con PostgreSQL opt-in, y PostgreSQL real aislado en verde.
+Pruebas deterministas: mientras una transacción bloquea una mesa, el `DELETE`
+que espera ya mantiene el lock de `hall`; `PATCH` + `DELETE` y `PATCH` + alta en
+el mismo salón no producen deadlock ni 503 y las versiones no se pierden. No se
+repitió el E2E porque rutas, cuerpos, códigos y respuestas no cambiaron.
+
+Límites: `version` no se persiste ni compara; no hay eventos, historial,
+snapshot ni permisos con versión separada. Evidencia en `/tmp/opencode/p4a/` y
+`/tmp/opencode/p4b/`. Sin commits del worker; los commits son del coordinador.

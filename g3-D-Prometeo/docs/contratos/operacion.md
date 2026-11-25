@@ -210,6 +210,44 @@ efectivo; no sube en un enlace repetido, desenlace ausente ni conflicto.
 cambio efectivo. Ninguna respuesta devuelve versiones. Las sentencias son
 paramétricas y las operaciones con más de una sentencia usan transacción.
 
+### Comandos parciales de geometría (P4a)
+
+`PATCH /api/v1/operation/halls/{hallId}/tables/{tableId}` y
+`PATCH /api/v1/operation/halls/{hallId}/walls/{wallId}` actualizan **solo** los
+campos enviados. Cuerpo admisible: al menos uno de `x`, `y`, `width`, `height`,
+`rotation`, más `version` opcional entero positivo. Campos desconocidos o tipos
+no numéricos: **400 `INVALID_JSON`**; `width`/`height` <= 0, rotación fuera de
+`[0,360)` o cuerpo sin geometría: **400 `VALIDATION_ERROR`**.
+
+```json
+{"x": 12.5, "width": 80, "version": 4}
+```
+
+Respuesta 200:
+
+```json
+{"table":{"id":1,"identifier":"T1","x":12.5,"y":20,"width":80,"height":60,"rotation":0},"layoutVersion":5}
+```
+
+La respuesta de pared es `{"wall":{...},"layoutVersion":N}`.
+
+- `version` es informativa: una versión antigua **no** rechaza el comando; no
+
+  existe 409 por versión obsoleta. La versión autoritativa es la del salón y se
+  devuelve como `layoutVersion`.
+- Solo admin; un mesero válido recibe 403 `ADMIN_REQUIRED`. Salón inexistente:
+  404 `HALL_NOT_FOUND`; entidad inexistente o de otro salón: 404
+  `TABLE_NOT_FOUND`/`WALL_NOT_FOUND`.
+- Todas las mutaciones de un salón adquieren primero el bloqueo de su fila
+  `hall` y después la entidad, en una sola transacción. Esto serializa comandos
+  del mismo salón y evita ciclos de bloqueo con las escrituras estructurales;
+  salones distintos no se bloquean entre sí.
+- `layout_version` sube exactamente una vez por comando con cambio efectivo. Un
+  cuerpo cuyos valores ya coinciden devuelve 200 con el estado actual, sin
+  cambiar versión ni `updated_at`. `permissions_version` no cambia.
+- Campos distintos enviados por comandos concurrentes se conservan; en el mismo
+  campo gana el último comando procesado.
+
 ## Permisos y semántica de lectura
 
 - `admin` lista todos los salones existentes, incluidos los ocultos con
@@ -224,11 +262,11 @@ paramétricas y las operaciones con más de una sentencia usan transacción.
 
 ## Límites
 
-P3-3b implementa solo alta y borrado de mesas, paredes y grupos, más enlaces
-mesa-grupo. Sin actualización de posición, tamaño o rotación de entidades
-existentes, sin comandos parciales ni versiones atómicas de comando (P4), sin
-pedidos, eventos RabbitMQ, historial, versiones de layout/permisos en la
-respuesta, clientes Flutter adaptados, WSS ni revocación global. Sin
-verificación de existencia de usuarios de identidad. Un JWT local sigue válido
-hasta `exp`; logout/revocación no se propagan a operación en este incremento. La
-consulta no sustituye la aceptación funcional completa de RF-015/RF-016.
+P3-3b implementa alta y borrado de mesas, paredes y grupos, más enlaces
+mesa-grupo; P4a añade comandos parciales de geometría con versión atómica por
+salón. Sin pedidos, eventos RabbitMQ, historial, snapshots, versiones de
+permisos en la respuesta, clientes Flutter adaptados a escrituras, WSS ni
+revocación global. Sin verificación de existencia de usuarios de identidad. Un
+JWT local sigue válido hasta `exp`; logout/revocación no se propagan a operación
+en este incremento. La consulta no sustituye la aceptación funcional completa de
+RF-015/RF-016/RF-017.
