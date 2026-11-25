@@ -84,9 +84,9 @@ servidor responde y ejecuta `flutter run -d linux`. Usa `-d chrome` u otro
 dispositivo con `--device`; `--dry-run` muestra la orden sin ejecutarla.
 
 El gateway HTTPS escucha en el puerto 8443. Solo él publica un puerto; identidad,
-catálogo y PostgreSQL permanecen en redes Docker. Las tres bases son `prometeo_identity`,
-`prometeo_catalog` y `prometeo_operation`; identidad y catálogo tienen esquema
-funcional, operación todavía no.
+catálogo, operación y PostgreSQL permanecen en redes Docker. Las tres bases son
+`prometeo_identity`, `prometeo_catalog` y `prometeo_operation`; identidad y
+catálogo tienen esquema funcional, y operación ofrece lecturas de salones/layout.
 
 | Usuario de desarrollo | Contraseña | Cliente |
 |---|---|---|
@@ -107,11 +107,14 @@ El token dura 12 horas y exige prueba DPoP con la clave de esa instalación.
 Varias instalaciones pueden usar una cuenta simultáneamente; copiar únicamente
 el token no permite restaurarlo en otra.
 
-**Alcance:** login, restauración y logout, más lecturas y comandos de catálogo
-exclusivos de administrador según el [contrato de catálogo](docs/contratos/catalogo.md).
-La UI carga catálogo y salones independientemente: un fallo de salones no oculta
-catálogo ni borra asignaciones existentes. No hay servicio operativo de salones;
-pedidos, pagos, dashboard completo, reportes, WSS, RabbitMQ y copias siguen pendientes.
+**Alcance:** login, restauración y logout, lecturas y comandos de catálogo
+exclusivos de administrador según el [contrato de catálogo](docs/contratos/catalogo.md),
+y lecturas de salones/layout de operación según el
+[contrato de operación](docs/contratos/operacion.md). La UI carga catálogo y
+salones independientemente: un fallo de salones no oculta catálogo ni borra
+asignaciones existentes. No hay UI adaptada al nuevo servicio operativo ni
+escrituras de layout; pedidos, pagos, dashboard completo, reportes, WSS,
+RabbitMQ y copias siguen pendientes.
 La aceptación E2E conecta transporte Flutter con NGINX, Drogon y PostgreSQL
 reales; no acredita renderizado UI ni keystore físico.
 

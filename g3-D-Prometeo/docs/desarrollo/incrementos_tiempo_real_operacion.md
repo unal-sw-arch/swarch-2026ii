@@ -152,8 +152,11 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
 - [ ] P2 completo: posesión WSS, propagación/logout socket y aceptación restante pendientes.
 - [x] P3-1: esquema de operación aprobado, migración implementada y pruebas
   unitarias/integración ejecutadas; revisión del coordinador y commits locales.
-- [ ] P3: CRUD, permisos, aceptación funcional y commits pendientes (el esquema
-  P3-1 no completa P3).
+- [x] P3-2a: contrato y lecturas de operación (admin/waiter, oculto, 403/404),
+  replay propio, gateway, Compose y material TLS operación implementados y
+  verificados; sin commits ni aceptación funcional completa de P3.
+- [ ] P3: escrituras/CRUD, edición de layout, UI Linux real y aceptación
+  funcional completa pendientes (las lecturas P3-2a no completan P3).
 - [ ] P4: plan aprobado / implementado / pruebas / revisión / hash.
 - [ ] P5: plan aprobado / implementado / pruebas / revisión / hash.
 - [ ] P6a–d: planes aprobados / implementación / pruebas / revisión / hashes.
@@ -727,3 +730,110 @@ Límites: P3-1 no implementa ni prueba CRUD, permisos, ocultación como
 autorización, eventos, historial, versiones concurrentes, clientes o gateway;
 `hidden_at`, las dos versiones y `employee_halls` son solo persistencia. No se
 importan datos anteriores ni se completan P3, RF-015/RF-016 ni RNF-013/RNF-014.
+
+## Evidencia P3-2a: lecturas de operación
+
+Task P3-2a, 2026-11-25, worker OpenCode/Orca sin subagentes. Base limpia
+`b1c14ea` (`task_3f9d072fedca`). Cargadas `ub-mode`, `orca-cli` y
+`orchestration`; leídos `AGENTS.md`/`CONTRIBUTING.md` y el contrato de catálogo
+usado como patrón. Sin commits, staging, push, despliegues, instalaciones ni
+descargas.
+
+### Alcance implementado
+
+Nuevo `services/operation` C++/Drogon con separación transporte/dominio/
+persistencia: JWT RS256 local con pública montada, DPoP ES256 y replay propio
+en `prometeo_operation.dpop_replays` (migración acumulativa nueva `0002`).
+Solo acepta los pares `admin/admin` y `operational/waiter`. Endpoints
+`GET /api/v1/operation/halls`, `GET /api/v1/operation/halls/{id}/layout` y
+`GET /health`; gateway con TLS verificado/`proxy_ssl_name operation`; Compose y
+material TLS `operation` idempotente. Sin escrituras, pedidos, eventos,
+historial, WSS ni consulta a identidad/sesiones.
+
+### TDD rojo/verde
+
+CWD `g3-D-Prometeo`; compilación offline en imagen local con Drogon/jwt-cpp ya
+instalados (`prometeo-catalog-worker-test:ctx3cfbe85f845c`, `--network none`).
+
+| Fase | Comando (patrón) | Exit | Log |
+|---|---|---|---|
+| Rojo de control del dominio | variante temporal sin regla waiter: `operation_domain_tests` | **1** (`check failed`) | `domain-red.log` |
+| Rojo del runner | `test_migrations.py` antes de crear `0002` | **1** (esperado: falta versión 0002) | `migrations-red.log` |
+| Verde del runner | mismo comando tras `0002_dpop_replays.sql` | **0**, 6/6 | `migrations-green.log` |
+| Build y CTest | `cmake … && cmake --build … && ctest` | **0**, **6/6** con PostgreSQL real | `build-op-2.log`, `ctest-final.log` |
+| Unitarios DB | `unittest discover -s database/postgres/tests -p 'test_*.py'` | **0**, **29/29** | `unit-all-1.log` |
+
+El rojo de dominio se produjo eliminando en una copia temporal la condición
+`assigned && !hidden` del mesero; la prueba falló por el motivo esperado y la
+implementación real quedó verde. No se modificó el árbol para fabricar el rojo.
+
+### PostgreSQL nuevo y aislado
+
+- Imagen de pruebas propia desde la imagen local cacheada; contenedor
+  `prometeo-operation-test-…` con `--network none`, `tmpfs`, TLS efímero,
+  migraciones `operation` montadas y **cero puertos publicados**.
+- `services/operation/tests/run_isolated_postgres.sh`: **exit 0**, layout con
+  tablas/paredes/grupos, flags `hidden`/`assigned`, orden por `id` y replay
+  persistente concurrente (`operation-postgres.log`).
+- Suite de integración Python en clúster PostgreSQL **nuevo** con volumen, red y
+  credenciales propias: **15/15**, incluidas la tabla de replay de operación,
+  checksum `0002`, versiones `0001,0002` y limpieza/purga de replay
+  (`postgres-integration.log`). El contenedor, volumen y red propios se
+  retiraron después.
+
+### E2E real por el gateway
+
+Stack **nuevo** con proyecto `p3-2a-e2e-10a778296080`, imágenes locales,
+certificados de `prepare_dev.py` (SAN `operation`, gateway `localhost`) y puerto
+host aislado `18443`. Login real admin y waiter contra identidad; lecturas con
+DPoP a través de NGINX; salones/mesas/paredes/grupos insertados solo en la base
+del stack. `e2e_check.py` **exit 0** (`e2e-run.log`, `e2e-results.json`):
+
+| Escenario | Resultado observado |
+|---|---|
+| `GET /api/v1/operation/health` vía gateway | **200** `{status:ok,database:ok}` |
+| Salones sin autenticar | **401** `INVALID_SESSION`, `WWW-Authenticate: DPoP`, `no-store` |
+| Lista admin (4 salones, uno oculto) | **200**, orden `1..4`, oculto con `hidden=true` |
+| Lista waiter | **200**, solo salón asignado no oculto; oculto y no asignados ausentes |
+| Layout waiter de salón asignado | **200**, 2 mesas, 1 pared, grupo `G1` con `tableIds:[1,2]` |
+| Layout admin de salón oculto | **200**, `hidden=true`, mesa incluida |
+| Layout waiter de salón oculto | **403** `HALL_FORBIDDEN` |
+| Layout waiter de salón no asignado | **403** `HALL_FORBIDDEN` |
+| Layout waiter/admin de salón inexistente | **404** `HALL_NOT_FOUND` |
+| `id` de layout no numérico | **404** `HALL_NOT_FOUND` |
+
+El stack E2E se retiró: contenedores, redes, volumen e imágenes propias; el
+inventario confirma que no quedan recursos nuevos y que los contenedores
+preexistentes no se tocaron. Logs de servicios en `e2e-services.log`.
+
+### Pruebas de componentes y regresiones
+
+| Comando | CWD | Exit / resultado |
+|---|---|---|
+| `test_gateway.py` sobre NGINX real (11 pruebas) | `api_gateway` | **0** |
+| `unittest test_prepare_dev` | `scripts/local` | **0**, 25/25 |
+| `unittest test_compose` (Compose renderizado) | `scripts/local` | **0**, 24/24 |
+| `npm run cloud:typecheck` | raíz | **0** |
+| `npm test` | raíz | **0**, 13/13 |
+| `flutter analyze --no-pub` | `apps/admin_client` | **0**, sin incidencias |
+| `flutter test --no-pub` | `apps/admin_client` | **0**, 47/47 |
+| `flutter analyze --no-pub` | `apps/operational_client` | **0**, sin incidencias |
+| `flutter test --no-pub` | `apps/operational_client` | **0**, 39/39 |
+
+### Límites y discrepancias
+
+- No se implementan escrituras/CRUD, edición de layout, pedidos, eventos
+  RabbitMQ, historial, versiones de layout/permisos en respuesta, WSS ni
+  revocación global. JWT local sigue válido hasta `exp`.
+- `400 INVALID_JSON` no tiene caso de uso porque estas lecturas no aceptan
+  cuerpo; no se inventó un contrato de cuerpos.
+- El E2E usó un binario construido desde el árbol sobre las dependencias
+  cacheadas y una imagen runtime existente; la etapa `dependencies` del
+  Dockerfile no se reconstruyó por requerir red. El Dockerfile conserva el
+  mismo perfil fijado que catálogo/identidad.
+- La imagen PostgreSQL base cacheada era anterior a P3-1; para el stack E2E se
+  usó una capa derivada que copia `database/postgres/` actual sin descargar
+  paquetes. Esto no valida una construcción desde cero de esa imagen.
+- No se tocaron recursos conservados de P1/P2a/P2b/catálogo ni se repitieron
+  sus aceptaciones. Sin commits, staging ni push; evidencia en
+  `/tmp/opencode/p3-2a/`.

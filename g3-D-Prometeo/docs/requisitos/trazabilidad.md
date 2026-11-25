@@ -177,6 +177,22 @@ declara aceptado P3 ni satisfechas las aceptaciones funcionales de RF-015/RF-016
 El detalle de comandos, resultados y límites consta en el
 [plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-p3-1-esquema-de-operación).
 
+## Incremento P3-2a: contrato y lecturas de operación con gateway
+
+Implementadas **solo lecturas** de salones/layout, autorización emparejada,
+replay propio de operación, gateway y Compose. No se declara aceptado P3 ni
+satisfechas las aceptaciones funcionales completas de RF-015/RF-016.
+
+| Requisito | Implementación / referencia portable | Evidencia y límite |
+|---|---|---|
+| RF-015 parcial | [`services/operation`](../../services/operation), [contrato](operacion.md), [`0002_dpop_replays.sql`](../../database/postgres/migrations/operation/0002_dpop_replays.sql) | Admin lista todos (ocultos con `hidden=true`) y obtiene cualquier layout; waiter solo asignados no ocultos. No asignado u oculto para waiter: 403; inexistente: 404. Sin escrituras, edición de layout, pedidos, eventos ni UI |
+| RF-016 parcial | `hidden_at` leído como `hidden`; assignment desde `employee_halls` | El salón oculto desaparece para waiter y sigue visible para admin, conservando tablas/paredes/grupos. No hay comando de baja lógica ni historial en este incremento |
+| RNF-002 parcial | `services/operation` + `prometeo_operation` + `public.dpop_replays` | Consultas transaccionales de solo lectura por `id`, replay persistente con unicidad `(jkt,jti)` y migración acumulativa propia. Sin llamada a identidad, sesiones o catálogo |
+| RNF-001 parcial | Gateway `api_gateway/default.conf.template`, Compose | Rutas `/api/v1/operation/` con TLS verificado, `proxy_ssl_name operation`, CORS/duplicados y `/health` reescrito; servicio sin puerto al host |
+
+El detalle de comandos, resultados y límites consta en el
+[plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-p3-2a-lecturas-de-operación).
+
 ## Decisiones futuras de tiempo real y operación
 
 Base histórica: catálogo `6e3115d`; P1 documentado en `25023b8`. Se conserva toda la
@@ -193,7 +209,7 @@ futuras, no archivos de pruebas creados ni resultados obtenidos.
 |---|---|---|
 | RF-013 | Identidad PostgreSQL, RabbitMQ, realtime | P2a cubre registro/consulta HTTPS y P2b consulta de estado AMQP; queda prueba de posesión WSS tras aprobar perfil y aceptación completa |
 | RF-014 | Identidad, realtime, ambos Flutter | P2a cubre revocación en identidad; cierre WSS, mecanismo y latencia ante fallos pendientes; no revocación global |
-| RF-015 | Operación PostgreSQL, ambos Flutter | Salones, mesas, paredes, posición/tamaño, enlaces y asignaciones; admin todos, varios meseros por salón, no asignado rechazado, mesero edita layout. Otros permisos CRUD pendientes |
+| RF-015 | Operación PostgreSQL, ambos Flutter | Lecturas P3-2a implementadas: admin todos (ocultos visibles), waiter asignados no ocultos, 403/404 de layout. Pendientes: edición de layout por mesero, UI Linux real, otros permisos CRUD y aceptación funcional completa |
 | RF-016 | Operación e historial | Baja lógica de salón oculta contenido conservando registros y trazabilidad, sin borrado físico |
 | RF-017 | Operación | Cambios parciales distintos se conservan, mismo campo último procesado; versión vieja por sí sola no rechaza; orden por salón y versión atómica |
 | RF-018 | Ambos Flutter Linux, HTTPS y WSS | Eventos con versión anterior/nueva, secuencia consecutiva, descarte de duplicados/antiguos y recarga HTTPS ante hueco; snapshot consistente sin retroceso ante carreras respuesta/eventos, protocolo detallado pendiente; revisión abrir/reconectar/cada 30s visible, nueva autenticación hasta exp, sin replay garantizado |
