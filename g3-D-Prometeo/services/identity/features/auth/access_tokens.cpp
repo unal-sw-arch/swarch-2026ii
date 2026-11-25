@@ -17,9 +17,10 @@ AccessTokens::AccessTokens(std::string pem, std::string key_id, std::string issu
     jwk_["alg"] = "RS256";
     jwk_["use"] = "sig";
 }
-std::string AccessTokens::issue(const User& user, Client client, const std::string& jkt) const {
+std::string AccessTokens::issue(const User& user, Client client, const std::string& jkt,
+    const std::string& sid) const {
     require_role_client(user.role, client);
-    require_jose(user.id > 0 && unbase64url(jkt).size() == 32);
+    require_jose(user.id > 0 && unbase64url(jkt).size() == 32 && unbase64url(sid).size() == 32);
     auto issued = clock_();
     Json::Value cnf;
     cnf["jkt"] = jkt;
@@ -28,6 +29,7 @@ std::string AccessTokens::issue(const User& user, Client client, const std::stri
         .set_payload_claim("aud", jwt::claim(Json::Value(text(client))))
         .set_payload_claim("iat", jwt::claim(Json::Value(Json::Int64(issued))))
         .set_payload_claim("exp", jwt::claim(Json::Value(Json::Int64(issued + 43200))))
+        .set_payload_claim("sid", jwt::claim(sid))
         .set_payload_claim("role", jwt::claim(Json::Value(text(user.role))))
         .set_payload_claim("username", jwt::claim(Json::Value(user.username)))
         .set_payload_claim("fullName", jwt::claim(Json::Value(user.full_name)))
@@ -55,9 +57,10 @@ Session AccessTokens::verify(const std::string& token, Client client) const {
         require_role_client(role, client);
         require_jose(payload["cnf"].isObject());
         auto jkt = string_claim(payload["cnf"], "jkt");
-        require_jose(unbase64url(jkt).size() == 32);
+        auto sid = string_claim(payload, "sid");
+        require_jose(unbase64url(jkt).size() == 32 && unbase64url(sid).size() == 32);
         return {{id, string_claim(payload, "fullName"), string_claim(payload, "username"), role},
-            client, issued, expires, jkt};
+            client, issued, expires, jkt, sid};
     } catch (const std::exception&) { throw AuthError(401, "INVALID_SESSION"); }
 }
 Json::Value AccessTokens::jwks() const {

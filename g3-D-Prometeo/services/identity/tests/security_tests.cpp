@@ -1,6 +1,7 @@
 #include "features/auth/auth_service.h"
 #include "features/auth/crypto.h"
 #include "features/auth/password.h"
+#include "features/sessions/session_service.h"
 #include "test_keys.h"
 #include <jwt-cpp/traits/open-source-parsers-jsoncpp/defaults.h>
 #include <iostream>
@@ -30,6 +31,31 @@ struct Users : UserRepository {
     std::optional<StoredUser> stored;
     std::optional<StoredUser> find(const std::string& username) override {
         return stored && stored->user.username == username ? stored : std::nullopt;
+    }
+};
+struct Sessions : SessionRepository {
+    std::map<std::string, StoredSession> rows;
+    int creates = 0;
+    bool fail_create = false;
+    bool fail_load = false;
+    bool always_conflict = false;
+    bool create(const Session& session) override {
+        ++creates;
+        if (fail_create) throw AuthError(503, "DATABASE_UNAVAILABLE");
+        if (always_conflict || rows.contains(session.sid)) return false;
+        rows[session.sid] = {session.sid, session.user.id, session.client, session.jkt,
+            session.issued_at, session.expires_at, std::nullopt};
+        return true;
+    }
+    std::optional<StoredSession> load(const std::string& sid) override {
+        if (fail_load) throw AuthError(503, "DATABASE_UNAVAILABLE");
+        auto found = rows.find(sid);
+        if (found == rows.end()) return std::nullopt;
+        return found->second;
+    }
+    void revoke(const std::string& sid, Timestamp revoked_at) override {
+        auto& row = rows.at(sid);
+        if (!row.revoked_at) row.revoked_at = revoked_at;
     }
 };
 Timestamp now = 1800000000;
@@ -94,17 +120,20 @@ void thumbprint_vector() {
 }
 void tokens_and_clients() {
     AccessTokens tokens(rsa, "dev-1", "prometeo", clock_fn);
-    auto token = tokens.issue(admin, Client::admin, thumbprint(test::public_key(ec)));
+    auto jkt = thumbprint(test::public_key(ec));
+    auto sid = SessionService::new_identifier();
+    auto token = tokens.issue(admin, Client::admin, jkt, sid);
     auto decoded = jwt::decode(token);
     check(decoded.get_algorithm() == "RS256" && decoded.get_type() == "JWT" &&
         decoded.get_key_id() == "dev-1", "JWT header");
     auto session = tokens.verify(token, Client::admin);
     check(session.user.id == 1 && session.user.full_name == admin.full_name, "typed user");
+    check(session.sid == sid && unbase64url(session.sid).size() == 32, "sid claim");
     check(session.expires_at - session.issued_at == 43200, "fixed lifetime");
     rejected([&] { tokens.verify(token, Client::operational); }, "INVALID_SESSION");
-    rejected([&] { tokens.issue(admin, Client::operational, session.jkt); }, "CLIENT_NOT_ALLOWED");
-    rejected([&] { tokens.issue(waiter, Client::admin, session.jkt); }, "CLIENT_NOT_ALLOWED");
-    auto operational = tokens.issue(waiter, Client::operational, session.jkt);
+    rejected([&] { tokens.issue(admin, Client::operational, session.jkt, sid); }, "CLIENT_NOT_ALLOWED");
+    rejected([&] { tokens.issue(waiter, Client::admin, session.jkt, sid); }, "CLIENT_NOT_ALLOWED");
+    auto operational = tokens.issue(waiter, Client::operational, session.jkt, sid);
     check(tokens.verify(operational, Client::operational).user.role == Role::waiter, "waiter client");
     auto altered = token;
     altered[altered.rfind('.') + 2] = altered[altered.rfind('.') + 2] == 'A' ? 'B' : 'A';
@@ -122,7 +151,8 @@ void tokens_and_clients() {
 }
 void malformed_signed_tokens() {
     AccessTokens tokens(rsa, "dev-1", "prometeo", clock_fn);
-    auto original = jwt::decode(tokens.issue(admin, Client::admin, thumbprint(test::public_key(ec))));
+    auto original = jwt::decode(tokens.issue(admin, Client::admin,
+        thumbprint(test::public_key(ec)), SessionService::new_identifier()));
     auto payload = strict_json(original.get_payload());
     auto mint = [&](Json::Value claims, const std::string& alg = "RS256") {
         auto builder = jwt::create().set_type("JWT").set_key_id("dev-1");
@@ -136,17 +166,23 @@ void malformed_signed_tokens() {
             {"role", 1}, {"username", 1}, {"fullName", Json::nullValue},
             {"aud", Json::Value(Json::arrayValue)}, {"exp", Json::Int64(now + 43201)},
             {"iat", Json::Int64(now + 1)}, {"cnf", Json::Value(Json::objectValue)},
+            {"sid", ""}, {"sid", 12}, {"sid", "too-short"},
+            {"sid", base64url(std::string(31, 'x'))},
             {"iat", static_cast<double>(now)}, {"exp", static_cast<double>(now + 43200)}}) {
         auto claims = payload;
         claims[field] = value;
         rejected([&] { tokens.verify(mint(claims), Client::admin); }, "INVALID_SESSION");
     }
+    auto without_sid = payload;
+    without_sid.removeMember("sid");
+    rejected([&] { tokens.verify(mint(without_sid), Client::admin); }, "INVALID_SESSION");
     rejected([&] { tokens.verify(mint(payload, "HS256"), Client::admin); }, "INVALID_SESSION");
 }
 void numeric_dates_after_2038() {
     auto future = [] { return Timestamp{2200000000}; };
     AccessTokens tokens(rsa, "future", "prometeo", future);
-    auto token = tokens.issue(admin, Client::admin, thumbprint(test::public_key(ec)));
+    auto token = tokens.issue(admin, Client::admin, thumbprint(test::public_key(ec)),
+        SessionService::new_identifier());
     check(tokens.verify(token, Client::admin).expires_at == 2200043200, "64-bit NumericDate");
     DpopVerifier dpop(future, 60);
     check(dpop.validate(test::proof(ec, test::proof_claims(future())), "POST",
@@ -156,7 +192,7 @@ void ath_and_key_binding() {
     AccessTokens tokens(rsa, "dev-1", "prometeo", clock_fn);
     DpopVerifier verifier(clock_fn, 60);
     auto jkt = thumbprint(test::public_key(ec));
-    auto token = tokens.issue(admin, Client::admin, jkt);
+    auto token = tokens.issue(admin, Client::admin, jkt, SessionService::new_identifier());
     auto claims = test::proof_claims(now, "session-proof", "GET", origin + "/api/v1/auth/session");
     claims["ath"] = sha256url(token);
     auto validate = [&](const std::string& pem, const Json::Value& value) {
@@ -206,15 +242,23 @@ void service_replay_and_devices() {
     Users users;
     users.stored = StoredUser{admin, test::password_hash("admin")};
     Replays replays;
-    AuthService service(tokens, dpop, users, replays, clock_fn, origin);
+    Sessions sessions;
+    SessionService session_service(sessions, clock_fn);
+    AuthService service(tokens, dpop, users, replays, session_service, clock_fn, origin);
     auto proof = test::proof(ec, test::proof_claims(now));
     auto login = service.login("  ADMIN  ", "admin", Client::admin, proof);
     check(login.session.user.username == "admin", "normalized username");
+    check(login.session.sid.size() == 43 && sessions.rows.contains(login.session.sid), "login persists session");
+    auto row = sessions.rows.at(login.session.sid);
+    check(row.user_id == 1 && row.client == Client::admin && row.jkt == login.session.jkt, "session row binding");
+    check(row.issued_at == login.session.issued_at && row.expires_at == login.session.expires_at, "session row timestamps");
+    check(row.expires_at == row.issued_at + 43200 && !row.revoked_at, "active 12-hour row");
     rejected([&] { service.login("admin", "admin", Client::admin, proof); }, "DPOP_REPLAY");
     auto device2 = test::private_key();
     auto login2 = service.login("admin", "admin", Client::admin,
         test::proof(device2, test::proof_claims(now)));
     check(login.session.jkt != login2.session.jkt, "independent installations");
+    check(login.session.sid != login2.session.sid && sessions.rows.size() == 2, "two independent active rows");
     auto claims = test::proof_claims(now, "restore", "GET", origin + "/api/v1/auth/session");
     claims["ath"] = sha256url(login.token);
     auto session_proof = test::proof(ec, claims);
@@ -235,9 +279,22 @@ void service_replay_and_devices() {
     check(replays.calls == calls, "no replay writes before complete validation");
     claims = test::proof_claims(now, "logout", "POST", origin + "/api/v1/auth/logout");
     claims["ath"] = sha256url(login.token);
-    service.authenticate("DPoP " + login.token, test::proof(ec, claims), "admin",
+    service.logout("DPoP " + login.token, test::proof(ec, claims), "admin",
         "POST", "/api/v1/auth/logout");
-    check(tokens.verify(login2.token, Client::admin).user.id == 1, "logout does not revoke other device");
+    check(sessions.rows.at(login.session.sid).revoked_at == now, "logout revokes presented sid");
+    check(!sessions.rows.at(login2.session.sid).revoked_at, "logout leaves other device active");
+    auto after_logout = test::proof_claims(now, "after-logout", "GET", origin + "/api/v1/auth/session");
+    after_logout["ath"] = sha256url(login.token);
+    rejected([&] { service.authenticate("DPoP " + login.token,
+        test::proof(ec, after_logout), "admin", "GET", "/api/v1/auth/session"); }, "INVALID_SESSION");
+    auto second_logout = test::proof_claims(now, "second-logout", "POST", origin + "/api/v1/auth/logout");
+    second_logout["ath"] = sha256url(login.token);
+    rejected([&] { service.logout("DPoP " + login.token,
+        test::proof(ec, second_logout), "admin", "POST", "/api/v1/auth/logout"); }, "INVALID_SESSION");
+    auto other_device = test::proof_claims(now, "other-device", "GET", origin + "/api/v1/auth/session");
+    other_device["ath"] = sha256url(login2.token);
+    check(service.authenticate("DPoP " + login2.token, test::proof(device2, other_device),
+        "admin", "GET", "/api/v1/auth/session").user.id == 1, "other device remains valid");
     users.stored = StoredUser{waiter, test::password_hash("1234567890@Bc")};
     auto waiter_login = service.login("  DAGUILASTRO ", "1234567890@Bc", Client::operational,
         test::proof(ec, test::proof_claims(now, "waiter-login")));
@@ -246,6 +303,74 @@ void service_replay_and_devices() {
         test::proof(ec, test::proof_claims(now, "waiter-wrong-client"))); }, "CLIENT_NOT_ALLOWED");
     rejected([&] { service.login("nobody", "admin", Client::admin,
         test::proof(ec, test::proof_claims(now, "missing-user"))); }, "INVALID_CREDENTIALS");
+}
+void session_expiry_revocation_and_failures() {
+    AccessTokens tokens(rsa, "dev-1", "prometeo", clock_fn);
+    DpopVerifier dpop(clock_fn, 60);
+    Users users;
+    users.stored = StoredUser{admin, test::password_hash("admin")};
+    Replays replays;
+    Sessions sessions;
+    SessionService session_service(sessions, clock_fn);
+    AuthService service(tokens, dpop, users, replays, session_service, clock_fn, origin);
+    auto login = service.login("admin", "admin", Client::admin,
+        test::proof(ec, test::proof_claims(now, "login-a")));
+    auto proof_for = [&](const std::string& jti, const std::string& method, const std::string& path) {
+        auto claims = test::proof_claims(now, jti, method, origin + path);
+        claims["ath"] = sha256url(login.token);
+        return test::proof(ec, claims);
+    };
+    // Expired row while the pass itself is still cryptographically valid.
+    auto expires_at = sessions.rows.at(login.session.sid).expires_at;
+    sessions.rows.at(login.session.sid).expires_at = now;
+    rejected([&] { service.authenticate("DPoP " + login.token,
+        proof_for("expired", "GET", "/api/v1/auth/session"), "admin",
+        "GET", "/api/v1/auth/session"); }, "INVALID_SESSION");
+    sessions.rows.at(login.session.sid).expires_at = expires_at;
+    // Persisted identity must agree with sub, aud and cnf.jkt.
+    auto original = sessions.rows.at(login.session.sid);
+    sessions.rows.at(login.session.sid).user_id = 2;
+    rejected([&] { service.authenticate("DPoP " + login.token,
+        proof_for("wrong-sub", "GET", "/api/v1/auth/session"), "admin",
+        "GET", "/api/v1/auth/session"); }, "INVALID_SESSION");
+    sessions.rows.at(login.session.sid) = original;
+    sessions.rows.at(login.session.sid).client = Client::operational;
+    rejected([&] { service.authenticate("DPoP " + login.token,
+        proof_for("wrong-aud", "GET", "/api/v1/auth/session"), "admin",
+        "GET", "/api/v1/auth/session"); }, "INVALID_SESSION");
+    sessions.rows.at(login.session.sid) = original;
+    sessions.rows.at(login.session.sid).jkt = SessionService::new_identifier();
+    rejected([&] { service.authenticate("DPoP " + login.token,
+        proof_for("wrong-jkt", "GET", "/api/v1/auth/session"), "admin",
+        "GET", "/api/v1/auth/session"); }, "INVALID_SESSION");
+    sessions.rows.at(login.session.sid) = original;
+    // Row-level revocation keeps the first timestamp when repeated.
+    session_service.revoke(login.session);
+    auto revoked_at = sessions.rows.at(login.session.sid).revoked_at;
+    now += 10;
+    session_service.revoke(login.session);
+    now -= 10;
+    check(revoked_at == now && sessions.rows.at(login.session.sid).revoked_at == revoked_at,
+        "row revocation is idempotent");
+    // Missing sessions and database errors fail closed.
+    auto absent = login.session;
+    absent.sid = SessionService::new_identifier();
+    rejected([&] { session_service.require_active(absent); }, "INVALID_SESSION");
+    sessions.fail_load = true;
+    rejected([&] { service.authenticate("DPoP " + login.token,
+        proof_for("db-load", "GET", "/api/v1/auth/session"), "admin",
+        "GET", "/api/v1/auth/session"); }, "DATABASE_UNAVAILABLE");
+    sessions.fail_load = false;
+    sessions.fail_create = true;
+    rejected([&] { service.login("admin", "admin", Client::admin,
+        test::proof(ec, test::proof_claims(now, "db-create"))); }, "DATABASE_UNAVAILABLE");
+    sessions.fail_create = false;
+    auto creates = sessions.creates;
+    sessions.always_conflict = true;
+    rejected([&] { service.login("admin", "admin", Client::admin,
+        test::proof(ec, test::proof_claims(now, "sid-collision"))); }, "INTERNAL_ERROR");
+    check(sessions.creates - creates == 3, "bounded sid retries");
+    sessions.always_conflict = false;
 }
 }
 int main() {
@@ -257,7 +382,8 @@ int main() {
             {"ath/key binding", ath_and_key_binding},
             {"scrypt compatibility", passwords}, {"private server key config", key_configuration},
             {"username Unicode normalization", username_normalization},
-            {"replay/multidevice/service", service_replay_and_devices}}) {
+            {"replay/multidevice/service", service_replay_and_devices},
+            {"session expiry/revocation/failures", session_expiry_revocation_and_failures}}) {
         try { run(); std::cout << "PASS " << name << '\n'; }
         catch (const std::exception& e) { ++failures; std::cerr << "FAIL " << name << ": " << e.what() << '\n'; }
     }

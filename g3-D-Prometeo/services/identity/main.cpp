@@ -1,6 +1,8 @@
 #include "config.h"
 #include "features/auth/http_controller.h"
 #include "features/auth/postgres_repository.h"
+#include "features/sessions/postgres_session_repository.h"
+#include "features/sessions/session_service.h"
 #include <chrono>
 #include <cstdlib>
 #include <iostream>
@@ -21,7 +23,10 @@ int main() {
             config.key_id, config.issuer, clock);
         identity::DpopVerifier dpop(clock, config.dpop_max_age);
         identity::PostgresRepository repository(config.database_url);
-        identity::AuthService service(tokens, dpop, repository, repository, clock, config.public_origin);
+        identity::PostgresSessionRepository session_repository(config.database_url);
+        identity::SessionService session_service(session_repository, clock);
+        identity::AuthService service(tokens, dpop, repository, repository, session_service,
+            clock, config.public_origin);
         identity::WorkerPool workers(2, 32);
         identity::HttpController controller(service, tokens, workers, [&] { return repository.healthy(); });
         controller.register_routes();

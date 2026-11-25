@@ -1,21 +1,43 @@
 #include "features/auth/http_controller.h"
 #include "features/auth/crypto.h"
+#include "features/sessions/session_service.h"
 #include "test_keys.h"
 #include <iostream>
+#include <map>
 #include <set>
 #ifdef IDENTITY_DROGON_SOURCE
 #include "HttpRequestImpl.h"
 #endif
 using namespace identity;
 namespace {
-struct Memory : UserRepository, ReplayRepository {
+struct Memory : UserRepository, ReplayRepository, SessionRepository {
     StoredUser user{{1, "admin", "admin", Role::admin}, test::password_hash("admin")};
     std::set<std::string> used;
+    std::map<std::string, StoredSession> rows;
+    bool fail_create = false;
+    bool fail_load = false;
     std::optional<StoredUser> find(const std::string& username) override {
         return username == "admin" ? std::optional(user) : std::nullopt;
     }
     bool consume(const ValidatedProof& proof, Timestamp) override {
         return used.insert(proof.jkt + ":" + proof.jti).second;
+    }
+    bool create(const Session& session) override {
+        if (fail_create) throw AuthError(503, "DATABASE_UNAVAILABLE");
+        if (rows.contains(session.sid)) return false;
+        rows[session.sid] = {session.sid, session.user.id, session.client, session.jkt,
+            session.issued_at, session.expires_at, std::nullopt};
+        return true;
+    }
+    std::optional<StoredSession> load(const std::string& sid) override {
+        if (fail_load) throw AuthError(503, "DATABASE_UNAVAILABLE");
+        auto found = rows.find(sid);
+        if (found == rows.end()) return std::nullopt;
+        return found->second;
+    }
+    void revoke(const std::string& sid, Timestamp revoked_at) override {
+        auto& row = rows.at(sid);
+        if (!row.revoked_at) row.revoked_at = revoked_at;
     }
 };
 void check(bool value, const char* message) { if (!value) throw std::runtime_error(message); }
@@ -39,7 +61,9 @@ int main() {
         AccessTokens tokens(rsa, "test", "prometeo", clock);
         DpopVerifier dpop(clock, 60);
         Memory repository;
-        AuthService service(tokens, dpop, repository, repository, clock, "https://localhost:8443");
+        SessionService sessions(repository, clock);
+        AuthService service(tokens, dpop, repository, repository, sessions, clock,
+            "https://localhost:8443");
         WorkerPool pool;
         bool healthy = true;
         HttpController controller(service, tokens, pool, [&] { return healthy; });
@@ -63,6 +87,7 @@ int main() {
         expect(response, 200);
         auto login = strict_json(std::string(response->body()));
         check(login["token_type"] == "DPoP" && login["user"]["id"].isInt(), "login shape");
+        check(repository.rows.size() == 1, "login persists active session");
         auto token = login["token"].asString();
         auto session = drogon::HttpRequest::newHttpRequest();
         session->setPath("/api/v1/auth/session");
@@ -85,6 +110,32 @@ int main() {
         auto logout = controller.handle(session);
         expect(logout, 204);
         check(logout->body().empty(), "logout body");
+        check(repository.rows.begin()->second.revoked_at == now, "logout revokes only presented sid");
+        auto revoked = drogon::HttpRequest::newHttpRequest();
+        revoked->setPath("/api/v1/auth/session");
+        revoked->addHeader("authorization", "DPoP " + token);
+        revoked->addHeader("x-prometeo-client", "admin");
+        claims = test::proof_claims(now, "after-logout", "GET",
+            "https://localhost:8443/api/v1/auth/session");
+        claims["ath"] = sha256url(token);
+        revoked->addHeader("dpop", test::proof(ec, claims));
+        expect(controller.handle(revoked), 401, "INVALID_SESSION");
+        repository.fail_load = true;
+        claims = test::proof_claims(now, "database-load", "GET",
+            "https://localhost:8443/api/v1/auth/session");
+        claims["ath"] = sha256url(token);
+        revoked->addHeader("dpop", test::proof(ec, claims));
+        expect(controller.handle(revoked), 503, "DATABASE_UNAVAILABLE");
+        repository.fail_load = false;
+        repository.fail_create = true;
+        auto failing_login = drogon::HttpRequest::newHttpRequest();
+        failing_login->setMethod(drogon::Post);
+        failing_login->setPath("/api/v1/auth/login");
+        failing_login->addHeader("content-type", "application/json");
+        failing_login->setBody(R"({"username":"admin","password":"admin","client":"admin"})");
+        failing_login->addHeader("dpop", test::proof(ec, test::proof_claims(now, "database-create")));
+        expect(controller.handle(failing_login), 503, "DATABASE_UNAVAILABLE");
+        repository.fail_create = false;
 #ifdef IDENTITY_DROGON_SOURCE
         // Real pinned Drogon request parser: don't lose duplicate security headers.
         auto raw = std::make_shared<drogon::HttpRequestImpl>(nullptr);

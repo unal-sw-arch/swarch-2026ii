@@ -16,7 +16,8 @@ add_library(identity_core
   features/auth/password.cpp
   features/auth/dpop.cpp
   features/auth/access_tokens.cpp
-  features/auth/auth_service.cpp)
+  features/auth/auth_service.cpp
+  features/sessions/session_service.cpp)
 target_include_directories(identity_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${JWT_CPP_INCLUDE_DIR})
 target_link_libraries(identity_core PUBLIC Drogon::Drogon OpenSSL::Crypto ICU::uc)
 target_compile_options(identity_core PRIVATE -Wall -Wextra -Wpedantic)
@@ -29,7 +30,7 @@ if(BUILD_TESTING)
 endif()
 
 add_library(identity_runtime config.cpp features/auth/postgres_repository.cpp
-  features/auth/http_controller.cpp worker_pool.cpp)
+  features/auth/http_controller.cpp features/sessions/postgres_session_repository.cpp worker_pool.cpp)
 target_link_libraries(identity_runtime PUBLIC identity_core PostgreSQL::PostgreSQL)
 target_compile_options(identity_runtime PRIVATE -Wall -Wextra -Wpedantic)
 add_executable(identity main.cpp)
@@ -47,6 +48,13 @@ if(BUILD_TESTING)
     target_compile_definitions(identity_http_tests PRIVATE IDENTITY_DROGON_SOURCE=1)
   endif()
   add_test(NAME identity_http COMMAND identity_http_tests)
+  add_executable(identity_session_tests tests/session_tests.cpp)
+  target_link_libraries(identity_session_tests PRIVATE identity_core)
+  add_test(NAME identity_session COMMAND identity_session_tests)
+  add_executable(identity_session_interleaving_tests
+    tests/session_interleaving_tests.cpp tests/test_keys.cpp)
+  target_link_libraries(identity_session_interleaving_tests PRIVATE identity_core)
+  add_test(NAME identity_session_interleaving COMMAND identity_session_interleaving_tests)
   add_executable(identity_postgres_tests tests/postgres_tests.cpp)
   target_link_libraries(identity_postgres_tests PRIVATE identity_runtime)
   add_test(NAME identity_postgres COMMAND identity_postgres_tests)

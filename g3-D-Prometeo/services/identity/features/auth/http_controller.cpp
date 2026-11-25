@@ -112,9 +112,13 @@ drogon::HttpResponsePtr HttpController::login(const drogon::HttpRequestPtr& requ
 drogon::HttpResponsePtr HttpController::authenticated(const drogon::HttpRequestPtr& request) {
     auto path = request->getOriginalPath();
     if (path.empty()) path = request->path(); // Locally constructed test requests.
-    auto session = service_.authenticate(request->getHeader("authorization"), request->getHeader("dpop"),
-        request->getHeader("x-prometeo-client"), method(request), path);
-    if (request->path() != "/api/v1/auth/logout") return json_response(200, session_json(session));
+    auto is_logout = request->path() == "/api/v1/auth/logout";
+    auto session = is_logout
+        ? service_.logout(request->getHeader("authorization"), request->getHeader("dpop"),
+            request->getHeader("x-prometeo-client"), method(request), path)
+        : service_.authenticate(request->getHeader("authorization"), request->getHeader("dpop"),
+            request->getHeader("x-prometeo-client"), method(request), path);
+    if (!is_logout) return json_response(200, session_json(session));
     auto response = drogon::HttpResponse::newHttpResponse();
     response->setStatusCode(drogon::k204NoContent);
     response->addHeader("Cache-Control", "no-store");

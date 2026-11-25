@@ -1,9 +1,44 @@
 #include "features/auth/postgres_repository.h"
+#include "features/auth/crypto.h"
+#include "features/sessions/postgres_session_repository.h"
+#include "features/sessions/session_service.h"
 #include <cstdlib>
 #include <future>
 #include <iostream>
+#include <libpq-fe.h>
+#include <memory>
 #include <openssl/rand.h>
 using namespace identity;
+namespace {
+struct DirectConnection {
+    PGconn* handle = nullptr;
+    ~DirectConnection() { if (handle) PQfinish(handle); }
+};
+int create_temporary_user(PGconn* connection, const std::string& username) {
+    const char* values[] = {username.c_str()};
+    auto result = PQexecParams(connection,
+        "INSERT INTO users(name,role,username,password_hash) "
+        "VALUES('P2a session integration','admin',$1,'not-a-hash') RETURNING id",
+        1, nullptr, values, nullptr, nullptr, 0);
+    if (!result || PQresultStatus(result) != PGRES_TUPLES_OK || PQntuples(result) != 1) {
+        if (result) PQclear(result);
+        throw std::runtime_error("temporary user insert");
+    }
+    int id = std::stoi(PQgetvalue(result, 0, 0));
+    PQclear(result);
+    return id;
+}
+void delete_temporary_user(PGconn* connection, int id) {
+    auto id_text = std::to_string(id);
+    const char* values[] = {id_text.c_str()};
+    for (const auto* sql : {"DELETE FROM sessions WHERE user_id=$1", "DELETE FROM users WHERE id=$1"}) {
+        auto result = PQexecParams(connection, sql, 1, nullptr, values, nullptr, nullptr, 0);
+        bool succeeded = result && PQresultStatus(result) == PGRES_COMMAND_OK;
+        if (result) PQclear(result);
+        if (!succeeded) throw std::runtime_error("temporary fixture cleanup incomplete");
+    }
+}
+}
 int main() {
     const char* url = std::getenv("IDENTITY_TEST_DATABASE_URL");
     const char* opt_in = std::getenv("IDENTITY_ALLOW_DATABASE_TESTS");
@@ -33,7 +68,56 @@ int main() {
         if (!first.consume(expired, now)) throw std::runtime_error("expired setup");
         expired.expires_at = now + 61;
         if (!second.consume(expired, now)) throw std::runtime_error("expired row purge");
-        std::cout << "PASS PostgreSQL atomic replay/persistence/purge/TLS\n";
+        // Sessions: two independent rows, collision reported, revocation idempotent.
+        auto random_url = [] {
+            unsigned char bytes[32];
+            if (RAND_bytes(bytes, sizeof(bytes)) != 1) throw std::runtime_error("session sid");
+            return base64url({reinterpret_cast<const char*>(bytes), sizeof(bytes)});
+        };
+        DirectConnection direct{PQconnectdb(url)};
+        if (!direct.handle || PQstatus(direct.handle) != CONNECTION_OK ||
+            PQsslInUse(direct.handle) != 1) throw std::runtime_error("session direct connection");
+        auto user_id = create_temporary_user(direct.handle, id + "-user");
+        try {
+            PostgresSessionRepository sessions(url);
+            auto jkt = random_url();
+            Session first_session{{user_id, "P2a", id, Role::admin}, Client::admin,
+                static_cast<Timestamp>(now), static_cast<Timestamp>(now) + 43200, jkt, random_url()};
+            Session second_session = first_session;
+            second_session.sid = random_url();
+            if (!sessions.create(first_session) || !sessions.create(second_session))
+                throw std::runtime_error("session insert");
+            if (sessions.create(first_session)) throw std::runtime_error("session sid conflict");
+            auto loaded = sessions.load(first_session.sid);
+            if (!loaded || loaded->user_id != user_id || loaded->client != Client::admin ||
+                loaded->jkt != jkt || loaded->issued_at != first_session.issued_at ||
+                loaded->expires_at != first_session.expires_at || loaded->revoked_at)
+                throw std::runtime_error("session load");
+            sessions.revoke(first_session.sid, first_session.issued_at + 5);
+            sessions.revoke(first_session.sid, first_session.issued_at + 9);
+            loaded = sessions.load(first_session.sid);
+            auto other = sessions.load(second_session.sid);
+            if (!loaded || loaded->revoked_at != first_session.issued_at + 5 ||
+                !other || other->revoked_at)
+                throw std::runtime_error("session revoke idempotence");
+            Session invalid = first_session;
+            invalid.sid = random_url();
+            invalid.user.id = 2000000000;
+            try {
+                sessions.create(invalid);
+                throw std::runtime_error("session accepted missing user");
+            } catch (const AuthError& error) {
+                if (error.status != 503) throw;
+            }
+        } catch (...) {
+            try { delete_temporary_user(direct.handle, user_id); }
+            catch (const std::exception&) {
+                std::cerr << "FAIL temporary fixture cleanup incomplete; inspect isolated database\n";
+            }
+            throw;
+        }
+        delete_temporary_user(direct.handle, user_id);
+        std::cout << "PASS PostgreSQL atomic replay/persistence/purge/TLS/sessions\n";
     } catch (const std::exception&) {
         std::cerr << "FAIL PostgreSQL integration (details redacted)\n";
         return 1;

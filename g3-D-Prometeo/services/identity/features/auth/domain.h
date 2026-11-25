@@ -38,6 +38,7 @@ struct Session {
     Timestamp issued_at;
     Timestamp expires_at;
     std::string jkt;
+    std::string sid;
 };
 struct LoginResult {
     std::string token;
