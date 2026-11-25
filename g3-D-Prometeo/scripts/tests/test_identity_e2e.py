@@ -16,8 +16,15 @@ from dpop_client import (
 class IdentityEndToEndTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.temporary = tempfile.TemporaryDirectory(prefix="identity-e2e-", dir="/tmp/opencode")
-        cls.addClassCleanup(cls.temporary.cleanup)
+        retained = os.environ.get("IDENTITY_TEST_EVIDENCE_DIR")
+        if retained:
+            from types import SimpleNamespace
+            directory = Path(retained) / "python-e2e"
+            directory.mkdir(mode=0o700)
+            cls.temporary = SimpleNamespace(name=str(directory))
+        else:
+            cls.temporary = tempfile.TemporaryDirectory(prefix="identity-e2e-", dir="/tmp/opencode")
+            cls.addClassCleanup(cls.temporary.cleanup)
         cls.client = IdentityClient(os.environ["IDENTITY_TEST_ORIGIN"],
                                     os.environ["IDENTITY_TEST_CA"])
         cls.issuer_key = Path(os.environ["IDENTITY_TEST_JWT_PRIVATE_KEY"])
@@ -51,6 +58,8 @@ class IdentityEndToEndTests(unittest.TestCase):
         self.assertEqual(header["alg"], "RS256")
         self.assertEqual(claims["exp"] - claims["iat"], 43200)
         self.assertEqual(claims["cnf"]["jkt"], self.first.thumbprint)
+        self.assertEqual(len(claims["sid"]), 43)
+        self.assertEqual(len(decode_segment(claims["sid"])), 32)
         public = Path(self.temporary.name) / "issuer-public.pem"
         signed = Path(self.temporary.name) / "access-signature.bin"
         public.write_bytes(openssl("pkey", "-in", self.issuer_key, "-pubout"))
@@ -122,14 +131,56 @@ class IdentityEndToEndTests(unittest.TestCase):
         self.assertEqual(self.client.session(self.second, body["token"], "admin")[0], 200)
 
     def test_logout_is_authenticated_and_registration_is_absent(self):
+        status, _, login = self.client.login(self.first, "admin", "admin", "admin")
+        self.assertEqual(status, 200)
+        token = login["token"]
         path = "/api/v1/auth/logout"
         status, _, _ = self.client.request("POST", path, headers={
-            "Authorization": "DPoP " + self.token,
-            "DPoP": self.first.proof("POST", self.client.origin + path, self.token),
+            "Authorization": "DPoP " + token,
+            "DPoP": self.first.proof("POST", self.client.origin + path, token),
             "X-Prometeo-Client": "admin",
         })
         self.assertEqual(status, 204)
+        self.assertEqual(self.client.session(self.first, token, "admin")[0], 401)
         self.assertEqual(self.client.request("POST", "/api/v1/auth/register", {})[0], 404)
+
+    def test_logout_revokes_only_one_persisted_session(self):
+        tokens = []
+        for installation in (self.first, self.second):
+            status, _, body = self.client.login(installation, "admin", "admin", "admin")
+            self.assertEqual(status, 200)
+            tokens.append(body["token"])
+        claims = [json.loads(decode_segment(token.split(".")[1])) for token in tokens]
+        self.assertNotEqual(claims[0]["sid"], claims[1]["sid"])
+        for installation, token in zip((self.first, self.second), tokens):
+            self.assertEqual(self.client.session(installation, token, "admin")[0], 200)
+        path = "/api/v1/auth/logout"
+        for expected in (204, 401):
+            self.assertEqual(self.client.request("POST", path, headers={
+                "Authorization": "DPoP " + tokens[0],
+                "DPoP": self.first.proof("POST", self.client.origin + path, tokens[0]),
+                "X-Prometeo-Client": "admin",
+            })[0], expected)
+        self.assertEqual(self.client.session(self.first, tokens[0], "admin")[0], 401)
+        self.assertEqual(self.client.session(self.second, tokens[1], "admin")[0], 200)
+
+    def test_signed_token_without_sid_is_rejected(self):
+        from dpop_client import base64url, compact_json
+        header, payload, _ = self.token.split(".")
+        claims = json.loads(decode_segment(payload))
+        del claims["sid"]
+        signed = header + "." + base64url(compact_json(claims))
+        token = signed + "." + base64url(openssl(
+            "dgst", "-sha256", "-sign", self.issuer_key, data=signed.encode("ascii")))
+        status, _, body = self.client.session(self.first, token, "admin")
+        self.assertEqual((status, body), (401, {"error": "INVALID_SESSION"}))
+        path = "/api/v1/auth/logout"
+        status, _, body = self.client.request("POST", path, headers={
+            "Authorization": "DPoP " + token,
+            "DPoP": self.first.proof("POST", self.client.origin + path, token),
+            "X-Prometeo-Client": "admin",
+        })
+        self.assertEqual((status, body), (401, {"error": "INVALID_SESSION"}))
 
     def test_health_and_public_jwks(self):
         self.assertEqual(self.client.request("GET", "/health")[0], 200)

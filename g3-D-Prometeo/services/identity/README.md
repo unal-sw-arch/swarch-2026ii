@@ -34,9 +34,9 @@ requiere `/tmp` escribible, no el home. Los cuerpos admitidos permanecen en memo
 
 - `POST /api/v1/auth/login`: JSON `username,password,client` y una prueba `DPoP`.
 - `GET /api/v1/auth/session`: `Authorization: DPoP <JWT>`, prueba nueva con `ath`
-  y `X-Prometeo-Client`.
-- `POST /api/v1/auth/logout`: misma autenticación, 204 sin cuerpo; **no** revoca
-  anticipadamente el JWT ni otras instalaciones.
+  y `X-Prometeo-Client`; exige una sesión persistida activa para el `sid` del pase.
+- `POST /api/v1/auth/logout`: misma autenticación, 204 sin cuerpo; revoca solo
+  la sesión presentada y deja intactas las demás instalaciones.
 - `GET /health`: consulta real `SELECT 1` sobre PostgreSQL TLS; 200/503.
 - `GET /.well-known/jwks.json`: exclusivamente JWK RSA pública.
 - Registro ausente; ruta no registrada, 404.
@@ -44,7 +44,10 @@ requiere `/tmp` escribible, no el home. Los cuerpos admitidos permanecen en memo
 Todas las respuestas de autenticación son `Cache-Control: no-store`.
 Los errores no incluyen mensajes internos y llevan desafío `WWW-Authenticate: DPoP`.
 Roles: `admin` solamente en cliente `admin`; `waiter` solamente en `operational`.
-El JWT conserva `exp=iat+43200`; restaurar no prolonga su duración.
+El JWT conserva `exp=iat+43200` y añade el claim `sid`; restaurar no prolonga su
+duración. Los pases emitidos antes de las sesiones persistidas no contienen `sid`
+y quedan inválidos para `/session` y `/logout`: en desarrollo hay que volver a
+iniciar sesión. No existe periodo de gracia ni migración de pases.
 
 ## Construcción y pruebas, sin iniciar el stack
 
@@ -93,6 +96,8 @@ Esquema externo requerido:
 ```text
 users(id integer, name, role, username, password_hash)
 dpop_replays(jkt text, jti text, expires_at timestamptz, PRIMARY KEY(jkt,jti))
+sessions(sid text PRIMARY KEY, user_id integer, client text, jkt text,
+         issued_at timestamptz, expires_at timestamptz, revoked_at timestamptz)
 ```
 
 Las credenciales se verifican con el formato de origen
@@ -113,24 +118,55 @@ atómica entre procesos y los registros sobreviven reinicios. La expiración de 
 prueba es `iat + ventana + 1`, para proteger también el segundo límite admitido.
 Si PostgreSQL falla, la operación autenticada falla cerrada con 503.
 
+Cada login genera `sid` con 32 bytes de `RAND_bytes` en base64url sin padding
+(43 caracteres), lo incluye en el JWT y crea una fila `sessions` con
+`issued_at=iat`, `expires_at=iat+43200`, cliente y `cnf.jkt`. Un choque de clave
+se reintenta como máximo tres veces y termina en error; nunca se devuelve un
+pase sin su fila. `/session` y `/logout` exigen que exista, no esté revocada,
+`now < expires_at` y coincidan `sub`, `aud` y `cnf.jkt`. Logout usa
+`revoked_at = COALESCE(revoked_at, now)` para ese `sid`; es atómico e idempotente
+a nivel de fila y no toca otras sesiones. Una segunda salida con el mismo pase
+devuelve 401 `INVALID_SESSION`. Fallo de base en estas comprobaciones devuelve
+503 `DATABASE_UNAVAILABLE`.
+
+La autorización respecto a la revocación se decide al leer y validar la fila
+activa. Una solicitud que superó esa lectura puede terminar aunque logout
+complete antes, pero todavía debe superar todas las comprobaciones JWT, DPoP
+y replay aplicables. No se cancelan solicitudes solapadas ni se añaden locks
+globales. Dos logout solapados pueden devolver 204; uno nuevo tras la revocación
+devuelve 401. La escritura sigue siendo idempotente por fila.
+
+Este alcance se comprueba en identidad: catálogo **no consulta `sessions`** y
+mantiene su validación local, por lo que un pase revocado aquí o anterior sin
+`sid` puede seguir siendo aceptado allí hasta `exp`. No hay revocación global
+ni propagación AMQP/WSS en P2a.
+
 ## Límites y verificaciones pendientes
 
 - Perfil RFC 9449: ES256/P-256, `typ`, JWK solo pública, RFC 7638 `jkt`,
   `htm/htu/iat/jti` y `ath` en session/logout; no nonce del servidor.
 - No protege contra un dispositivo comprometido que pueda copiar/usar la clave.
-  No hay revocación global, cambios de permisos efectivos antes de expirar,
-  rotación de claves en caliente ni limitación de intentos por cuenta.
+  No hay revocación global de la cuenta, cambios de permisos efectivos antes de
+  expirar, rotación de claves en caliente ni limitación de intentos por cuenta.
+  La revocación de logout es por sesión/dispositivo, no global.
 - Relojes del cliente/servidor deben estar sincronizados; no se admiten pruebas
   futuras. `htu` excluye query/fragmento, conserva path externo codificado y usa
   el origen configurado; no implementa descubrimiento ni redirecciones.
 - Las pruebas HTTP son de frontera en proceso, no una prueba de TLS sobre red.
-- El coordinador ejecutó el recorrido conjunto: 12/12 E2E independientes y
-  4/4 integraciones Flutter contra TLS real y PostgreSQL. La prueba aislada DB
-  de CTest sigue omitiéndose sin opt-in; no se confunde con el E2E.
+- P2a pasó 14/14 E2E HTTPS, 11/11 integraciones PostgreSQL y 4/4 pruebas Flutter
+  headless con `MemoryStorage` simulada, en un stack TLS nuevo y aislado.
+  Se comprobó persistencia de revocación tras reinicios y el fallo 503 con DB
+  detenida. Manifiesto: `/tmp/opencode/identity-sessions-jb01st76/manifest.json`.
+  No son pruebas de UI/dispositivo ni de secure storage del sistema.
+- `identity_session_interleaving` fija el orden autorizado de peticiones mediante
+  un fake determinista: lectura activa → otro logout completa → petición
+  anterior termina; una nueva devuelve 401. También cubre dos logout solapados
+  y que la lectura activa no omite el rechazo de replay.
 - CTest marca la integración DB como **Skipped**, no aprobada, sin opt-in.
   Para ejecutarla solo contra una base **aislada**, previamente migrada y TLS:
   `IDENTITY_ALLOW_DATABASE_TESTS=1 IDENTITY_TEST_DATABASE_URL='<conninfo TLS>' ctest --test-dir build -R identity_postgres --output-on-failure`.
-  Escribe filas replay con prefijo aleatorio que caducan; no borra usuarios/datos.
+  Escribe replays con prefijo aleatorio y una sesión con usuario temporal que
+  elimina al terminar; no borra usuarios ni datos ajenos.
 - Verificaciones de cloud y Flutter corresponden al coordinador/otros workers;
   no se sustituyen por estas pruebas C++.
 
