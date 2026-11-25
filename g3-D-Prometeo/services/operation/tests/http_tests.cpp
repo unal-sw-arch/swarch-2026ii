@@ -49,38 +49,39 @@ public:
             }
         return std::nullopt;
     }
-    Hall create_hall(const std::string& name) override {
+    HallChange create_hall(const std::string& name) override {
         ++creates;
         for (const auto& hall : stored)
             if (hall.name == name) throw AuthError(409, "HALL_EXISTS");
         Hall hall{next_id++, name, false, false};
         stored.push_back(hall);
-        return hall;
+        return HallChange{hall, layout_version(hall.id), 1};
     }
-    std::optional<Hall> update_hall_hidden(int hall_id, bool hidden) override {
+    std::optional<HallChange> update_hall_hidden(int hall_id, bool hidden) override {
         for (auto& hall : stored) {
             if (hall.id != hall_id) continue;
             ++updates;
+            bool effective = hall.hidden != hidden;
             hall.hidden = hidden;
-            return hall;
+            return HallChange{hall, layout_version(hall_id), 1, effective};
         }
         return std::nullopt;
     }
-    void assign_employee(int hall_id, int user_id) override {
+    EmployeeChange assign_employee(int hall_id, int user_id) override {
         for (const auto& hall : stored)
             if (hall.id == hall_id) {
                 ++assigns;
-                assignments.insert({hall_id, user_id});
-                return;
+                bool effective = assignments.insert({hall_id, user_id}).second;
+                return EmployeeChange{effective, layout_version(hall_id), 1};
             }
         throw AuthError(404, "HALL_NOT_FOUND");
     }
-    void remove_employee(int hall_id, int user_id) override {
+    EmployeeChange remove_employee(int hall_id, int user_id) override {
         for (const auto& hall : stored)
             if (hall.id == hall_id) {
                 ++removes;
-                assignments.erase({hall_id, user_id});
-                return;
+                bool effective = assignments.erase({hall_id, user_id}) == 1;
+                return EmployeeChange{effective, layout_version(hall_id), 1};
             }
         throw AuthError(404, "HALL_NOT_FOUND");
     }
@@ -98,7 +99,7 @@ public:
         return std::any_of(stored.begin(), stored.end(),
             [&](const Hall& hall) { return hall.id == hall_id; });
     }
-    Table create_table(int hall_id, const TableDraft& draft) override {
+    TableChange create_table(int hall_id, const TableDraft& draft) override {
         if (!has_hall(hall_id)) throw AuthError(404, "HALL_NOT_FOUND");
         for (const auto& table : table_store)
             if (table_hall[table.id] == hall_id && table.identifier == draft.identifier)
@@ -108,9 +109,9 @@ public:
         table_store.push_back(table);
         table_hall[table.id] = hall_id;
         ++table_creates;
-        return table;
+        return TableChange{table, layout_version(hall_id), 1};
     }
-    void delete_table(int hall_id, int table_id) override {
+    EntityChange delete_table(int hall_id, int table_id) override {
         auto found = std::find_if(table_store.begin(), table_store.end(),
             [&](const Table& table) { return table.id == table_id; });
         if (found == table_store.end() || table_hall[table_id] != hall_id)
@@ -119,16 +120,17 @@ public:
         table_store.erase(found);
         table_hall.erase(table_id);
         ++table_deletes;
+        return EntityChange{table_id, layout_version(hall_id), 1, true};
     }
-    Wall create_wall(int hall_id, const WallDraft& draft) override {
+    WallChange create_wall(int hall_id, const WallDraft& draft) override {
         if (!has_hall(hall_id)) throw AuthError(404, "HALL_NOT_FOUND");
         Wall wall{next_id++, draft.x, draft.y, draft.width, draft.height, draft.rotation};
         wall_store.push_back(wall);
         wall_hall[wall.id] = hall_id;
         ++wall_creates;
-        return wall;
+        return WallChange{wall, layout_version(hall_id), 1};
     }
-    void delete_wall(int hall_id, int wall_id) override {
+    EntityChange delete_wall(int hall_id, int wall_id) override {
         auto found = std::find_if(wall_store.begin(), wall_store.end(),
             [&](const Wall& wall) { return wall.id == wall_id; });
         if (found == wall_store.end() || wall_hall[wall_id] != hall_id)
@@ -136,8 +138,9 @@ public:
         wall_store.erase(found);
         wall_hall.erase(wall_id);
         ++wall_deletes;
+        return EntityChange{wall_id, layout_version(hall_id), 1, true};
     }
-    Group create_group(int hall_id, const std::string& visible_identifier) override {
+    GroupChange create_group(int hall_id, const std::string& visible_identifier) override {
         if (!has_hall(hall_id)) throw AuthError(404, "HALL_NOT_FOUND");
         for (const auto& group : group_store)
             if (group_hall[group.id] == hall_id &&
@@ -147,9 +150,9 @@ public:
         group_store.push_back(group);
         group_hall[group.id] = hall_id;
         ++group_creates;
-        return group;
+        return GroupChange{group, layout_version(hall_id), 1};
     }
-    void delete_group(int hall_id, int group_id) override {
+    EntityChange delete_group(int hall_id, int group_id) override {
         auto found = std::find_if(group_store.begin(), group_store.end(),
             [&](const Group& group) { return group.id == group_id; });
         if (found == group_store.end() || group_hall[group_id] != hall_id)
@@ -159,28 +162,33 @@ public:
         group_store.erase(found);
         group_hall.erase(group_id);
         ++group_deletes;
+        return EntityChange{group_id, layout_version(hall_id), 1, true};
     }
-    void add_table_to_group(int hall_id, int group_id, int table_id) override {
+    EntityChange add_table_to_group(int hall_id, int group_id, int table_id) override {
         if (!group_hall.count(group_id) || group_hall[group_id] != hall_id)
             throw AuthError(404, "GROUP_NOT_FOUND");
         if (!table_hall.count(table_id) || table_hall[table_id] != hall_id)
             throw AuthError(404, "TABLE_NOT_FOUND");
         auto existing = table_group.find(table_id);
         if (existing != table_group.end()) {
-            if (existing->second == group_id) return;
+            if (existing->second == group_id)
+                return EntityChange{group_id, layout_version(hall_id), 1, false};
             throw AuthError(409, "RESOURCE_IN_USE");
         }
         table_group[table_id] = group_id;
         ++links;
+        return EntityChange{group_id, layout_version(hall_id), 1, true};
     }
-    void remove_table_from_group(int hall_id, int group_id, int table_id) override {
+    EntityChange remove_table_from_group(int hall_id, int group_id, int table_id) override {
         if (!group_hall.count(group_id) || group_hall[group_id] != hall_id)
             throw AuthError(404, "GROUP_NOT_FOUND");
         auto existing = table_group.find(table_id);
-        if (existing != table_group.end() && existing->second == group_id) {
+        bool effective = existing != table_group.end() && existing->second == group_id;
+        if (effective) {
             table_group.erase(existing);
             ++unlinks;
         }
+        return EntityChange{group_id, layout_version(hall_id), 1, effective};
     }
     long long layout_version(int hall_id) const {
         auto found = layout_versions.find(hall_id);
@@ -193,6 +201,7 @@ public:
             [&](const Table& table) { return table.id == table_id; });
         if (found == table_store.end() || table_hall[table_id] != hall_id) return std::nullopt;
         ++table_updates;
+        Table previous = *found;
         Table next = *found;
         bool changed = false;
         if (patch.x) { changed = changed || next.x != *patch.x; next.x = *patch.x; }
@@ -208,7 +217,14 @@ public:
             ++table_effective;
             layout_versions[hall_id] = layout_version(hall_id) + 1;
         }
-        return TableUpdate{next, layout_version(hall_id)};
+        std::vector<std::string> changed_fields;
+        if (patch.x && next.x != previous.x) changed_fields.push_back("x");
+        if (patch.y && next.y != previous.y) changed_fields.push_back("y");
+        if (patch.width && next.width != previous.width) changed_fields.push_back("width");
+        if (patch.height && next.height != previous.height) changed_fields.push_back("height");
+        if (patch.rotation && next.rotation != previous.rotation)
+            changed_fields.push_back("rotation");
+        return TableUpdate{next, layout_version(hall_id), 1, changed, changed_fields};
     }
     std::optional<WallUpdate> update_wall_geometry(int hall_id, int wall_id,
         const GeometryPatch& patch) override {
@@ -217,6 +233,7 @@ public:
             [&](const Wall& wall) { return wall.id == wall_id; });
         if (found == wall_store.end() || wall_hall[wall_id] != hall_id) return std::nullopt;
         ++wall_updates;
+        Wall previous = *found;
         Wall next = *found;
         bool changed = false;
         if (patch.x) { changed = changed || next.x != *patch.x; next.x = *patch.x; }
@@ -232,8 +249,25 @@ public:
             ++wall_effective;
             layout_versions[hall_id] = layout_version(hall_id) + 1;
         }
-        return WallUpdate{next, layout_version(hall_id)};
+        std::vector<std::string> changed_fields;
+        if (patch.x && next.x != previous.x) changed_fields.push_back("x");
+        if (patch.y && next.y != previous.y) changed_fields.push_back("y");
+        if (patch.width && next.width != previous.width) changed_fields.push_back("width");
+        if (patch.height && next.height != previous.height) changed_fields.push_back("height");
+        if (patch.rotation && next.rotation != previous.rotation)
+            changed_fields.push_back("rotation");
+        return WallUpdate{next, layout_version(hall_id), 1, changed, changed_fields};
     }
+};
+class FakePublisher final : public EventPublisher {
+public:
+    std::vector<Json::Value> events;
+    bool fail = false;
+    void publish(const Json::Value& event) override {
+        if (fail) throw std::runtime_error("PUBLISH SECRET MUST NOT ESCAPE");
+        events.push_back(event);
+    }
+    const Json::Value& last() const { return events.back(); }
 };
 drogon::HttpRequestPtr authenticated(const fixture::Session& session, const std::string& token,
     const std::string& path, drogon::HttpMethod method = drogon::Get, const std::string& verb = "GET",
@@ -273,10 +307,11 @@ int main() {
     try {
         fixture::Session session;
         FakeRepository repo;
+        FakePublisher publisher;
         WorkerPool workers(1, 1);
         Security security(session.public_key(), "test", "issuer", "https://example.test",
             [&] { return session.now; }, 60);
-        HttpController controller(security, repo, workers, [&] { return session.now; });
+        HttpController controller(security, repo, workers, [&] { return session.now; }, publisher);
         auto request = drogon::HttpRequest::newHttpRequest();
         request->setPath("/health");
         auto response = controller.handle(request);
@@ -374,6 +409,16 @@ int main() {
         if (created["id"].asInt() != 10 || created["name"] != "Nueva" || created["hidden"].asBool()) return 1;
         if (created.isMember("layout_version") || created.isMember("permissions_version")) return 1;
         if (response->getHeader("cache-control") != "no-store") return 1;
+        if (publisher.events.size() != 1) return 1;
+        {
+            const auto& event = publisher.last();
+            if (event["hallId"].asInt() != created["id"].asInt() ||
+                event["kind"] != "hall.created" || !event["entityId"].isNull() ||
+                event["fields"]["name"] != "Nueva" ||
+                event["layoutVersion"].asInt() != 1 ||
+                event["permissionsVersion"].asInt() != 1 ||
+                !event["occurredAt"].isString()) return 1;
+        }
         response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls",
             drogon::Post, "POST", R"({"name":"Nueva"})"));
         expect_error(response, 409, "HALL_EXISTS");
@@ -395,9 +440,15 @@ int main() {
             drogon::Patch, "PATCH", R"({"hidden":true})"));
         if (status(response) != 200 || !(*response->getJsonObject())["hidden"].asBool()) return 1;
         if ((*response->getJsonObject())["id"].asInt() != 1 || repo.updates != 1) return 1;
+        if (publisher.events.size() != 2 || publisher.last()["kind"] != "hall.hidden" ||
+            !publisher.last()["fields"]["hidden"].asBool()) return 1;
         response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/1",
             drogon::Patch, "PATCH", R"({"hidden":false})"));
         if (status(response) != 200 || (*response->getJsonObject())["hidden"].asBool()) return 1;
+        if (publisher.events.size() != 3 || publisher.last()["kind"] != "hall.shown") return 1;
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/1",
+            drogon::Patch, "PATCH", R"({"hidden":false})"));
+        if (status(response) != 200 || publisher.events.size() != 3) return 1;
 
         // Assignment: 204 even when repeated, 404 for missing/malformed hall.
         response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/zero/employees",
@@ -415,9 +466,14 @@ int main() {
         response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/1/employees",
             drogon::Post, "POST", R"({"userId":7})"));
         expect_empty(response, 204);
+        auto events_after_assign = publisher.events.size();
+        if (publisher.last()["kind"] != "employee.assigned" ||
+            publisher.last()["entityId"].asInt() != 7 ||
+            !publisher.last()["fields"].isNull()) return 1;
         response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/1/employees",
             drogon::Post, "POST", R"({"userId":7})"));
         expect_empty(response, 204);
+        if (publisher.events.size() != events_after_assign) return 1;
         if (repo.assigns != 2 || repo.assignments.count({1, 7}) != 1) return 1;
 
         // Removal: idempotent 204, malformed/missing ids are 404.
@@ -433,9 +489,13 @@ int main() {
         response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/1/employees/7",
             drogon::Delete, "DELETE"));
         expect_empty(response, 204);
+        auto events_after_remove = publisher.events.size();
+        if (publisher.last()["kind"] != "employee.removed" ||
+            publisher.last()["entityId"].asInt() != 7) return 1;
         response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/1/employees/7",
             drogon::Delete, "DELETE"));
         expect_empty(response, 204);
+        if (publisher.events.size() != events_after_remove) return 1;
         if (repo.removes != 2 || repo.assignments.count({1, 7})) return 1;
 
         // P3-5: assignments are readable by administrators only. The response
@@ -559,6 +619,11 @@ int main() {
             table_one["y"].asDouble() != 2 || table_one["width"].asDouble() != 80 ||
             table_one["height"].asDouble() != 60 || table_one["rotation"].asDouble() != 0) return 1;
         if (table_one.isMember("layout_version") || table_one.isMember("permissions_version")) return 1;
+        if (publisher.last()["kind"] != "table.created" ||
+            publisher.last()["entityId"].asInt() != table_one["id"].asInt() ||
+            publisher.last()["fields"]["identifier"] != "T1" ||
+            publisher.last()["fields"].isMember("id") ||
+            publisher.last()["fields"]["x"].asDouble() != 1.5) return 1;
         response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/1/tables",
             drogon::Post, "POST", R"({"identifier":"T1","x":0,"y":0,"width":1,"height":1})"));
         expect_error(response, 409, "TABLE_EXISTS");
@@ -835,6 +900,10 @@ int main() {
         if (table_patch["layoutVersion"].asInt() != 2) return 1;
         if (table_patch["table"].isMember("layoutVersion")) return 1;
         if (response->getHeader("cache-control") != "no-store") return 1;
+        if (publisher.last()["kind"] != "table.updated" ||
+            publisher.last()["entityId"].asInt() != table_patch["table"]["id"].asInt() ||
+            publisher.last()["fields"].size() != 1 ||
+            publisher.last()["fields"]["x"].asDouble() != 5) return 1;
 
         response = controller.handle(authenticated(session, admin_token, p4_table_path,
             drogon::Patch, "PATCH", R"({"y":7,"rotation":90,"version":1})"));
@@ -843,12 +912,17 @@ int main() {
         if (table_patch["table"]["x"].asDouble() != 5 ||
             table_patch["table"]["y"].asDouble() != 7 ||
             table_patch["table"]["rotation"].asDouble() != 90) return 1;
+        if (publisher.last()["fields"].size() != 2 ||
+            publisher.last()["fields"]["y"].asDouble() != 7 ||
+            publisher.last()["fields"]["rotation"].asDouble() != 90) return 1;
         auto p4_effective = repo.table_effective;
+        auto p4_events = publisher.events.size();
         response = controller.handle(authenticated(session, admin_token, p4_table_path,
             drogon::Patch, "PATCH", R"({"x":5})"));
         table_patch = *response->getJsonObject();
         if (status(response) != 200 || table_patch["layoutVersion"].asInt() != 3) return 1;
-        if (repo.table_effective != p4_effective) return 1;
+        if (repo.table_effective != p4_effective ||
+            publisher.events.size() != p4_events) return 1;
 
         response = controller.handle(authenticated(session, admin_token, p4_wall_path,
             drogon::Patch, "PATCH", R"({"rotation":45,"version":1})"));
@@ -963,6 +1037,19 @@ int main() {
         response = controller.handle(authenticated(session, waiter_token,
             "/api/v1/operation/halls/1/walls/zero", drogon::Patch, "PATCH", R"({"x":2})"));
         expect_error(response, 404, "WALL_NOT_FOUND");
+
+        // A failing publisher is isolated from the committed response and is
+        // never retried; the HTTP client still sees success.
+        publisher.fail = true;
+        auto events_before_failure = publisher.events.size();
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1", drogon::Patch, "PATCH", R"({"hidden":true})"));
+        if (status(response) != 200 || !(*response->getJsonObject())["hidden"].asBool() ||
+            publisher.events.size() != events_before_failure) return 1;
+        publisher.fail = false;
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1", drogon::Patch, "PATCH", R"({"hidden":false})"));
+        if (status(response) != 200) return 1;
 
         repo.accept = false;
         proofs = repo.proofs;

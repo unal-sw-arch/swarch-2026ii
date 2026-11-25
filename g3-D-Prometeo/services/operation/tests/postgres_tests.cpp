@@ -116,6 +116,7 @@ int main() {
         // P3-3a writes: real uniqueness, logical hiding, assignments and versions.
         auto created = repo.create_hall("P3-3a Sala");
         check(created.id > 0 && created.name == "P3-3a Sala" && !created.hidden && !created.assigned);
+        check(created.layout_version == 1 && created.permissions_version == 1 && created.effective);
         auto state = hall_state(db, created.id);
         check(state.layout_version == 1 && state.permissions_version == 1 && !state.hidden);
         rejects([&] { repo.create_hall("P3-3a Sala"); }, 409, "HALL_EXISTS");
@@ -133,11 +134,14 @@ int main() {
 
         auto hidden_update = repo.update_hall_hidden(created.id, true);
         check(hidden_update.has_value() && hidden_update->id == created.id && hidden_update->hidden);
+        check(hidden_update->layout_version == 1 && hidden_update->permissions_version == 2 &&
+            hidden_update->effective);
         state = hall_state(db, created.id);
         check(state.hidden && state.permissions_version == 2 && state.layout_version == 1);
         auto hidden_stamp = state.updated_at;
         auto unchanged = repo.update_hall_hidden(created.id, true);
-        check(unchanged.has_value() && unchanged->hidden);
+        check(unchanged.has_value() && unchanged->hidden && !unchanged->effective);
+        check(unchanged->layout_version == 1 && unchanged->permissions_version == 2);
         state = hall_state(db, created.id);
         check(state.permissions_version == 2 && state.updated_at == hidden_stamp);
         auto visible_update = repo.update_hall_hidden(created.id, false);
@@ -148,13 +152,16 @@ int main() {
         check(!repo.update_hall_hidden(9999999, true).has_value());
 
         check(!repo.hall_for_user(41, created.id)->assigned);
-        repo.assign_employee(created.id, 41);
+        auto assignment = repo.assign_employee(created.id, 41);
+        check(assignment.effective && assignment.layout_version == 1 &&
+            assignment.permissions_version == 4);
         check(assigned(db, created.id, 41));
         check(repo.hall_for_user(41, created.id)->assigned);
         state = hall_state(db, created.id);
         check(state.permissions_version == 4 && state.updated_at != visible_stamp);
         auto assigned_stamp = state.updated_at;
-        repo.assign_employee(created.id, 41);
+        auto repeated_assignment = repo.assign_employee(created.id, 41);
+        check(!repeated_assignment.effective);
         state = hall_state(db, created.id);
         check(state.permissions_version == 4 && state.updated_at == assigned_stamp);
         auto first_assign = std::async(std::launch::async,
@@ -167,7 +174,8 @@ int main() {
         check(state.permissions_version == 5);
         rejects([&] { repo.assign_employee(9999999, 42); }, 404, "HALL_NOT_FOUND");
 
-        repo.remove_employee(created.id, 41);
+        auto removal = repo.remove_employee(created.id, 41);
+        check(removal.effective && removal.permissions_version == 6);
         check(!assigned(db, created.id, 41));
         check(!repo.hall_for_user(41, created.id)->assigned);
         state = hall_state(db, created.id);
@@ -202,6 +210,7 @@ int main() {
         auto first_table = repo.create_table(layout_hall.id, {"T1", 1.5, 2, 80, 60, 0});
         check(first_table.id > 0 && first_table.identifier == "T1");
         check(first_table.x == 1.5 && first_table.rotation == 0);
+        check(first_table.layout_version == 2 && first_table.permissions_version == 1);
         auto table_state = hall_state(db, layout_hall.id);
         check(table_state.layout_version == 2 && table_state.permissions_version == 1);
         check(table_state.updated_at != empty_state.updated_at);
@@ -362,6 +371,7 @@ int main() {
         check(single->table.x == 5 && single->table.y == 2 && single->table.width == 10);
         check(single->table.height == 20 && single->table.rotation == 0);
         check(single->layout_version == geometry_base.layout_version + 1);
+        check(single->effective && single->changed == std::vector<std::string>{"x"});
         auto after_single = hall_state(db, geometry_hall.id);
         check(after_single.layout_version == geometry_base.layout_version + 1 &&
             after_single.permissions_version == geometry_base.permissions_version &&
@@ -384,6 +394,7 @@ int main() {
             {.x = 5, .version = 1});
         check(geometry_unchanged.has_value() && geometry_unchanged->table.x == 5);
         check(geometry_unchanged->layout_version == geometry_base.layout_version + 2);
+        check(!geometry_unchanged->effective && geometry_unchanged->changed.empty());
         auto after_unchanged = hall_state(db, geometry_hall.id);
         check(after_unchanged.layout_version == geometry_base.layout_version + 2 &&
             after_unchanged.updated_at == multi_stamp);
@@ -391,6 +402,8 @@ int main() {
         auto wall_update = repo.update_wall_geometry(geometry_hall.id, geometry_wall.id,
             {.width = 250, .rotation = 359.5});
         check(wall_update.has_value() && wall_update->wall.id == geometry_wall.id);
+        check(wall_update->effective &&
+            wall_update->changed == std::vector<std::string>({"width", "rotation"}));
         check(wall_update->wall.x == 0 && wall_update->wall.y == 0);
         check(wall_update->wall.width == 250 && wall_update->wall.height == 50);
         check(wall_update->wall.rotation == 359.5);

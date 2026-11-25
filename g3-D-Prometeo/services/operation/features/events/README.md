@@ -1,0 +1,36 @@
+# Feature eventos de operación (P4-events)
+
+- `domain`: envelope JSON neutral a la persistencia con `hallId`,
+  `layoutVersion`, `permissionsVersion`, `kind`, `entityId`, `fields` y
+  `occurredAt` RFC3339 UTC. La lista de `kind` es cerrada.
+- `publisher`: puerto `EventPublisher` y publicador AMQP de mejor esfuerzo.
+  El controlador publica después del COMMIT y solo si la mutación fue efectiva.
+- `amqp_publisher`: conexión AMQP 0-9-1/TLS con CA y hostname verificados,
+  exchange topic durable `prometeo.operation.events` en el vhost
+  `prometeo-operation-lab`, routing key `prometeo.operation.hall.<hallId>`,
+  confirmación positiva del broker y un único escritor por canal. No declara
+  exchange, colas ni bindings: la topología se aprovisiona fuera del servicio.
+
+Si el broker falla o el `publish` no se confirma, se registra un mensaje
+genérico sin secretos, no se reintenta ese evento, no se revierte el cambio y
+la respuesta HTTPS no cambia. La reparación futura es la recarga HTTPS; no hay
+outbox ni exactly-once.
+
+Tipos y `fields`:
+
+| `kind` | `entityId` | `fields` |
+|---|---|---|
+| `hall.created` | null | `{name}` |
+| `hall.hidden` / `hall.shown` | null | `{hidden}` |
+| `employee.assigned` / `employee.removed` | `userId` | null |
+| `table.created` | id de mesa | identificador y geometría creados |
+| `table.updated` | id de mesa | solo propiedades geométricas cambiadas |
+| `table.deleted` | id de mesa | null |
+| `wall.created` / `wall.updated` / `wall.deleted` | id de pared | geometría creada, propiedades cambiadas o null |
+| `group.created` | id de grupo | `{visibleIdentifier}` |
+| `group.deleted` | id de grupo | null |
+| `group.member_added` / `group.member_removed` | id de grupo | `{tableId}` |
+
+Las versiones son las del salón tras el COMMIT. `layoutVersion` sube con la
+estructura del layout; `permissionsVersion` con ocultación y asignaciones. Un
+no-op idempotente, un conflicto o una petición rechazada no publican.

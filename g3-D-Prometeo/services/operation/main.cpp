@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <iostream>
+#include <memory>
 int main() {
     try {
         auto config = operation::load_config([](const std::string& name) {
@@ -16,8 +17,16 @@ int main() {
         operation::Security security(operation::read_file(config.public_key_file), config.key_id, config.issuer,
             config.public_origin, clock, config.dpop_max_age);
         operation::PostgresRepository repository(config.database_url);
+        operation::NullEventPublisher disabled_events;
+        std::unique_ptr<operation::AmqpEventPublisher> amqp_events;
+        operation::EventPublisher* events = &disabled_events;
+        if (config.rabbitmq) {
+            operation::read_file(config.rabbitmq->tls_ca);
+            amqp_events = std::make_unique<operation::AmqpEventPublisher>(*config.rabbitmq);
+            events = amqp_events.get();
+        }
         operation::WorkerPool workers(2, 32);
-        operation::HttpController controller(security, repository, workers, clock);
+        operation::HttpController controller(security, repository, workers, clock, *events);
         controller.register_routes();
         drogon::app().setLogLevel(trantor::Logger::kWarn)
             .setThreadNum(2).setClientMaxBodySize(65536).setClientMaxMemoryBodySize(65536)

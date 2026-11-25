@@ -1,18 +1,72 @@
 #pragma once
 #include "domain.h"
 #include <optional>
+#include <string>
 #include <vector>
 namespace operation {
+// Result of a committed hall mutation. `effective` is false for an idempotent
+// no-op, where no event may be published.
+struct HallChange : Hall {
+    HallChange(Hall value, long long layout, long long permissions, bool changed = true)
+        : Hall(std::move(value)), layout_version(layout),
+          permissions_version(permissions), effective(changed) {}
+    long long layout_version;
+    long long permissions_version;
+    bool effective;
+};
+struct EmployeeChange {
+    bool effective;
+    long long layout_version;
+    long long permissions_version;
+};
+struct TableChange : Table {
+    TableChange(Table value, long long layout, long long permissions, bool changed = true)
+        : Table(std::move(value)), layout_version(layout),
+          permissions_version(permissions), effective(changed) {}
+    long long layout_version;
+    long long permissions_version;
+    bool effective;
+};
+struct WallChange : Wall {
+    WallChange(Wall value, long long layout, long long permissions, bool changed = true)
+        : Wall(std::move(value)), layout_version(layout),
+          permissions_version(permissions), effective(changed) {}
+    long long layout_version;
+    long long permissions_version;
+    bool effective;
+};
+struct GroupChange : Group {
+    GroupChange(Group value, long long layout, long long permissions)
+        : Group(std::move(value)), layout_version(layout),
+          permissions_version(permissions) {}
+    long long layout_version;
+    long long permissions_version;
+};
+struct EntityChange {
+    int entity_id;
+    long long layout_version;
+    long long permissions_version;
+    bool effective;
+};
 struct TableUpdate {
     Table table;
     long long layout_version;
+    long long permissions_version;
+    bool effective = true;
+    // Geometry properties actually changed by this command, in canonical order.
+    std::vector<std::string> changed;
 };
 struct WallUpdate {
     Wall wall;
     long long layout_version;
+    long long permissions_version;
+    bool effective = true;
+    std::vector<std::string> changed;
 };
 // Persistence port. It returns raw halls for the user; permission filtering is
-// a pure domain rule so it can be tested without a database.
+// a pure domain rule so it can be tested without a database. Every mutation
+// returns the committed versions and entity needed to build an event after the
+// transaction, or marks an idempotent no-op so nothing is published.
 class Repository {
 public:
     virtual ~Repository() = default;
@@ -22,21 +76,21 @@ public:
     virtual std::optional<Layout> layout(int user_id, int hall_id) = 0;
     // Hall visibility for one user, evaluated just before a layout command.
     virtual std::optional<Hall> hall_for_user(int user_id, int hall_id) = 0;
-    virtual Hall create_hall(const std::string& name) = 0;
-    virtual std::optional<Hall> update_hall_hidden(int hall_id, bool hidden) = 0;
-    virtual void assign_employee(int hall_id, int user_id) = 0;
-    virtual void remove_employee(int hall_id, int user_id) = 0;
+    virtual HallChange create_hall(const std::string& name) = 0;
+    virtual std::optional<HallChange> update_hall_hidden(int hall_id, bool hidden) = 0;
+    virtual EmployeeChange assign_employee(int hall_id, int user_id) = 0;
+    virtual EmployeeChange remove_employee(int hall_id, int user_id) = 0;
     // Read-only assignments for one hall; nullopt means the hall does not
     // exist. Ids come ordered ascending and carry no identity data.
     virtual std::optional<std::vector<int>> employee_ids(int hall_id) = 0;
-    virtual Table create_table(int hall_id, const TableDraft& draft) = 0;
-    virtual void delete_table(int hall_id, int table_id) = 0;
-    virtual Wall create_wall(int hall_id, const WallDraft& draft) = 0;
-    virtual void delete_wall(int hall_id, int wall_id) = 0;
-    virtual Group create_group(int hall_id, const std::string& visible_identifier) = 0;
-    virtual void delete_group(int hall_id, int group_id) = 0;
-    virtual void add_table_to_group(int hall_id, int group_id, int table_id) = 0;
-    virtual void remove_table_from_group(int hall_id, int group_id, int table_id) = 0;
+    virtual TableChange create_table(int hall_id, const TableDraft& draft) = 0;
+    virtual EntityChange delete_table(int hall_id, int table_id) = 0;
+    virtual WallChange create_wall(int hall_id, const WallDraft& draft) = 0;
+    virtual EntityChange delete_wall(int hall_id, int wall_id) = 0;
+    virtual GroupChange create_group(int hall_id, const std::string& visible_identifier) = 0;
+    virtual EntityChange delete_group(int hall_id, int group_id) = 0;
+    virtual EntityChange add_table_to_group(int hall_id, int group_id, int table_id) = 0;
+    virtual EntityChange remove_table_from_group(int hall_id, int group_id, int table_id) = 0;
     virtual std::optional<TableUpdate> update_table_geometry(
         int hall_id, int table_id, const GeometryPatch& patch) = 0;
     virtual std::optional<WallUpdate> update_wall_geometry(
@@ -50,19 +104,19 @@ public:
     std::vector<Hall> halls(int user_id) override;
     std::optional<Layout> layout(int user_id, int hall_id) override;
     std::optional<Hall> hall_for_user(int user_id, int hall_id) override;
-    Hall create_hall(const std::string& name) override;
-    std::optional<Hall> update_hall_hidden(int hall_id, bool hidden) override;
-    void assign_employee(int hall_id, int user_id) override;
-    void remove_employee(int hall_id, int user_id) override;
+    HallChange create_hall(const std::string& name) override;
+    std::optional<HallChange> update_hall_hidden(int hall_id, bool hidden) override;
+    EmployeeChange assign_employee(int hall_id, int user_id) override;
+    EmployeeChange remove_employee(int hall_id, int user_id) override;
     std::optional<std::vector<int>> employee_ids(int hall_id) override;
-    Table create_table(int hall_id, const TableDraft& draft) override;
-    void delete_table(int hall_id, int table_id) override;
-    Wall create_wall(int hall_id, const WallDraft& draft) override;
-    void delete_wall(int hall_id, int wall_id) override;
-    Group create_group(int hall_id, const std::string& visible_identifier) override;
-    void delete_group(int hall_id, int group_id) override;
-    void add_table_to_group(int hall_id, int group_id, int table_id) override;
-    void remove_table_from_group(int hall_id, int group_id, int table_id) override;
+    TableChange create_table(int hall_id, const TableDraft& draft) override;
+    EntityChange delete_table(int hall_id, int table_id) override;
+    WallChange create_wall(int hall_id, const WallDraft& draft) override;
+    EntityChange delete_wall(int hall_id, int wall_id) override;
+    GroupChange create_group(int hall_id, const std::string& visible_identifier) override;
+    EntityChange delete_group(int hall_id, int group_id) override;
+    EntityChange add_table_to_group(int hall_id, int group_id, int table_id) override;
+    EntityChange remove_table_from_group(int hall_id, int group_id, int table_id) override;
     std::optional<TableUpdate> update_table_geometry(
         int hall_id, int table_id, const GeometryPatch& patch) override;
     std::optional<WallUpdate> update_wall_geometry(

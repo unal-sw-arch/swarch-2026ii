@@ -25,9 +25,17 @@ void require_origin(const std::string& value) {
 Config load_config(const Environment& env) {
     Config config{required(env, "OPERATION_DATABASE_URL"), required(env, "OPERATION_TLS_CERT_FILE"),
         required(env, "OPERATION_TLS_KEY_FILE"), required(env, "JWT_PUBLIC_KEY_FILE"),
-        required(env, "JWT_KEY_ID"), required(env, "JWT_ISSUER"), required(env, "PUBLIC_API_ORIGIN"), 60};
+        required(env, "JWT_KEY_ID"), required(env, "JWT_ISSUER"), required(env, "PUBLIC_API_ORIGIN"), 60,
+        std::nullopt};
     require_origin(config.public_origin);
     require_verified_database(config.database_url);
+    if (!env("OPERATION_RABBITMQ_URL").empty() || !env("OPERATION_RABBITMQ_USER").empty() ||
+        !env("OPERATION_RABBITMQ_PASSWORD").empty() || !env("OPERATION_RABBITMQ_TLS_CA").empty()) {
+        config.rabbitmq = RabbitMqConfig{
+            required(env, "OPERATION_RABBITMQ_URL"), required(env, "OPERATION_RABBITMQ_USER"),
+            required(env, "OPERATION_RABBITMQ_PASSWORD"), required(env, "OPERATION_RABBITMQ_TLS_CA")};
+        validate_rabbitmq_config(*config.rabbitmq);
+    }
     auto age = env("DPOP_MAX_AGE_SECONDS");
     if (!age.empty()) {
         auto [end, error] = std::from_chars(age.data(), age.data() + age.size(), config.dpop_max_age);

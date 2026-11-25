@@ -6,7 +6,10 @@
 - `domain`: reglas puras de visibilidad por rol, serialización del layout y de
   cada entidad, y validación/parseo de los cuerpos de salón, asignación y
   estructura del layout.
-- `repository`: puerto de persistencia de salones, layout y mutaciones.
+- `repository`: puerto de persistencia de salones, layout y mutaciones. Cada
+  método que muta devuelve las versiones y la entidad resultantes tras el
+  COMMIT, o marca un no-op efectivo, para que el transporte construya el evento
+  sin releer ni publicar antes de confirmar.
 - `postgres`: consultas libpq TLS verify-full, flags de oculto/asignado,
   snapshot transaccional de solo lectura y escrituras paramétricas con
   transacción y bloqueo de fila.

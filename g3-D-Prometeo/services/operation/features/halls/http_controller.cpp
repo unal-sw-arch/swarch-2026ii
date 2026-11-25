@@ -1,9 +1,11 @@
 #include "http_controller.h"
 #include "domain.h"
 #include "../auth/crypto.h"
+#include "../events/domain.h"
 #include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <iostream>
 #include <regex>
 namespace operation {
 namespace {
@@ -67,6 +69,16 @@ int required_id(const std::string& raw, const char* missing = "HALL_NOT_FOUND") 
     if (!positive_id(raw, id)) throw AuthError(404, missing);
     return id;
 }
+Json::Value without_id(Json::Value entity) {
+    entity.removeMember("id");
+    return entity;
+}
+Json::Value selected_fields(const Json::Value& entity,
+    const std::vector<std::string>& names) {
+    Json::Value fields(Json::objectValue);
+    for (const auto& name : names) fields[name] = entity[name];
+    return fields;
+}
 }  // namespace
 void HttpController::register_routes() {
     drogon::app().registerHandlerViaRegex("/api/v1/operation.*",
@@ -88,6 +100,19 @@ void HttpController::authorize_layout_edit(const ValidatedProof& principal, int 
     auto hall = repository_.hall_for_user(principal.user_id, hall_id);
     if (!hall) throw AuthError(404, "HALL_NOT_FOUND");
     if (!can_edit_layout(principal, *hall)) throw AuthError(403, "HALL_FORBIDDEN");
+}
+void HttpController::publish(int hall_id, long long layout_version,
+    long long permissions_version, const std::string& kind,
+    std::optional<int> entity_id, Json::Value fields) {
+    try {
+        events_.publish(operation_event(hall_id, layout_version, permissions_version,
+            kind, entity_id, fields, clock_()));
+    } catch (const std::exception&) {
+        // Publishing is best effort after COMMIT: log without secrets, keep
+        // the committed change and the client response, never retry.
+        std::cerr << "Operation event not published; transport unavailable "
+                     "(no automatic retry)\n";
+    }
 }
 drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& request) {
     try {
@@ -128,17 +153,27 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
         std::smatch match;
         if (verb == "POST" && path == "/api/v1/operation/halls") {
             require_admin(proof);
-            auto hall = repository_.create_hall(parse_create_hall(json_body(request)));
-            return response(201, hall_json(hall));
+            auto change = repository_.create_hall(parse_create_hall(json_body(request)));
+            Json::Value fields;
+            fields["name"] = change.name;
+            publish(change.id, change.layout_version, change.permissions_version,
+                "hall.created", std::nullopt, fields);
+            return response(201, hall_json(change));
         }
         if (verb == "PATCH" &&
             std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+))"))) {
             require_admin(proof);
             int id = required_id(match[1].str());
             auto hidden = parse_update_hall(json_body(request));
-            auto hall = repository_.update_hall_hidden(id, hidden);
-            if (!hall) throw AuthError(404, "HALL_NOT_FOUND");
-            return response(200, hall_json(*hall));
+            auto change = repository_.update_hall_hidden(id, hidden);
+            if (!change) throw AuthError(404, "HALL_NOT_FOUND");
+            if (change->effective) {
+                Json::Value fields;
+                fields["hidden"] = change->hidden;
+                publish(id, change->layout_version, change->permissions_version,
+                    change->hidden ? "hall.hidden" : "hall.shown", std::nullopt, fields);
+            }
+            return response(200, hall_json(*change));
         }
         if (verb == "PATCH" &&
             std::regex_match(path, match,
@@ -149,6 +184,10 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             auto update = repository_.update_table_geometry(id, table_id,
                 parse_geometry_patch(json_body(request)));
             if (!update) throw AuthError(404, "TABLE_NOT_FOUND");
+            if (update->effective)
+                publish(id, update->layout_version, update->permissions_version,
+                    "table.updated", table_id,
+                    selected_fields(table_json(update->table), update->changed));
             return response(200, table_update_json(update->table, update->layout_version));
         }
         if (verb == "PATCH" &&
@@ -160,6 +199,10 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             auto update = repository_.update_wall_geometry(id, wall_id,
                 parse_geometry_patch(json_body(request)));
             if (!update) throw AuthError(404, "WALL_NOT_FOUND");
+            if (update->effective)
+                publish(id, update->layout_version, update->permissions_version,
+                    "wall.updated", wall_id,
+                    selected_fields(wall_json(update->wall), update->changed));
             return response(200, wall_update_json(update->wall, update->layout_version));
         }
         if (verb == "POST" &&
@@ -167,7 +210,10 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             require_admin(proof);
             int id = required_id(match[1].str());
             auto user_id = parse_assignment_user(json_body(request));
-            repository_.assign_employee(id, user_id);
+            auto change = repository_.assign_employee(id, user_id);
+            if (change.effective)
+                publish(id, change.layout_version, change.permissions_version,
+                    "employee.assigned", user_id, Json::Value(Json::nullValue));
             return response(204);
         }
         if (verb == "DELETE" &&
@@ -175,52 +221,69 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             require_admin(proof);
             int id = required_id(match[1].str());
             int user_id = required_id(match[2].str());
-            repository_.remove_employee(id, user_id);
+            auto change = repository_.remove_employee(id, user_id);
+            if (change.effective)
+                publish(id, change.layout_version, change.permissions_version,
+                    "employee.removed", user_id, Json::Value(Json::nullValue));
             return response(204);
         }
         if (verb == "POST" &&
             std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/tables)"))) {
             require_admin(proof);
             int id = required_id(match[1].str());
-            auto table = repository_.create_table(id, parse_create_table(json_body(request)));
-            return response(201, table_json(table));
+            auto change = repository_.create_table(id, parse_create_table(json_body(request)));
+            publish(id, change.layout_version, change.permissions_version,
+                "table.created", change.id, without_id(table_json(change)));
+            return response(201, table_json(change));
         }
         if (verb == "DELETE" &&
             std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/tables/([^/]+))"))) {
             require_admin(proof);
             int id = required_id(match[1].str());
             int table_id = required_id(match[2].str(), "TABLE_NOT_FOUND");
-            repository_.delete_table(id, table_id);
+            auto change = repository_.delete_table(id, table_id);
+            publish(id, change.layout_version, change.permissions_version,
+                "table.deleted", change.entity_id, Json::Value(Json::nullValue));
             return response(204);
         }
         if (verb == "POST" &&
             std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/walls)"))) {
             require_admin(proof);
             int id = required_id(match[1].str());
-            auto wall = repository_.create_wall(id, parse_create_wall(json_body(request)));
-            return response(201, wall_json(wall));
+            auto change = repository_.create_wall(id, parse_create_wall(json_body(request)));
+            publish(id, change.layout_version, change.permissions_version,
+                "wall.created", change.id, without_id(wall_json(change)));
+            return response(201, wall_json(change));
         }
         if (verb == "DELETE" &&
             std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/walls/([^/]+))"))) {
             require_admin(proof);
             int id = required_id(match[1].str());
             int wall_id = required_id(match[2].str(), "WALL_NOT_FOUND");
-            repository_.delete_wall(id, wall_id);
+            auto change = repository_.delete_wall(id, wall_id);
+            publish(id, change.layout_version, change.permissions_version,
+                "wall.deleted", change.entity_id, Json::Value(Json::nullValue));
             return response(204);
         }
         if (verb == "POST" &&
             std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/groups)"))) {
             require_admin(proof);
             int id = required_id(match[1].str());
-            auto group = repository_.create_group(id, parse_create_group(json_body(request)));
-            return response(201, group_json(group));
+            auto change = repository_.create_group(id, parse_create_group(json_body(request)));
+            Json::Value fields;
+            fields["visibleIdentifier"] = change.visible_identifier;
+            publish(id, change.layout_version, change.permissions_version,
+                "group.created", change.id, fields);
+            return response(201, group_json(change));
         }
         if (verb == "DELETE" &&
             std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/groups/([^/]+))"))) {
             require_admin(proof);
             int id = required_id(match[1].str());
             int group_id = required_id(match[2].str(), "GROUP_NOT_FOUND");
-            repository_.delete_group(id, group_id);
+            auto change = repository_.delete_group(id, group_id);
+            publish(id, change.layout_version, change.permissions_version,
+                "group.deleted", change.entity_id, Json::Value(Json::nullValue));
             return response(204);
         }
         if (verb == "POST" &&
@@ -229,7 +292,14 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             require_admin(proof);
             int id = required_id(match[1].str());
             int group_id = required_id(match[2].str(), "GROUP_NOT_FOUND");
-            repository_.add_table_to_group(id, group_id, parse_group_table(json_body(request)));
+            auto table_id = parse_group_table(json_body(request));
+            auto change = repository_.add_table_to_group(id, group_id, table_id);
+            if (change.effective) {
+                Json::Value fields;
+                fields["tableId"] = table_id;
+                publish(id, change.layout_version, change.permissions_version,
+                    "group.member_added", change.entity_id, fields);
+            }
             return response(204);
         }
         if (verb == "DELETE" &&
@@ -240,7 +310,13 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             int group_id = required_id(match[2].str(), "GROUP_NOT_FOUND");
             int table_id = 0;
             positive_id(match[3].str(), table_id);  // A malformed id is simply absent.
-            repository_.remove_table_from_group(id, group_id, table_id);
+            auto change = repository_.remove_table_from_group(id, group_id, table_id);
+            if (change.effective) {
+                Json::Value fields;
+                fields["tableId"] = table_id;
+                publish(id, change.layout_version, change.permissions_version,
+                    "group.member_removed", change.entity_id, fields);
+            }
             return response(204);
         }
         return error_response(404, "NOT_FOUND");

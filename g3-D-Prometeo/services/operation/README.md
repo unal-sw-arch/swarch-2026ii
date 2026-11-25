@@ -5,9 +5,10 @@ PostgreSQL propio `prometeo_operation`, tablas `public`. P3-2a expone listas y
 layout; P3-3a añade alta de salón, ocultación/desocultación y
 asignación/desasignación de meseros; P3-3b añade alta/borrado de mesas, paredes
 y grupos, y enlaces mesa-grupo; P4a añade comandos parciales de geometría de
-mesas y paredes con serialización por salón. Todas las escrituras son exclusivas
-de administrador. No hay pedidos, eventos, historial, WSS ni migración
-automática al arrancar. Contrato:
+mesas y paredes con serialización por salón; P4-events publica eventos de
+operación por RabbitMQ después del COMMIT. Todas las escrituras son exclusivas
+de administrador. No hay pedidos, historial, WSS ni migración automática al
+arrancar. Contrato:
 [`../../docs/contratos/operacion.md`](../../docs/contratos/operacion.md).
 
 ## Configuración requerida
@@ -20,10 +21,14 @@ automática al arrancar. Contrato:
 | `JWT_KEY_ID` / `JWT_ISSUER` | Deben coincidir con identidad |
 | `PUBLIC_API_ORIGIN` | Origen HTTPS externo sin path, query ni barra final; incluye puerto externo si aplica |
 | `DPOP_MAX_AGE_SECONDS` | Opcional, 60 por defecto, rango 1..3600, sin tolerancia de futuro |
+| `OPERATION_RABBITMQ_URL` / `_USER` / `_PASSWORD` / `_TLS_CA` | Opcionales en conjunto: si falta alguna, todas son obligatorias. URL `amqps://host:5671/<vhost>` con vhost `prometeo-operation-lab`; CA legible por el proceso |
 
 Sin secretos por defecto. No se imprime conninfo, tokens, cuerpos ni excepciones
 de bibliotecas. Configuración inválida impide abrir el listener. Rol técnico de
 operación sin privilegios DDL; migraciones las aplica el componente DB aparte.
+Si las cuatro variables de RabbitMQ están ausentes, el publicador queda
+deshabilitado y el servicio HTTPS funciona igual. Un broker caído no impide el
+arranque ni provoca errores al cliente: solo se registra el fallo de publicación.
 
 ## Rutas
 
@@ -81,6 +86,33 @@ estado actual sin tocar versión ni `updated_at`, y `permissions_version` no
 cambia. La respuesta es `{table|wall, layoutVersion}` y el scoping estricto
 responde 404 `HALL_NOT_FOUND` o `TABLE_NOT_FOUND`/`WALL_NOT_FOUND` sin revelar
 entidades de otro salón.
+
+## Eventos de operación (P4-events)
+
+Cada mutación efectiva y ya confirmada publica un envelope JSON en el exchange
+topic durable `prometeo.operation.events` del vhost `prometeo-operation-lab`,
+con routing key `prometeo.operation.hall.<hallId>`:
+
+```json
+{"hallId":7,"layoutVersion":4,"permissionsVersion":2,"kind":"table.updated",
+ "entityId":42,"fields":{"x":12.5},"occurredAt":"2026-11-25T18:00:00Z"}
+```
+
+`kind` pertenece a la lista cerrada documentada en
+[`features/events/README.md`](features/events/README.md). `fields` contiene solo
+la geometría/identificador creado o las propiedades cambiadas por un `PATCH`;
+en bajas y eventos de empleado puede ser `null`. `entityId` identifica mesa,
+pared o grupo y es el `userId` en `employee.*`. `occurredAt` es RFC3339 UTC.
+
+La publicación ocurre **después** del COMMIT y solo si el cambio fue efectivo:
+no se publica en no-ops idempotentes, conflictos ni peticiones rechazadas. No
+hay outbox. Si conectar o confirmar falla, se registra un mensaje genérico sin
+secretos, no se revierte lo persistido, no se devuelve error al cliente y no se
+reintenta ese evento; la reparación es la recarga HTTPS. El publicador usa TLS
+con CA y hostname verificados y no declara recursos del broker. La topología y
+las ACL se aprovisionan con
+[`scripts/local/provision_operation_amqp.py`](../../scripts/local/provision_operation_amqp.py)
+y [`infrastructure/rabbitmq/operation_definitions.json`](../../infrastructure/rabbitmq/operation_definitions.json).
 
 ## Construcción y pruebas
 
