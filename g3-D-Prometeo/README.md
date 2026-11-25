@@ -86,8 +86,9 @@ dispositivo con `--device`; `--dry-run` muestra la orden sin ejecutarla.
 El gateway HTTPS escucha en el puerto 8443. Solo él publica un puerto; identidad,
 catálogo, operación y PostgreSQL permanecen en redes Docker. Las tres bases son
 `prometeo_identity`, `prometeo_catalog` y `prometeo_operation`; identidad y
-catálogo tienen esquema funcional, y operación ofrece lecturas de salones/layout
-y comandos de salón (alta, ocultación y asignación) reservados a administrador.
+catálogo tienen esquema funcional, y operación ofrece lecturas de salones/layout,
+comandos de salón (alta, ocultación y asignación) y estructura del layout
+(mesas, paredes y grupos) reservados a administrador.
 
 | Usuario de desarrollo | Contraseña | Cliente |
 |---|---|---|
@@ -110,12 +111,13 @@ el token no permite restaurarlo en otra.
 
 **Alcance:** login, restauración y logout, lecturas y comandos de catálogo
 exclusivos de administrador según el [contrato de catálogo](docs/contratos/catalogo.md),
-y lecturas de salones/layout más alta, ocultación y asignación de salones según
-el [contrato de operación](docs/contratos/operacion.md). La UI carga catálogo y
+y lecturas de salones/layout, alta/ocultación/asignación de salones y
+alta/borrado de mesas, paredes y grupos según el
+[contrato de operación](docs/contratos/operacion.md). La UI carga catálogo y
 salones independientemente: un fallo de salones no oculta catálogo ni borra
 asignaciones existentes. No hay UI adaptada al nuevo servicio operativo,
-geometría/edición de layout, pedidos, pagos, dashboard completo, reportes, WSS,
-RabbitMQ ni copias todavía.
+edición de geometría, comandos parciales, pedidos, pagos, dashboard completo,
+reportes, WSS, RabbitMQ ni copias todavía.
 La aceptación E2E conecta transporte Flutter con NGINX, Drogon y PostgreSQL
 reales; no acredita renderizado UI ni keystore físico.
 

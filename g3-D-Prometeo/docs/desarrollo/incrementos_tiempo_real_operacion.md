@@ -158,17 +158,23 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
 - [x] P3-3a: salones y asignaciones (alta, ocultación, asignación y
   desasignación solo admin) implementados y probados; pendiente revisión del
   coordinador y división de commits.
-- [ ] P3: geometría/edición de layout, otros CRUD, UI Linux real y aceptación
-  funcional completa pendientes (P3-2a y P3-3a no completan P3).
+- [x] P3-3b: estructura del layout (alta/borrado de mesas, paredes y grupos,
+  enlaces mesa-grupo) implementada y probada; pendiente revisión del coordinador
+  y división de commits.
+- [ ] P3: actualización de geometría/edición de layout, comandos parciales, UI
+  Linux real y aceptación funcional completa pendientes (P3-2a, P3-3a y P3-3b no
+  completan P3).
 - [ ] P4: plan aprobado / implementado / pruebas / revisión / hash.
 - [ ] P5: plan aprobado / implementado / pruebas / revisión / hash.
 - [ ] P6a–d: planes aprobados / implementación / pruebas / revisión / hashes.
 
-**Siguiente acción vigente:** P3-1 queda revisado y con commits locales. El resto
-de P3 (contrato HTTP, CRUD mínimo, permisos) requiere propuesta y aprobación.
-No repetir aceptación P1/P2a/P2b, crear servicios, limpiar recursos conservados
-ni marcar P3/P2 completos. La posesión WSS y propagación/logout socket requieren
-su propio contrato y aprobación.
+**Siguiente acción vigente:** P3-1 queda revisado y con commits locales. P3-2a,
+P3-3a y P3-3b están implementados y probados, pendientes de revisión del
+coordinador y de su división de commits. El resto de P3 (actualización de
+geometría, comandos parciales, permisos adicionales, UI) requiere propuesta y
+aprobación. No repetir aceptación P1/P2a/P2b, crear servicios, limpiar recursos
+conservados ni marcar P3/P2 completos. La posesión WSS y propagación/logout
+socket requieren su propio contrato y aprobación.
 Las bitácoras inferiores conservan los estados históricos, no instrucciones vigentes.
 
 ### Propuesta histórica anterior a P2a (no es la siguiente acción vigente)
@@ -931,3 +937,126 @@ inválidos 404/400. Resultados y logs en `e2e-results.json`, `e2e-run.log` y
 - No se tocaron recursos conservados de P1/P2a/P2b/catálogo ni se repitieron
   sus aceptaciones. Sin commits, staging ni push; evidencia en
   `/tmp/opencode/p3-3a/`.
+
+## Evidencia P3-3b: estructura del layout
+
+Task `task_aa350f90deb5`, 2026-11-25, worker OpenCode/Orca sin subagentes.
+Base limpia `ab04f53` (`docs(operation): document hall and assignment writes`).
+Cargadas `ub-mode`, `orca-cli` y `orchestration`; leídos `AGENTS.md`,
+`CONTRIBUTING.md`, el contrato de operación y la evidencia P3-3a. Sin commits,
+staging, push, despliegues, instalaciones en el host, cambios en `apps/**`,
+gateway, Compose, migraciones ni scripts locales.
+
+### Alcance implementado
+
+Ocho rutas nuevas en `services/operation/features/halls`, exclusivas de
+administrador:
+
+| Método y ruta | Resultado |
+|---|---|
+| POST `/api/v1/operation/halls/{id}/tables` | 201 mesa; unicidad `(hall_id,identifier)` |
+| DELETE `/api/v1/operation/halls/{id}/tables/{tableId}` | 204; 409 si está en un grupo |
+| POST `/api/v1/operation/halls/{id}/walls` | 201 pared |
+| DELETE `/api/v1/operation/halls/{id}/walls/{wallId}` | 204 |
+| POST `/api/v1/operation/halls/{id}/groups` | 201 `{id,visibleIdentifier,tableIds:[]}` |
+| DELETE `/api/v1/operation/halls/{id}/groups/{groupId}` | 204 borrando enlaces en la misma transacción |
+| POST `/api/v1/operation/halls/{id}/groups/{groupId}/tables` | 204 idempotente; 409 si la mesa está en otro grupo |
+| DELETE `/api/v1/operation/halls/{id}/groups/{groupId}/tables/{tableId}` | 204 idempotente |
+
+Cuerpos estrictos, geometría finita (`width`/`height` > 0, rotación en
+`[0,360)`), identificadores vacíos/NUL rechazados, códigos
+`TABLE_EXISTS`/`GROUP_EXISTS`/`RESOURCE_IN_USE`/`*_NOT_FOUND`, scoping por
+salón, SQL paramétrico y transacciones donde hay más de una sentencia.
+`layout_version` y `updated_at` cambian solo con un alta, baja o enlace
+efectivo; `permissions_version` no cambia y las respuestas no devuelven
+versiones.
+
+### TDD rojo/verde
+
+CWD `g3-D-Prometeo`; compilación offline con `--network none` en la imagen local
+`prometeo-catalog-worker-test:ctx3cfbe85f845c` (Drogon/jwt-cpp ya instalados) y
+build en `/tmp/opencode/p3-3b/build`.
+
+| Fase | Comando | Exit | Log |
+|---|---|---|---|
+| Rojo de dominio | build completo antes de implementar los símbolos nuevos | **2**: `parse_create_table`, `parse_create_wall`, `parse_create_group`, `parse_group_table`, `table_json`, `wall_json`, `group_json` ausentes | `build-red.log` |
+| Rojo de HTTP/fake | `cmake --build /build --target operation_http_tests` | **2**: `TableDraft`/`WallDraft` y métodos nuevos del puerto ausentes | `http-red.log` |
+| Rojo de repositorio | `cmake --build /build --target operation_postgres_tests` | **2**: métodos `create_table`/`delete_table`/`create_wall`/`delete_wall`/`create_group`/`delete_group`/`add_table_to_group`/`remove_table_from_group` ausentes | `postgres-red.log` |
+| Verde de compilación | build completo | **0** | `build-green.log` |
+| CTest unitario sin base | `ctest --test-dir /build --output-on-failure` | **0**, 5/6; `operation_postgres` omitido 77 | `ctest-unit-green.log` |
+
+El rojo ocurrió por los símbolos y contratos esperados, no por errores ajenos.
+Los tests cubren dominio, transporte con repositorio fake y persistencia real.
+
+### PostgreSQL nuevo y aislado
+
+Imagen propia `prometeo-operation-p33b-test:local` derivada de la imagen local
+de pruebas y construida con `--network none`; contenedor
+`prometeo-operation-test-p33b-1795646921` con `--network none`, `tmpfs`, TLS
+efímero y **cero puertos publicados**, migraciones `operation` montadas. La
+prueba real (`operation-postgres.log`, exit **0**) cubre alta de mesa/pared/
+grupo, unicidad y concurrencia de identificador, 404 de salón, scoping de mesa
+y grupo, conflicto 409 al mover una mesa, borrado 409 de mesa enlazada,
+idempotencia de enlace/desenlace, borrado de grupo con enlaces, incrementos de
+`layout_version` solo ante cambios, `permissions_version` intacta,
+`updated_at` estable en no-ops y concurrencia del mismo enlace. Contenedor e
+imagen propios retirados (`pg-container-remove.log`, `pg-image-remove.log`);
+sin recursos ajenos.
+
+### E2E real por el gateway
+
+Stack **nuevo** `p33b-e2e-4b494b7cba`, imágenes locales del proyecto,
+certificados de `prepare_dev.py` (SAN `localhost`) y puerto aislado **19443**.
+Login real admin y waiter contra identidad; DPoP real en cada llamada. Arnés
+temporal `/tmp/opencode/p3-3b/e2e_check.py`, fuera del repositorio, reutilizando
+`scripts/tests/dpop_client.py` sin modificarlo. `e2e-run.log` exit **0**,
+**40 escenarios** en `e2e-results.json`:
+
+| Escenario | Resultado observado |
+|---|---|
+| `GET /api/v1/operation/health` vía gateway | **200** `{status:ok,database:ok}` |
+| Lista sin autenticar | **401** `INVALID_SESSION` |
+| Admin crea salón y estructura | mesa 201 con rotación 0, pared 201, grupos 201 con `tableIds:[]` |
+| Duplicados | **409** `TABLE_EXISTS` y `GROUP_EXISTS` |
+| Validación | **400** `VALIDATION_ERROR` (identificador vacío, ancho 0, rotación 360) y **400** `INVALID_JSON` (campo extra) |
+| Salón inexistente | **404** `HALL_NOT_FOUND` |
+| Enlace y conflicto | 204, repetido 204 sin versión; mesa en otro grupo **409** `RESOURCE_IN_USE` |
+| Mesa enlazada | **409** `RESOURCE_IN_USE` al borrar; no se borran enlaces |
+| Desenlace idempotente | 204, repetido 204 sin versión |
+| Borrado de grupo con enlace | 204; `table_group_members` queda vacío |
+| Borrados y 404 | mesa/pared/grupo 204; repetidos e ids de otro salón 404; pared 404 `WALL_NOT_FOUND` |
+| Mesero en las 8 rutas | **403** `ADMIN_REQUIRED`; estado del salón sin cambios |
+| Versiones finales | `layout_version=14`, `permissions_version=1`, `updated_at>created_at` (`e2e-final-versions.log`) |
+
+El stack se retiró con `docker compose down` sin `-v`, retirada explícita de sus
+dos volúmenes y cinco imágenes propias; el contenedor ajeno `component-1` siguió
+intacto y no quedan recursos `p33b` (`docker-*-before/after-removal.txt`).
+
+### Regresiones y estado
+
+| Comando | CWD | Exit / resultado |
+|---|---|---|
+| Build offline (`--network none`) | `g3-D-Prometeo` | **0** |
+| CTest unitario | contenedor de pruebas | **0**, 5/6, PostgreSQL omitido |
+| PostgreSQL real aislado | `g3-D-Prometeo` | **0** |
+| E2E gateway nuevo | `g3-D-Prometeo` | **0**, 40 escenarios |
+| `git diff --check` | `g3-D-Prometeo` | **0** |
+
+No se ejecutaron `npm` ni `flutter`: el encargo asigna esas regresiones al
+coordinador y a otro worker, y prohíbe tocar `apps/**`.
+
+### Límites y desviaciones
+
+- No se implementan actualización de posición/tamaño/rotación, comandos
+  parciales ni versiones atómicas de comando (P4), pedidos, eventos RabbitMQ,
+  historial, permisos adicionales, UI Flutter ni WSS.
+- El build unitario y la imagen PostgreSQL de pruebas se hicieron sin red. El
+  stack E2E se armó con `docker compose ... up --build` y `--pull never`; las
+  capas de dependencias estaban cacheadas salvo paquetes Debian de las etapas
+  runtime de PostgreSQL y operación, que se descargaron al reconstruir esas
+  imágenes. Esto **no cumple estrictamente** la consigna de build E2E sin
+  descargas y se registra para revisión; no hubo instalaciones en el host ni
+  descargas de dependencias del proyecto.
+- No se tocaron recursos conservados de P1/P2a/P2b/catálogo ni se repitieron
+  sus aceptaciones. Sin commits, staging ni push; evidencia completa en
+  `/tmp/opencode/p3-3b/`.

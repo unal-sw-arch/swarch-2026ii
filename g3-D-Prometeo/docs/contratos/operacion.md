@@ -1,12 +1,13 @@
-# Contrato local de operación (lecturas P3-2a y escrituras de salón P3-3a)
+# Contrato local de operación (lecturas P3-2a, escrituras de salón P3-3a y estructura P3-3b)
 
-Incrementos aprobados: **lecturas** de salones y layout (P3-2a) y **cuatro
-escrituras acotadas de salón** (P3-3a). Implementación en `services/operation`.
+Incrementos aprobados: **lecturas** de salones y layout (P3-2a), **cuatro
+escrituras acotadas de salón** (P3-3a) y **estructura del layout** (P3-3b).
+Implementación en `services/operation`.
 Las formas de lectura provienen de los modelos administrativo y operativo
 existentes; no se copian estados de pedidos, Bearer antiguo, PUT completo ni
-Idempotency-Key. Geometría, edición de layout, pedidos, eventos, historial, WSS,
-permisos adicionales y revocación global quedan **pendientes** y no se deducen
-de este documento.
+Idempotency-Key. Actualización de posición/tamaño, comandos parciales, versiones
+atómicas, pedidos, eventos, historial, WSS, permisos adicionales y revocación
+global quedan **pendientes** y no se deducen de este documento.
 
 ## Transporte y autorización
 
@@ -48,6 +49,14 @@ de este documento.
 | PATCH `/api/v1/operation/halls/{id}` | admin | 200 `{id,name,hidden}` |
 | POST `/api/v1/operation/halls/{id}/employees` | admin | 204 sin cuerpo |
 | DELETE `/api/v1/operation/halls/{id}/employees/{userId}` | admin | 204 sin cuerpo |
+| POST `/api/v1/operation/halls/{id}/tables` | admin | 201 `{id,identifier,x,y,width,height,rotation}` |
+| DELETE `/api/v1/operation/halls/{id}/tables/{tableId}` | admin | 204 sin cuerpo |
+| POST `/api/v1/operation/halls/{id}/walls` | admin | 201 `{id,x,y,width,height,rotation}` |
+| DELETE `/api/v1/operation/halls/{id}/walls/{wallId}` | admin | 204 sin cuerpo |
+| POST `/api/v1/operation/halls/{id}/groups` | admin | 201 `{id,visibleIdentifier,tableIds:[]}` |
+| DELETE `/api/v1/operation/halls/{id}/groups/{groupId}` | admin | 204 sin cuerpo |
+| POST `/api/v1/operation/halls/{id}/groups/{groupId}/tables` | admin | 204 sin cuerpo |
+| DELETE `/api/v1/operation/halls/{id}/groups/{groupId}/tables/{tableId}` | admin | 204 sin cuerpo |
 | GET `/health` | sin auth | 200 `{status:"ok",database:"ok"}` o 503 |
 
 El gateway expone `/api/v1/operation/health` reescribiéndolo a `/health`; el
@@ -112,6 +121,95 @@ Las escrituras son exclusivas de `admin`. Un JWT válido de `waiter` recibe
 produciendo 401 `INVALID_SESSION` / `INVALID_DPOP_PROOF`. Las respuestas no
 incluyen `layout_version` ni `permissions_version`.
 
+## Estructura del layout (P3-3b)
+
+Ocho rutas exclusivas de `admin`; un `waiter` válido recibe **403
+`ADMIN_REQUIRED`** después de consumir el replay. Un `id` de salón mal formado
+responde **404 `HALL_NOT_FOUND`** en las rutas de alta. En los borrados, un
+identificador de la entidad objetivo mal formado responde con el código
+`*_NOT_FOUND` de esa entidad. Cuerpos no estrictos, claves duplicadas, JSON
+inválido, campos ausentes o tipos distintos producen **400 `INVALID_JSON`**;
+las violaciones semánticas de nombre o geometría producen **400
+`VALIDATION_ERROR`**. Todas las entidades se buscan con el `hall_id` de la ruta,
+así que una entidad de otro salón es inexistente para esa ruta.
+
+### POST `/api/v1/operation/halls/{id}/tables`
+
+Cuerpo estricto:
+`{"identifier":string,"x":number,"y":number,"width":number,"height":number,"rotation":number opcional}`.
+
+- `rotation` omitido vale `0`.
+- 201 `{"id",identifier,x,y,width,height,rotation}`; no devuelve versiones.
+- `identifier` vacío o con NUL: **400 `VALIDATION_ERROR`**.
+- `width` o `height` <= 0, `rotation` fuera de `[0,360)`, o cualquier número no
+  finito: **400 `VALIDATION_ERROR`**.
+- Identificador ya usado en ese salón: **409 `TABLE_EXISTS`** por la restricción
+  única de la base.
+- Salón inexistente: **404 `HALL_NOT_FOUND`**.
+
+### DELETE `/api/v1/operation/halls/{id}/tables/{tableId}`
+
+- 204 sin cuerpo; la mesa y el salón actualizan `layout_version` y `updated_at`
+  una sola vez.
+- Mesa inexistente o de otro salón: **404 `TABLE_NOT_FOUND`**.
+- Mesa enlazada a un grupo: **409 `RESOURCE_IN_USE`**; no se borran enlaces
+  implícitamente.
+
+### POST `/api/v1/operation/halls/{id}/walls`
+
+Cuerpo estricto:
+`{"x":number,"y":number,"width":number,"height":number,"rotation":number opcional}`.
+
+- 201 `{"id",x,y,width,height,rotation}`.
+- Mismas validaciones geométricas que la mesa; salón inexistente:
+  **404 `HALL_NOT_FOUND`**.
+
+### DELETE `/api/v1/operation/halls/{id}/walls/{wallId}`
+
+- 204 sin cuerpo; actualiza `layout_version` y `updated_at`.
+- Pared inexistente o de otro salón: **404 `WALL_NOT_FOUND`**.
+
+### POST `/api/v1/operation/halls/{id}/groups`
+
+Cuerpo estricto: `{"visibleIdentifier":string}`.
+
+- 201 `{"id",visibleIdentifier,tableIds:[]}`.
+- Vacío o con NUL: **400 `VALIDATION_ERROR`**.
+- Identificador visible duplicado en el salón: **409 `GROUP_EXISTS`**.
+- Salón inexistente: **404 `HALL_NOT_FOUND`**.
+
+### DELETE `/api/v1/operation/halls/{id}/groups/{groupId}`
+
+- 204 sin cuerpo. Borra primero todos los enlaces del grupo y después el grupo
+  en la misma transacción; es un único cambio efectivo de `layout_version` y
+  `updated_at`.
+- Grupo inexistente o de otro salón: **404 `GROUP_NOT_FOUND`**.
+
+### POST `/api/v1/operation/halls/{id}/groups/{groupId}/tables`
+
+Cuerpo estricto: `{"tableId":entero positivo}`.
+
+- 204 sin cuerpo; idempotente si la mesa ya está en ese grupo (sin cambio de
+  versión ni `updated_at`).
+- Si la mesa pertenece a otro grupo: **409 `RESOURCE_IN_USE`**.
+- Mesa o grupo inexistente o de otro salón:
+  **404 `TABLE_NOT_FOUND`** / **404 `GROUP_NOT_FOUND`**.
+- Enlace efectivo: `layout_version` y `updated_at` suben una sola vez.
+
+### DELETE `/api/v1/operation/halls/{id}/groups/{groupId}/tables/{tableId}`
+
+- 204 sin cuerpo; idempotente si el enlace no existe (sin cambio de versión ni
+  `updated_at`). Un `tableId` mal formado se trata como ausente.
+- Grupo inexistente o de otro salón: **404 `GROUP_NOT_FOUND`**.
+
+### Versiones y metadatos
+
+`layout_version` sube exactamente una vez por alta/baja de entidad o por enlace
+efectivo; no sube en un enlace repetido, desenlace ausente ni conflicto.
+`permissions_version` no cambia en P3-3b. `updated_at` del salón cambia con cada
+cambio efectivo. Ninguna respuesta devuelve versiones. Las sentencias son
+paramétricas y las operaciones con más de una sentencia usan transacción.
+
 ## Permisos y semántica de lectura
 
 - `admin` lista todos los salones existentes, incluidos los ocultos con
@@ -126,10 +224,11 @@ incluyen `layout_version` ni `permissions_version`.
 
 ## Límites
 
-Sin geometría ni CRUD de mesas/paredes/grupos, sin edición de layout, sin
-pedidos, sin eventos RabbitMQ, sin historial, sin versiones de layout/permisos
-en la respuesta, sin clientes Flutter adaptados, sin WSS y sin revocación
-global. Sin verificación de existencia de usuarios de identidad. Un JWT local
-sigue siendo válido hasta `exp`; logout/revocación no se propagan a operación en
-este incremento. La consulta no sustituye la aceptación funcional completa de
-RF-015/RF-016.
+P3-3b implementa solo alta y borrado de mesas, paredes y grupos, más enlaces
+mesa-grupo. Sin actualización de posición, tamaño o rotación de entidades
+existentes, sin comandos parciales ni versiones atómicas de comando (P4), sin
+pedidos, eventos RabbitMQ, historial, versiones de layout/permisos en la
+respuesta, clientes Flutter adaptados, WSS ni revocación global. Sin
+verificación de existencia de usuarios de identidad. Un JWT local sigue válido
+hasta `exp`; logout/revocación no se propagan a operación en este incremento. La
+consulta no sustituye la aceptación funcional completa de RF-015/RF-016.

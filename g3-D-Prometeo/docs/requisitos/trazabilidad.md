@@ -209,6 +209,22 @@ siguen pendientes.
 El detalle de comandos, resultados y límites consta en el
 [plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-p3-3a-salones-y-asignaciones).
 
+## Incremento P3-3b: estructura del layout
+
+Implementadas **ocho escrituras acotadas** de mesas, paredes, grupos y enlaces,
+exclusivas de administrador. No se declara aceptado P3 ni satisfechas las
+aceptaciones funcionales completas de RF-015/RF-016; actualización de
+geometría, comandos parciales, UI y eventos siguen pendientes.
+
+| Requisito | Implementación / referencia portable | Evidencia y límite |
+|---|---|---|
+| RF-015 parcial | [`services/operation`](../../services/operation), [contrato](operacion.md) | Alta/borrado de mesas y paredes, alta/borrado de grupos y enlace/desenlace idempotente mesa-grupo. Solo admin; waiter válido 403 `ADMIN_REQUIRED`. Identificadores únicos por salón, 409 `TABLE_EXISTS`/`GROUP_EXISTS`, 409 `RESOURCE_IN_USE` al borrar o mover una mesa enlazada y 404 de scoping. Sin edición de posición/tamaño, pedidos ni UI |
+| RF-016 parcial | `layout_version`, `updated_at`, borrado transaccional de grupo y enlaces | `layout_version` sube solo con entidad o enlace efectivo; `permissions_version` no cambia; `updated_at` acompaña los cambios efectivos. Sin historial ni eventos |
+| RNF-002 parcial | `services/operation` + `prometeo_operation` | SQL paramétrico, transacciones para más de una sentencia, unicidad en base sin preconsulta TOCTOU y pruebas PostgreSQL opt-in de unicidad, scoping, conflictos, idempotencia, borrado con enlaces y concurrencia |
+
+El detalle de comandos, resultados y límites consta en el
+[plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-p3-3b-estructura-del-layout).
+
 ## Decisiones futuras de tiempo real y operación
 
 Base histórica: catálogo `6e3115d`; P1 documentado en `25023b8`. Se conserva toda la
@@ -225,8 +241,8 @@ futuras, no archivos de pruebas creados ni resultados obtenidos.
 |---|---|---|
 | RF-013 | Identidad PostgreSQL, RabbitMQ, realtime | P2a cubre registro/consulta HTTPS y P2b consulta de estado AMQP; queda prueba de posesión WSS tras aprobar perfil y aceptación completa |
 | RF-014 | Identidad, realtime, ambos Flutter | P2a cubre revocación en identidad; cierre WSS, mecanismo y latencia ante fallos pendientes; no revocación global |
-| RF-015 | Operación PostgreSQL, ambos Flutter | Lecturas P3-2a y escrituras P3-3a implementadas: admin todos (ocultos visibles), waiter asignados no ocultos, 403/404 de layout, alta/ocultación de salón y asignación de meseros solo admin. Pendientes: geometría/edición de layout por mesero, UI Linux real, otros permisos CRUD y aceptación funcional completa |
-| RF-016 | Operación e historial | P3-3a oculta y desoculta lógicamente conservando contenido y trazabilidad, sin borrado físico; asignación/desasignación idempotentes. Historial y eventos siguen pendientes |
+| RF-015 | Operación PostgreSQL, ambos Flutter | Lecturas P3-2a, escrituras de salón P3-3a y estructura P3-3b implementadas: admin todos (ocultos visibles), waiter asignados no ocultos, 403/404 de layout, CRUD acotado de mesas/paredes/grupos y enlaces, todo solo admin. Pendientes: actualización de posición/tamaño, comandos parciales, UI Linux real, otros permisos CRUD y aceptación funcional completa |
+| RF-016 | Operación e historial | P3-3a oculta y desoculta lógicamente conservando contenido y trazabilidad, sin borrado físico; P3-3b borra estructura explícitamente y no borra enlaces implícitamente al borrar una mesa. Historial y eventos siguen pendientes |
 | RF-017 | Operación | Cambios parciales distintos se conservan, mismo campo último procesado; versión vieja por sí sola no rechaza; orden por salón y versión atómica |
 | RF-018 | Ambos Flutter Linux, HTTPS y WSS | Eventos con versión anterior/nueva, secuencia consecutiva, descarte de duplicados/antiguos y recarga HTTPS ante hueco; snapshot consistente sin retroceso ante carreras respuesta/eventos, protocolo detallado pendiente; revisión abrir/reconectar/cada 30s visible, nueva autenticación hasta exp, sin replay garantizado |
 | RF-019 | Operación, futuro dominio de pedidos | FUTURA, excluida de aceptación actual: comprobación atómica ocupa mesa libre con un solo pedido y bloquea otro hasta liberación; detalles aplazados |
