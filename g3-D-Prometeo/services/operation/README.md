@@ -31,6 +31,7 @@ operación sin privilegios DDL; migraciones las aplica el componente DB aparte.
 |---|---|---|
 | GET `/api/v1/operation/halls` | admin, waiter | Lista filtrada por rol |
 | GET `/api/v1/operation/halls/{id}/layout` | admin, waiter | Layout del salón |
+| GET `/api/v1/operation/halls/{id}/employees` | admin | 200 `{userIds:[...]}` ordenados |
 | POST `/api/v1/operation/halls` | admin | 201 alta de salón |
 | PATCH `/api/v1/operation/halls/{id}` | admin | 200 ocultar/desocultar |
 | POST `/api/v1/operation/halls/{id}/employees` | admin | 204 asignar mesero |
@@ -58,6 +59,14 @@ visibilidad se consulta justo antes del comando y la regla es pura; el mismo
 simultánea se aplica en la siguiente petición, no revoca la ya autorizada.
 JWT/DPoP inválidos siguen dando 401. El replay DPoP se consume antes de
 comprobar rol, permiso o cuerpo, igual que en catálogo.
+
+La consulta P3-5 `GET /api/v1/operation/halls/{id}/employees` es exclusiva de
+administrador y devuelve solo ids (`{"userIds":[...]}`) ordenados de forma
+ascendente, sin nombres ni datos de identidad: identidad vive en otra base. Un
+mesero válido recibe 403 `ADMIN_REQUIRED`; un salón inexistente o un id mal
+formado responde 404 `HALL_NOT_FOUND`. La lectura usa una transacción
+REPEATABLE READ de solo lectura y una consulta paramétrica con scoping por
+`hall_id`; no crea ni modifica filas.
 
 Los comandos parciales P4a aceptan al menos un campo de `x`, `y`, `width`,
 `height`, `rotation` y una `version` opcional e informativa; una versión antigua
@@ -99,7 +108,9 @@ OPERATION_TEST_DATABASE_URL='host=... dbname=prometeo_operation user=... sslmode
 
 Las pruebas PostgreSQL cubren persistencia de alta, unicidad concurrente,
 ocultación lógica, idempotencia de asignaciones, incrementos de
-`permissions_version` solo ante cambios y `updated_at`. Para P3-3b cubren
+`permissions_version` solo ante cambios y `updated_at`. Para P3-5 cubren la
+lectura de asignaciones ordenadas por id, el scoping por salón y la distinción
+entre salón inexistente y lista vacía. Para P3-3b cubren
 unicidad de identificador de mesa por salón, scoping por salón, conflictos de
 enlace (409 `RESOURCE_IN_USE`), idempotencia, borrado de grupo con enlaces,
 `layout_version` solo ante cambios efectivos y concurrencia de alta/enlace.

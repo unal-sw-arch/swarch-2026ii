@@ -16,6 +16,12 @@ ocultos con `hidden=true`; el mesero solo ve asignados y no ocultos. El layout
 sigue la misma regla y distingue salón inexistente (404) de existente no
 autorizado (403).
 
+Consulta P3-5: `GET /halls/{id}/employees` es exclusiva de administrador y
+devuelve `{"userIds":[...]}` ordenado, sin nombres ni otra identidad. Un mesero
+válido recibe 403 `ADMIN_REQUIRED`; un salón inexistente o id mal formado,
+404 `HALL_NOT_FOUND`. La lectura usa una transacción de solo lectura y una
+consulta paramétrica con scoping por salón; no hay escrituras nuevas.
+
 Escrituras P3-3a, solo administrador: alta de salón (201, nombre único),
 ocultación lógica con `hidden_at` (PATCH 200), asignación idempotente (POST 204)
 y desasignación idempotente (DELETE 204). `permissions_version` se incrementa

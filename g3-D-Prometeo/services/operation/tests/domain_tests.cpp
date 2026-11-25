@@ -161,6 +161,17 @@ int main() {
         Group empty{8, "G2", {}};
         check(group_json(empty)["tableIds"].isArray() && group_json(empty)["tableIds"].empty());
 
+        // P3-5: assignments are a bare, ordered list of user ids; no identity
+        // data is available to this service.
+        auto assigned = employee_ids_json({3, 9, 12});
+        check(assigned["userIds"].isArray() && assigned["userIds"].size() == 3);
+        check(assigned["userIds"][0].asInt() == 3 &&
+            assigned["userIds"][1].asInt() == 9 &&
+            assigned["userIds"][2].asInt() == 12);
+        check(!assigned.isMember("names") && !assigned.isMember("employees"));
+        auto unassigned = employee_ids_json({});
+        check(unassigned["userIds"].isArray() && unassigned["userIds"].empty());
+
         // P4a: partial geometry commands accept the sent subset plus an
         // optional informational version, without trusting field names later.
         auto one_field = parse_geometry_patch(strict_json(R"({"x":1.5})"));

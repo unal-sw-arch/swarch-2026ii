@@ -108,6 +108,13 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             if (path == "/api/v1/operation/halls")
                 return response(200, listed_halls(repository_.halls(proof.user_id), proof));
             std::smatch match;
+            if (std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/employees)"))) {
+                require_admin(proof);
+                int id = required_id(match[1].str());
+                auto user_ids = repository_.employee_ids(id);
+                if (!user_ids) throw AuthError(404, "HALL_NOT_FOUND");
+                return response(200, employee_ids_json(*user_ids));
+            }
             if (std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/layout)"))) {
                 int id = required_id(match[1].str());
                 auto layout = repository_.layout(proof.user_id, id);

@@ -62,6 +62,8 @@ Json::Value wall_json(const Wall& wall);
 Json::Value group_json(const Group& group);
 Json::Value table_update_json(const Table& table, long long layout_version);
 Json::Value wall_update_json(const Wall& wall, long long layout_version);
+// Bare, ordered user ids assigned to a hall. No identity fields are available.
+Json::Value employee_ids_json(const std::vector<int>& user_ids);
 // Strict write bodies. They reject extra/missing/wrongly typed fields with
 // INVALID_JSON, and semantic name/geometry errors with VALIDATION_ERROR.
 std::string parse_create_hall(const Json::Value& body);

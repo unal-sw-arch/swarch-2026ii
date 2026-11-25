@@ -178,6 +178,23 @@ int main() {
         check(state.permissions_version == 6 && state.updated_at == removed_stamp);
         rejects([&] { repo.remove_employee(9999999, 41); }, 404, "HALL_NOT_FOUND");
 
+        // P3-5: assignments are read back ordered by user id, scoped to the
+        // hall, and a missing hall is distinguishable from an empty list.
+        auto assignment_list = repo.employee_ids(created.id);
+        check(assignment_list.has_value() && *assignment_list == std::vector<int>{42});
+        repo.assign_employee(created.id, 12);
+        repo.assign_employee(created.id, 3);
+        assignment_list = repo.employee_ids(created.id);
+        check(assignment_list.has_value() &&
+            *assignment_list == std::vector<int>({3, 12, 42}));
+        repo.remove_employee(created.id, 12);
+        assignment_list = repo.employee_ids(created.id);
+        check(assignment_list.has_value() &&
+            *assignment_list == std::vector<int>({3, 42}));
+        auto empty_assignments = repo.employee_ids(other);
+        check(empty_assignments.has_value() && empty_assignments->empty());
+        check(!repo.employee_ids(9999999).has_value());
+
         // P3-3b: layout structure writes, strict hall scoping and versions.
         auto layout_hall = repo.create_hall("P3-3b Sala");
         auto empty_state = hall_state(db, layout_hall.id);

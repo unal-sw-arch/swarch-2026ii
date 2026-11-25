@@ -15,7 +15,7 @@ public:
     int table_creates = 0, table_deletes = 0, wall_creates = 0, wall_deletes = 0;
     int group_creates = 0, group_deletes = 0, links = 0, unlinks = 0;
     int table_updates = 0, wall_updates = 0, table_effective = 0, wall_effective = 0;
-    int hall_lookups = 0;
+    int hall_lookups = 0, employee_reads = 0;
     int last_user = 0;
     std::map<int, long long> layout_versions;
     bool accept = true, health = true, failure = false;
@@ -83,6 +83,16 @@ public:
                 return;
             }
         throw AuthError(404, "HALL_NOT_FOUND");
+    }
+    std::optional<std::vector<int>> employee_ids(int hall_id) override {
+        ++employee_reads;
+        if (failure) throw std::runtime_error("SECRET MUST NOT ESCAPE");
+        if (!has_hall(hall_id)) return std::nullopt;
+        std::vector<int> ids;
+        for (const auto& assignment : assignments)
+            if (assignment.first == hall_id) ids.push_back(assignment.second);
+        std::sort(ids.begin(), ids.end());
+        return ids;
     }
     bool has_hall(int hall_id) const {
         return std::any_of(stored.begin(), stored.end(),
@@ -427,6 +437,52 @@ int main() {
             drogon::Delete, "DELETE"));
         expect_empty(response, 204);
         if (repo.removes != 2 || repo.assignments.count({1, 7})) return 1;
+
+        // P3-5: assignments are readable by administrators only. The response
+        // is a bare, ascending list scoped to the hall.
+        auto employee_reads_before = repo.employee_reads;
+        response = controller.handle(authenticated(session, waiter_token,
+            "/api/v1/operation/halls/1/employees"));
+        expect_error(response, 403, "ADMIN_REQUIRED");
+        if (repo.employee_reads != employee_reads_before) return 1;
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/zero/employees"));
+        expect_error(response, 404, "HALL_NOT_FOUND");
+        if (repo.employee_reads != employee_reads_before) return 1;
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/999/employees"));
+        expect_error(response, 404, "HALL_NOT_FOUND");
+        if (repo.employee_reads != employee_reads_before + 1) return 1;
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1/employees"));
+        if (status(response) != 200 ||
+            !(*response->getJsonObject())["userIds"].isArray() ||
+            !(*response->getJsonObject())["userIds"].empty()) return 1;
+        if (response->getHeader("cache-control") != "no-store") return 1;
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1/employees", drogon::Post, "POST", R"({"userId":9})"));
+        expect_empty(response, 204);
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1/employees", drogon::Post, "POST", R"({"userId":3})"));
+        expect_empty(response, 204);
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/2/employees", drogon::Post, "POST", R"({"userId":1})"));
+        expect_empty(response, 204);
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1/employees"));
+        if (status(response) != 200) return 1;
+        auto listed_assignments = *response->getJsonObject();
+        if (listed_assignments["userIds"].size() != 2 ||
+            listed_assignments["userIds"][0].asInt() != 3 ||
+            listed_assignments["userIds"][1].asInt() != 9) return 1;
+        if (listed_assignments.isMember("names") ||
+            listed_assignments.isMember("employees")) return 1;
+        if (response->getHeader("cache-control") != "no-store") return 1;
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/2/employees"));
+        if (status(response) != 200 ||
+            (*response->getJsonObject())["userIds"].size() != 1 ||
+            (*response->getJsonObject())["userIds"][0].asInt() != 1) return 1;
 
         // P3-3b: all layout structure writes are admin-only. The proof is
         // consumed before the role check, and no repository mutation occurs.

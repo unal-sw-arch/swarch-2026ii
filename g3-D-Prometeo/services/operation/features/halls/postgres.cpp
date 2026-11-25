@@ -256,6 +256,25 @@ void PostgresRepository::remove_employee(int hall_id, int user_id) {
             "updated_at=now() WHERE id=$1", {number(hall_id)});
     db.query("COMMIT");
 }
+std::optional<std::vector<int>> PostgresRepository::employee_ids(int hall_id) {
+    Database db(conninfo_);
+    db.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    // The LEFT JOIN distinguishes an existing hall with no assignments (one
+    // NULL row) from a missing hall (no rows) in a single scoped query.
+    auto result = db.query("SELECT e.user_id FROM public.hall h "
+        "LEFT JOIN public.employee_halls e ON e.hall_id=h.id "
+        "WHERE h.id=$1 ORDER BY e.user_id", {number(hall_id)});
+    std::optional<std::vector<int>> ids;
+    if (PQntuples(result.get()) > 0) {
+        std::vector<int> found;
+        for (int row = 0; row < PQntuples(result.get()); ++row)
+            if (!PQgetisnull(result.get(), row, 0))
+                found.push_back(integer(result, row, 0));
+        ids = std::move(found);
+    }
+    db.query("COMMIT");
+    return ids;
+}
 Table PostgresRepository::create_table(int hall_id, const TableDraft& draft) {
     Database db(conninfo_);
     db.query("BEGIN");

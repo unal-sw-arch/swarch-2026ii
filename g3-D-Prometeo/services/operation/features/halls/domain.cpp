@@ -106,6 +106,12 @@ Json::Value group_json(const Group& group) {
     for (int table_id : group.table_ids) value["tableIds"].append(table_id);
     return value;
 }
+Json::Value employee_ids_json(const std::vector<int>& user_ids) {
+    Json::Value body;
+    body["userIds"] = Json::Value(Json::arrayValue);
+    for (int user_id : user_ids) body["userIds"].append(user_id);
+    return body;
+}
 Json::Value layout_json(const Layout& layout) {
     Json::Value body;
     body["hall"] = hall_json(layout.hall);

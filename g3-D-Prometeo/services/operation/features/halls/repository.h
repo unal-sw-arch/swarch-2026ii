@@ -26,6 +26,9 @@ public:
     virtual std::optional<Hall> update_hall_hidden(int hall_id, bool hidden) = 0;
     virtual void assign_employee(int hall_id, int user_id) = 0;
     virtual void remove_employee(int hall_id, int user_id) = 0;
+    // Read-only assignments for one hall; nullopt means the hall does not
+    // exist. Ids come ordered ascending and carry no identity data.
+    virtual std::optional<std::vector<int>> employee_ids(int hall_id) = 0;
     virtual Table create_table(int hall_id, const TableDraft& draft) = 0;
     virtual void delete_table(int hall_id, int table_id) = 0;
     virtual Wall create_wall(int hall_id, const WallDraft& draft) = 0;
@@ -51,6 +54,7 @@ public:
     std::optional<Hall> update_hall_hidden(int hall_id, bool hidden) override;
     void assign_employee(int hall_id, int user_id) override;
     void remove_employee(int hall_id, int user_id) override;
+    std::optional<std::vector<int>> employee_ids(int hall_id) override;
     Table create_table(int hall_id, const TableDraft& draft) override;
     void delete_table(int hall_id, int table_id) override;
     Wall create_wall(int hall_id, const WallDraft& draft) override;
