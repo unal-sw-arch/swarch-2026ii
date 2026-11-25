@@ -127,6 +127,28 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             if (!hall) throw AuthError(404, "HALL_NOT_FOUND");
             return response(200, hall_json(*hall));
         }
+        if (verb == "PATCH" &&
+            std::regex_match(path, match,
+                std::regex(R"(/api/v1/operation/halls/([^/]+)/tables/([^/]+))"))) {
+            require_admin(proof);
+            int id = required_id(match[1].str());
+            int table_id = required_id(match[2].str(), "TABLE_NOT_FOUND");
+            auto update = repository_.update_table_geometry(id, table_id,
+                parse_geometry_patch(json_body(request)));
+            if (!update) throw AuthError(404, "TABLE_NOT_FOUND");
+            return response(200, table_update_json(update->table, update->layout_version));
+        }
+        if (verb == "PATCH" &&
+            std::regex_match(path, match,
+                std::regex(R"(/api/v1/operation/halls/([^/]+)/walls/([^/]+))"))) {
+            require_admin(proof);
+            int id = required_id(match[1].str());
+            int wall_id = required_id(match[2].str(), "WALL_NOT_FOUND");
+            auto update = repository_.update_wall_geometry(id, wall_id,
+                parse_geometry_patch(json_body(request)));
+            if (!update) throw AuthError(404, "WALL_NOT_FOUND");
+            return response(200, wall_update_json(update->wall, update->layout_version));
+        }
         if (verb == "POST" &&
             std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/employees)"))) {
             require_admin(proof);

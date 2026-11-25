@@ -103,6 +103,22 @@ void touch_layout(Database& db, int hall_id) {
     db.query("UPDATE public.hall SET layout_version=layout_version+1,"
         "updated_at=now() WHERE id=$1", {number(hall_id)});
 }
+// Every hall mutation takes this lock before touching an entity. A single
+// global order (hall, then entity) prevents 40P01 cycles between geometry
+// commands and structural writes.
+void lock_hall(Database& db, int hall_id) {
+    auto hall = db.query("SELECT 1 FROM public.hall WHERE id=$1 FOR UPDATE",
+        {number(hall_id)});
+    if (PQntuples(hall.get()) == 0) throw AuthError(404, "HALL_NOT_FOUND");
+}
+long long big_integer(const Result& result, int row, int column) {
+    auto value = text(result, row, column);
+    long long parsed = 0;
+    auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), parsed);
+    if (error != std::errc{} || end != value.data() + value.size())
+        throw AuthError(503, "DATABASE_UNAVAILABLE");
+    return parsed;
+}
 std::string hall_summary_sql() {
     return "SELECT h.id,h.name,(h.hidden_at IS NOT NULL),"
         "EXISTS(SELECT 1 FROM public.employee_halls e "
@@ -213,36 +229,30 @@ std::optional<Hall> PostgresRepository::update_hall_hidden(int hall_id, bool hid
 void PostgresRepository::assign_employee(int hall_id, int user_id) {
     Database db(conninfo_);
     db.query("BEGIN");
-    try {
-        auto inserted = db.query("INSERT INTO public.employee_halls(user_id,hall_id) "
-            "VALUES($1,$2) ON CONFLICT(user_id,hall_id) DO NOTHING RETURNING user_id",
-            {number(user_id), number(hall_id)});
-        if (PQntuples(inserted.get()) == 1)
-            db.query("UPDATE public.hall SET permissions_version=permissions_version+1,"
-                "updated_at=now() WHERE id=$1", {number(hall_id)});
-        db.query("COMMIT");
-    } catch (const DatabaseError& error) {
-        if (error.state == "23503") throw AuthError(404, "HALL_NOT_FOUND");
-        throw;
-    }
+    lock_hall(db, hall_id);
+    auto inserted = db.query("INSERT INTO public.employee_halls(user_id,hall_id) "
+        "VALUES($1,$2) ON CONFLICT(user_id,hall_id) DO NOTHING RETURNING user_id",
+        {number(user_id), number(hall_id)});
+    if (PQntuples(inserted.get()) == 1)
+        db.query("UPDATE public.hall SET permissions_version=permissions_version+1,"
+            "updated_at=now() WHERE id=$1", {number(hall_id)});
+    db.query("COMMIT");
 }
 void PostgresRepository::remove_employee(int hall_id, int user_id) {
     Database db(conninfo_);
     db.query("BEGIN");
+    lock_hall(db, hall_id);
     auto removed = db.query("DELETE FROM public.employee_halls "
         "WHERE user_id=$1 AND hall_id=$2 RETURNING user_id", {number(user_id), number(hall_id)});
     if (PQntuples(removed.get()) == 1)
         db.query("UPDATE public.hall SET permissions_version=permissions_version+1,"
             "updated_at=now() WHERE id=$1", {number(hall_id)});
-    else {
-        auto hall = db.query("SELECT 1 FROM public.hall WHERE id=$1", {number(hall_id)});
-        if (PQntuples(hall.get()) == 0) throw AuthError(404, "HALL_NOT_FOUND");
-    }
     db.query("COMMIT");
 }
 Table PostgresRepository::create_table(int hall_id, const TableDraft& draft) {
     Database db(conninfo_);
     db.query("BEGIN");
+    lock_hall(db, hall_id);
     try {
         auto result = db.query("INSERT INTO public.hall_tables"
             "(hall_id,identifier,x,y,width,height,rotation) "
@@ -255,7 +265,6 @@ Table PostgresRepository::create_table(int hall_id, const TableDraft& draft) {
         db.query("COMMIT");
         return table;
     } catch (const DatabaseError& error) {
-        if (error.state == "23503") throw AuthError(404, "HALL_NOT_FOUND");
         if (error.state == "23505") throw AuthError(409, "TABLE_EXISTS");
         throw;
     }
@@ -263,6 +272,7 @@ Table PostgresRepository::create_table(int hall_id, const TableDraft& draft) {
 void PostgresRepository::delete_table(int hall_id, int table_id) {
     Database db(conninfo_);
     db.query("BEGIN");
+    lock_hall(db, hall_id);
     try {
         auto removed = db.query("DELETE FROM public.hall_tables "
             "WHERE id=$1 AND hall_id=$2 RETURNING id",
@@ -278,24 +288,21 @@ void PostgresRepository::delete_table(int hall_id, int table_id) {
 Wall PostgresRepository::create_wall(int hall_id, const WallDraft& draft) {
     Database db(conninfo_);
     db.query("BEGIN");
-    try {
-        auto result = db.query("INSERT INTO public.hall_walls"
-            "(hall_id,x,y,width,height,rotation) VALUES($1,$2,$3,$4,$5,$6) "
-            "RETURNING id,x,y,width,height,rotation",
-            {number(hall_id), number(draft.x), number(draft.y), number(draft.width),
-             number(draft.height), number(draft.rotation)});
-        auto wall = read_wall(result, 0);
-        touch_layout(db, hall_id);
-        db.query("COMMIT");
-        return wall;
-    } catch (const DatabaseError& error) {
-        if (error.state == "23503") throw AuthError(404, "HALL_NOT_FOUND");
-        throw;
-    }
+    lock_hall(db, hall_id);
+    auto result = db.query("INSERT INTO public.hall_walls"
+        "(hall_id,x,y,width,height,rotation) VALUES($1,$2,$3,$4,$5,$6) "
+        "RETURNING id,x,y,width,height,rotation",
+        {number(hall_id), number(draft.x), number(draft.y), number(draft.width),
+         number(draft.height), number(draft.rotation)});
+    auto wall = read_wall(result, 0);
+    touch_layout(db, hall_id);
+    db.query("COMMIT");
+    return wall;
 }
 void PostgresRepository::delete_wall(int hall_id, int wall_id) {
     Database db(conninfo_);
     db.query("BEGIN");
+    lock_hall(db, hall_id);
     auto removed = db.query("DELETE FROM public.hall_walls "
         "WHERE id=$1 AND hall_id=$2 RETURNING id", {number(wall_id), number(hall_id)});
     if (PQntuples(removed.get()) == 0) throw AuthError(404, "WALL_NOT_FOUND");
@@ -305,6 +312,7 @@ void PostgresRepository::delete_wall(int hall_id, int wall_id) {
 Group PostgresRepository::create_group(int hall_id, const std::string& visible_identifier) {
     Database db(conninfo_);
     db.query("BEGIN");
+    lock_hall(db, hall_id);
     try {
         auto result = db.query("INSERT INTO public.table_groups"
             "(hall_id,visible_identifier) VALUES($1,$2) RETURNING id,visible_identifier",
@@ -314,7 +322,6 @@ Group PostgresRepository::create_group(int hall_id, const std::string& visible_i
         db.query("COMMIT");
         return group;
     } catch (const DatabaseError& error) {
-        if (error.state == "23503") throw AuthError(404, "HALL_NOT_FOUND");
         if (error.state == "23505") throw AuthError(409, "GROUP_EXISTS");
         throw;
     }
@@ -322,6 +329,7 @@ Group PostgresRepository::create_group(int hall_id, const std::string& visible_i
 void PostgresRepository::delete_group(int hall_id, int group_id) {
     Database db(conninfo_);
     db.query("BEGIN");
+    lock_hall(db, hall_id);
     auto group = db.query("SELECT id FROM public.table_groups "
         "WHERE id=$1 AND hall_id=$2 FOR UPDATE", {number(group_id), number(hall_id)});
     if (PQntuples(group.get()) == 0) throw AuthError(404, "GROUP_NOT_FOUND");
@@ -334,6 +342,7 @@ void PostgresRepository::delete_group(int hall_id, int group_id) {
 void PostgresRepository::add_table_to_group(int hall_id, int group_id, int table_id) {
     Database db(conninfo_);
     db.query("BEGIN");
+    lock_hall(db, hall_id);
     auto group = db.query("SELECT id FROM public.table_groups "
         "WHERE id=$1 AND hall_id=$2 FOR UPDATE", {number(group_id), number(hall_id)});
     if (PQntuples(group.get()) == 0) throw AuthError(404, "GROUP_NOT_FOUND");
@@ -354,6 +363,7 @@ void PostgresRepository::add_table_to_group(int hall_id, int group_id, int table
 void PostgresRepository::remove_table_from_group(int hall_id, int group_id, int table_id) {
     Database db(conninfo_);
     db.query("BEGIN");
+    lock_hall(db, hall_id);
     auto group = db.query("SELECT id FROM public.table_groups "
         "WHERE id=$1 AND hall_id=$2 FOR UPDATE", {number(group_id), number(hall_id)});
     if (PQntuples(group.get()) == 0) throw AuthError(404, "GROUP_NOT_FOUND");
@@ -362,5 +372,82 @@ void PostgresRepository::remove_table_from_group(int hall_id, int group_id, int 
         {number(group_id), number(table_id)});
     if (PQntuples(removed.get()) == 1) touch_layout(db, hall_id);
     db.query("COMMIT");
+}
+std::optional<TableUpdate> PostgresRepository::update_table_geometry(
+    int hall_id, int table_id, const GeometryPatch& patch) {
+    Database db(conninfo_);
+    db.query("BEGIN");
+    // The hall row serializes every geometry command for this hall before the
+    // entity is read, so concurrent PATCHes apply in order and never lose a
+    // field or increment layout_version twice.
+    auto hall = db.query("SELECT layout_version FROM public.hall WHERE id=$1 FOR UPDATE",
+        {number(hall_id)});
+    if (PQntuples(hall.get()) == 0) throw AuthError(404, "HALL_NOT_FOUND");
+    auto layout_version = big_integer(hall, 0, 0);
+    auto found = db.query("SELECT id,identifier,x,y,width,height,rotation "
+        "FROM public.hall_tables WHERE id=$1 AND hall_id=$2",
+        {number(table_id), number(hall_id)});
+    if (PQntuples(found.get()) == 0) throw AuthError(404, "TABLE_NOT_FOUND");
+    auto current = read_table(found, 0);
+    Table next = current;
+    if (patch.x) next.x = *patch.x;
+    if (patch.y) next.y = *patch.y;
+    if (patch.width) next.width = *patch.width;
+    if (patch.height) next.height = *patch.height;
+    if (patch.rotation) next.rotation = *patch.rotation;
+    bool changed = next.x != current.x || next.y != current.y ||
+        next.width != current.width || next.height != current.height ||
+        next.rotation != current.rotation;
+    if (changed) {
+        auto updated = db.query("UPDATE public.hall_tables "
+            "SET x=$1,y=$2,width=$3,height=$4,rotation=$5 WHERE id=$6 AND hall_id=$7 "
+            "RETURNING id,identifier,x,y,width,height,rotation",
+            {number(next.x), number(next.y), number(next.width), number(next.height),
+             number(next.rotation), number(table_id), number(hall_id)});
+        current = read_table(updated, 0);
+        auto version = db.query("UPDATE public.hall "
+            "SET layout_version=layout_version+1,updated_at=now() "
+            "WHERE id=$1 RETURNING layout_version", {number(hall_id)});
+        layout_version = big_integer(version, 0, 0);
+    }
+    db.query("COMMIT");
+    return TableUpdate{current, layout_version};
+}
+std::optional<WallUpdate> PostgresRepository::update_wall_geometry(
+    int hall_id, int wall_id, const GeometryPatch& patch) {
+    Database db(conninfo_);
+    db.query("BEGIN");
+    auto hall = db.query("SELECT layout_version FROM public.hall WHERE id=$1 FOR UPDATE",
+        {number(hall_id)});
+    if (PQntuples(hall.get()) == 0) throw AuthError(404, "HALL_NOT_FOUND");
+    auto layout_version = big_integer(hall, 0, 0);
+    auto found = db.query("SELECT id,x,y,width,height,rotation "
+        "FROM public.hall_walls WHERE id=$1 AND hall_id=$2",
+        {number(wall_id), number(hall_id)});
+    if (PQntuples(found.get()) == 0) throw AuthError(404, "WALL_NOT_FOUND");
+    auto current = read_wall(found, 0);
+    Wall next = current;
+    if (patch.x) next.x = *patch.x;
+    if (patch.y) next.y = *patch.y;
+    if (patch.width) next.width = *patch.width;
+    if (patch.height) next.height = *patch.height;
+    if (patch.rotation) next.rotation = *patch.rotation;
+    bool changed = next.x != current.x || next.y != current.y ||
+        next.width != current.width || next.height != current.height ||
+        next.rotation != current.rotation;
+    if (changed) {
+        auto updated = db.query("UPDATE public.hall_walls "
+            "SET x=$1,y=$2,width=$3,height=$4,rotation=$5 WHERE id=$6 AND hall_id=$7 "
+            "RETURNING id,x,y,width,height,rotation",
+            {number(next.x), number(next.y), number(next.width), number(next.height),
+             number(next.rotation), number(wall_id), number(hall_id)});
+        current = read_wall(updated, 0);
+        auto version = db.query("UPDATE public.hall "
+            "SET layout_version=layout_version+1,updated_at=now() "
+            "WHERE id=$1 RETURNING layout_version", {number(hall_id)});
+        layout_version = big_integer(version, 0, 0);
+    }
+    db.query("COMMIT");
+    return WallUpdate{current, layout_version};
 }
 }  // namespace operation

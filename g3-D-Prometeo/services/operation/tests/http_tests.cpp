@@ -14,7 +14,9 @@ public:
     int proofs = 0, reads = 0, layouts = 0, creates = 0, updates = 0, assigns = 0, removes = 0;
     int table_creates = 0, table_deletes = 0, wall_creates = 0, wall_deletes = 0;
     int group_creates = 0, group_deletes = 0, links = 0, unlinks = 0;
+    int table_updates = 0, wall_updates = 0, table_effective = 0, wall_effective = 0;
     int last_user = 0;
+    std::map<int, long long> layout_versions;
     bool accept = true, health = true, failure = false;
     std::vector<Hall> stored;
     std::optional<Layout> stored_layout;
@@ -160,6 +162,58 @@ public:
             ++unlinks;
         }
     }
+    long long layout_version(int hall_id) const {
+        auto found = layout_versions.find(hall_id);
+        return found == layout_versions.end() ? 1 : found->second;
+    }
+    std::optional<TableUpdate> update_table_geometry(int hall_id, int table_id,
+        const GeometryPatch& patch) override {
+        if (!has_hall(hall_id)) throw AuthError(404, "HALL_NOT_FOUND");
+        auto found = std::find_if(table_store.begin(), table_store.end(),
+            [&](const Table& table) { return table.id == table_id; });
+        if (found == table_store.end() || table_hall[table_id] != hall_id) return std::nullopt;
+        ++table_updates;
+        Table next = *found;
+        bool changed = false;
+        if (patch.x) { changed = changed || next.x != *patch.x; next.x = *patch.x; }
+        if (patch.y) { changed = changed || next.y != *patch.y; next.y = *patch.y; }
+        if (patch.width) { changed = changed || next.width != *patch.width; next.width = *patch.width; }
+        if (patch.height) { changed = changed || next.height != *patch.height; next.height = *patch.height; }
+        if (patch.rotation) {
+            changed = changed || next.rotation != *patch.rotation;
+            next.rotation = *patch.rotation;
+        }
+        if (changed) {
+            *found = next;
+            ++table_effective;
+            layout_versions[hall_id] = layout_version(hall_id) + 1;
+        }
+        return TableUpdate{next, layout_version(hall_id)};
+    }
+    std::optional<WallUpdate> update_wall_geometry(int hall_id, int wall_id,
+        const GeometryPatch& patch) override {
+        if (!has_hall(hall_id)) throw AuthError(404, "HALL_NOT_FOUND");
+        auto found = std::find_if(wall_store.begin(), wall_store.end(),
+            [&](const Wall& wall) { return wall.id == wall_id; });
+        if (found == wall_store.end() || wall_hall[wall_id] != hall_id) return std::nullopt;
+        ++wall_updates;
+        Wall next = *found;
+        bool changed = false;
+        if (patch.x) { changed = changed || next.x != *patch.x; next.x = *patch.x; }
+        if (patch.y) { changed = changed || next.y != *patch.y; next.y = *patch.y; }
+        if (patch.width) { changed = changed || next.width != *patch.width; next.width = *patch.width; }
+        if (patch.height) { changed = changed || next.height != *patch.height; next.height = *patch.height; }
+        if (patch.rotation) {
+            changed = changed || next.rotation != *patch.rotation;
+            next.rotation = *patch.rotation;
+        }
+        if (changed) {
+            *found = next;
+            ++wall_effective;
+            layout_versions[hall_id] = layout_version(hall_id) + 1;
+        }
+        return WallUpdate{next, layout_version(hall_id)};
+    }
 };
 drogon::HttpRequestPtr authenticated(const fixture::Session& session, const std::string& token,
     const std::string& path, drogon::HttpMethod method = drogon::Get, const std::string& verb = "GET",
@@ -183,7 +237,8 @@ std::string code(const drogon::HttpResponsePtr& response) {
 }
 void expect_error(const drogon::HttpResponsePtr& response, int expected, const std::string& error) {
     if (status(response) != expected || code(response) != error)
-        throw std::runtime_error("unexpected error response");
+        throw std::runtime_error("unexpected error response: status=" +
+            std::to_string(status(response)) + " code=" + code(response));
     if (response->getHeader("cache-control") != "no-store")
         throw std::runtime_error("missing no-store");
 }
@@ -627,6 +682,129 @@ int main() {
         response = controller.handle(authenticated(session, admin_token,
             "/api/v1/operation/halls/1/walls/" + std::to_string(wall_id), drogon::Delete, "DELETE"));
         expect_error(response, 404, "WALL_NOT_FOUND");
+
+        // P4a: partial geometry commands keep unsent fields, share the hall
+        // version and treat a client version as informative only.
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/1/tables",
+            drogon::Post, "POST", R"({"identifier":"P4T","x":1,"y":2,"width":10,"height":20})"));
+        if (status(response) != 201) return 1;
+        auto p4_table = *response->getJsonObject();
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/1/walls",
+            drogon::Post, "POST", R"({"x":0,"y":0,"width":100,"height":50})"));
+        if (status(response) != 201) return 1;
+        auto p4_wall = *response->getJsonObject();
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/2/tables",
+            drogon::Post, "POST", R"({"identifier":"P4O","x":1,"y":1,"width":1,"height":1})"));
+        if (status(response) != 201) return 1;
+        auto p4_other_table = *response->getJsonObject();
+        auto p4_table_path = "/api/v1/operation/halls/1/tables/" +
+            std::to_string(p4_table["id"].asInt());
+        auto p4_wall_path = "/api/v1/operation/halls/1/walls/" +
+            std::to_string(p4_wall["id"].asInt());
+        auto p4_proofs = repo.proofs;
+        response = controller.handle(authenticated(session, waiter_token, p4_table_path,
+            drogon::Patch, "PATCH", R"({"x":5})"));
+        expect_error(response, 403, "ADMIN_REQUIRED");
+        response = controller.handle(authenticated(session, waiter_token, p4_wall_path,
+            drogon::Patch, "PATCH", R"({"x":5})"));
+        expect_error(response, 403, "ADMIN_REQUIRED");
+        if (repo.proofs != p4_proofs + 2 || repo.table_updates || repo.wall_updates) return 1;
+        for (const auto& body : {R"({})", R"({"version":9})"}) {
+            response = controller.handle(authenticated(session, admin_token, p4_table_path,
+                drogon::Patch, "PATCH", body));
+            expect_error(response, 400, "VALIDATION_ERROR");
+        }
+        for (const auto& body : {R"({"x":"5"})", R"({"x":5,"extra":1})",
+                 R"({"x":5,"version":0})", R"({"x":5,"version":1.5})"}) {
+            response = controller.handle(authenticated(session, admin_token, p4_table_path,
+                drogon::Patch, "PATCH", body));
+            expect_error(response, 400, "INVALID_JSON");
+        }
+        for (const auto& body : {R"({"width":0})", R"({"height":-1})",
+                 R"({"rotation":-1})", R"({"rotation":360})"}) {
+            response = controller.handle(authenticated(session, admin_token, p4_wall_path,
+                drogon::Patch, "PATCH", body));
+            expect_error(response, 400, "VALIDATION_ERROR");
+        }
+        for (const auto& missing : {
+                 "/api/v1/operation/halls/999/tables/" + std::to_string(p4_table["id"].asInt()),
+                 "/api/v1/operation/halls/zero/tables/" + std::to_string(p4_table["id"].asInt())}) {
+            response = controller.handle(authenticated(session, admin_token, missing,
+                drogon::Patch, "PATCH", R"({"x":5})"));
+            expect_error(response, 404, "HALL_NOT_FOUND");
+        }
+        for (const auto& missing : std::vector<std::string>{
+                 "/api/v1/operation/halls/1/tables/zero",
+                 "/api/v1/operation/halls/1/tables/999",
+                 "/api/v1/operation/halls/1/tables/" +
+                     std::to_string(p4_other_table["id"].asInt())}) {
+            response = controller.handle(authenticated(session, admin_token, missing,
+                drogon::Patch, "PATCH", R"({"x":5})"));
+            expect_error(response, 404, "TABLE_NOT_FOUND");
+        }
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/999/walls/" + std::to_string(p4_wall["id"].asInt()),
+            drogon::Patch, "PATCH", R"({"x":5})"));
+        expect_error(response, 404, "HALL_NOT_FOUND");
+        for (const auto& missing : std::vector<std::string>{
+                 "/api/v1/operation/halls/1/walls/zero",
+                 "/api/v1/operation/halls/1/walls/999"}) {
+            response = controller.handle(authenticated(session, admin_token, missing,
+                drogon::Patch, "PATCH", R"({"x":5})"));
+            expect_error(response, 404, "WALL_NOT_FOUND");
+        }
+        if (repo.table_updates || repo.wall_updates) return 1;
+
+        response = controller.handle(authenticated(session, admin_token, p4_table_path,
+            drogon::Patch, "PATCH", R"({"x":5})"));
+        if (status(response) != 200) return 1;
+        auto table_patch = *response->getJsonObject();
+        if (table_patch["table"]["id"].asInt() != p4_table["id"].asInt() ||
+            table_patch["table"]["identifier"] != "P4T") return 1;
+        if (table_patch["table"]["x"].asDouble() != 5 ||
+            table_patch["table"]["y"].asDouble() != 2 ||
+            table_patch["table"]["width"].asDouble() != 10 ||
+            table_patch["table"]["height"].asDouble() != 20 ||
+            table_patch["table"]["rotation"].asDouble() != 0) return 1;
+        if (table_patch["layoutVersion"].asInt() != 2) return 1;
+        if (table_patch["table"].isMember("layoutVersion")) return 1;
+        if (response->getHeader("cache-control") != "no-store") return 1;
+
+        response = controller.handle(authenticated(session, admin_token, p4_table_path,
+            drogon::Patch, "PATCH", R"({"y":7,"rotation":90,"version":1})"));
+        table_patch = *response->getJsonObject();
+        if (status(response) != 200 || table_patch["layoutVersion"].asInt() != 3) return 1;
+        if (table_patch["table"]["x"].asDouble() != 5 ||
+            table_patch["table"]["y"].asDouble() != 7 ||
+            table_patch["table"]["rotation"].asDouble() != 90) return 1;
+        auto p4_effective = repo.table_effective;
+        response = controller.handle(authenticated(session, admin_token, p4_table_path,
+            drogon::Patch, "PATCH", R"({"x":5})"));
+        table_patch = *response->getJsonObject();
+        if (status(response) != 200 || table_patch["layoutVersion"].asInt() != 3) return 1;
+        if (repo.table_effective != p4_effective) return 1;
+
+        response = controller.handle(authenticated(session, admin_token, p4_wall_path,
+            drogon::Patch, "PATCH", R"({"rotation":45,"version":1})"));
+        if (status(response) != 200) return 1;
+        auto wall_patch = *response->getJsonObject();
+        if (wall_patch["wall"]["id"].asInt() != p4_wall["id"].asInt() ||
+            wall_patch["wall"]["x"].asDouble() != 0 ||
+            wall_patch["wall"]["y"].asDouble() != 0 ||
+            wall_patch["wall"]["width"].asDouble() != 100 ||
+            wall_patch["wall"]["height"].asDouble() != 50 ||
+            wall_patch["wall"]["rotation"].asDouble() != 45) return 1;
+        if (wall_patch["layoutVersion"].asInt() != 4 ||
+            wall_patch["wall"].isMember("identifier")) return 1;
+
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/2/tables/" +
+                std::to_string(p4_other_table["id"].asInt()),
+            drogon::Patch, "PATCH", R"({"width":99})"));
+        auto other_patch = *response->getJsonObject();
+        if (status(response) != 200 || other_patch["layoutVersion"].asInt() != 2 ||
+            other_patch["table"]["width"].asDouble() != 99 ||
+            other_patch["table"]["height"].asDouble() != 1) return 1;
 
         repo.accept = false;
         proofs = repo.proofs;

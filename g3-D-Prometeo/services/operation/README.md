@@ -4,9 +4,10 @@ Lecturas HTTPS/TLS de layout y escrituras acotadas de salón en `8080`,
 PostgreSQL propio `prometeo_operation`, tablas `public`. P3-2a expone listas y
 layout; P3-3a añade alta de salón, ocultación/desocultación y
 asignación/desasignación de meseros; P3-3b añade alta/borrado de mesas, paredes
-y grupos, y enlaces mesa-grupo. Todas las escrituras son exclusivas de
-administrador. No hay actualización de posición/tamaño, comandos parciales,
-pedidos, eventos, historial, WSS ni migración automática al arrancar. Contrato:
+y grupos, y enlaces mesa-grupo; P4a añade comandos parciales de geometría de
+mesas y paredes con serialización por salón. Todas las escrituras son exclusivas
+de administrador. No hay pedidos, eventos, historial, WSS ni migración
+automática al arrancar. Contrato:
 [`../../docs/contratos/operacion.md`](../../docs/contratos/operacion.md).
 
 ## Configuración requerida
@@ -35,8 +36,10 @@ operación sin privilegios DDL; migraciones las aplica el componente DB aparte.
 | POST `/api/v1/operation/halls/{id}/employees` | admin | 204 asignar mesero |
 | DELETE `/api/v1/operation/halls/{id}/employees/{userId}` | admin | 204 desasignar mesero |
 | POST `/api/v1/operation/halls/{id}/tables` | admin | 201 alta de mesa |
+| PATCH `/api/v1/operation/halls/{id}/tables/{tableId}` | admin | 200 geometría parcial y `layoutVersion` |
 | DELETE `/api/v1/operation/halls/{id}/tables/{tableId}` | admin | 204 borrar mesa sin enlaces |
 | POST `/api/v1/operation/halls/{id}/walls` | admin | 201 alta de pared |
+| PATCH `/api/v1/operation/halls/{id}/walls/{wallId}` | admin | 200 geometría parcial y `layoutVersion` |
 | DELETE `/api/v1/operation/halls/{id}/walls/{wallId}` | admin | 204 borrar pared |
 | POST `/api/v1/operation/halls/{id}/groups` | admin | 201 alta de grupo |
 | DELETE `/api/v1/operation/halls/{id}/groups/{groupId}` | admin | 204 borrar grupo y enlaces |
@@ -48,6 +51,20 @@ Las escrituras exigen `Content-Type: application/json` y cuerpo estricto. Un
 `waiter` válido recibe 403 `ADMIN_REQUIRED`; JWT/DPoP inválidos siguen dando
 401. El replay DPoP se consume antes de comprobar rol o cuerpo, igual que en
 catálogo.
+
+Los comandos parciales P4a aceptan al menos un campo de `x`, `y`, `width`,
+`height`, `rotation` y una `version` opcional e informativa; una versión antigua
+no produce conflicto. Solo se actualizan los campos enviados. La transacción
+bloquea la fila de `hall` con `FOR UPDATE` antes de leer o escribir la mesa o
+pared; todas las mutaciones de un salón siguen ese mismo orden (primero `hall`,
+después la entidad) para no formar ciclos 40P01 con las escrituras
+estructurales. Así, dos `PATCH` del mismo salón se aplican en orden y los de
+salones distintos no se bloquean entre sí. `layout_version` sube exactamente una
+vez por cambio efectivo en esa misma transacción; un no-op devuelve 200 con el
+estado actual sin tocar versión ni `updated_at`, y `permissions_version` no
+cambia. La respuesta es `{table|wall, layoutVersion}` y el scoping estricto
+responde 404 `HALL_NOT_FOUND` o `TABLE_NOT_FOUND`/`WALL_NOT_FOUND` sin revelar
+entidades de otro salón.
 
 ## Construcción y pruebas
 
@@ -79,6 +96,11 @@ ocultación lógica, idempotencia de asignaciones, incrementos de
 unicidad de identificador de mesa por salón, scoping por salón, conflictos de
 enlace (409 `RESOURCE_IN_USE`), idempotencia, borrado de grupo con enlaces,
 `layout_version` solo ante cambios efectivos y concurrencia de alta/enlace.
+Para P4a cubren actualización de un campo y de varios, conservación de campos no
+enviados, versión una sola vez por cambio, no-op estable, rotación en el límite
+válido, scoping de mesa y pared, dos `PATCH` concurrentes al mismo salón sin
+pérdidas ni incrementos duplicados y un `PATCH` a otro salón que progresa
+mientras el primero está bloqueado.
 
 Las escrituras P3-3b parametrizan todas las consultas y usan transacción cuando
 hay más de una sentencia; el alta y el borrado ajustan `layout_version` y

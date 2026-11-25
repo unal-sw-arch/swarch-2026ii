@@ -154,6 +154,60 @@ int main() {
         check(group_body["tableIds"].size() == 2 && group_body["tableIds"][1].asInt() == 5);
         Group empty{8, "G2", {}};
         check(group_json(empty)["tableIds"].isArray() && group_json(empty)["tableIds"].empty());
+
+        // P4a: partial geometry commands accept the sent subset plus an
+        // optional informational version, without trusting field names later.
+        auto one_field = parse_geometry_patch(strict_json(R"({"x":1.5})"));
+        check(one_field.x == 1.5 && !one_field.y && !one_field.width &&
+            !one_field.height && !one_field.rotation && !one_field.version);
+        check(one_field.has_geometry());
+        auto full_patch = parse_geometry_patch(strict_json(
+            R"({"x":0,"y":1,"width":2,"height":3,"rotation":359.5,"version":7})"));
+        check(full_patch.x == 0 && full_patch.y == 1 && full_patch.width == 2 &&
+            full_patch.height == 3 && full_patch.rotation == 359.5 &&
+            full_patch.version == 7);
+        auto partial_with_version = parse_geometry_patch(
+            strict_json(R"({"version":3,"y":2})"));
+        check(partial_with_version.version == 3 && partial_with_version.y == 2);
+        rejects([] { parse_geometry_patch(strict_json(R"({})")); },
+            400, "VALIDATION_ERROR");
+        rejects([] { parse_geometry_patch(strict_json(R"({"version":1})")); },
+            400, "VALIDATION_ERROR");
+        for (const auto& body : {R"({"x":"1"})", R"({"x":1,"extra":2})",
+                 R"({"version":"1","x":1})", R"({"version":0,"x":1})",
+                 R"({"version":-1,"x":1})", R"({"version":1.5,"x":1})",
+                 R"({"rotation":null})"}) {
+            rejects([&] { parse_geometry_patch(strict_json(body)); },
+                400, "INVALID_JSON");
+        }
+        for (const auto& body : {
+                 R"({"width":0})", R"({"width":-1})", R"({"height":0})",
+                 R"({"height":-1})", R"({"rotation":-0.1})", R"({"rotation":360})"}) {
+            rejects([&] { parse_geometry_patch(strict_json(body)); },
+                400, "VALIDATION_ERROR");
+        }
+        Json::Value not_finite_patch;
+        not_finite_patch["x"] = std::numeric_limits<double>::quiet_NaN();
+        rejects([&] { parse_geometry_patch(not_finite_patch); },
+            400, "VALIDATION_ERROR");
+        not_finite_patch = Json::Value();
+        not_finite_patch["height"] = std::numeric_limits<double>::infinity();
+        rejects([&] { parse_geometry_patch(not_finite_patch); },
+            400, "VALIDATION_ERROR");
+        Table updated_table{4, "T4", 1.5, 2, 80, 60, 45};
+        auto table_command = table_update_json(updated_table, 12);
+        check(table_command["table"]["id"].asInt() == 4 &&
+            table_command["table"]["identifier"] == "T4");
+        check(table_command["table"]["x"].asDouble() == 1.5 &&
+            table_command["table"]["rotation"].asDouble() == 45);
+        check(table_command["layoutVersion"].asInt() == 12);
+        check(!table_command["table"].isMember("layoutVersion"));
+        Wall updated_wall{6, 1, 2, 200, 100, 30};
+        auto wall_command = wall_update_json(updated_wall, 13);
+        check(wall_command["wall"]["id"].asInt() == 6 &&
+            wall_command["wall"]["width"].asDouble() == 200);
+        check(!wall_command["wall"].isMember("identifier"));
+        check(wall_command["layoutVersion"].asInt() == 13);
         std::cout << "domain passed\n";
     } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
 }

@@ -83,6 +83,18 @@ Json::Value wall_json(const Wall& wall) {
     value["id"] = wall.id;
     return value;
 }
+Json::Value table_update_json(const Table& table, long long layout_version) {
+    Json::Value value;
+    value["table"] = table_json(table);
+    value["layoutVersion"] = Json::Value(static_cast<Json::Int64>(layout_version));
+    return value;
+}
+Json::Value wall_update_json(const Wall& wall, long long layout_version) {
+    Json::Value value;
+    value["wall"] = wall_json(wall);
+    value["layoutVersion"] = Json::Value(static_cast<Json::Int64>(layout_version));
+    return value;
+}
 Json::Value group_json(const Group& group) {
     Json::Value value;
     value["id"] = group.id;
@@ -145,5 +157,29 @@ std::string parse_create_group(const Json::Value& body) {
 }
 int parse_group_table(const Json::Value& body) {
     return positive_int_field(body, "tableId");
+}
+GeometryPatch parse_geometry_patch(const Json::Value& body) {
+    require_fields(body, {}, {"x", "y", "width", "height", "rotation", "version"});
+    GeometryPatch patch;
+    if (body.isMember("x")) patch.x = numeric(body["x"]);
+    if (body.isMember("y")) patch.y = numeric(body["y"]);
+    if (body.isMember("width")) patch.width = numeric(body["width"]);
+    if (body.isMember("height")) patch.height = numeric(body["height"]);
+    if (body.isMember("rotation")) patch.rotation = numeric(body["rotation"]);
+    if (body.isMember("version")) {
+        const auto& value = body["version"];
+        if ((value.type() != Json::intValue && value.type() != Json::uintValue) ||
+            !value.isInt64())
+            throw AuthError(400, "INVALID_JSON");
+        auto version = value.asInt64();
+        if (version < 1 || version > 2147483647) throw AuthError(400, "INVALID_JSON");
+        patch.version = static_cast<int>(version);
+    }
+    if (patch.width && *patch.width <= 0) throw AuthError(400, "VALIDATION_ERROR");
+    if (patch.height && *patch.height <= 0) throw AuthError(400, "VALIDATION_ERROR");
+    if (patch.rotation && (*patch.rotation < 0 || *patch.rotation >= 360))
+        throw AuthError(400, "VALIDATION_ERROR");
+    if (!patch.has_geometry()) throw AuthError(400, "VALIDATION_ERROR");
+    return patch;
 }
 }  // namespace operation

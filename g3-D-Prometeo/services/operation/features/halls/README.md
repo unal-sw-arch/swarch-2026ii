@@ -28,5 +28,14 @@ enlaces mesa-grupo. `layout_version` sube exactamente una vez por entidad o
 enlace efectivo; `permissions_version` no cambia; `updated_at` cambia con la
 misma condición. Una mesa enlazada no se borra (409 `RESOURCE_IN_USE`), un
 grupo se borra con sus enlaces en la misma transacción y las entidades de otro
-salón no se alcanzan. No se actualizan posición, tamaño ni rotación de
-entidades existentes: los comandos parciales y las versiones atómicas son P4.
+salón no se alcanzan.
+
+Comandos parciales P4a, solo administrador: `PATCH` de mesa y pared con al menos
+un campo de `x`, `y`, `width`, `height`, `rotation` y una `version` opcional e
+informativa. Solo cambian los campos enviados. La transacción bloquea la fila de
+`hall` con `FOR UPDATE` antes de leer o escribir, así que los comandos del mismo
+salón se serializan y los de salones distintos no comparten bloqueo.
+`layout_version` sube una vez por cambio efectivo en la misma transacción y no
+cambia en un no-op; `permissions_version` permanece intacta. Las respuestas
+devuelven la entidad resultante y `layoutVersion`; las entidades de otro salón
+no se alcanzan.

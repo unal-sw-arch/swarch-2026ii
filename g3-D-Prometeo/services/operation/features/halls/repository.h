@@ -3,6 +3,14 @@
 #include <optional>
 #include <vector>
 namespace operation {
+struct TableUpdate {
+    Table table;
+    long long layout_version;
+};
+struct WallUpdate {
+    Wall wall;
+    long long layout_version;
+};
 // Persistence port. It returns raw halls for the user; permission filtering is
 // a pure domain rule so it can be tested without a database.
 class Repository {
@@ -24,6 +32,10 @@ public:
     virtual void delete_group(int hall_id, int group_id) = 0;
     virtual void add_table_to_group(int hall_id, int group_id, int table_id) = 0;
     virtual void remove_table_from_group(int hall_id, int group_id, int table_id) = 0;
+    virtual std::optional<TableUpdate> update_table_geometry(
+        int hall_id, int table_id, const GeometryPatch& patch) = 0;
+    virtual std::optional<WallUpdate> update_wall_geometry(
+        int hall_id, int wall_id, const GeometryPatch& patch) = 0;
 };
 class PostgresRepository final : public Repository {
 public:
@@ -44,6 +56,10 @@ public:
     void delete_group(int hall_id, int group_id) override;
     void add_table_to_group(int hall_id, int group_id, int table_id) override;
     void remove_table_from_group(int hall_id, int group_id, int table_id) override;
+    std::optional<TableUpdate> update_table_geometry(
+        int hall_id, int table_id, const GeometryPatch& patch) override;
+    std::optional<WallUpdate> update_wall_geometry(
+        int hall_id, int wall_id, const GeometryPatch& patch) override;
 private:
     std::string conninfo_;
 };

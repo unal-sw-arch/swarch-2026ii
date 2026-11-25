@@ -39,6 +39,15 @@ struct Layout {
     std::vector<Wall> walls;
     std::vector<Group> groups;
 };
+// Partial geometry command: only the sent fields change. The optional client
+// version is informational; the hall's own layout_version is authoritative.
+struct GeometryPatch {
+    std::optional<double> x, y, width, height, rotation;
+    std::optional<int> version;
+    bool has_geometry() const {
+        return x || y || width || height || rotation;
+    }
+};
 // Pure authorization rules. Administrators keep every hall and see hidden ones;
 // waiters see only assigned, non-hidden halls.
 bool can_list_hall(const ValidatedProof& principal, const Hall& hall);
@@ -48,6 +57,8 @@ Json::Value layout_json(const Layout& layout);
 Json::Value table_json(const Table& table);
 Json::Value wall_json(const Wall& wall);
 Json::Value group_json(const Group& group);
+Json::Value table_update_json(const Table& table, long long layout_version);
+Json::Value wall_update_json(const Wall& wall, long long layout_version);
 // Strict write bodies. They reject extra/missing/wrongly typed fields with
 // INVALID_JSON, and semantic name/geometry errors with VALIDATION_ERROR.
 std::string parse_create_hall(const Json::Value& body);
@@ -57,4 +68,5 @@ TableDraft parse_create_table(const Json::Value& body);
 WallDraft parse_create_wall(const Json::Value& body);
 std::string parse_create_group(const Json::Value& body);
 int parse_group_table(const Json::Value& body);
+GeometryPatch parse_geometry_patch(const Json::Value& body);
 }  // namespace operation

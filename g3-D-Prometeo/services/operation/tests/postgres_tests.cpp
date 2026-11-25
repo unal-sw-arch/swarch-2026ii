@@ -2,12 +2,19 @@
 #include "features/halls/postgres.h"
 #include "features/auth/crypto.h"
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cstdlib>
 #include <future>
 #include <iostream>
+#include <thread>
 using namespace operation;
 namespace {
-void check(bool condition) { if (!condition) throw std::runtime_error("assertion failed"); }
+void check_at(bool condition, int line) {
+    if (!condition) throw std::runtime_error("assertion failed at line " +
+        std::to_string(line));
+}
+#define check(condition) check_at(condition, __LINE__)
 template<class F> void rejects(F action, int status, const std::string& code) {
     try { action(); } catch (const AuthError& error) {
         check(error.status == status && error.what() == code); return;
@@ -242,6 +249,7 @@ int main() {
             404, "TABLE_NOT_FOUND");
         rejects([&] { repo.delete_table(other, second_layout_table.id); }, 404, "TABLE_NOT_FOUND");
         rejects([&] { repo.delete_table(layout_hall.id, foreign_table.id); }, 404, "TABLE_NOT_FOUND");
+        rejects([&] { repo.delete_table(9999999, first_table.id); }, 404, "HALL_NOT_FOUND");
         auto scoped_layout = repo.layout(1, layout_hall.id);
         check(scoped_layout.has_value() && scoped_layout->tables.size() == 1);
         check(scoped_layout->tables[0].id == second_layout_table.id);
@@ -260,7 +268,7 @@ int main() {
             404, "GROUP_NOT_FOUND");
         rejects([&] { repo.delete_group(layout_hall.id, foreign_group.id); },
             404, "GROUP_NOT_FOUND");
-        rejects([&] { repo.delete_group(9999999, first_group.id); }, 404, "GROUP_NOT_FOUND");
+        rejects([&] { repo.delete_group(9999999, first_group.id); }, 404, "HALL_NOT_FOUND");
         repo.delete_table(layout_hall.id, second_layout_table.id);
 
         auto before_wall_delete = hall_state(db, layout_hall.id);
@@ -271,6 +279,7 @@ int main() {
             wall_deleted.updated_at != before_wall_delete.updated_at);
         rejects([&] { repo.delete_wall(layout_hall.id, first_wall.id); }, 404, "WALL_NOT_FOUND");
         rejects([&] { repo.delete_wall(other, first_wall.id); }, 404, "WALL_NOT_FOUND");
+        rejects([&] { repo.delete_wall(9999999, first_wall.id); }, 404, "HALL_NOT_FOUND");
         check(hall_state(db, layout_hall.id).permissions_version == 1);
 
         // Concurrent writes must still keep uniqueness and one effective link.
@@ -304,6 +313,253 @@ int main() {
             number(concurrent_table_value)});
         check(PQntuples(concurrent_members.get()) == 1);
 
+        // P4a: partial geometry commands, hall-scoped locking and one atomic
+        // layout_version increment per effective PATCH.
+        auto geometry_hall = repo.create_hall("P4a Sala");
+        auto geometry_other = repo.create_hall("P4a Otra");
+        auto geometry_table = repo.create_table(geometry_hall.id, {"GT", 1, 2, 10, 20, 0});
+        auto geometry_wall = repo.create_wall(geometry_hall.id, {0, 0, 100, 50, 0});
+        auto other_geometry_table = repo.create_table(geometry_other.id, {"OT", 1, 2, 3, 4, 0});
+        auto other_geometry_wall = repo.create_wall(geometry_other.id, {0, 0, 5, 5, 0});
+        auto geometry_base = hall_state(db, geometry_hall.id);
+
+        auto single = repo.update_table_geometry(geometry_hall.id, geometry_table.id, {.x = 5});
+        check(single.has_value() && single->table.id == geometry_table.id);
+        check(single->table.x == 5 && single->table.y == 2 && single->table.width == 10);
+        check(single->table.height == 20 && single->table.rotation == 0);
+        check(single->layout_version == geometry_base.layout_version + 1);
+        auto after_single = hall_state(db, geometry_hall.id);
+        check(after_single.layout_version == geometry_base.layout_version + 1 &&
+            after_single.permissions_version == geometry_base.permissions_version &&
+            after_single.updated_at != geometry_base.updated_at);
+        auto single_stamp = after_single.updated_at;
+
+        auto multi = repo.update_table_geometry(geometry_hall.id, geometry_table.id,
+            {.y = 7, .rotation = 90});
+        check(multi.has_value() && multi->table.x == 5 && multi->table.y == 7);
+        check(multi->table.width == 10 && multi->table.height == 20);
+        check(multi->table.rotation == 90);
+        check(multi->layout_version == geometry_base.layout_version + 2);
+        auto after_multi = hall_state(db, geometry_hall.id);
+        check(after_multi.layout_version == geometry_base.layout_version + 2 &&
+            after_multi.permissions_version == geometry_base.permissions_version &&
+            after_multi.updated_at != single_stamp);
+        auto multi_stamp = after_multi.updated_at;
+
+        auto geometry_unchanged = repo.update_table_geometry(geometry_hall.id, geometry_table.id,
+            {.x = 5, .version = 1});
+        check(geometry_unchanged.has_value() && geometry_unchanged->table.x == 5);
+        check(geometry_unchanged->layout_version == geometry_base.layout_version + 2);
+        auto after_unchanged = hall_state(db, geometry_hall.id);
+        check(after_unchanged.layout_version == geometry_base.layout_version + 2 &&
+            after_unchanged.updated_at == multi_stamp);
+
+        auto wall_update = repo.update_wall_geometry(geometry_hall.id, geometry_wall.id,
+            {.width = 250, .rotation = 359.5});
+        check(wall_update.has_value() && wall_update->wall.id == geometry_wall.id);
+        check(wall_update->wall.x == 0 && wall_update->wall.y == 0);
+        check(wall_update->wall.width == 250 && wall_update->wall.height == 50);
+        check(wall_update->wall.rotation == 359.5);
+        check(wall_update->layout_version == geometry_base.layout_version + 3);
+        auto after_wall = hall_state(db, geometry_hall.id);
+        check(after_wall.layout_version == geometry_base.layout_version + 3 &&
+            after_wall.permissions_version == geometry_base.permissions_version);
+        auto wall_stamp = after_wall.updated_at;
+        auto wall_noop = repo.update_wall_geometry(geometry_hall.id, geometry_wall.id,
+            {.rotation = 359.5});
+        check(wall_noop.has_value() &&
+            wall_noop->layout_version == geometry_base.layout_version + 3);
+        check(hall_state(db, geometry_hall.id).updated_at == wall_stamp);
+
+        rejects([&] { repo.update_table_geometry(geometry_other.id, geometry_table.id,
+            {.x = 9}); }, 404, "TABLE_NOT_FOUND");
+        rejects([&] { repo.update_table_geometry(geometry_hall.id, other_geometry_table.id,
+            {.x = 9}); }, 404, "TABLE_NOT_FOUND");
+        rejects([&] { repo.update_table_geometry(9999999, geometry_table.id,
+            {.x = 9}); }, 404, "HALL_NOT_FOUND");
+        rejects([&] { repo.update_wall_geometry(geometry_other.id, geometry_wall.id,
+            {.x = 9}); }, 404, "WALL_NOT_FOUND");
+        rejects([&] { repo.update_wall_geometry(geometry_hall.id, other_geometry_wall.id,
+            {.x = 9}); }, 404, "WALL_NOT_FOUND");
+        rejects([&] { repo.update_wall_geometry(9999999, geometry_wall.id,
+            {.x = 9}); }, 404, "HALL_NOT_FOUND");
+        auto scoped = repo.layout(1, geometry_hall.id);
+        check(scoped.has_value() && scoped->tables.size() == 1);
+        check(scoped->tables[0].x == 5 && scoped->walls[0].x == 0);
+
+        // Two concurrent PATCHes to one hall are serialized by the hall row;
+        // neither update is lost and the version increments exactly twice.
+        auto concurrent_geometry_table = repo.create_table(geometry_hall.id,
+            {"GT2", 0, 0, 1, 1, 0});
+        auto concurrent_base = hall_state(db, geometry_hall.id);
+        auto patch_first = std::async(std::launch::async, [&] {
+            return repo.update_table_geometry(geometry_hall.id, geometry_table.id,
+                {.x = 11});
+        });
+        auto patch_second = std::async(std::launch::async, [&] {
+            return repo.update_table_geometry(geometry_hall.id, concurrent_geometry_table.id,
+                {.y = 22});
+        });
+        auto first_patch = patch_first.get(), second_patch = patch_second.get();
+        check(first_patch.has_value() && second_patch.has_value());
+        auto concurrent_after = hall_state(db, geometry_hall.id);
+        check(concurrent_after.layout_version == concurrent_base.layout_version + 2);
+        auto concurrent_layout = repo.layout(1, geometry_hall.id);
+        check(concurrent_layout.has_value() && concurrent_layout->tables.size() == 2);
+        check(concurrent_layout->tables[0].x == 11 &&
+            concurrent_layout->tables[1].y == 22);
+
+        // Same field: whichever transaction runs last wins, both count once.
+        auto same_field_base = hall_state(db, geometry_hall.id);
+        auto first_value = std::async(std::launch::async, [&] {
+            return repo.update_table_geometry(geometry_hall.id, geometry_table.id,
+                {.width = 40});
+        });
+        auto second_value = std::async(std::launch::async, [&] {
+            return repo.update_table_geometry(geometry_hall.id, geometry_table.id,
+                {.width = 80});
+        });
+        auto first_same = first_value.get(), second_same = second_value.get();
+        check(first_same.has_value() && second_same.has_value());
+        check(hall_state(db, geometry_hall.id).layout_version ==
+            same_field_base.layout_version + 2);
+        auto same_field_layout = repo.layout(1, geometry_hall.id);
+        check(same_field_layout.has_value());
+        auto same_width = same_field_layout->tables[0].width;
+        check(same_width == 40 || same_width == 80);
+
+        // A lock held on one hall must not block a PATCH to another hall.
+        auto other_base = hall_state(db, geometry_other.id);
+        Database blocker(conninfo);
+        blocker.query("BEGIN");
+        blocker.query("SELECT id FROM public.hall WHERE id=$1 FOR UPDATE",
+            {number(geometry_hall.id)});
+        auto blocked_patch = std::async(std::launch::async, [&] {
+            return repo.update_table_geometry(geometry_hall.id, geometry_table.id,
+                {.height = 12});
+        });
+        auto independent_patch = std::async(std::launch::async, [&] {
+            return repo.update_table_geometry(geometry_other.id, other_geometry_table.id,
+                {.width = 33});
+        });
+        bool independent_done = independent_patch.wait_for(std::chrono::milliseconds(2000)) ==
+            std::future_status::ready;
+        blocker.query("ROLLBACK");
+        auto independent_result = independent_patch.get();
+        auto blocked_result = blocked_patch.get();
+        check(independent_done);
+        check(independent_result.has_value() && independent_result->table.width == 33);
+        check(blocked_result.has_value() && blocked_result->table.height == 12);
+        check(hall_state(db, geometry_other.id).layout_version ==
+            other_base.layout_version + 1);
+
+        // P4b: every hall mutation takes the hall row lock first. A DELETE
+        // blocked on a table row must already hold its hall lock, which is the
+        // ordering that prevents the 40P01 cycle against geometry PATCHes.
+        auto ordered_hall = repo.create_hall("P4b Lock Sala");
+        auto ordered_table = repo.create_table(ordered_hall.id, {"LT", 0, 0, 10, 10, 0});
+        auto ordered_base = hall_state(db, ordered_hall.id);
+        Database table_blocker(conninfo);
+        table_blocker.query("BEGIN");
+        table_blocker.query("SELECT id FROM public.hall_tables WHERE id=$1 FOR UPDATE",
+            {number(ordered_table.id)});
+        auto blocked_delete = std::async(std::launch::async, [&] {
+            try {
+                repo.delete_table(ordered_hall.id, ordered_table.id);
+                return std::string("deleted");
+            } catch (const AuthError& error) { return std::string(error.what()); }
+        });
+        Database observer(conninfo);
+        bool holds_hall_while_waiting = false;
+        auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+        while (std::chrono::steady_clock::now() < deadline) {
+            auto waiting = observer.query(
+                "SELECT EXISTS(SELECT 1 FROM pg_stat_activity a "
+                "JOIN pg_locks h ON h.pid=a.pid AND h.granted "
+                "AND h.locktype='relation' AND h.relation='public.hall'::regclass "
+                "WHERE a.pid <> pg_backend_pid() AND a.wait_event_type='Lock' "
+                "AND a.query LIKE 'DELETE FROM public.hall_tables%')");
+            if (text(waiting, 0, 0) == "t") {
+                holds_hall_while_waiting = true;
+                break;
+            }
+            std::this_thread::yield();
+        }
+        table_blocker.query("ROLLBACK");
+        auto ordered_delete_result = blocked_delete.get();
+        check(holds_hall_while_waiting);
+        check(ordered_delete_result == "deleted");
+        check(hall_state(db, ordered_hall.id).layout_version ==
+            ordered_base.layout_version + 1);
+
+        // Concurrent geometry PATCH and DELETE on the same table: both orders
+        // are valid, but a deadlock/503 or a lost version is not.
+        auto race_hall = repo.create_hall("P4b Race Sala");
+        auto race_table = repo.create_table(race_hall.id, {"RT", 1, 2, 10, 20, 0});
+        auto race_base = hall_state(db, race_hall.id);
+        std::atomic<int> race_ready{0};
+        auto race_delete = std::async(std::launch::async, [&] {
+            ++race_ready;
+            while (race_ready.load() < 2) std::this_thread::yield();
+            try {
+                repo.delete_table(race_hall.id, race_table.id);
+                return std::string("deleted");
+            } catch (const AuthError& error) { return std::string(error.what()); }
+        });
+        auto race_patch = std::async(std::launch::async, [&] {
+            ++race_ready;
+            while (race_ready.load() < 2) std::this_thread::yield();
+            try {
+                auto updated = repo.update_table_geometry(race_hall.id, race_table.id,
+                    {.x = 9});
+                return updated ? std::string("patched") : std::string("missing");
+            } catch (const AuthError& error) { return std::string(error.what()); }
+        });
+        auto delete_outcome = race_delete.get(), patch_outcome = race_patch.get();
+        check(delete_outcome == "deleted");
+        check(patch_outcome == "patched" || patch_outcome == "TABLE_NOT_FOUND");
+        auto race_after = hall_state(db, race_hall.id);
+        long long expected_versions = race_base.layout_version + 1 +
+            (patch_outcome == "patched" ? 1 : 0);
+        check(race_after.layout_version == expected_versions);
+        check(race_after.permissions_version == race_base.permissions_version);
+        auto race_rows = db.query("SELECT count(*) FROM public.hall_tables WHERE id=$1",
+            {number(race_table.id)});
+        check(text(race_rows, 0, 0) == "0");
+
+        // Concurrent geometry PATCH and table creation on one hall: the hall
+        // lock serializes both, so both effects and both increments survive.
+        auto create_hall = repo.create_hall("P4b Create Sala");
+        auto create_existing = repo.create_table(create_hall.id, {"CE", 1, 2, 3, 4, 0});
+        auto create_base = hall_state(db, create_hall.id);
+        std::atomic<int> create_ready{0};
+        auto create_new = std::async(std::launch::async, [&] {
+            ++create_ready;
+            while (create_ready.load() < 2) std::this_thread::yield();
+            try {
+                repo.create_table(create_hall.id, {"CN", 5, 6, 7, 8, 0});
+                return std::string("created");
+            } catch (const AuthError& error) { return std::string(error.what()); }
+        });
+        auto create_patch = std::async(std::launch::async, [&] {
+            ++create_ready;
+            while (create_ready.load() < 2) std::this_thread::yield();
+            try {
+                auto updated = repo.update_table_geometry(create_hall.id,
+                    create_existing.id, {.x = 42});
+                return updated ? std::string("patched") : std::string("missing");
+            } catch (const AuthError& error) { return std::string(error.what()); }
+        });
+        auto create_outcome = create_new.get(), create_patch_outcome = create_patch.get();
+        check(create_outcome == "created");
+        check(create_patch_outcome == "patched");
+        auto create_after = hall_state(db, create_hall.id);
+        check(create_after.layout_version == create_base.layout_version + 2);
+        check(create_after.permissions_version == create_base.permissions_version);
+        auto created_layout = repo.layout(1, create_hall.id);
+        check(created_layout.has_value() && created_layout->tables.size() == 2);
+        check(created_layout->tables[0].x == 42);
+
         ValidatedProof replay{Role::Waiter, 7, "jkt", "jti", 1700000061};
         auto first = std::async(std::launch::async, [&] { return repo.consume(replay, 1700000000); });
         auto second = std::async(std::launch::async, [&] { return repo.consume(replay, 1700000000); });
@@ -312,6 +568,7 @@ int main() {
         check(!restarted.consume(replay, 1700000000));
         check(restarted.consume({Role::Waiter, 7, "jkt", "jti2", 1700000122}, 1700000061));
         db.query("DELETE FROM public.dpop_replays WHERE expires_at < now()");
-        std::cout << "postgres passed: layout reads, hidden/assignment flags, ordering, persistent replay\n";
+        std::cout << "postgres passed: layout reads, structure writes, partial geometry,"
+            " hall locking, persistent replay\n";
     } catch (const std::exception& e) { std::cerr << e.what() << '\n'; return 1; }
 }
