@@ -1,7 +1,7 @@
 # Preparación local segura para desarrollo
 
 Alcance: archivos locales para el primer recorrido Flutter → NGINX →
-identidad → PostgreSQL. No instala herramientas, descubre IP, inicia Docker,
+identidad/catálogo → PostgreSQL. No instala herramientas, descubre IP, inicia Docker,
 ejecuta migraciones, altera truststores ni limpia recursos anteriores.
 Entradas: `prepare_dev.py`; generación TLS: `dev_tls.py`.
 Contrato: [`docs/contratos/identidad.md`](../../docs/contratos/identidad.md).
@@ -51,7 +51,7 @@ de forma explícita.
 ## Material y permisos
 
 Se genera una CA RSA3072 de desarrollo (3650 días), certificados de servidor
-distintos EC P-256 (365 días) para gateway, `identity` y `postgres`, y otra clave
+distintos EC P-256 (365 días) para gateway, `identity`, `catalog` y `postgres`, y otra clave
 **RSA3072** exclusiva para JWT RS256. Los certificados de servicio incluyen
 SAN y EKU `serverAuth`. CA privada: `.local/ca/private.key`; pública:
 `.local/ca/ca.crt`. No se monta la CA privada en ningún servicio.
@@ -70,6 +70,11 @@ tienen semánticas diferentes de ownership y **no están validados/soportados po
 esta preparación**. Si faltan getuid/getgid, o se invoca como root, falla cerrado.
 
 Volver a ejecutar con iguales argumentos conserva bytes, claves y secretos.
+Un entorno del recorrido de identidad se amplía de forma **aditiva**: solo si
+faltan por completo se añaden `tls/catalog/` (SAN `catalog`, CA existente) y
+`jwt/public.pem` (derivada de `jwt/private.pem` existente). No modifica `dev.env`,
+manifiesto, CA, claves anteriores ni contraseñas. Material catálogo parcial o con
+permisos inseguros se rechaza; no usar `--overwrite` para habilitar catálogo.
 Una configuración diferente, material incompleto o permisos inseguros hacen
 fallar sin regeneración implícita. Un lock exclusivo impide dos preparaciones
 simultáneas; tras un crash, revisar manualmente antes de retirar un lock residual.
@@ -100,8 +105,13 @@ DPOP_MAX_AGE_SECONDS=60
 
 NGINX usa la autoridad de ese mismo origen; conecta TLS con CA y SAN `identity`.
 Identidad conecta TLS con CA y SAN `postgres`, base `prometeo_identity`.
-Las otras bases son `prometeo_catalog` y `prometeo_operation`, con usuarios
-distintos y sin servicios funcionales añadidos. Puertos/mounts y volumen nuevo:
+Catálogo usa `CATALOG_DATABASE_URL`, base `prometeo_catalog`, usuario/secreto propios,
+TLS PostgreSQL verify-full y `CATALOG_TLS_CERT_FILE`/`CATALOG_TLS_KEY_FILE`.
+Solo recibe `JWT_PUBLIC_KEY_FILE=/run/secrets/jwt_public.pem`; comparte con identidad
+`JWT_KEY_ID`, `JWT_ISSUER`, `PUBLIC_API_ORIGIN` y `DPOP_MAX_AGE_SECONDS`.
+No se monta la privada JWT en catálogo. `prometeo_operation` no tiene servicio
+funcional añadido. Catálogo solo participa en redes `api` y `database`.
+Puertos/mounts y volumen nuevo:
 [gateway](../../api_gateway/README.md), [PostgreSQL](../../database/postgres/README.md).
 Las contraseñas generadas son hexadecimales para insertarse con seguridad en el
 conninfo; no sustituirlas manualmente por cadenas arbitrarias sin escapado libpq.
@@ -165,3 +175,5 @@ No equivalen a login completo, confianza real en dispositivos, arranque del
 clúster, migraciones ni TLS entre servicios reales: pendientes del coordinador,
 sin ejecutar `compose up` desde esta tarea. Evidencia y acciones:
 [`WORK_LOG.md`](WORK_LOG.md).
+La evidencia específica de catálogo está en
+[`CATALOG_WORK_LOG.md`](CATALOG_WORK_LOG.md).

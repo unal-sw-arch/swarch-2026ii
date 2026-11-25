@@ -4,6 +4,7 @@ from pathlib import Path
 import secrets
 import shutil
 import subprocess
+import tempfile
 
 
 def openssl(*arguments):
@@ -70,11 +71,44 @@ def generate_material(root, hosts):
     gateway_hosts = list(dict.fromkeys([*hosts, "localhost", "127.0.0.1", "::1"]))
     for service, names in [
         ("gateway", gateway_hosts), ("identity", ["identity"]),
-        ("postgres", ["postgres"]),
+        ("postgres", ["postgres"]), ("catalog", ["catalog"]),
     ]:
         make_service(root, service, names, ca_key, ca_cert)
     jwt = private_directory(root / "jwt")
     openssl("genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:3072",
             "-out", jwt / "private.pem")
+    openssl("pkey", "-in", jwt / "private.pem", "-pubout", "-out", jwt / "public.pem")
     for path in root.rglob("*"):
         path.chmod(0o700 if path.is_dir() else 0o600)
+
+
+def extend_catalog_material(root):
+    """Add only absent catalog material, signed by the existing CA."""
+    catalog = root / "tls/catalog"
+    public = root / "jwt/public.pem"
+    if catalog.exists() or catalog.is_symlink():
+        for name in ("catalog.key", "catalog.crt", "ca.crt"):
+            path = catalog / name
+            if (catalog.is_symlink() or catalog.stat().st_mode & 0o777 != 0o700
+                    or path.is_symlink() or not path.is_file()
+                    or path.stat().st_mode & 0o777 != 0o600):
+                raise ValueError("material catálogo incompleto/no privado; no se sobrescribe")
+    if public.exists() or public.is_symlink():
+        if public.is_symlink() or not public.is_file() or public.stat().st_mode & 0o777 != 0o600:
+            raise ValueError("clave pública existente no privada; no se sobrescribe")
+    # Called under preparation_lock; existing secrets are never regenerated.
+    with tempfile.TemporaryDirectory(prefix=".catalog-", dir=root) as temporary:
+        staging = Path(temporary)
+        generated = staging / "public.pem"
+        openssl("pkey", "-in", root / "jwt/private.pem", "-pubout", "-out", generated)
+        generated.chmod(0o600)
+        if public.exists() and public.read_bytes() != generated.read_bytes():
+            raise ValueError("clave pública distinta de la privada existente; no se sobrescribe")
+        if not catalog.exists():
+            make_service(staging, "catalog", ["catalog"],
+                         root / "ca/private.key", root / "ca/ca.crt")
+            for path in (staging / "tls/catalog").iterdir():
+                path.chmod(0o600)
+            (staging / "tls/catalog").rename(catalog)
+        if not public.exists():
+            generated.rename(public)

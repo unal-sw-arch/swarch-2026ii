@@ -5,6 +5,8 @@ La aprobación procede del usuario y se limita al alcance expresado en [funciona
 ## Matriz
 
 La matriz inicial conserva verificaciones propuestas para los dominios pendientes.
+Las referencias al stack anterior de esa matriz son evidencia histórica; el
+Compose vigente ya incorpora identidad y catálogo locales, no el backend cloud.
 El primer recorrido de identidad tiene pruebas concretas en la sección siguiente;
 sus resultados se registran en [verificación](../development/testing.md).
 Las decisiones pendientes del [índice](README.md#decisiones-pendientes) limitan
@@ -24,7 +26,7 @@ la aceptación de sus partes todavía indefinidas.
 | [RNF-005](no_funcionales.md#rnf-005-cloudflare-solo-para-respaldo) Nube acotada | Sincronizador local, D1/KV | `apps/cloud_api/index.ts:58-77` reenvía mutaciones de producto al coordinador cloud; no satisface la exclusividad de respaldo | Revisar recorridos sin Cloudflare como backend y sincronizador sin negocio; contrastar RF-005 |
 | [RNF-006](no_funcionales.md#rnf-006-reemplazo-completo) Reemplazo | Documentación e inventario ejecutable objetivo | `wrangler.jsonc:3-4,15-35` conserva el backend anterior; permanece sin cambios en este incremento documental | Revisar una sola arquitectura documentada ahora; comprobar retiro ejecutable únicamente en un incremento posterior autorizado |
 | [RNF-007](no_funcionales.md#rnf-007-datos-y-tablas-existentes) Conservación | Propietarios de datos, diseño de migración | `database/d1/migrations/0001_initial_schema.sql:4-312`, `0002_cloud_sessions.sql:9-20` y `0010_split_order_payments.sql:1-34` son fuentes de inventario, no un plan de migración | Revisar mapa tabla-servicio y excepciones propuestas antes de autorizar migración; comprobar ausencia de borrados en este incremento |
-| [RNF-008](no_funcionales.md#rnf-008-migraciones-d1-acumulativas) Evolución D1 | Esquema del respaldo D1 | `database/d1/migrations/README.md:1-3` establece evolución acumulativa; migraciones presentes 0001–0013 | Revisar diff de futuras migraciones e inventario de desplegadas; comprobar que este incremento no cambia SQL |
+| [RNF-008](no_funcionales.md#rnf-008-migraciones-d1-acumulativas) Evolución D1 | Esquema del respaldo D1 | `database/d1/migrations/README.md:1-3` establece evolución acumulativa; migraciones presentes 0001–0013 | Revisar diff de futuras migraciones e inventario de desplegadas; catálogo no cambia D1, sus nuevas migraciones PostgreSQL se trazan en RNF-011 |
 
 Las rutas abreviadas dentro de una misma celda pertenecen a la feature o carpeta indicada expresamente en ella; no son endpoints públicos ni ubicaciones de los servicios futuros.
 
@@ -43,6 +45,31 @@ Las rutas abreviadas dentro de una misma celda pertenecen a la feature o carpeta
 Las rutas abreviadas de pruebas de esta sección se resuelven dentro del directorio
 de pruebas nombrado en la misma celda. Los registros de workers distinguen pruebas
 simuladas de conexiones reales; no reemplazan una ejecución en dispositivo físico.
+
+## Incremento administrativo de catálogo
+
+Contrato normativo: [catálogo](../contratos/catalogo.md); decisión
+[0003](../arquitectura/decisiones/0003_catalogo_administrativo_local.md).
+El estado es **implementado con pruebas por componente y E2E de transporte
+Flutter headless contra stack real aprobado**, sin atribuir E2E a mocks o a un
+listener aislado. RF-012 conserva evidencia de widgets separada: el E2E no
+prueba renderizado ni keystore físico.
+
+| Requisito | Componentes / implementación | Pruebas y evidencia |
+|---|---|---|
+| RF-010 | `services/catalog/features/catalog/{domain,mutations,read_model,http_controller}.cpp` | `services/catalog/tests/{domain,http,postgres,network}_tests.cpp`: contrato, rollback, permutaciones, concurrencia, asignación hall externa, baja lógica; resultados en `services/catalog/WORK_LOG.md` |
+| RF-011 | `database/postgres/seed_development.py`, `seeds/catalog_development.sql` en ese componente | `database/postgres/tests/{test_commands,integration_postgres}.py`: opt-in, no sobrescritura, secuencias, semilla concurrente; `database/postgres/WORK_LOG.md` |
+| RF-012 | `apps/admin_client/lib/features/dashboard/menus/` | `apps/admin_client/test/catalog_partial_loading_test.dart`: 7 widgets incluyendo espera/fallo/recuperación, preservación de IDs y entrada dashboard; `scripts/local/CATALOG_WORK_LOG.md`, sección carga parcial |
+| RNF-011 seguridad | `services/catalog/features/auth/`, `api_gateway/default.conf.template`, `apps/packages/device_auth/lib/src/identity_client.dart` | Tests seguridad/HTTP/network C++; `api_gateway/tests/test_gateway.py`; `apps/packages/device_auth/test/{identity_client_test,resource_tls_test}.dart`; `apps/admin_client/test/catalog_transport_test.dart`; bitácoras servicio/infraestructura |
+| RNF-011 datos | `database/postgres/migrations/catalog/0001_catalog.sql`, `0002_dpop_replays.sql`, `0003_product_value_bigint.sql`; `services/catalog/features/catalog/mutations.cpp` | `database/postgres/tests/{test_migrations,integration_postgres}.py`, `services/catalog/tests/postgres_tests.cpp`: límites exactos, checksums, replay atómico, serialización; bitácoras DB/servicio |
+| RNF-001 / RNF-002 | `docker-compose.yml`, `scripts/local/dev_tls.py`, `database/postgres/initialize.py` | `scripts/local/{test_prepare_dev,test_compose}.py` y pruebas DB de TLS/ACL; operación sigue sin esquema, no valida los cinco servicios objetivo |
+| RF-010 / RNF-011 conjunto | Transporte admin y `device_auth` → NGINX → identidad/catálogo Drogon → PostgreSQL reales | `services/catalog/tests/run_flutter_e2e.py` y `flutter_catalog_e2e_test.dart`: fases initial/restored aprobadas, CA verificada, login, contrato, autorización y persistencia tras reinicio; evidencia detallada en verificación |
+| RNF-003 / RF-005 / RNF-005 | Eventos y sincronizador fuera del incremento | Sin pruebas de aceptación ejecutadas para RabbitMQ, copias ni restauración; siguen pendientes, no aprobadas |
+
+Resultados, omisiones y límites concretos:
+[verificación de catálogo](../development/testing.md#resultado-del-incremento-de-catálogo).
+Los nombres entre llaves en esta tabla agrupan archivos del mismo directorio,
+no designan un archivo literal.
 
 ## Pruebas existentes: alcance limitado
 

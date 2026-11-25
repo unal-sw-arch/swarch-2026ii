@@ -6,21 +6,21 @@ Restricciones confirmadas del sistema objetivo, según la [arquitectura](../arqu
 
 - **Descripción:** los clientes serán Flutter, la entrada será un API gateway NGINX y los servicios locales de identidad, catálogo, operación, reportes y realtime se implementarán con C++/Drogon.
 - **Prioridad:** pendiente de priorización.
-- **Estado:** aprobado — pendiente de implementación.
+- **Estado:** implementación parcial: identidad probada y catálogo con pruebas por componente; operación, reportes y realtime pendientes.
 - **Criterios de aceptación:**
   - El inventario de despliegue identifica clientes Flutter, gateway NGINX y los cinco servicios locales C++/Drogon con sus responsabilidades.
   - Las consultas y comandos HTTPS de los clientes pasan por el gateway hacia los servicios REST; las conexiones WSS se dirigen al servicio de tiempo real como muestra el diagrama.
-- **Pendientes:** endpoints, formatos públicos, identidad y detalle de capacidades: PEN-01, PEN-10 y PEN-11; no se adopta automáticamente `/api/v1` ni el contrato del Worker.
+- **Pendientes:** contratos fuera de identidad y catálogo administrativo y detalle de capacidades: PEN-01, PEN-10 y PEN-11; no se adopta automáticamente el contrato del Worker.
 
 ## RNF-002 Propiedad de datos por servicio
 
 - **Descripción:** un servidor PostgreSQL tendrá tres bases separadas para identidad, catálogo y operación; el historial pertenece a operación; reportes tendrá proyecciones en MongoDB.
 - **Prioridad:** pendiente de priorización.
-- **Estado:** aprobado — pendiente de implementación.
+- **Estado:** tres bases y credenciales separadas implementadas; esquemas de identidad y catálogo presentes, operación y MongoDB pendientes.
 - **Criterios de aceptación:**
   - El mapa de propiedad y la configuración de datos distinguen los PostgreSQL de identidad, catálogo y operación y el MongoDB de proyecciones de reportes.
   - El historial tiene a operación como servicio propietario y no se documenta como otro almacén de negocio independiente.
-   - Los datos de reportes se identifican como proyecciones, no como reemplazo de los datos propietarios de esos dominios.
+  - Los datos de reportes se identifican como proyecciones, no como reemplazo de los datos propietarios de esos dominios.
 - **Pendientes:** asignación fina de tablas, infraestructura física, migración, retención y garantías de actualización de proyecciones: PEN-05 y PEN-07.
 
 ## RNF-003 Eventos entre dominios
@@ -63,7 +63,7 @@ Restricciones confirmadas del sistema objetivo, según la [arquitectura](../arqu
 - **Criterios de aceptación:**
   - La documentación vigente describe una única arquitectura objetivo, sin versiones anteriores como opciones soportadas.
   - En el incremento futuro de reemplazo, el inventario ejecutable y de despliegue no ofrece el backend anterior como alternativa ni como parte de un esquema de coexistencia.
-- **Límite actual:** este incremento solo redacta documentación; no autoriza retirar código ni servicios ahora.
+- **Límite actual:** el Compose local no ofrece el backend cloud; su código restante no es alternativa soportada y retirarlo requiere incremento autorizado.
 
 ## RNF-007 Datos y tablas existentes
 
@@ -83,7 +83,8 @@ Restricciones confirmadas del sistema objetivo, según la [arquitectura](../arqu
 - **Estado:** aprobado — pendiente de implementación.
 - **Criterios de aceptación:**
   - Una revisión futura de cambios de esquema D1 encuentra migraciones añadidas, no reescrituras de las identificadas como desplegadas.
-  - Este incremento no modifica ningún archivo de migración.
+  - El incremento de catálogo no modifica migraciones D1; añade migraciones
+    acumulativas PostgreSQL propias, incluida 0003 para BIGINT (RNF-011).
 - **Pendientes:** esquema del respaldo y plan de migración autorizado: PEN-07 y PEN-08.
 
 ## RNF-009 Tokens de 12 horas y prueba de posesión
@@ -112,6 +113,35 @@ Restricciones confirmadas del sistema objetivo, según la [arquitectura](../arqu
   - No se afirman métricas de crapper/dryer/mutator sin comprobar herramientas, compatibilidad y ejecución.
 - **Pendiente:** acordar herramientas cuantitativas adicionales; no se impone un umbral nuevo de tamaño o complejidad.
 
+## RNF-011 Seguridad, consistencia y evolución de catálogo
+
+- **Descripción:** catálogo local usa HTTPS por gateway y TLS verify-full a su
+  PostgreSQL, JWT RS256 público montado y replay DPoP persistente propio;
+  comandos atómicos serializados y pesos enteros seguros en BIGINT.
+- **Prioridad:** incremento de catálogo seleccionado por el usuario.
+- **Estado:** implementado y verificado por componentes y E2E de transporte
+  Flutter headless contra stack real, incluido reinicio PostgreSQL/catálogo;
+  almacenamiento seguro físico y renderizado UI/web no verificados.
+- **Criterios de aceptación:**
+  - Solo pública JWT montada read-only en catálogo; issuer/kid, `aud=admin`,
+    `role=admin`, `exp-iat=43200` y `cnf.jkt` se validan localmente.
+  - DPoP vincula firma, clave, método, URL HTTPS externa sin query/fragment,
+    `ath`, frescura y jti; no se confía en Host/Forwarded y cabeceras duplicadas
+    se rechazan. Replay concurrente acepta una sola prueba, consumida incluso
+    si falla después JSON/dominio, sin consultar identidad.
+  - Mutaciones de instancias distintas comparten bloqueo asesor transaccional:
+    validación, posiciones y relaciones se confirman juntas o revierten.
+  - Pesos 2147483648 y 9007199254740991 persisten/emiten exactamente como enteros;
+    negativos, fracciones y 9007199254740992 se rechazan.
+  - Migraciones catálogo 0001/0002 no se reescriben: 0003 amplía a BIGINT y
+    conserva mínimo 0 con máximo seguro; reejecución no cambia registros y
+    checksum alterado se rechaza. No se modifica D1.
+  - Timeout/saturación devuelve error sin secretos; ninguna prueba o documento
+    atribuye deduplicación de negocio a `Idempotency-Key`.
+- **Límites:** no garantiza reintento seguro ante respuesta perdida, consistencia
+  distribuida, eventos ni restauración; PEN-05/PEN-09 siguen abiertos fuera de
+  las transacciones locales aprobadas.
+
 ## Cualidades propuestas o pendientes, no aprobadas
 
-No se fijan objetivos de latencia, volumen, disponibilidad, RPO, RTO ni tiempos de recuperación. Salvo la protección contra replay de las pruebas DPoP de este recorrido, los mecanismos de idempotencia de negocio, transacciones distribuidas, outbox, orden de eventos, reintentos, conflictos u operación offline siguen en PEN-05 y PEN-09. Las medidas presentes en el código anterior son evidencia de inventario, no decisiones sobre el sistema objetivo.
+No se fijan objetivos de latencia, volumen, disponibilidad, RPO, RTO ni tiempos de recuperación. Replay DPoP y transacciones locales de catálogo están concretados; idempotencia de negocio, transacciones distribuidas, outbox, orden de eventos, reintentos, conflictos entre dominios y operación offline siguen en PEN-05 y PEN-09. Las medidas presentes en el código anterior son evidencia de inventario, no decisiones sobre el sistema objetivo.

@@ -14,9 +14,13 @@ map $http_dpop $duplicate_dpop {
     default 0;
     ~, 1;
 }
-map $duplicate_dpop $dpop_challenge {
-    default "";
-    1 "DPoP";
+map "$http_authorization|$http_x_prometeo_client" $duplicate_session_header {
+    default 0;
+    ~, 1;
+}
+map "$duplicate_dpop$duplicate_session_header" $dpop_challenge {
+    default "DPoP";
+    "00" "";
 }
 
 server {
@@ -31,7 +35,7 @@ server {
     add_header Cache-Control "no-store" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header Access-Control-Allow-Origin $cors_allowed_origin always;
-    add_header Access-Control-Allow-Methods "GET, POST, OPTIONS" always;
+    add_header Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS" always;
     add_header Access-Control-Allow-Headers "Content-Type, Authorization, DPoP, X-Prometeo-Client" always;
     add_header Access-Control-Expose-Headers "WWW-Authenticate" always;
     add_header Vary "Origin" always;
@@ -66,7 +70,25 @@ server {
         # Preflight nunca exige Authorization ni DPoP.
         if ($request_method = OPTIONS) { return 204; }
         if ($duplicate_dpop) { return 401 '{"error":"INVALID_DPOP_PROOF"}'; }
+        if ($duplicate_session_header) { return 401 '{"error":"INVALID_SESSION"}'; }
         proxy_pass https://identity:8080;
+    }
+
+    location = /api/v1/catalog/health {
+        if ($cors_rejected) { return 403; }
+        if ($request_method = OPTIONS) { return 204; }
+        if ($duplicate_dpop) { return 401 '{"error":"INVALID_DPOP_PROOF"}'; }
+        if ($duplicate_session_header) { return 401 '{"error":"INVALID_SESSION"}'; }
+        proxy_ssl_name catalog;
+        proxy_pass https://catalog:8080/health;
+    }
+    location ~ ^/api/v1/catalog(?:/|$) {
+        if ($cors_rejected) { return 403; }
+        if ($request_method = OPTIONS) { return 204; }
+        if ($duplicate_dpop) { return 401 '{"error":"INVALID_DPOP_PROOF"}'; }
+        if ($duplicate_session_header) { return 401 '{"error":"INVALID_SESSION"}'; }
+        proxy_ssl_name catalog;
+        proxy_pass https://catalog:8080;
     }
 
     location = /health {

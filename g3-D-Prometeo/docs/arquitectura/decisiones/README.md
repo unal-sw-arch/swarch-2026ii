@@ -7,6 +7,7 @@ Una referencia al código existente no es una aprobación de sus contratos ni de
 |---|---|---|
 | [0001 — Arquitectura objetivo](0001_arquitectura_objetivo.md) | Aprobada como objetivo; implementación pendiente | Reemplazo completo, servicios locales y Cloudflare solo para backup |
 | [0002 — Login local y dispositivos](0002_login_local_y_dispositivos.md) | Aprobada; primer recorrido probado | Un PostgreSQL con tres bases, roles exclusivos por cliente y JWT de 12 horas ligado a una clave de instalación |
+| [0003 — Catálogo administrativo local](0003_catalogo_administrativo_local.md) | Aprobada; implementada y E2E de transporte headless verificado | API solo admin, PostgreSQL catálogo, JWT público/DPoP propio y UI independiente de salones; sin eventos ni operación |
 
 ## Cómo registrar decisiones posteriores
 
@@ -16,5 +17,5 @@ Una referencia al código existente no es una aprobación de sus contratos ni de
 - Si se cambia un contrato o una regla aprobada, explicitar qué aprobación habilita el cambio.
 - No añadir opciones operables de un backend retirado ni duplicar la arquitectura anterior.
 
-El reparto detallado de tablas de [datos](../datos.md) sigue siendo una propuesta.
+El reparto de [datos](../datos.md) fuera de identidad y catálogo sigue siendo una propuesta.
 Consistencia, fallos, contratos, autenticación, configuración TLS y recuperación no se consideran resueltos por la decisión inicial.

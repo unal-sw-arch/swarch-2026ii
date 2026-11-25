@@ -2,7 +2,10 @@
 
 ## Estado y alcance
 
-La [arquitectura objetivo](../arquitectura/README.md) está aprobada. Identidad y el recorrido de login tienen implementación y evidencia específica; los demás servicios siguen pendientes.
+La [arquitectura objetivo](../arquitectura/README.md) está aprobada. Identidad y
+login y catálogo administrativo tienen aceptación registrada, incluido E2E de
+transporte Flutter headless contra stack real. Operación, reportes,
+realtime, eventos y copias siguen pendientes.
 Las pruebas del login no demuestran disponibilidad, consistencia o recuperación de los dominios futuros.
 El resultado de las comprobaciones ejecutadas se informa al entregar el incremento, no se presupone en este documento.
 
@@ -29,7 +32,8 @@ flutter test
 Su ejecución debe informarse con resultado y alcance; no se presupone que hayan pasado.
 Las pruebas que reflejen requisitos sustituidos deben revisarse contra la aprobación nueva, no convertir el comportamiento de origen en norma.
 
-Las pruebas de [identidad](../../services/identity/README.md), [PostgreSQL](../../database/postgres/README.md),
+Las pruebas de [identidad](../../services/identity/README.md),
+[catálogo](../../services/catalog/README.md), [PostgreSQL](../../database/postgres/README.md),
 [gateway](../../api_gateway/README.md), [preparación](../../scripts/local/README.md)
 y [autenticación Flutter](../../apps/packages/device_auth/README.md) tienen comandos propios.
 MongoDB y RabbitMQ siguen fuera de este incremento; no se anuncian pipelines inexistentes.
@@ -121,3 +125,81 @@ Los workers de PostgreSQL, infraestructura y clientes entregaron evidencia.
 El worker de identidad y el encargo Flutter adicional se interrumpieron por
 límite de uso; el coordinador terminó, revisó y verificó ese trabajo directamente,
 sin marcar sus dispatches fallidos como exitosos ni iniciar sustitutos.
+
+## Resultado del incremento de catálogo
+
+Evidencia consultada el 2026-11-25: bitácoras de workers y artefactos de aceptación
+conjunta indicados abajo. No se volvió a ejecutar producto desde la tarea
+documental; el E2E de transporte se registra aprobado por evidencia explícita,
+no por silencio de otros workers.
+
+| Evidencia registrada | Resultado y alcance |
+|---|---|
+| `database/postgres/WORK_LOG.md`, ampliación de precios | 27 unitarias y 10 integraciones PostgreSQL reales aprobadas; BIGINT, límites 0..9007199254740991, migración 0003 acumulativa, checksum y reejecución; no D1 ni importación |
+| `services/catalog/WORK_LOG.md`, compilación C++ | Build test/runtime aprobado; CTest 5 suites aprobadas, 2 integraciones omitidas en build por opt-in ausente |
+| Misma bitácora, PostgreSQL aislado | Suite `catalog_postgres` ejecutada aparte y aprobada sobre DB sintética TLS verify-full: mutaciones, rollback, orden, concurrencia y replay persistente |
+| Misma bitácora, runtime HTTPS | `catalog_network_tests` aprobado contra listener/router Drogon y libpq reales, UID 10001; no pasa por gateway ni Flutter |
+| `scripts/local/CATALOG_WORK_LOG.md`, infraestructura/transporte | 33 pruebas locales, nginx -t y 8 pruebas HTTPS de gateway aprobadas; upstreams de prueba no acreditan stack real |
+| Misma bitácora, paquete `device_auth` | 28 pruebas aprobadas, 4 integraciones identidad omitidas por opt-in; 2 pruebas TLS reales efímeras incluidas; análisis sin incidencias |
+| Misma bitácora, carga parcial salones | 7 widgets nuevos aprobados; administrativo 47 tests, operativo 39; analyze ambos sin incidencias, cloud:typecheck y npm 13 tests aprobados |
+| `services/catalog/tests/run_flutter_e2e.py` y `flutter_catalog_e2e_test.dart` | E2E de transporte real aprobado en dos ejecuciones Flutter independientes: initial (1 test) y restored (1 test), sin sumarlas a suites anteriores |
+
+Las cifras pertenecen a las ejecuciones citadas, no se suman como una única
+suite conjunta. Las pruebas de widgets usan dependencias inyectadas; el nuevo
+E2E usa sockets reales con el plugin de almacenamiento seguro simulado.
+Ninguno prueba almacenamiento físico, renderizado web ni dispositivo LAN.
+Los resultados de identidad de la sección anterior son históricos y no
+sustituyen regresión conjunta del incremento actual.
+
+### Aceptación conjunta de transporte Flutter y reinicio
+
+Arnés `services/catalog/tests/run_flutter_e2e.py`; fixture
+`services/catalog/tests/flutter_catalog_e2e_test.dart`, copiada con los clientes
+y `device_auth` a un workspace temporal. Manifiesto:
+`/tmp/opencode/catalog-flutter-e2e-6ms5fffj/manifest.json`; resultado:
+`/tmp/opencode/catalog-flutter-e2e-6ms5fffj/result.json` (`outcome=passed`).
+Los logs `flutter-initial.log` y `flutter-restored.log` registran cada uno
+`All tests passed!`, con origen `https://localhost:46013`.
+
+- Fase initial: login admin real y restauración por identidad, transporte
+  administrativo/device_auth → NGINX → identidad/catálogo Drogon → PostgreSQL
+  reales, CA nueva verificada y rechazo de CA no confiable; health, CRUD,
+  snapshot, ordenación, baja lógica y asignación a salón externo.
+- Pesos BIGINT exactos hasta 9007199254740991 y rechazo de límites inválidos;
+  Bearer, replay y proof usado en otra ruta devuelven 401, mesero recibe 401
+  en catálogo y 403 al intentar login administrativo.
+- Reinicio real de PostgreSQL sobre el mismo volumen y después catálogo:
+  fase restored comprueba sesión, precio exacto y baja lógica persistentes.
+  Un proof ya consumido aún fresco se rechaza (no por caducidad) y uno nuevo
+  funciona; versiones/checksums/applied_at de migraciones permanecen idénticos.
+- Cuatro logs de contenedores pasan búsqueda de las contraseñas del arnés,
+  token/proof guardados y marcador de clave privada; junto con los dos logs
+  Flutter hay seis logs de evidencia sin esos secretos detectados. La búsqueda
+  es concreta, no una garantía universal de ausencia de filtraciones.
+
+`result.json` declara explícitamente `storage_plugin=mocked` y
+`ui_rendering=not tested`: ejecución headless con plugin secure storage
+simulado, instalación persistida mediante fixture privada, sin UI/navegador
+ni keystore físico. No se infiere esa cobertura del uso de Flutter.
+Los recursos sintéticos se conservan según manifiesto, no se limpiaron desde
+esta tarea documental.
+
+Pendiente: verificación física, renderizado UI/web, carga/rendimiento y fallos
+durante COMMIT. Reinicio no es recuperación desde copias: eventos/RabbitMQ,
+operación, sincronizador y pruebas de copias/restauración siguen fuera del
+incremento, pendientes y no aprobadas.
+
+### Registro de actualización documental
+
+- Cargada `ub-mode` y revisados reglas, contrato y bitácoras antes de editar.
+- Alineados README/índices, RF-010..012, RNF-011, trazabilidad, mapa de datos
+  y decisión nueva 0003 para separar aprobación, implementación y evidencia.
+- Conservados contrato de catálogo, contrato de identidad, decisiones previas
+  y código sin cambios desde esta tarea; sin commits, push ni operaciones Docker.
+- Validación documental ejecutada: enlaces locales de README y docs correctos,
+  `git diff --check -- README.md docs` sin errores; no son pruebas de producto.
+- No se repitieron npm/Flutter en esta tarea documental: se citan las ejecuciones
+  de los workers y los artefactos E2E posteriores revisados; no se crean commits.
+- Actualizados estados y trazabilidad tras revisar manifest/result y ambos logs
+  Flutter del E2E real; separados reinicio, widgets y almacenamiento simulado
+  de copias/restauración y dispositivos físicos.

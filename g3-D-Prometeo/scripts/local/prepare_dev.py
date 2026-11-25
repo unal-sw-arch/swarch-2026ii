@@ -15,7 +15,7 @@ import tempfile
 from urllib.parse import urlsplit
 import uuid
 
-from dev_tls import generate_material, private_directory, write_private
+from dev_tls import extend_catalog_material, generate_material, private_directory, write_private
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -192,6 +192,7 @@ def prepare(args):
     output = private_directory(output)
     with preparation_lock(output):
         if can_reuse(output, config, args.overwrite):
+            extend_catalog_material(output)
             print(f"Material existente conservado: {output / 'dev.env'}")
             return
         with tempfile.TemporaryDirectory(prefix=".prepare-", dir=output) as temporary:

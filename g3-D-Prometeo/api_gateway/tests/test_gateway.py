@@ -67,6 +67,43 @@ class GatewayTests(unittest.TestCase):
             status, _, _ = self.request("POST", path)
             self.assertEqual(status, 404, path)
 
+    def test_catalog_preflight_and_boundaries(self):
+        for path in ["/api/v1/catalog", "/api/v1/catalog/admin/products/1",
+                     "/api/v1/catalog/health"]:
+            status, headers, _ = self.request("OPTIONS", path, [
+                ("Origin", "https://web.test:9443"),
+            ])
+            self.assertEqual(status, 204, path)
+            self.assertEqual(headers["Access-Control-Allow-Methods"],
+                             "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+            status, _, _ = self.request("OPTIONS", path, [("Origin", "https://evil.test")])
+            self.assertEqual(status, 403)
+        status, _, _ = self.request("GET", "/api/v1/catalogue")
+        self.assertEqual(status, 404)
+
+    def test_catalog_rejects_ambiguous_security_headers(self):
+        for headers, code in [
+            ([("DPoP", "one"), ("DPoP", "two")], "INVALID_DPOP_PROOF"),
+            ([("Authorization", "DPoP one,DPoP two")], "INVALID_SESSION"),
+            ([("X-Prometeo-Client", "admin"), ("X-Prometeo-Client", "operational")],
+             "INVALID_SESSION"),
+        ]:
+            status, response_headers, body = self.request(
+                "GET", "/api/v1/catalog", headers)
+            self.assertEqual(status, 401)
+            self.assertEqual(body, ('{"error":"' + code + '"}').encode())
+            self.assertEqual(response_headers["WWW-Authenticate"], "DPoP")
+        status, _, _ = self.request("GET", "/api/v1/catalog", [
+            ("Authorization", "DPoP one"), ("Authorization", "DPoP two"),
+        ])
+        self.assertEqual(status, 400)  # NGINX rejects duplicate Authorization at parsing.
+
+    def test_catalog_upstream_configuration(self):
+        config = Path("/etc/nginx/conf.d/default.conf").read_text()
+        self.assertIn("proxy_ssl_name catalog;", config)
+        self.assertIn("proxy_pass https://catalog:8080/health;", config)
+        self.assertIn("proxy_pass https://catalog:8080;", config)
+
     def test_access_log_does_not_include_query_or_proof(self):
         self.request("GET", "/unknown?token=do-not-log-query",
                      [("DPoP", "do-not-log-proof"), ("Authorization", "do-not-log-auth")])

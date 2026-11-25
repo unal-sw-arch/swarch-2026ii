@@ -99,6 +99,50 @@ Todos los requisitos de esta sección provienen de decisiones expresas del usuar
   - Un fallo de red no impide la eliminación local.
   - No se anuncia revocación global anticipada que no esté implementada; PEN-01 conserva esa decisión pendiente.
 
+## RF-010 Catálogo administrativo local
+
+- **Descripción:** ofrecer lecturas de catálogo y comandos de ingredientes,
+  categorías, menús, productos, asignaciones externas a salones y orden visual
+  conforme al [contrato de catálogo](../contratos/catalogo.md), solo admin.
+- **Prioridad:** incremento seleccionado por el usuario después del login.
+- **Estado:** implementado y verificado por componentes y E2E de transporte Flutter headless contra stack real.
+- **Criterios de aceptación:**
+  - GET snapshot/menús y comandos `/api/v1/catalog/admin/...` conservan formas,
+    estados y errores contratados; mesero y Bearer son rechazados.
+  - Categorías heredan `isSpecial`; producto/categoría pertenecen al mismo menú;
+    ingredientes existen y productos solo se asignan donde el menú es secundario.
+  - Primario único por salón; reordenación exige permutación completa y una
+    asignación inválida revierte íntegramente; DELETE es baja lógica, repetición 404.
+  - `hall_id` positivo se acepta sin FK ni consulta operativa de existencia.
+- **Límites:** no incluye eventos, operación ni ampliaciones del contrato; PEN-10/PEN-11.
+
+## RF-011 Semilla mínima de catálogo
+
+- **Descripción:** permitir catálogo mínimo opt-in de desarrollo, sin asignaciones a salones.
+- **Prioridad:** incremento de catálogo seleccionado por el usuario.
+- **Estado:** implementado y probado en PostgreSQL aislado; el E2E conjunto usa bootstrap real opt-in, sin sustituir las pruebas específicas de semilla.
+- **Criterios de aceptación:**
+  - Sin opt-in no se crean fixtures y fuera de desarrollo se rechazan.
+  - Solo catálogo vacío recibe la semilla; reejecutar o encontrar catálogo parcial
+    no sobrescribe ni completa datos de negocio.
+  - IDs generados por PostgreSQL, sin IDs explícitos ni reajustes de secuencias;
+    no se crean salones ni vínculos a ellos.
+
+## RF-012 Carga administrativa independiente de salones
+
+- **Descripción:** mantener catálogo disponible cuando salones espera o falla,
+  sin presentar ausencia de respuesta como lista vacía confirmada ni perder asignaciones.
+- **Prioridad:** corrección de UI expresamente aprobada para el incremento.
+- **Estado:** implementado y probado con widgets/transporte inyectado; el transporte tiene E2E real separado, no prueba renderizado UI/web ni dispositivos físicos.
+- **Criterios de aceptación:**
+  - Espera/fallo de salones muestra aviso y reintento propio sin ocultar catálogo
+    ni impedir sus comandos; reintentar/guardar catálogo no recarga salones.
+  - Crear menú/producto sin salones permite asignaciones vacías explícitas.
+  - Editar producto sin salones conserva todos sus `hallIds`, incluidos IDs no
+    mostrados tras recuperar salones; no modifica asignaciones existentes de menús.
+  - Se puede abrir catálogo desde dashboard aunque overview/actividad antiguos fallen.
+- **Límites:** no implementa `/api/v1/halls`, dashboard completo ni operación.
+
 ## Inventario existente NO aprobado como alcance del reemplazo
 
 Estos comportamientos se observaron en el código anterior, pero no se incorporan automáticamente como requisitos nuevos ni como condiciones obligatorias de compatibilidad:
@@ -106,10 +150,9 @@ Estos comportamientos se observaron en el código anterior, pero no se incorpora
 | Inventario | Evidencia existente | Confirmación pendiente |
 | --- | --- | --- |
 | Salones asignados, mesas, paredes y agrupaciones; edición de layout | `apps/cloud_api/features/halls/routes.ts:13-141`; `features/admin/routes.ts:360-434` dentro de cloud_api | Flujos administrativos/operativos y restricciones por rol |
-| Menús primarios/secundarios, categorías, ingredientes, productos y orden visual | `apps/cloud_api/features/catalog/routes.ts:13-296` | Operaciones del catálogo que conservar y contratos |
 | Pedidos de mesa/externos, edición, traslado, entrega/deshacer y estados waiting/eating/closed | `apps/cloud_api/features/orders/routes.ts:133-364,548-678` | Ciclo de vida y reglas de entrega/cobro |
 | Empleados, asignaciones, registro inicial y sesiones de doce horas | `apps/cloud_api/features/admin/routes.ts:278-357`; `features/auth/routes.ts:8-119` dentro de cloud_api | Permisos, identidad y tratamiento de roles anteriores |
 | Historial, actividad, borrado de pedidos y métricas de ventas | `apps/cloud_api/features/admin/routes.ts:26-258` | Consultas/reportes, historial, borrados y retención |
 | Cuentas en medias unidades, límites y reglas particulares de propina | `apps/cloud_api/features/orders/routes.ts:367-545`; `features/orders/helpers.ts:245-279` dentro de cloud_api | Detalle de RF-002, RF-003 y RF-004 |
 
-Estas son fuentes de análisis para PEN-01 a PEN-11, no funcionalidades aprobadas ni propuestas de restaurar el backend anterior. La pantalla existente de «Varios medios de pago» está vacía (`apps/operational_client/lib/features/rooms/multiple_payment_placeholder_page.dart:3-18`), por lo que tampoco demuestra RF-002.
+Estas son fuentes de análisis para PEN-01 a PEN-11, no funcionalidades aprobadas ni propuestas de restaurar el backend anterior. El catálogo administrativo está ahora delimitado por RF-010 a RF-012, no por adopción automática de todas las rutas cloud. La pantalla existente de «Varios medios de pago» está vacía (`apps/operational_client/lib/features/rooms/multiple_payment_placeholder_page.dart:3-18`), por lo que tampoco demuestra RF-002.

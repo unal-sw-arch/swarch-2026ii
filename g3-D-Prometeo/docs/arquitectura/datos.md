@@ -1,11 +1,12 @@
 # Datos, distribución por dominio y copias
 
-**Estado: almacenes objetivo aprobados; reparto detallado y migración pendientes.**
+**Estado: esquemas identidad y catálogo aprobados e implementados; operación y demás reparto detallado, importación y copias pendientes.**
 
 El [primer recorrido de identidad](decisiones/0002_login_local_y_dispositivos.md)
 concreta un servidor PostgreSQL con tres bases y una base nueva, sin importación
 de datos anteriores. `database/postgres/` contiene su inicialización y pruebas.
-El mapa siguiente sigue siendo propuesta para el resto de dominios.
+El incremento de [catálogo](decisiones/0003_catalogo_administrativo_local.md)
+añade su esquema funcional; el mapa sigue siendo propuesta fuera de esos dos dominios.
 
 ## Decisiones aprobadas
 
@@ -18,17 +19,44 @@ El mapa siguiente sigue siendo propuesta para el resto de dominios.
 Conservar tablas no significa conservar el backend anterior ejecutable, compartir una base entre todos los servicios ni reproducir automáticamente sus mecanismos de coordinación.
 Tampoco autoriza descartar información incompatible con un requisito nuevo.
 
-## Mapa de origen: propuesta a aprobar
+## Esquema aprobado de catálogo
 
-Los nombres de esta tabla identifican información encontrada en el repositorio, no un esquema objetivo aprobado.
+`prometeo_catalog.public` contiene `ingredient_categories`, `ingredients`,
+`menu`, `menu_categories`, `products`, `category_product_positions`,
+`product_ingredients`, `menu_halls`, `product_halls` y `dpop_replays`.
+Las migraciones acumulativas están en `database/postgres/migrations/catalog/`:
+0001 crea catálogo/restricciones, 0002 crea replay propio y
+0003 amplía `products.value` a BIGINT con máximo 9007199254740991 y conserva
+el CHECK no negativo. Son pesos enteros, no centavos ni cambio de moneda.
+No se modifica ninguna migración D1 ni se importa el catálogo anterior.
+
+Las categorías y productos pertenecen al mismo menú mediante FK compuesta
+(en D1 era validación de aplicación); árbol, posiciones, referencias y primario
+único tienen restricciones propias. Las escrituras del servicio se serializan
+por bloqueo asesor transaccional entre instancias. La baja de producto es lógica.
+`menu_halls.hall_id` y `product_halls.hall_id` son referencias externas positivas:
+sin FK compartida, consulta a operación ni comprobación de existencia.
+Operación sigue sin esquema funcional; tampoco hay proyección por eventos.
+
+La semilla mínima `database/postgres/seeds/catalog_development.sql` exige
+opt-in de desarrollo y catálogo vacío; no llena datos parciales, sobreescribe
+datos existentes ni asigna salones. IDs generados sin reajustar secuencias.
+La evidencia aislada de migraciones, límites y concurrencia consta en
+`database/postgres/WORK_LOG.md`; no certifica importación ni restauración.
+
+## Mapa de origen: aprobado parcialmente, resto propuesto
+
+Los nombres identifican información de origen; solo las filas de identidad y
+catálogo tienen concreción aprobada para la base nueva indicada.
 La base de origen se reconstruye leyendo las migraciones acumulativamente, no tomando solo la primera.
-El primer recorrido ya concreta `prometeo_identity`, `prometeo_catalog` y `prometeo_operation`; este mapa no aprueba esquemas de negocio adicionales ni una migración de datos anteriores.
+El primer recorrido concreta las tres bases; identidad y catálogo ya tienen
+esquema, pero este mapa no aprueba el de operación ni migración de datos anteriores.
 
 | Información de origen | Dominio candidato | Revisión pendiente |
 |---|---|---|
 | `users`, `cloud_sessions` | Identidad | El primer recorrido usa `users` en una base nueva y JWT/DPoP; no importa `cloud_sessions`. La eventual importación de usuarios sigue pendiente |
-| `ingredient_categories`, `ingredients`, `menu`, `menu_categories`, `products`, `category_product_positions`, `product_ingredients` | Catálogo | Conservar estructura donde sea compatible y acordar restricciones y representación objetivo |
-| `menu_halls`, `product_halls` | Catálogo, por sus asignaciones de oferta | Referencias a salones de operación y datos que viajarán mediante eventos |
+| `ingredient_categories`, `ingredients`, `menu`, `menu_categories`, `products`, `category_product_positions`, `product_ingredients` | Catálogo aprobado | Esquema PostgreSQL nuevo y pesos BIGINT aprobados arriba; importación previa pendiente |
+| `menu_halls`, `product_halls` | Catálogo aprobado, por sus asignaciones de oferta | Referencia externa hall sin FK; transporte futuro por eventos pendiente, no implementado |
 | `hall`, `hall_tables`, `hall_walls`, `table_groups`, `table_group_members` | Operación | Preservar salones, geometría y relaciones sin aprobar todavía un esquema físico |
 | `employee_halls` | Responsabilidad entre identidad y operación por decidir | Propiedad de asignaciones y comprobación de acceso sin una FK compartida |
 | `orders`, `order_items`, `order_item_deliveries`, `order_item_removed_ingredients`, `removed_order_items`, `order_modifications` | Operación, incluido historial | Referencias a catálogo e identidad, snapshots y conservación de hechos históricos |
@@ -92,7 +120,8 @@ No se han aprobado garantías de completitud ni consistencia entre dominios dura
 
 ## Pendientes explícitos
 
-- Esquemas PostgreSQL, restricciones, transformaciones y reparto definitivo de tablas.
+- Esquema operativo, proyecciones de reportes, transformaciones e importación;
+  identidad y catálogo ya tienen esquema aprobado en bases nuevas.
 - Migración y validación sin pérdida de datos; conservación de historial y credenciales.
 - Captura incremental, primera copia, cambios de esquema, borrados y confirmación de avance.
 - Serialización PostgreSQL → D1 y MongoDB → JSON KV.

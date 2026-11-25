@@ -1,6 +1,6 @@
 # Arquitectura objetivo
 
-**Estado: objetivo aprobado; primer recorrido de identidad implementado y probado, resto pendiente.**
+**Estado: objetivo aprobado; identidad y catálogo administrativo implementados y probados, incluido E2E de transporte Flutter headless contra stack real; demás servicios pendientes.**
 
 La decisión es un **reemplazo completo**, sin mantener un backend anterior ejecutable ni una transición progresiva.
 La presencia de código anterior en el repositorio no significa que se haya implementado esta arquitectura.
@@ -29,7 +29,9 @@ Los puertos P/R expresan interfaces provistas/requeridas, no números TCP.
 Son cinco servicios C++/Drogon: identidad, catálogo, operación, reportes y tiempo real.
 Los tres dominios PostgreSQL y las proyecciones MongoDB son locales.
 Operación incluye el historial; los reportes no lo sustituyen como fuente de los hechos operativos.
-Los nombres físicos de bases, esquemas y despliegues no quedan aprobados por estas etiquetas.
+Estas etiquetas no fijan por sí solas nombres físicos: identidad y catálogo
+ya concretan sus bases y esquemas en [datos](datos.md); operación no tiene
+todavía esquema funcional.
 
 ## Recorridos aprobados
 
@@ -41,6 +43,8 @@ Servir un build web de Flutter con NGINX no equivale a implementar este gateway 
 
 Los clientes se conectan por WSS al servicio de tiempo real, que se integra con identidad para autenticar el acceso.
 El login del primer recorrido está concretado en el [contrato de identidad](../contratos/identidad.md).
+El [contrato de catálogo](../contratos/catalogo.md) concreta lecturas y comandos
+administrativos por gateway HTTPS, sin ampliar permisos a mesero.
 La autenticación y autorización de suscripciones WSS siguen pendientes.
 No se fijan rutas públicas, números de puerto ni formatos de mensajes en esta vista.
 
@@ -50,6 +54,8 @@ Identidad, catálogo y operación se integran con RabbitMQ; reportes y tiempo re
 **Operación recibe el catálogo por eventos: no hay llamada directa catálogo-operación.**
 El modelo de lectura derivado del catálogo no convierte a operación en propietaria del catálogo.
 El diseño detallado de eventos y sus garantías queda pendiente.
+El incremento de catálogo no publica eventos ni integra RabbitMQ u operación;
+la tabla de componentes describe el objetivo, no conectores ya implementados.
 
 ### Datos y copias
 
@@ -76,8 +82,8 @@ El detalle funcional y sus pendientes se centralizan en [requisitos](../requisit
 ## Límites de esta aprobación
 
 - Conservar en lo posible tablas y estructura de datos, separándolas por servicio, no autoriza pérdida de información ni aprueba un esquema físico.
-- La distribución detallada de tablas es una [propuesta](datos.md), no una decisión cerrada.
-- Los contratos de negocio fuera de identidad, eventos, WSS y política de caché deben acordarse; JWT/DPoP y HTTPS del login están concretados para este recorrido.
+- La distribución fuera de los esquemas aprobados de identidad y catálogo sigue como [propuesta](datos.md); no se autoriza importar datos anteriores.
+- Los contratos fuera de identidad y catálogo administrativo, eventos, WSS y política de caché deben acordarse; JWT/DPoP y HTTPS están concretados para ambos recorridos.
 - Consistencia distribuida, fallos, idempotencia y recuperación están aplazados, no resueltos por usar RabbitMQ o PostgreSQL.
 - RPO, RTO, retención y restauración siguen pendientes.
 - No se aprueban outbox, checkpoints conjuntos, failover ni garantías de entrega por inferencia.
@@ -85,4 +91,6 @@ El detalle funcional y sus pendientes se centralizan en [requisitos](../requisit
 
 La [decisión de arquitectura](decisiones/0001_arquitectura_objetivo.md) distingue lo aprobado de lo pendiente.
 La [decisión de identidad](decisiones/0002_login_local_y_dispositivos.md) concreta PostgreSQL, login y protección de tokens para el primer recorrido.
+La [decisión de catálogo](decisiones/0003_catalogo_administrativo_local.md)
+concreta el siguiente incremento sin modificar las decisiones históricas.
 Las reglas de organización y verificación permanecen en [desarrollo](../development/adding-a-feature.md).

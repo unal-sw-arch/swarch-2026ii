@@ -1,0 +1,107 @@
+#include "postgres.h"
+#include <map>
+namespace catalog {
+namespace {
+std::string text(const Result& rows, int row, int column) { return PQgetvalue(rows.get(), row, column); }
+bool boolean(const Result& rows, int row, int column) { return text(rows, row, column) == "t"; }
+Json::Value product_row(const Result& rows, int row) {
+    Json::Value product;
+    product["id"] = integer(rows, row, 0); product["name"] = text(rows, row, 1);
+    product["description"] = nullable(rows, row, 2);
+    // PostgreSQL bigint represents integer pesos, never floating currency.
+    product["value"] = Json::Int64(std::stoll(text(rows, row, 3)));
+    product["menuId"] = integer(rows, row, 4); product["categoryId"] = integer(rows, row, 5);
+    product["isActive"] = boolean(rows, row, 6);
+    product["ingredientIds"] = Json::Value(Json::arrayValue);
+    product["hallIds"] = Json::Value(Json::arrayValue);
+    return product;
+}
+Json::Value category_tree(int id, const std::map<int, Json::Value>& categories,
+                         const std::map<int, Ids>& children) {
+    auto category = categories.at(id);
+    auto found = children.find(id);
+    if (found != children.end())
+        for (int child : found->second) category["subcategories"].append(category_tree(child, categories, children));
+    return category;
+}
+}
+Json::Value read_product(Database& db, int id) {
+    auto rows = db.query("SELECT id,name,description,value,menu_id,category_id,is_active FROM products WHERE id=$1", {number(id)});
+    if (!PQntuples(rows.get())) throw AuthError(404, "PRODUCT_NOT_FOUND");
+    auto product = product_row(rows, 0);
+    product["ingredientIds"] = ids_json(select_ids(db, "SELECT ingredient_id FROM product_ingredients WHERE product_id=$1 ORDER BY ingredient_id", {number(id)}));
+    product["hallIds"] = ids_json(select_ids(db, "SELECT hall_id FROM product_halls WHERE product_id=$1 ORDER BY hall_id", {number(id)}));
+    return product;
+}
+Json::Value read_snapshot(Database& db, int menu_id) {
+    Params params;
+    if (menu_id) params.push_back(number(menu_id));
+    std::string filter = menu_id ? " WHERE menu_id=$1" : "";
+    auto menus = db.query("SELECT id,name FROM menu" + std::string(menu_id ? " WHERE id=$1" : "") +
+        " ORDER BY lower(name COLLATE \"C\"),id", params);
+    auto assignments = db.query("SELECT menu_id,hall_id,is_primary FROM menu_halls" + filter + " ORDER BY hall_id,menu_id", params);
+    auto rows = db.query("SELECT id,menu_id,name,parent_category_id,is_special FROM menu_categories" + filter +
+        " ORDER BY menu_id,parent_category_id IS NOT NULL,parent_category_id,position,lower(name COLLATE \"C\"),id", params);
+    std::map<int, Json::Value> categories;
+    std::map<int, Ids> children, roots;
+    for (int row = 0; row < PQntuples(rows.get()); ++row) {
+        int id = integer(rows, row, 0), owner = integer(rows, row, 1);
+        Json::Value category;
+        category["id"] = id; category["menuId"] = owner; category["name"] = text(rows, row, 2);
+        category["parentCategoryId"] = PQgetisnull(rows.get(), row, 3) ? Json::Value(Json::nullValue) : Json::Value(integer(rows, row, 3));
+        category["isSpecial"] = boolean(rows, row, 4);
+        category["products"] = Json::Value(Json::arrayValue); category["subcategories"] = Json::Value(Json::arrayValue);
+        categories.emplace(id, category);
+        if (category["parentCategoryId"].isNull()) roots[owner].push_back(id);
+        else children[category["parentCategoryId"].asInt()].push_back(id);
+    }
+    auto products = db.query("SELECT p.id,p.name,p.description,p.value,p.menu_id,p.category_id,p.is_active "
+        "FROM products p LEFT JOIN category_product_positions ordering ON ordering.category_id=p.category_id AND ordering.product_id=p.id " +
+        std::string(menu_id ? "WHERE p.menu_id=$1 AND p.is_active " : "WHERE p.is_active ") +
+        "ORDER BY p.menu_id,p.category_id,ordering.position IS NULL,ordering.position,lower(p.name COLLATE \"C\"),p.id", params);
+    auto ingredients_rel = db.query("SELECT product_id,ingredient_id FROM product_ingredients ORDER BY product_id,ingredient_id");
+    auto halls_rel = db.query("SELECT product_id,hall_id FROM product_halls ORDER BY product_id,hall_id");
+    std::map<int, Ids> ingredient_ids, hall_ids;
+    for (int row = 0; row < PQntuples(ingredients_rel.get()); ++row)
+        ingredient_ids[integer(ingredients_rel, row, 0)].push_back(integer(ingredients_rel, row, 1));
+    for (int row = 0; row < PQntuples(halls_rel.get()); ++row)
+        hall_ids[integer(halls_rel, row, 0)].push_back(integer(halls_rel, row, 1));
+    for (int row = 0; row < PQntuples(products.get()); ++row) {
+        auto product = product_row(products, row);
+        int id = product["id"].asInt(), category = product["categoryId"].asInt();
+        product["ingredientIds"] = ids_json(ingredient_ids[id]); product["hallIds"] = ids_json(hall_ids[id]);
+        if (categories.contains(category)) categories.at(category)["products"].append(product);
+    }
+    Json::Value result;
+    result["menus"] = Json::Value(Json::arrayValue);
+    for (int row = 0; row < PQntuples(menus.get()); ++row) {
+        int id = integer(menus, row, 0);
+        Json::Value menu;
+        menu["id"] = id; menu["name"] = text(menus, row, 1);
+        menu["hallAssignments"] = Json::Value(Json::arrayValue); menu["categories"] = Json::Value(Json::arrayValue);
+        for (int a = 0; a < PQntuples(assignments.get()); ++a) {
+            if (integer(assignments, a, 0) != id) continue;
+            Json::Value assignment; assignment["hallId"] = integer(assignments, a, 1);
+            assignment["isPrimary"] = boolean(assignments, a, 2); menu["hallAssignments"].append(assignment);
+        }
+        for (int root : roots[id]) menu["categories"].append(category_tree(root, categories, children));
+        result["menus"].append(menu);
+    }
+    result["ingredients"] = Json::Value(Json::arrayValue); result["ingredientCategories"] = Json::Value(Json::arrayValue);
+    auto ingredients = db.query("SELECT id,name,description,category_id FROM ingredients ORDER BY lower(name COLLATE \"C\"),id");
+    for (int row = 0; row < PQntuples(ingredients.get()); ++row) {
+        Json::Value item; item["id"] = integer(ingredients, row, 0); item["name"] = text(ingredients, row, 1);
+        item["description"] = nullable(ingredients, row, 2); item["categoryId"] = integer(ingredients, row, 3);
+        result["ingredients"].append(item);
+    }
+    auto ingredient_categories = db.query("SELECT id,name FROM ingredient_categories ORDER BY lower(name COLLATE \"C\"),id");
+    for (int row = 0; row < PQntuples(ingredient_categories.get()); ++row) {
+        Json::Value item; item["id"] = integer(ingredient_categories, row, 0); item["name"] = text(ingredient_categories, row, 1);
+        item["ingredients"] = Json::Value(Json::arrayValue);
+        for (const auto& ingredient : result["ingredients"])
+            if (ingredient["categoryId"] == item["id"]) item["ingredients"].append(ingredient);
+        result["ingredientCategories"].append(item);
+    }
+    return result;
+}
+}

@@ -10,7 +10,7 @@
 
 ## Estado de la documentación
 
-La arquitectura objetivo sustituye completamente el backend anterior. El primer recorrido de login está implementado y probado; los demás dominios siguen pendientes.
+La arquitectura objetivo sustituye completamente el backend anterior. Login y catálogo administrativo están implementados y probados, incluido E2E de transporte Flutter headless contra NGINX/Drogon/PostgreSQL reales; no acredita renderizado UI/web ni almacenamiento seguro físico. Operación, reportes, tiempo real, eventos y copias siguen pendientes.
 El estado de ejecución se acredita mediante pruebas, no por la aprobación del objetivo.
 El código que todavía existe sirve para identificar datos y comportamientos de origen, no para redefinir el objetivo.
 No se propone mantener un backend anterior ejecutable ni una convivencia progresiva.

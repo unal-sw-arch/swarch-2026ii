@@ -1,6 +1,7 @@
 # Gateway del primer recorrido
 
-NGINX termina HTTPS de LAN y conecta **HTTPS verificado** con `identity:8080`.
+NGINX termina HTTPS de LAN y conecta **HTTPS verificado** con `identity:8080`
+y `catalog:8080`, sin puertos internos publicados.
 No autentica JWT, no valida firmas DPoP, no ejecuta SQL ni implementa negocio.
 Contrato vinculante: [`docs/contratos/identidad.md`](../docs/contratos/identidad.md).
 
@@ -10,15 +11,23 @@ Contrato vinculante: [`docs/contratos/identidad.md`](../docs/contratos/identidad
   `POST /api/v1/auth/logout`: se conservan ruta, método y cuerpo; identidad
   decide los métodos y resultados funcionales.
 - `/health`, `/.well-known/jwks.json`: se encaminan sin reescribir.
+- `/api/v1/catalog` y sus descendientes conservan ruta, método y cuerpo hacia
+  catálogo, con CA/SNI/SAN `catalog`. La excepción exacta
+  `/api/v1/catalog/health` se reescribe a `/health` del catálogo.
 - Cualquier otra ruta devuelve 404, incluido `/api/v1/auth/register`.
 - Una DPoP con coma, incluidas cabeceras duplicadas concatenadas por NGINX,
   se rechaza antes del upstream con 401 `INVALID_DPOP_PROOF`.
   La validación de la prueba única pertenece exclusivamente a identidad.
+- Authorization o X-Prometeo-Client con coma se rechazan con 401
+  `INVALID_SESSION` y desafío DPoP; NGINX rechaza dos líneas Authorization
+  durante parsing con 400, antes de cualquier upstream.
 - Preflight `OPTIONS` de las tres rutas auth responde antes de exigir pruebas.
   Los orígenes web deben estar explícitamente preparados; ninguno se permite
   por defecto. No se usa `*` ni cookies/CORS con credenciales.
   Se permiten `Content-Type`, `Authorization`, `DPoP`, `X-Prometeo-Client`;
   se expone `WWW-Authenticate`.
+  Catálogo tiene el mismo preflight; métodos permitidos:
+  GET, POST, PUT, PATCH, DELETE, OPTIONS.
 - `Cache-Control: no-store` en todas las respuestas del borde, incluidos errores.
 - Se sustituyen `Host`, `X-Forwarded-Host`, `X-Forwarded-Proto`, IP reenviada;
   se eliminan `Forwarded` y `X-Forwarded-Port` del cliente. La autoridad externa
@@ -44,10 +53,10 @@ real. Para web, añadir cada `--cors-origin https://HOST_WEB:PUERTO`.
 Los clientes Flutter se ejecutan aparte; Compose no sirve sus builds web.
 
 El Compose de desarrollo reemplaza el stack cloud anterior: solo PostgreSQL,
-identidad y gateway, proyecto `prometeologin`; no contiene el backend previo,
+identidad, catálogo y gateway, proyecto `prometeologin`; no contiene el backend previo,
 MongoDB, RabbitMQ ni servicios futuros. **Único puerto al host: HTTPS 8443**
 (`--port` lo configura durante preparación). PostgreSQL e identidad no publican
-puertos. Volumen nuevo `prometeologin_identity_cluster_data`; no se usan ni
+puertos; tampoco catálogo. Volumen nuevo `prometeologin_identity_cluster_data`; no se usan ni
 eliminan `wrangler-state`, `mongo-data` ni recursos previos. No ejecutar
 `down --volumes`, `prune` ni `--remove-orphans` como parte de este recorrido.
 
@@ -65,6 +74,8 @@ No se ha ejecutado aquí.
 | `.local/nginx/cors_origins.conf` | `/etc/nginx/cors/origins.conf` | mapa exacto CORS |
 | `.local/tls/identity/` | `/run/tls` | identidad: `identity.crt`, `identity.key`, `ca.crt` |
 | `.local/jwt/private.pem` | `/run/secrets/jwt_private.pem` | RSA JWT de identidad |
+| `.local/tls/catalog/` | `/run/tls` | catálogo: SAN `catalog` |
+| `.local/jwt/public.pem` | `/run/secrets/jwt_public.pem` | solo pública RSA para catálogo |
 | `.local/tls/postgres/` | `/run/tls_source` | PostgreSQL: `postgres.crt`, `postgres.key`, `ca.crt` |
 
 La CA **privada nunca se monta**. Cada servicio tiene una clave distinta.
@@ -84,7 +95,7 @@ Se descarta el error log interno de NGINX porque puede incluir la línea complet
 de la solicitud, con queries sensibles. Esto limita el diagnóstico: usar estados
 y `/health`, nunca activar trazas con credenciales reales.
 
-La etapa Docker `config-test` ejecuta `nginx -t` y cinco pruebas sobre NGINX real
+La etapa Docker `config-test` ejecuta `nginx -t` y ocho pruebas sobre NGINX real
 con un certificado efímero, HTTPS validado, sin upstream simulado y sin publicar
 puertos. Comprueba preflight/CORS, DPoP duplicada, rutas retiradas, logs seguros
 y configuración de verificación upstream. **No prueba la conexión real con

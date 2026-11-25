@@ -13,7 +13,10 @@
 ## Estado del proyecto
 
 La arquitectura siguiente está **aprobada como objetivo final**. El primer recorrido
-de login local está implementado y probado; los demás servicios siguen pendientes.
+de login local está implementado y probado. El incremento administrativo de
+catálogo está implementado y verificado por componentes y E2E de transporte
+Flutter headless contra el stack real. UI/web y almacenamiento seguro físicos
+no están verificados. Operación, reportes, tiempo real, eventos y copias siguen pendientes.
 Se reemplazará completamente el backend anterior, sin mantenerlo ejecutable ni diseñar una convivencia progresiva.
 El entorno nuevo usa una base de desarrollo independiente; no importa ni borra datos anteriores.
 
@@ -80,9 +83,10 @@ El lanzador toma la dirección y el certificado de `.local/`, comprueba que el
 servidor responde y ejecuta `flutter run -d linux`. Usa `-d chrome` u otro
 dispositivo con `--device`; `--dry-run` muestra la orden sin ejecutarla.
 
-El gateway HTTPS escucha en el puerto 8443. Solo él publica un puerto; identidad
-y PostgreSQL permanecen en redes Docker. Las tres bases son `prometeo_identity`,
-`prometeo_catalog` y `prometeo_operation`; solo identidad tiene esquema funcional.
+El gateway HTTPS escucha en el puerto 8443. Solo él publica un puerto; identidad,
+catálogo y PostgreSQL permanecen en redes Docker. Las tres bases son `prometeo_identity`,
+`prometeo_catalog` y `prometeo_operation`; identidad y catálogo tienen esquema
+funcional, operación todavía no.
 
 | Usuario de desarrollo | Contraseña | Cliente |
 |---|---|---|
@@ -103,9 +107,20 @@ El token dura 12 horas y exige prueba DPoP con la clave de esa instalación.
 Varias instalaciones pueden usar una cuenta simultáneamente; copiar únicamente
 el token no permite restaurarlo en otra.
 
-**Alcance:** login, restauración y logout. Las pantallas posteriores todavía
-dependen de dominios no implementados; no se afirma que salones, catálogo,
-pedidos, pagos, dashboard, reportes, WSS o copias horarias ya funcionen.
+**Alcance:** login, restauración y logout, más lecturas y comandos de catálogo
+exclusivos de administrador según el [contrato de catálogo](docs/contratos/catalogo.md).
+La UI carga catálogo y salones independientemente: un fallo de salones no oculta
+catálogo ni borra asignaciones existentes. No hay servicio operativo de salones;
+pedidos, pagos, dashboard completo, reportes, WSS, RabbitMQ y copias siguen pendientes.
+La aceptación E2E conecta transporte Flutter con NGINX, Drogon y PostgreSQL
+reales; no acredita renderizado UI ni keystore físico.
+
+Catálogo valida JWT con pública montada y consume DPoP en su propia base;
+las mutaciones usan `/api/v1/catalog/admin/...`. Los precios son pesos enteros
+BIGINT de 0 a 9007199254740991. La semilla mínima es opt-in, sin asignaciones
+a salones ni sobrescritura de catálogo existente. Véanse la
+[decisión 0003](docs/arquitectura/decisiones/0003_catalogo_administrativo_local.md),
+[datos](docs/arquitectura/datos.md) y [evidencia](docs/development/testing.md).
 
 El backend cloud permanece como código de origen, pero el Compose ya no lo
 arranca ni lo ofrece como alternativa. Su retirada restante corresponde a

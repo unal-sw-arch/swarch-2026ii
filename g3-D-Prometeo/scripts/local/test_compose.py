@@ -38,14 +38,32 @@ class ComposeTests(unittest.TestCase):
 
     def test_only_gateway_publishes_port(self):
         services = self.config["services"]
-        self.assertEqual(set(services), {"postgres", "identity", "gateway"})
-        for name in ("postgres", "identity"):
+        self.assertEqual(set(services), {"postgres", "identity", "catalog", "gateway"})
+        for name in ("postgres", "identity", "catalog"):
             self.assertFalse(services[name].get("ports"))
         self.assertEqual(len(services["gateway"]["ports"]), 1)
         published = services["gateway"]["ports"][0]
         self.assertEqual(str(published["published"]), "8443")
         self.assertEqual(published["target"], 443)
         self.assertTrue(all("container_name" not in service for service in services.values()))
+
+    def test_catalog_uses_own_database_public_key_and_shared_identity_profile(self):
+        catalog = self.config["services"]["catalog"]
+        env = catalog["environment"]
+        identity = self.config["services"]["identity"]["environment"]
+        self.assertEqual(set(catalog["networks"]), {"api", "database"})
+        for value in ("dbname=prometeo_catalog", "user=prometeo_catalog_service",
+                      "sslmode=verify-full", "sslrootcert=/run/tls/ca.crt"):
+            self.assertIn(value, env["CATALOG_DATABASE_URL"])
+        for name in ("JWT_KEY_ID", "JWT_ISSUER", "PUBLIC_API_ORIGIN",
+                     "DPOP_MAX_AGE_SECONDS"):
+            self.assertEqual(env[name], identity[name])
+        self.assertEqual(env["JWT_PUBLIC_KEY_FILE"], "/run/secrets/jwt_public.pem")
+        self.assertNotIn("JWT_PRIVATE_KEY_FILE", env)
+        self.assertEqual(env["CATALOG_TLS_CERT_FILE"], "/run/tls/catalog.crt")
+        self.assertEqual(env["CATALOG_TLS_KEY_FILE"], "/run/tls/catalog.key")
+        self.assertFalse(any("private.pem" in mount["source"]
+                             for mount in catalog["volumes"]))
 
     def test_database_namespace_and_context_are_new(self):
         self.assertEqual(self.config["name"], "prometeologin")

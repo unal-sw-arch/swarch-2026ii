@@ -13,7 +13,7 @@ RUN mkdir -p /run/tls /etc/nginx/cors \
        -subj /CN=localhost -addext subjectAltName=DNS:localhost 2>/dev/null \
     && cp /run/tls/gateway.crt /run/tls/ca.crt \
     && printf '%s\n' '"https://web.test:9443" "https://web.test:9443";' > /etc/nginx/cors/origins.conf \
-    && printf '\n127.0.0.1 identity\n' >> /etc/hosts \
+    && printf '\n127.0.0.1 identity catalog\n' >> /etc/hosts \
     && PUBLIC_API_AUTHORITY=localhost:8443 /docker-entrypoint.d/20-envsubst-on-templates.sh \
     && python3 /tests/test_gateway.py
 

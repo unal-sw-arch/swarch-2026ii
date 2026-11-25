@@ -1,6 +1,10 @@
 # Requisitos de Prometeo
 
-Esta es la línea documental del sistema objetivo aprobado. Tras el incremento documental, se autorizó implementar login local con NGINX, identidad Drogon, PostgreSQL y clientes Flutter. La aprobación no acredita por sí sola que una funcionalidad esté verificada.
+Esta es la línea documental del sistema objetivo aprobado. Se autorizaron login
+local y el incremento administrativo de catálogo con NGINX, Drogon, PostgreSQL y
+Flutter. Login y catálogo tienen aceptación registrada, incluido E2E de transporte
+Flutter headless contra stack real; UI/web y keystore físicos siguen sin verificar.
+La aprobación de alcance no acredita por sí sola verificación.
 
 ## Lectura y autoridad
 
@@ -10,6 +14,7 @@ Esta es la línea documental del sistema objetivo aprobado. Tras el incremento d
 - [Arquitectura objetivo](../arquitectura/README.md) y [decisión arquitectónica](../arquitectura/decisiones/0001_arquitectura_objetivo.md).
 - [Diagrama objetivo](../../diagrams/Components-and-connectors-view.png).
 - [Contrato de identidad](../contratos/identidad.md) y [decisión del primer recorrido](../arquitectura/decisiones/0002_login_local_y_dispositivos.md).
+- [Contrato de catálogo](../contratos/catalogo.md) y [decisión del incremento administrativo](../arquitectura/decisiones/0003_catalogo_administrativo_local.md).
 
 La fuente de aprobación son las decisiones expresas del usuario recogidas en este incremento. Un README anterior, una ruta existente o una prueba declarada no aprueban por sí mismos requisitos del reemplazo.
 
@@ -21,7 +26,7 @@ El objetivo es reemplazar completamente el backend anterior, no mantenerlo ejecu
 | --- | --- |
 | `RF-XXX` / `RNF-XXX` | Identificador estable del requisito |
 | Descripción | Alcance confirmado, sin completar decisiones pendientes por inferencia |
-| Prioridad | Pendiente de priorización general; el usuario seleccionó login como primer recorrido |
+| Prioridad | Pendiente de priorización general; login y después catálogo administrativo son incrementos seleccionados por el usuario |
 | Estado | Aprobado pendiente, en implementación o verificado según evidencia; nunca se infiere éxito del código anterior |
 | Criterios de aceptación | Verificaciones futuras; su enumeración no implica ejecución ni aprobación de pruebas |
 | Inventario no aprobado | Capacidades observadas que requieren confirmación antes de incorporarse al alcance |
@@ -41,17 +46,29 @@ Las decisiones pendientes no crean contratos HTTP, mensajes, umbrales ni garant�
 | PEN-07 | Asignación detallada de tablas, migración entre motores, preservación del historial, borrados y retención | RNF-002, RNF-007, RNF-008 |
 | PEN-08 | Reloj, zona horaria y anclaje del respaldo horario; primer respaldo; alcance y checkpoint multidominio; confirmación, atomicidad/snapshot y representación de borrados | RF-005, RNF-005 |
 | PEN-09 | RPO, RTO, restauración, retención y comportamiento ante respaldos fallidos | RF-005, RNF-005 |
-| PEN-10 | Contratos fuera de identidad, WSS, eventos y compatibilidad: las rutas de login/session/logout y su perfil DPoP ya están concretados | RNF-001, RNF-003, RNF-004, RNF-009 |
-| PEN-11 | Alcance detallado de catálogo, operación, historial y reportes, además del comportamiento expresamente confirmado | RNF-001, RNF-002 |
+| PEN-10 | Contratos fuera de identidad y catálogo administrativo, WSS, eventos y compatibilidad; ambos contratos HTTPS/DPoP ya concretados | RNF-001, RNF-003, RNF-004, RNF-009, RNF-011 |
+| PEN-11 | Operación, historial, reportes y ampliaciones de catálogo fuera del contrato administrativo aprobado | RNF-001, RNF-002, RF-010 |
 
 **Una hora es el período de respaldo aprobado, no un RPO ni un RTO.** El checkpoint solo avanza por una actualización confirmada; el mecanismo de confirmación y su coordinación entre dominios siguen pendientes.
 
 ## Alcance del incremento de login
 
-- Implementar gateway NGINX en `api_gateway/`, identidad Drogon y PostgreSQL con tres bases; solo identidad tiene esquema funcional.
+- Implementar gateway NGINX en `api_gateway/`, identidad Drogon y PostgreSQL con tres bases; en ese primer recorrido solo identidad tenía esquema funcional.
 - Adaptar login, restauración y logout de ambos clientes, sin rediseño visual ni registro inicial.
 - Usar base nueva con dos fixtures explícitos de desarrollo; no importar ni borrar datos anteriores.
 - Validar DPoP, HTTPS y separación de roles y bases; registrar las pruebas efectivamente ejecutadas.
 - Fuera de alcance: catálogo, operación, reportes, RabbitMQ, tiempo real, respaldo horario y descubrimiento automático.
 
 Los cambios de alcance, las prioridades y las decisiones pendientes deben confirmarse antes de convertirse en requisitos aprobados.
+
+## Alcance del incremento de catálogo
+
+- RF-010: lecturas y comandos administrativos del contrato, solo admin.
+- RF-011: catálogo mínimo opt-in de desarrollo sin salones ni sobrescrituras.
+- RF-012: UI carga catálogo independientemente de salones, preservando asignaciones.
+- RNF-011: HTTPS/DPoP propio, pública JWT montada, transacciones serializadas,
+  moneda BIGINT segura y migraciones PostgreSQL acumulativas.
+- Catálogo tiene esquema funcional; operación permanece vacía. Sin eventos,
+  RabbitMQ, operación, reportes, WSS, importación previa ni copias/restauración.
+- Pruebas por componente registradas en [verificación](../development/testing.md);
+  E2E de transporte headless contra stack real aprobado; no acredita UI/web ni keystore físicos.

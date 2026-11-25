@@ -57,6 +57,7 @@ class PrepareDevTests(unittest.TestCase):
             "gateway": ["IP Address:192.0.2.24", "DNS:prometeo.test", "DNS:localhost"],
             "identity": ["DNS:identity"],
             "postgres": ["DNS:postgres"],
+            "catalog": ["DNS:catalog"],
         }
         public_keys = []
         for service, names in expected.items():
@@ -75,12 +76,59 @@ class PrepareDevTests(unittest.TestCase):
             public_keys.append(subprocess.check_output([
                 "openssl", "pkey", "-in", str(folder / f"{service}.key"), "-pubout",
             ]))
-        self.assertEqual(len(set(public_keys)), 3)
+        self.assertEqual(len(set(public_keys)), 4)
         jwt = subprocess.check_output([
             "openssl", "pkey", "-in", str(self.output / "jwt/private.pem"),
             "-text", "-noout",
         ], text=True)
         self.assertIn("(3072 bit", jwt)
+
+    def test_public_key_is_derived_from_existing_private_key(self):
+        expected = subprocess.check_output([
+            "openssl", "pkey", "-in", str(self.output / "jwt/private.pem"), "-pubout",
+        ])
+        self.assertEqual((self.output / "jwt/public.pem").read_bytes(), expected)
+
+    def test_existing_identity_environment_is_extended_without_rotation(self):
+        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as temporary:
+            output = Path(temporary) / "dev"
+            command = ["python3", str(SCRIPT), "--host", "localhost",
+                       "--output-dir", str(output)]
+            subprocess.run(command, check=True, capture_output=True)
+            for path in (output / "tls/catalog").iterdir():
+                path.unlink()
+            (output / "tls/catalog").rmdir()
+            (output / "jwt/public.pem").unlink()
+            before = {p: p.read_bytes() for p in output.rglob("*") if p.is_file()}
+            subprocess.run(command, check=True, capture_output=True)
+            self.assertEqual(before, {p: p.read_bytes() for p in before})
+            self.assertTrue((output / "tls/catalog/catalog.crt").is_file())
+            self.assertTrue((output / "jwt/public.pem").is_file())
+
+    def test_partial_catalog_material_is_not_overwritten(self):
+        key = self.output / "tls/catalog/catalog.key"
+        original = key.read_bytes()
+        try:
+            key.unlink()
+            before = {p: p.read_bytes() for p in self.output.rglob("*") if p.is_file()}
+            result = subprocess.run(self.command, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse(key.exists())
+            self.assertEqual(before, {p: p.read_bytes() for p in before})
+        finally:
+            key.write_bytes(original)
+            key.chmod(0o600)
+
+    def test_mismatched_existing_public_key_is_rejected_without_overwrite(self):
+        public = self.output / "jwt/public.pem"
+        original = public.read_bytes()
+        try:
+            public.write_text("existing-unrelated-public-key\n")
+            result = subprocess.run(self.command, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(public.read_text(), "existing-unrelated-public-key\n")
+        finally:
+            public.write_bytes(original)
 
     def test_repeat_preserves_every_file(self):
         before = {p: p.read_bytes() for p in self.output.rglob("*") if p.is_file()}
@@ -90,7 +138,8 @@ class PrepareDevTests(unittest.TestCase):
 
     def test_service_certificates_pass_strict_chain_and_hostname_validation(self):
         for service, hostname in (
-            ("gateway", "localhost"), ("identity", "identity"), ("postgres", "postgres")
+            ("gateway", "localhost"), ("identity", "identity"), ("postgres", "postgres"),
+            ("catalog", "catalog"),
         ):
             folder = self.output / "tls" / service
             verified = subprocess.run([
