@@ -172,3 +172,165 @@ ni propagación AMQP/WSS en P2a.
 
 Evidencia y secuencia TDD: [WORK_LOG.md](WORK_LOG.md).
 Resultados finales y límites de dispositivos físicos: [verificación del incremento](../../docs/development/testing.md#resultado-del-incremento-funcional-de-login).
+
+## P2b-2: consulta de sesión AMQP (sin integración real)
+
+Entradas: `features/sessions/amqp_transport.{h,cpp}`; `main.cpp` monta el
+adaptador opcional sin retirar HTTP, JWT, DPoP, persistencia ni logout existentes.
+Las siguientes variables **no tienen valor de desarrollo por defecto**:
+
+| Variable | Uso |
+|---|---|
+| `IDENTITY_RABBITMQ_URL` | URL `amqps://host:puerto/vhost`, con vhost de P2b-1 provisionado externamente |
+| `IDENTITY_RABBITMQ_USER` | Usuario explícito del servicio |
+| `IDENTITY_RABBITMQ_PASSWORD` | Contraseña explícita, nunca registrada |
+| `IDENTITY_RABBITMQ_TLS_CA` | Archivo PEM de la CA del broker |
+
+Las cuatro ausentes desactivan AMQP y conservan el arranque HTTPS anterior;
+configuración parcial, URL no TLS o credenciales contradictorias fallan al
+arrancar. Si la URL incluye userinfo, debe coincidir con usuario/contraseña
+explícitos (escapado de URL habitual). El adaptador verifica CA y hostname, sin
+mTLS, excepciones TLS ni credenciales `guest` implícitas.
+
+La topología pertenece a `infrastructure/rabbitmq/service_definitions.json`,
+no se crea ni modifica desde identidad. Se registra un consumidor **exclusive**
+en `prometeo.p2b.session.request.q`, con prefetch 1 y ack manual.
+Cada request lleva propiedad AMQP `correlation_id` y JSON exacto:
+
+```json
+{"sid":"<43 caracteres base64url canónicos de 32 bytes>","correlation_id":"rpc-1"}
+```
+
+Ambas correlaciones deben coincidir. Se rechazan claves duplicadas, campos
+extra, tipos incorrectos, JSON malformado y `sid` inválido antes de consultar
+persistencia. La respuesta usa exchange `prometeo.p2b.session.reply`, routing
+`prometeo.p2b.session.<correlation_id>` (binding de la cola provisionada
+`prometeo.p2b.session.reply.q`) y la misma propiedad AMQP de correlación:
+
+```json
+{"status":"ACTIVE","correlation_id":"rpc-1","user_id":7,"username":"waiter","client":"operational","expires_at":200}
+```
+
+`expires_at` son segundos Unix UTC, no una renovación. Los otros estados son
+`INVALID_SESSION` (ausente, revocada, vencida o emitida en el futuro),
+`UNAVAILABLE` (fallo de persistencia) e `INVALID_REQUEST` (petición inválida);
+solo llevan `status` y `correlation_id`. `username` se consulta localmente
+con SQL parametrizado por `user_id`; nunca se llama por HTTP a otro servicio.
+La sesión leída activa conserva la semántica de autorización solapada de P2a.
+**ACTIVE solo consulta estado: no demuestra posesión JWT/DPoP/WSS.**
+
+Para no convertir correlaciones en patrones topic o rutas arbitrarias se admiten
+únicamente ASCII alfanumérico, `_` y `-`, con longitud compatible con el límite
+AMQP de 255 bytes de routing key, incluido el prefijo. Con propiedad AMQP
+utilizable y cuerpo inválido se responde `INVALID_REQUEST` correlacionado con
+esa propiedad. Sin correlación AMQP utilizable no hay una respuesta enrutable:
+se descarta mediante ack, sin consultar la base ni registrar el cuerpo.
+No se usa un `reply_to` elegido por el emisor.
+
+La publicación es mandatory y exige publisher confirm antes del ack del request.
+Return, nack, cierre, confirm inesperado y timeout detienen el consumidor y dejan
+el request sin ack; no hay reconnect ni retries automáticos. El broker puede
+reentregar un request al reconectar otro consumidor: no se promete exactamente
+una vez ni ausencia de respuestas duplicadas. HTTPS permanece independiente.
+Conexión TLS/login/RPC/confirm tienen timeout técnico de 5 s; consume sondea
+cada 1 s para permitir cierre. Un watchdog de socket de 5 s también interrumpe
+publish, ack y lecturas parciales que rabbitmq-c no acota por sí solo.
+La resolución DNS de sistema y los timeouts libpq existentes no constituyen un
+deadline extremo a extremo ni un SLO. El consumidor no autoriza nada ante fallo.
+El único diagnóstico AMQP es fijo, sin URL, contraseña, token, `sid`, `jkt`,
+correlación, cuerpo ni texto de excepción.
+
+### Construcción, pruebas y bitácora acotada
+
+CMake enlaza estáticamente **rabbitmq-c v0.15.0**,
+`84b81cd97a1b5515d3d4b304796680da24c666d8` (commit del release verificado con
+`git ls-remote`), con OpenSSL. No requiere cambiar Compose, Dockerfile ni
+instalar una biblioteca nueva en runtime; el primer configure necesita acceso
+al repositorio de esa dependencia (o `FETCHCONTENT_SOURCE_DIR_RABBITMQ_C` con
+el checkout fijado). No se modifica el laboratorio P1.
+
+`identity_session_amqp` / `tests/session_amqp_tests.cpp` prueba el contrato con
+lookup, reloj y canal fake: ACTIVE para ambos clientes, revocación, expiración,
+emisión futura, ausencia, fallo DB, entradas inválidas, correlación, ausencia
+de secretos en respuesta, confirm antes de ack y timeout sin retry.
+Incluye configuración opcional/parcial, TLS obligatorio y credenciales URL.
+No abre conexiones al broker ni PostgreSQL. Ejecución:
+
+```sh
+ctest --test-dir services/identity/build -R identity_session_amqp --output-on-failure
+```
+
+Bitácora P2b-2 (2026-11-25): lectura de reglas, contratos y ADR 0004/0006;
+consulta por Orca y aprobación explícita de contrato, opcionalidad, routing,
+timeouts y SQL local; test rojo por ausencia del adaptador; implementación de
+la frontera, driver TLS/AMQP y configuración; ampliación de negativos y
+verificación sin broker. No se incorporan herramientas de complejidad,
+duplicación o mutación no acordadas. Evidencia de comandos y logs de este worker:
+`/tmp/opencode/p2b2/`. No se ejecuta integración real, aceptación TLS/ACL de
+RabbitMQ ni propagación de logout/WSS; P2b no se declara completo por estas
+pruebas unitarias.
+
+Resultado de este worker: build `prometeo-identity-p2b2-final:local` y CTest
+exit 0 (**6 aprobadas y 1 omitida**, PostgreSQL sin opt-in), unitario AMQP
+ejecutado además con `--network none` exit 0; `npm run cloud:typecheck` y
+`npm test` exit 0 (**13/13**); Flutter analyze sin issues y Flutter test exit 0
+en admin (**47/47**) y operativo (**39/39**). Logs individuales y resumen:
+`/tmp/opencode/p2b2/results.json`. Solo se crearon imágenes de compilación
+y contenedores efímeros de pruebas, sin brokers, servicios, puertos, redes
+dedicadas, bases ni volúmenes nuevos; no se tocaron recursos anteriores.
+
+## P2b: aceptación real de consulta AMQP
+
+Arnés independiente: `scripts/tests/run_session_amqp_e2e.py`. Ejecutar desde
+la raíz, con Docker, Compose, OpenSSL, `ip` y las imágenes **ya disponibles**:
+
+```sh
+python3 -B -m unittest discover -s scripts/tests -p test_run_session_amqp_e2e.py -v
+python3 -B scripts/tests/run_session_amqp_e2e.py
+```
+
+No instala dependencias, descarga imágenes ni modifica código de producción.
+Usa por ID inmutable las imágenes locales indicadas en `IMAGES`: identidad
+`prometeo-identity-p2b2-final:local` (ejecutable y build **`/build-p2b`**, no
+el antiguo `/build`), PostgreSQL de aceptación P2a, RabbitMQ fijado y el cliente
+Python/pika de P1. Reutiliza **imágenes, nunca servicios, volúmenes, redes ni
+secretos anteriores**. Comprueba 41 archivos C++/CMake contra `/src`, recompila
+offline y ejecuta CTest con PostgreSQL real, más el grupo AMQP explícito.
+El proceso de identidad funciona con el UID/GID del operador; solo compilación
+y CTest usan root dentro de su contenedor nuevo.
+
+Cada ejecución crea nombres aleatorios `session-amqp-e2e-<12 hex>`, tres redes
+propias (API, DB y mensajería), dos volúmenes y certificados/credenciales nuevos.
+Rechaza adoptar nombres existentes y mutar contenedores sin su etiqueta de
+propiedad. Asigna subredes /28 sin solapamiento con redes Docker/rutas del host;
+si no hay aislamiento comprobable, falla. PostgreSQL y broker no publican puertos;
+solo HTTPS de identidad se publica en un puerto efímero de loopback. Una colisión
+de puerto aborta, sin detener otro listener. No usa gateway ni HTTP interservicio:
+HTTPS directo a identidad es exclusivamente la entrada del cliente de pruebas.
+La provisión usa `provision_identity_amqp.py` y las definiciones/ACL existentes,
+sin crear topología desde el cliente AMQP.
+
+La corrida final `/tmp/opencode/session-amqp-e2e-n8cj8v0m/manifest.json`
+terminó **exit 0**: login HTTPS/DPoP real 200 → SID del JWT consultado por AMQP
+`ACTIVE`, contrastando usuario/cliente/expiración; logout HTTPS de esa misma sesión
+204 → nueva consulta `INVALID_SESSION`; petición sin SID `INVALID_REQUEST`;
+PostgreSQL propio detenido → `UNAVAILABLE`. Tras detener identidad, el cliente
+vence sin respuesta; tras detener RabbitMQ, falla la conexión: ambos producen
+`authorized=false`, `TEMPORARY_CONNECTION_ERROR`, nunca contraseña incorrecta.
+Esta clasificación es del **cliente de aceptación**, no un realtime implementado.
+El presupuesto técnico es 5 s de espera de reply, comprobación de transporte
+≤8 s y límite exterior de proceso ≤12 s; no es un SLO de producción.
+
+Brokerless: **9/9**; CTest: **7/7 sin omisiones**, incluido PostgreSQL real;
+grupo AMQP explícito aprobado. Resultados por caso, tiempos, comandos, códigos y
+logs privados están en el directorio del manifiesto. Regresiones npm/Flutter y
+las corridas fallidas de desarrollo están registradas en
+`/tmp/opencode/p2b-session-e2e-worker/` y en la bitácora del plan.
+**ACTIVE no demuestra posesión WSS**: no hay sockets WSS, propagación de logout,
+UI ni aceptación P3–P6. Los casos usan cliente `admin`; no se atribuye aquí un
+segundo recorrido real de `operational`.
+
+No se realiza limpieza, ni siquiera de contenedores de sonda terminados:
+los manifiestos enumeran todos los recursos retenidos, también de intentos
+fallidos. En la corrida final PostgreSQL queda arrancado e identidad/RabbitMQ
+detenidos por los negativos; su retirada queda pendiente de autorización.
