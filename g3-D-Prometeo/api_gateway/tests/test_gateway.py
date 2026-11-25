@@ -6,9 +6,24 @@ import subprocess
 import unittest
 
 
+def ensure_upstream_hosts(names=("identity", "catalog", "operation")):
+    """The config-test stage may predate an upstream; never touch runtime."""
+    hosts = Path("/etc/hosts")
+    try:
+        text = hosts.read_text()
+        missing = [name for name in names if f" {name}" not in text]
+        if missing:
+            with hosts.open("a") as stream:
+                stream.write("\n127.0.0.1 " + " ".join(missing) + "\n")
+    except OSError:
+        # Read-only hosts files cannot be extended here; nginx -t reports it.
+        pass
+
+
 class GatewayTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        ensure_upstream_hosts()
         subprocess.run(["nginx", "-t"], check=True)
         subprocess.run(["nginx"], check=True)
         cls.context = ssl.create_default_context(cafile="/run/tls/ca.crt")
@@ -103,6 +118,44 @@ class GatewayTests(unittest.TestCase):
         self.assertIn("proxy_ssl_name catalog;", config)
         self.assertIn("proxy_pass https://catalog:8080/health;", config)
         self.assertIn("proxy_pass https://catalog:8080;", config)
+
+    def test_operation_preflight_and_boundaries(self):
+        for path in ["/api/v1/operation/halls", "/api/v1/operation/halls/1/layout",
+                     "/api/v1/operation/health"]:
+            status, headers, _ = self.request("OPTIONS", path, [
+                ("Origin", "https://web.test:9443"),
+            ])
+            self.assertEqual(status, 204, path)
+            self.assertEqual(headers["Access-Control-Allow-Methods"],
+                             "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+            status, headers, _ = self.request("OPTIONS", path, [("Origin", "https://evil.test")])
+            self.assertEqual(status, 403)
+            self.assertNotIn("Access-Control-Allow-Origin", headers)
+        status, _, _ = self.request("GET", "/api/v1/operations")
+        self.assertEqual(status, 404)
+
+    def test_operation_rejects_ambiguous_security_headers(self):
+        for headers, code in [
+            ([("DPoP", "one"), ("DPoP", "two")], "INVALID_DPOP_PROOF"),
+            ([("Authorization", "DPoP one,DPoP two")], "INVALID_SESSION"),
+            ([("X-Prometeo-Client", "admin"), ("X-Prometeo-Client", "operational")],
+             "INVALID_SESSION"),
+        ]:
+            status, response_headers, body = self.request(
+                "GET", "/api/v1/operation/halls", headers)
+            self.assertEqual(status, 401)
+            self.assertEqual(body, ('{"error":"' + code + '"}').encode())
+            self.assertEqual(response_headers["WWW-Authenticate"], "DPoP")
+        status, _, _ = self.request("GET", "/api/v1/operation/halls", [
+            ("Authorization", "DPoP one"), ("Authorization", "DPoP two"),
+        ])
+        self.assertEqual(status, 400)  # NGINX rejects duplicate Authorization at parsing.
+
+    def test_operation_upstream_configuration(self):
+        config = Path("/etc/nginx/conf.d/default.conf").read_text()
+        self.assertIn("proxy_ssl_name operation;", config)
+        self.assertIn("proxy_pass https://operation:8080/health;", config)
+        self.assertIn("proxy_pass https://operation:8080;", config)
 
     def test_access_log_does_not_include_query_or_proof(self):
         self.request("GET", "/unknown?token=do-not-log-query",
