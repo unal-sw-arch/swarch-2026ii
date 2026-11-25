@@ -1,0 +1,57 @@
+{
+  "vhosts": [{"name": "prometeo-p2b-lab"}],
+  "exchanges": [
+    {
+      "name": "prometeo.p2b.session.request",
+      "vhost": "prometeo-p2b-lab",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "prometeo.p2b.session.reply",
+      "vhost": "prometeo-p2b-lab",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "prometeo.p2b.session.request.q",
+      "vhost": "prometeo-p2b-lab",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "prometeo.p2b.session.reply.q",
+      "vhost": "prometeo-p2b-lab",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    }
+  ],
+  "bindings": [
+    {
+      "source": "prometeo.p2b.session.request",
+      "destination": "prometeo.p2b.session.request.q",
+      "destination_type": "queue",
+      "routing_key": "prometeo.p2b.session.query",
+      "vhost": "prometeo-p2b-lab",
+      "arguments": {}
+    },
+    {
+      "source": "prometeo.p2b.session.reply",
+      "destination": "prometeo.p2b.session.reply.q",
+      "destination_type": "queue",
+      "routing_key": "prometeo.p2b.session.#",
+      "vhost": "prometeo-p2b-lab",
+      "arguments": {}
+    }
+  ]
+}

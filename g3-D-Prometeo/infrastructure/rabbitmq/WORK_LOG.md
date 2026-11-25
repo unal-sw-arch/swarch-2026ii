@@ -128,3 +128,84 @@ imagen y a dos negativos TLS sin `kind="client"`, y quedó corregido.
 2. Propuesta de P2 (sesiones en identidad), sin implementar en este incremento.
 3. Contratos definitivos de topología, payloads, correlación, timeouts,
    confirmaciones y fallos antes de añadir servicios.
+
+## 2026-11-25 — P2b-1: topología y provisión propuestas, sin broker real
+
+Task `task_985dae830e02`. Leídos AGENTS/CONTRIBUTING, contrato identidad,
+ADR 0004/0006, plan de reanudación y provisionador/tests P1; cargadas
+`ub-mode` y `orchestration`. Detectado cambio ajeno previo en el plan de
+reanudación: no se modifica ni revierte. Comprobada por lectura la red
+`messaging` ya existente; Compose y `definitions.json` P1 quedan intactos.
+
+Ante ausencia de ACL y topología completas en los documentos se consultó al
+coordinador; respuesta `msg_8b5ea43853d5` autoriza esta propuesta concreta,
+credenciales explícitas y pruebas sin integración real:
+
+- Nuevo `service_definitions.json`, separado del import de arranque P1:
+  vhost `prometeo-p2b-lab`; exchange direct durable
+  `prometeo.p2b.session.request`, cola durable
+  `prometeo.p2b.session.request.q`, binding `prometeo.p2b.session.query`;
+  exchange topic durable `prometeo.p2b.session.reply`, cola durable
+  `prometeo.p2b.session.reply.q`, binding `prometeo.p2b.session.#`.
+  Sin políticas, TTL, DLQ, usuarios ni secretos en las definiciones.
+- `provision_identity_amqp.py` importa aditivamente esa topología y sincroniza
+  exclusivamente los usuarios `prometeo_p2b_client` y `prometeo_p2b_worker`,
+  sin tags. Configure denegado; cliente escribe solo exchange request y lee
+  solo reply.q; worker escribe solo exchanges request/reply y lee request.q.
+  Regex ancladas. No elimina guest ni altera usuarios/ACL P1 u otros vhosts.
+- Credenciales obligatorias mediante `--credentials-file`, archivo regular
+  no simbólico y exactamente `0600`, cuatro claves
+  `PROMETEO_P2B_CLIENT_USER`, `PROMETEO_P2B_CLIENT_PASSWORD`,
+  `PROMETEO_P2B_WORKER_USER`, `PROMETEO_P2B_WORKER_PASSWORD`; usuarios exactos
+  y secretos distintos de 32 hex minúsculos. No genera secretos ni toma
+  credenciales P1. Valores ficticios solo en tests, nunca en Git como secretos.
+- Reutiliza solo transporte/configuración P1; secretos exclusivamente por
+  stdin al contenedor. Import mediante archivo temporal privado del
+  contenedor eliminado al finalizar; sin management plugin ni cambios Compose.
+  `--dry-run` valida y muestra el plan offline sin invocar Docker.
+  Códigos 0 correcto, 2 configuración/argumentos/credenciales, 4 broker.
+  Comprueba disponibilidad antes de importar y ante fallo de autenticación
+  antes de modificar password; errores del proceso no se imprimen.
+
+TDD: primera ejecución de `test_provision_identity_amqp.py` falló porque
+el módulo aún no existía; después se implementó y amplió la cobertura.
+Verificación final ejecutada:
+
+| Comando | Resultado |
+|---|---|
+| `python3 -B scripts/local/test_provision_identity_amqp.py` | exit 0, 17/17 |
+| `python3 -B -m unittest discover -s scripts/local -p 'test_provision*.py'` | exit 0, 42 casos, 1 integración P1 omitida |
+| `npm run cloud:typecheck` | exit 0 |
+| `npm test` | exit 0, 13/13 |
+| `flutter analyze --no-pub` en ambos clientes | exit 0, sin incidencias |
+| `flutter test --no-pub` administrativo / operativo | exit 0, 47/47 y 39/39 |
+| `git diff --check` | exit 0 |
+
+Los tests usan runner falso para comprobar topología/ACL, segunda aplicación
+con estado idéntico, preservación de P1/guest, secretos solo stdin,
+credenciales incompletas/inseguras, broker caído y caída durante autenticación.
+El dry-run también se ejecuta como proceso Python real con exit 0.
+El operativo emite la excepción offline esperada de su test y termina verde.
+No se incorporaron crapper/dryer/mutator: incorporación no acordada.
+
+No se contactó, aprovisionó ni inspeccionó ningún broker real, tampoco el
+conservado P1; no se crearon recursos Docker, instalaciones, commits ni push.
+La evidencia de usuarios creados y ACL acotadas es simulada, no aceptación
+AMQP real. Esta topología sigue siendo de laboratorio propuesta, no nombres
+definitivos de producción; la correlación en payload corresponde a etapas
+posteriores y no se implementa aquí. Faltan revisión del coordinador y futura
+aceptación opt-in sobre recursos nuevos aislados con credenciales privadas.
+Sin garantía de entrega, outbox, posesión WSS, propagación logout ni P2 completo.
+
+### Revalidación — task_10a6fb93ec3f
+
+Tras consultar las ambigüedades, el coordinador confirmó mediante
+`msg_61879294f733` conservar la implementación concurrente ya presente.
+Este worker no se atribuye su autoría ni sobrescribió sus tres archivos.
+Revisó definición, provisión y tests, y reejecutó sin broker
+`python3 -B scripts/local/test_provision_identity_amqp.py` (17/17, exit 0),
+`python3 -B scripts/local/test_provision_rabbitmq.py` (24 aprobados,
+1 integración omitida, exit 0) y `git diff --check` (exit 0).
+Las regresiones npm/Flutter fueron comunicadas por el coordinador, no
+reejecutadas por este worker. No se accedió a recursos conservados ni se
+ejecutaron instalaciones, commits o push; la aceptación real sigue pendiente.
