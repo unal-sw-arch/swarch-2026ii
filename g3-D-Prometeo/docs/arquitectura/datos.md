@@ -2,6 +2,11 @@
 
 **Estado: almacenes objetivo aprobados; reparto detallado y migración pendientes.**
 
+El [primer recorrido de identidad](decisiones/0002_login_local_y_dispositivos.md)
+concreta un servidor PostgreSQL con tres bases y una base nueva, sin importación
+de datos anteriores. `database/postgres/` contiene su inicialización y pruebas.
+El mapa siguiente sigue siendo propuesta para el resto de dominios.
+
 ## Decisiones aprobadas
 
 - PostgreSQL local separado por los dominios identidad, catálogo y operación; operación incluye historial.
@@ -17,11 +22,11 @@ Tampoco autoriza descartar información incompatible con un requisito nuevo.
 
 Los nombres de esta tabla identifican información encontrada en el repositorio, no un esquema objetivo aprobado.
 La base de origen se reconstruye leyendo las migraciones acumulativamente, no tomando solo la primera.
-No se aprueban aquí nombres de bases, nuevos nombres de tablas ni una distribución física definitiva.
+El primer recorrido ya concreta `prometeo_identity`, `prometeo_catalog` y `prometeo_operation`; este mapa no aprueba esquemas de negocio adicionales ni una migración de datos anteriores.
 
 | Información de origen | Dominio candidato | Revisión pendiente |
 |---|---|---|
-| `users`, `cloud_sessions` | Identidad | Roles mesero/admin, formato de credenciales, sesiones y correspondencia de usuarios existentes |
+| `users`, `cloud_sessions` | Identidad | El primer recorrido usa `users` en una base nueva y JWT/DPoP; no importa `cloud_sessions`. La eventual importación de usuarios sigue pendiente |
 | `ingredient_categories`, `ingredients`, `menu`, `menu_categories`, `products`, `category_product_positions`, `product_ingredients` | Catálogo | Conservar estructura donde sea compatible y acordar restricciones y representación objetivo |
 | `menu_halls`, `product_halls` | Catálogo, por sus asignaciones de oferta | Referencias a salones de operación y datos que viajarán mediante eventos |
 | `hall`, `hall_tables`, `hall_walls`, `table_groups`, `table_group_members` | Operación | Preservar salones, geometría y relaciones sin aprobar todavía un esquema físico |

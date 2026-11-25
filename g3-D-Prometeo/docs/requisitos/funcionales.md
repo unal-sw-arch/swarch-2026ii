@@ -56,6 +56,49 @@ Todos los requisitos de esta sección provienen de decisiones expresas del usuar
   - El respaldo tiene como destinos D1/KV y respeta el alcance exclusivo de Cloudflare establecido en RNF-005.
 - **Pendientes:** reloj/anclaje horario, respaldo inicial, alcance multidominio y mecanismo de confirmación/snapshot/atomicidad: PEN-08; fallos: PEN-05; RPO/RTO, retención y restauración: PEN-09.
 
+## RF-006 Login exclusivo por cliente
+
+- **Descripción:** administrador solo inicia sesión en el cliente administrativo; mesero solo en el operativo. La identidad se comprueba en el servicio Drogon contra PostgreSQL.
+- **Prioridad:** primer recorrido seleccionado por el usuario.
+- **Estado:** implementado y verificado en el primer recorrido; prueba en dispositivo físico pendiente.
+- **Criterios de aceptación:**
+  - Cada fixture inicia sesión en su cliente y recibe rechazo al solicitar el otro.
+  - Credenciales incorrectas no generan una sesión persistida.
+  - El servidor comprueba rol y destinatario firmado; el cliente también rechaza una respuesta incompatible.
+  - Las rutas y errores cumplen el [contrato](../contratos/identidad.md), sin rediseñar los logins.
+
+## RF-007 Restauración por instalación y varios dispositivos
+
+- **Descripción:** una instalación puede reabrir su sesión dentro de las 12 horas usando su token y clave DPoP; varios dispositivos pueden usar la misma cuenta simultáneamente.
+- **Prioridad:** primer recorrido seleccionado por el usuario.
+- **Estado:** implementado y verificado por integración HTTPS con instalaciones simuladas; almacenamiento físico pendiente.
+- **Criterios de aceptación:**
+  - La instalación original restaura una sesión válida; otra instalación no usa solamente una copia del token.
+  - Dos instalaciones obtienen y usan accesos independientes para una cuenta.
+  - Una sesión expirada no se renueva silenciosamente.
+  - Un fallo temporal de red no elimina una sesión persistida que todavía podría ser válida.
+
+## RF-008 Arranque de desarrollo sin registro inicial
+
+- **Descripción:** se usa una base nueva con los usuarios de prueba solicitados; se descarta por ahora la pantalla de registro del primer administrador.
+- **Prioridad:** primer recorrido seleccionado por el usuario.
+- **Estado:** implementado y verificado en la base nueva de desarrollo.
+- **Criterios de aceptación:**
+  - Con opt-in de desarrollo se crean `admin`/`admin`, rol admin, y `daguilastro`/`1234567890@Bc`, rol waiter.
+  - Sin opt-in no se crean fixtures; habilitarlas fuera de desarrollo se rechaza.
+  - Las contraseñas se almacenan como hashes y no se sobrescriben cuentas al reejecutar semillas.
+  - No se ofrece pantalla ni endpoint de registro inicial y no se importan o borran datos anteriores.
+
+## RF-009 Logout de la instalación
+
+- **Descripción:** cerrar sesión devuelve al login y elimina localmente token y clave de instalación, incluso si falla la comunicación.
+- **Prioridad:** primer recorrido seleccionado por el usuario.
+- **Estado:** implementado y verificado; no implica revocación global.
+- **Criterios de aceptación:**
+  - El servidor acepta logout autenticado conforme al contrato y el cliente borra sus credenciales locales.
+  - Un fallo de red no impide la eliminación local.
+  - No se anuncia revocación global anticipada que no esté implementada; PEN-01 conserva esa decisión pendiente.
+
 ## Inventario existente NO aprobado como alcance del reemplazo
 
 Estos comportamientos se observaron en el código anterior, pero no se incorporan automáticamente como requisitos nuevos ni como condiciones obligatorias de compatibilidad:

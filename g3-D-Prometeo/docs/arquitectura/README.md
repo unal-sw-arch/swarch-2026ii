@@ -1,6 +1,6 @@
 # Arquitectura objetivo
 
-**Estado: objetivo aprobado; implementación pendiente.**
+**Estado: objetivo aprobado; primer recorrido de identidad implementado y probado, resto pendiente.**
 
 La decisión es un **reemplazo completo**, sin mantener un backend anterior ejecutable ni una transición progresiva.
 La presencia de código anterior en el repositorio no significa que se haya implementado esta arquitectura.
@@ -40,7 +40,8 @@ NGINX no calcula pedidos, precios, pagos, permisos de negocio ni reportes.
 Servir un build web de Flutter con NGINX no equivale a implementar este gateway API.
 
 Los clientes se conectan por WSS al servicio de tiempo real, que se integra con identidad para autenticar el acceso.
-Los detalles de autenticación y autorización de suscripciones están pendientes.
+El login del primer recorrido está concretado en el [contrato de identidad](../contratos/identidad.md).
+La autenticación y autorización de suscripciones WSS siguen pendientes.
 No se fijan rutas públicas, números de puerto ni formatos de mensajes en esta vista.
 
 ### Integración por eventos
@@ -67,20 +68,21 @@ Confirmación, tratamiento de borrados y recuperación requieren diseño adicion
 
 ## Alcance funcional relacionado
 
-Los únicos roles aprobados son **mesero** y **admin**.
+Los únicos roles aprobados son **mesero** y **admin**, exclusivos de sus clientes operativo y administrativo.
 Se admiten pagos mixtos con tarjeta, efectivo y transferencia en cualquier orden, división por productos y propina porcentual.
-Estas decisiones no aprueban nombres técnicos de roles, nuevos endpoints, estructuras de pago ni algoritmos de redondeo.
+El primer recorrido conserva los identificadores técnicos `waiter` y `admin` y concreta las rutas de autenticación; no aprueba estructuras de pago ni algoritmos de redondeo.
 El detalle funcional y sus pendientes se centralizan en [requisitos](../requisitos/README.md).
 
 ## Límites de esta aprobación
 
 - Conservar en lo posible tablas y estructura de datos, separándolas por servicio, no autoriza pérdida de información ni aprueba un esquema físico.
 - La distribución detallada de tablas es una [propuesta](datos.md), no una decisión cerrada.
-- Los contratos HTTP, eventos y WSS, la autenticación, la configuración TLS y la política de caché deben acordarse.
+- Los contratos de negocio fuera de identidad, eventos, WSS y política de caché deben acordarse; JWT/DPoP y HTTPS del login están concretados para este recorrido.
 - Consistencia distribuida, fallos, idempotencia y recuperación están aplazados, no resueltos por usar RabbitMQ o PostgreSQL.
 - RPO, RTO, retención y restauración siguen pendientes.
 - No se aprueban outbox, checkpoints conjuntos, failover ni garantías de entrega por inferencia.
 - No se autoriza recrear `source/backend`, SQLite local, mDNS, mTLS ni emparejamiento QR.
 
 La [decisión de arquitectura](decisiones/0001_arquitectura_objetivo.md) distingue lo aprobado de lo pendiente.
+La [decisión de identidad](decisiones/0002_login_local_y_dispositivos.md) concreta PostgreSQL, login y protección de tokens para el primer recorrido.
 Las reglas de organización y verificación permanecen en [desarrollo](../development/adding-a-feature.md).

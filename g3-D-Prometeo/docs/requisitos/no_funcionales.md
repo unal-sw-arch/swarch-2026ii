@@ -14,13 +14,13 @@ Restricciones confirmadas del sistema objetivo, según la [arquitectura](../arqu
 
 ## RNF-002 Propiedad de datos por servicio
 
-- **Descripción:** identidad, catálogo y operación tendrán PostgreSQL por servicio; el historial pertenece a operación; reportes tendrá proyecciones en MongoDB.
+- **Descripción:** un servidor PostgreSQL tendrá tres bases separadas para identidad, catálogo y operación; el historial pertenece a operación; reportes tendrá proyecciones en MongoDB.
 - **Prioridad:** pendiente de priorización.
 - **Estado:** aprobado — pendiente de implementación.
 - **Criterios de aceptación:**
   - El mapa de propiedad y la configuración de datos distinguen los PostgreSQL de identidad, catálogo y operación y el MongoDB de proyecciones de reportes.
   - El historial tiene a operación como servicio propietario y no se documenta como otro almacén de negocio independiente.
-  - Los datos de reportes se identifican como proyecciones, no como reemplazo de los datos propietarios de esos dominios.
+   - Los datos de reportes se identifican como proyecciones, no como reemplazo de los datos propietarios de esos dominios.
 - **Pendientes:** asignación fina de tablas, infraestructura física, migración, retención y garantías de actualización de proyecciones: PEN-05 y PEN-07.
 
 ## RNF-003 Eventos entre dominios
@@ -86,6 +86,32 @@ Restricciones confirmadas del sistema objetivo, según la [arquitectura](../arqu
   - Este incremento no modifica ningún archivo de migración.
 - **Pendientes:** esquema del respaldo y plan de migración autorizado: PEN-07 y PEN-08.
 
+## RNF-009 Tokens de 12 horas y prueba de posesión
+
+- **Descripción:** el JWT de acceso usa RS256 y duración fija de 12 horas, valida localmente emisor y destinatario, y exige prueba DPoP de la clave de instalación sobre HTTPS.
+- **Prioridad:** primer recorrido seleccionado por el usuario.
+- **Estado:** implementado y verificado en identidad y transporte Flutter; despliegue en dispositivos físicos pendiente.
+- **Criterios de aceptación:**
+  - El token firmado tiene `exp - iat = 43200` y una huella de clave pública en `cnf.jkt`.
+  - Se rechazan tokens alterados, expirados, de otro emisor/destinatario, o usados como Bearer sin DPoP.
+  - Se rechazan pruebas de otra clave, repetidas, alteradas, antiguas o para otro método/URL; se comprueba `ath`.
+  - Las claves privadas de instalación no se envían al servidor.
+  - El gateway verifica TLS hacia identidad y esta hacia PostgreSQL; Flutter no desactiva validación de certificados.
+  - Las claves, CA privada y secretos de infraestructura se generan fuera de Git; no aparecen en logs.
+- **Límites:** DPoP no garantiza seguridad ante compromiso de la instalación o robo conjunto de token y clave; revocación anticipada sigue en PEN-01.
+
+## RNF-010 Separación de responsabilidades y código limpio
+
+- **Descripción:** aplicar `ub-mode` al modificar código; separar transporte, negocio, persistencia y presentación en archivos de responsabilidad acotada, también en los encargos a workers.
+- **Prioridad:** transversal, solicitada por el usuario.
+- **Estado:** aplicado al incremento; sin métricas cuantitativas de herramientas auxiliares.
+- **Criterios de aceptación:**
+  - `AGENTS.md` exige cargar la skill antes de modificar código y conserva las restricciones de autorización.
+  - Los componentes y features nuevos tienen README y pruebas de comportamiento cercanas.
+  - La revisión identifica funciones de propósito único y evita concentrar todo el recorrido en un controlador o pantalla.
+  - No se afirman métricas de crapper/dryer/mutator sin comprobar herramientas, compatibilidad y ejecución.
+- **Pendiente:** acordar herramientas cuantitativas adicionales; no se impone un umbral nuevo de tamaño o complejidad.
+
 ## Cualidades propuestas o pendientes, no aprobadas
 
-No se fijan objetivos de latencia, volumen, disponibilidad, RPO, RTO ni tiempos de recuperación. Tampoco se aprueban todavía mecanismos de idempotencia, transacciones distribuidas, outbox, orden de eventos, reintentos, conflictos u operación offline: corresponden a PEN-05 y PEN-09. Las medidas presentes en el código anterior son evidencia de inventario, no decisiones sobre el sistema objetivo.
+No se fijan objetivos de latencia, volumen, disponibilidad, RPO, RTO ni tiempos de recuperación. Salvo la protección contra replay de las pruebas DPoP de este recorrido, los mecanismos de idempotencia de negocio, transacciones distribuidas, outbox, orden de eventos, reintentos, conflictos u operación offline siguen en PEN-05 y PEN-09. Las medidas presentes en el código anterior son evidencia de inventario, no decisiones sobre el sistema objetivo.

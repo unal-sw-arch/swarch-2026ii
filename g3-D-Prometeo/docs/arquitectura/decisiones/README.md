@@ -6,6 +6,7 @@ Una referencia al código existente no es una aprobación de sus contratos ni de
 | Decisión | Estado | Alcance |
 |---|---|---|
 | [0001 — Arquitectura objetivo](0001_arquitectura_objetivo.md) | Aprobada como objetivo; implementación pendiente | Reemplazo completo, servicios locales y Cloudflare solo para backup |
+| [0002 — Login local y dispositivos](0002_login_local_y_dispositivos.md) | Aprobada; primer recorrido probado | Un PostgreSQL con tres bases, roles exclusivos por cliente y JWT de 12 horas ligado a una clave de instalación |
 
 ## Cómo registrar decisiones posteriores
 

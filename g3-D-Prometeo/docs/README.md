@@ -5,12 +5,13 @@
 - [Datos](arquitectura/datos.md): preservación de información, propuesta de distribución por dominio y copias.
 - [Tiempo real](arquitectura/tiempo_real.md): comunicación con clientes y eventos entre servicios.
 - [Decisiones](arquitectura/decisiones/README.md): decisiones explícitas y límites de lo aprobado.
+- [Contratos](contratos/README.md): interfaces acordadas para los recorridos implementados.
 - [Desarrollo](development/adding-a-feature.md) y [verificación](development/testing.md): organización y comprobaciones.
 
 ## Estado de la documentación
 
-La arquitectura objetivo sustituye completamente el backend anterior; su implementación está **pendiente**.
-Este cambio documental no crea servicios, migra datos ni retira código de producto.
+La arquitectura objetivo sustituye completamente el backend anterior. El primer recorrido de login está implementado y probado; los demás dominios siguen pendientes.
+El estado de ejecución se acredita mediante pruebas, no por la aprobación del objetivo.
 El código que todavía existe sirve para identificar datos y comportamientos de origen, no para redefinir el objetivo.
 No se propone mantener un backend anterior ejecutable ni una convivencia progresiva.
 

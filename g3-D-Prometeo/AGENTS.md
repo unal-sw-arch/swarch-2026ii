@@ -23,6 +23,8 @@
 
 ## Código y contratos
 
+- Antes de escribir, modificar, refactorizar o corregir código en este proyecto, carga la skill `ub-mode` y aplica sus principios; esta regla también alcanza a los workers. Si la skill no está disponible, informa el bloqueo antes de cambiar código.
+- La skill no autoriza push, limpieza de worktrees, borrados, instalación de herramientas ni decisiones funcionales pendientes. Sus herramientas auxiliares y umbrales requieren comprobar compatibilidad y acordar su incorporación; no declares verificaciones aprobadas sin ejecutarlas.
 - Ubica comportamiento en la feature y servicio propietarios, con un `README.md` de alcance y puntos de entrada.
 - Separa transporte, reglas de negocio, persistencia y presentación. Mantén archivos de responsabilidad acotada y funciones de propósito único; evita anidamiento y complejidad innecesarios.
 - Al superar unas 500–700 líneas evalúa una separación por responsabilidad, no una división artificial. Revisa también funciones difíciles de comprender aunque el archivo sea corto.

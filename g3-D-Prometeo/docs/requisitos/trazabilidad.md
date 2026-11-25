@@ -4,7 +4,11 @@ La aprobación procede del usuario y se limita al alcance expresado en [funciona
 
 ## Matriz
 
-**Estado de todas las verificaciones de esta matriz: propuestas — no ejecutadas.** Las decisiones pendientes del [índice](README.md#decisiones-pendientes) limitan la aceptación de sus partes todavía indefinidas.
+La matriz inicial conserva verificaciones propuestas para los dominios pendientes.
+El primer recorrido de identidad tiene pruebas concretas en la sección siguiente;
+sus resultados se registran en [verificación](../development/testing.md).
+Las decisiones pendientes del [índice](README.md#decisiones-pendientes) limitan
+la aceptación de sus partes todavía indefinidas.
 
 | Requisito aprobado | Componentes objetivo | Evidencia existente y diferencia con el objetivo | Verificación propuesta |
 | --- | --- | --- | --- |
@@ -24,6 +28,22 @@ La aprobación procede del usuario y se limita al alcance expresado en [funciona
 
 Las rutas abreviadas dentro de una misma celda pertenecen a la feature o carpeta indicada expresamente en ella; no son endpoints públicos ni ubicaciones de los servicios futuros.
 
+## Primer recorrido de identidad
+
+| Requisito | Componentes y contrato | Pruebas asociadas | Estado |
+|---|---|---|---|
+| RF-006 | Identidad, gateway y ambos logins; `docs/contratos/identidad.md` | `services/identity/tests/security_tests.cpp`, `scripts/tests/test_identity_e2e.py`, `apps/admin_client/test/admin_identity_test.dart`, `apps/operational_client/test/client_identity_test.dart` | Aprobadas; 12 E2E HTTPS y 4 integraciones Flutter reales para el recorrido |
+| RF-007 | JWT, clave de instalación, almacenamiento seguro y restauración | `apps/packages/device_auth/test/installations_test.dart`, `identity_integration_test.dart`, `scripts/tests/test_identity_e2e.py` | Aprobadas con instalaciones simuladas; hardware pendiente |
+| RF-008 | Bootstrap PostgreSQL, fixtures opt-in y retirada del registro inicial | `database/postgres/tests/test_commands.py`, `integration_postgres.py`, pruebas de widgets administrativas y E2E | Aprobadas |
+| RF-009 | Logout HTTP y eliminación local de token/clave | `apps/packages/device_auth/test/identity_client_test.dart`, `secure_storage_test.dart`, `identity_integration_test.dart`, pruebas de wrappers y E2E | Aprobadas; almacenamiento real físico pendiente |
+| RNF-002 | Un PostgreSQL, tres bases y credenciales separadas | `database/postgres/tests/integration_postgres.py`: acceso propio/cruzado, permisos y TLS | 7/7 integraciones aisladas antes/después de reinicio y recorrido conjunto aprobados |
+| RNF-009 | RS256, DPoP y HTTPS de extremo a extremo | Tests C++ de seguridad/HTTP/configuración, tests de clave/transporte Flutter, `api_gateway/tests/test_gateway.py` y E2E independiente | Aprobadas; test C++ DB aislado se omite sin opt-in, aceptación E2E usa conexiones reales |
+| RNF-010 | `AGENTS.md`, features, READMEs y separación por responsabilidad | Revisión de código y registros TDD de cada componente | Sin métricas cuantitativas de herramientas auxiliares |
+
+Las rutas abreviadas de pruebas de esta sección se resuelven dentro del directorio
+de pruebas nombrado en la misma celda. Los registros de workers distinguen pruebas
+simuladas de conexiones reales; no reemplazan una ejecución en dispositivo físico.
+
 ## Pruebas existentes: alcance limitado
 
 | Archivo existente | Qué declara verificar | Qué no demuestra del objetivo |
@@ -36,4 +56,7 @@ Las rutas abreviadas dentro de una misma celda pertenecen a la feature o carpeta
 | `apps/admin_client/test/admin_catalog_invalidation_test.dart:5-77` | Clasificación de mensajes para invalidar recursos | Transporte WSS, permisos de dos roles o servicios objetivo |
 | `apps/operational_client/test/client_session_restore_test.dart:13-52` | Restauración y conservación/limpieza del token con dependencias inyectadas | Política de sesiones o migración de roles todavía pendientes |
 
-Se intentaron `npm run cloud:typecheck`, `npm test` y, en ambos clientes, `flutter analyze --no-pub` y `flutter test --no-pub`. Terminaron con errores de herramientas o resolución de dependencias: no acreditan aprobación de los tests enumerados. El [registro de verificación](../development/testing.md#resultado-del-incremento-documental) recoge los bloqueos. No se ejecutaron builds, servicios, migraciones ni conexiones HTTP/WSS, RabbitMQ, PostgreSQL, MongoDB o Cloudflare. No hay pruebas de producto aprobadas por esta entrega documental.
+El [registro del incremento documental](../development/testing.md#resultado-del-incremento-documental)
+conserva sus bloqueos históricos. En el incremento funcional se instalaron las
+dependencias locales del proyecto y el coordinador ejecutó typecheck y las 13
+pruebas npm con éxito. Esto no valida los nuevos servicios por sí solo.

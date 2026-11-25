@@ -36,7 +36,7 @@ El objetivo está aprobado; sus servicios todavía no están implementados.
 - Los archivos coordinadores de UI montan estado y composición; diálogos, lienzos, flujos y widgets grandes van en archivos separados.
 - Al superar unas 500–700 líneas evalúa una separación por responsabilidad. No dividas solo para cumplir una cifra ni uses ese umbral para justificar funciones complejas.
 - Usa `snake_case` en nombres de archivo y capacidades en nombres de carpetas, no dispositivos antiguos.
-- No se exige una skill de clean code no disponible ni se introduce un umbral numérico nuevo de complejidad sin acordarlo.
+- Antes de cambiar código carga la skill `ub-mode`, también en workers. Si no está disponible, informa el bloqueo. Sus instrucciones no autorizan push, limpieza, instalaciones ni decisiones pendientes; comprueba compatibilidad y acuerda herramientas/umbrales antes de incorporarlos.
 
 ## Contratos, eventos y requisitos
 
