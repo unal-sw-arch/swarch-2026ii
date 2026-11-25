@@ -71,7 +71,51 @@ Resultados, omisiones y límites concretos:
 Los nombres entre llaves en esta tabla agrupan archivos del mismo directorio,
 no designan un archivo literal.
 
-## Pruebas existentes: alcance limitado
+## Decisiones futuras de tiempo real y operación
+
+Línea base real: **HEAD `6e3115d`**. Se conserva toda la evidencia anterior y
+el hash histórico `8f7547fba9503ab2600624c73601cb0d0d4e9b1d`; no se reejecutó
+esa aceptación en este incremento documental. Identidad y catálogo mantienen
+sus contratos implementados, sin atribuirles registro de sesiones, revocación,
+RabbitMQ, operación o WSS todavía inexistentes.
+
+Todos los requisitos siguientes tienen estado **APROBADO PENDIENTE**.
+La columna de aceptación describe pruebas futuras, no archivos de pruebas
+creados ni resultados obtenidos.
+
+| Requisito | Responsable objetivo | Aceptación futura / límite |
+|---|---|---|
+| RF-013 | Identidad PostgreSQL, RabbitMQ, realtime | Registro de dos sesiones de 12h y validación petición/respuesta por broker; prueba de posesión WSS tras aprobar perfil. Sustitución futura del primer recorrido, no implementación actual |
+| RF-014 | Identidad, realtime, ambos Flutter | Logout invalida y cierra WSS solo de esa sesión; otro dispositivo sigue válido. Mecanismo y latencia ante fallos pendientes |
+| RF-015 | Operación PostgreSQL, ambos Flutter | Salones, mesas, paredes, posición/tamaño, enlaces y asignaciones; admin todos, varios meseros por salón, no asignado rechazado, mesero edita layout. Otros permisos CRUD pendientes |
+| RF-016 | Operación e historial | Baja lógica de salón oculta contenido conservando registros y trazabilidad, sin borrado físico |
+| RF-017 | Operación | Cambios parciales distintos se conservan, mismo campo último procesado; versión vieja por sí sola no rechaza; orden por salón y versión atómica |
+| RF-018 | Ambos Flutter Linux, HTTPS y WSS | Eventos con versión anterior/nueva, secuencia consecutiva, descarte de duplicados/antiguos y recarga HTTPS ante hueco; snapshot consistente sin retroceso ante carreras respuesta/eventos, protocolo detallado pendiente; revisión abrir/reconectar/cada 30s visible, nueva autenticación hasta exp, sin replay garantizado |
+| RF-019 | Operación, futuro dominio de pedidos | FUTURA, excluida de aceptación actual: comprobación atómica ocupa mesa libre con un solo pedido y bloquea otro hasta liberación; detalles aplazados |
+| RNF-012 | Todos los servicios, RabbitMQ TLS, NGINX, realtime | Solo AMQP 0-9-1/TLS sin mTLS entre servicios; HTTPS por gateway y WSS directo, datos de negocio solo hacia Flutter. Sin contratos técnicos inventados |
+| RNF-013 | Operación → RabbitMQ → realtime | Copia de permisos con versión aparte; sincronización al arrancar/reconectar/hueco y revisión cada 30s; suspender datos protegidos al detectar desincronía. No retirada instantánea ni máximo de 30s ante fallos |
+| RNF-014 | Operación, realtime y ambos Flutter | Publicación después de guardar puede perderse; simular pérdida y reparación periódica. Sin outbox, exactamente una vez ni replay garantizado |
+| RNF-015 / RNF-004 | Ambos clientes Flutter Linux | Ejecutar aceptación real separada en ambos; aún no verificada. Android operativo futuro pendiente, sin emulador |
+| RNF-003 | Catálogo → RabbitMQ → operación | Sigue pendiente, no satisfecha por instalar/probar broker. Productores de catálogo excluidos del mínimo |
+
+### Validación de este incremento documental
+
+Se revisan IDs no colisionados, campos y aceptación futura, enlaces locales,
+coherencia con contratos vigentes y diff limitado a los cuatro documentos de
+requisitos. El registro de acciones es: lectura de AGENTS/CONTRIBUTING,
+decisiones y contratos para fijar la línea base; incorporación de decisiones
+aprobadas sin inventar contratos; actualización de pendientes y trazabilidad;
+comprobación documental final. Este worker no ejecutó servicios, instalaciones,
+migraciones, cambios de datos ni pruebas funcionales, npm o Flutter.
+El coordinador sí ejecutó las regresiones: `cloud:typecheck` aprobado,
+`npm test` 13/13, `flutter analyze` sin incidencias en ambos clientes y
+`flutter test` administrativo 47/47 y operativo 39/39; resultados comunicados
+por el coordinador y registrados en la
+[bitácora del plan](../desarrollo/incrementos_tiempo_real_operacion.md#verificación-del-coordinador--2026-11-25).
+No son ejecuciones de este worker ni aceptación de RabbitMQ, operación,
+nuevas sesiones o WSS.
+
+## Pruebas existentes: alcance limitado (evidencia conservada)
 
 | Archivo existente | Qué declara verificar | Qué no demuestra del objetivo |
 | --- | --- | --- |

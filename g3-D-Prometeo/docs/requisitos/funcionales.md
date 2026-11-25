@@ -97,7 +97,7 @@ Todos los requisitos de esta sección provienen de decisiones expresas del usuar
 - **Criterios de aceptación:**
   - El servidor acepta logout autenticado conforme al contrato y el cliente borra sus credenciales locales.
   - Un fallo de red no impide la eliminación local.
-  - No se anuncia revocación global anticipada que no esté implementada; PEN-01 conserva esa decisión pendiente.
+  - No se anuncia revocación global anticipada que no esté implementada. La futura invalidación de esta sesión se especifica en RF-014, sin modificar la evidencia de este recorrido.
 
 ## RF-010 Catálogo administrativo local
 
@@ -143,13 +143,73 @@ Todos los requisitos de esta sección provienen de decisiones expresas del usuar
   - Se puede abrir catálogo desde dashboard aunque overview/actividad antiguos fallen.
 - **Límites:** no implementa `/api/v1/halls`, dashboard completo ni operación.
 
+## Ampliación aprobada: aceptación futura, implementación pendiente
+
+Los siguientes IDs no sustituyen los resultados de RF-006 a RF-012. En
+`6e3115d` identidad y catálogo están implementados con los límites registrados;
+RabbitMQ, realtime y operación siguen pendientes. **APROBADO PENDIENTE** significa
+decisión de objetivo, no permiso para implementar sin una nueva propuesta.
+
+## RF-013 Registro y consulta de sesiones para realtime
+
+- **Descripción:** identidad registrará en su PostgreSQL cada sesión de 12 horas y atenderá la validación solicitada por realtime mediante petición/respuesta por RabbitMQ.
+- **Prioridad:** base del recorrido futuro de tiempo real, antes de operación.
+- **Estado:** APROBADO PENDIENTE.
+- **Aceptación futura:** demostrar persistencia de sesiones independientes para dos instalaciones, expiración sin renovación silenciosa y validación realtime → RabbitMQ → identidad → RabbitMQ → realtime; rechazar acceso vencido o inválido. Exigir prueba técnica de posesión en WSS antes de aceptar la conexión; su perfil detallado debe aprobarse antes de implementar.
+- **Límite:** el registro de sesiones es una sustitución futura del comportamiento vigente, no una tabla ni revocación ya implementadas. No redefine el DPoP HTTPS contratado.
+
+## RF-014 Logout de una sesión y cierre WSS
+
+- **Descripción:** logout invalidará únicamente la sesión que lo solicita y cerrará sus conexiones WSS; las sesiones de otros dispositivos seguirán válidas.
+- **Prioridad:** junto con RF-013.
+- **Estado:** APROBADO PENDIENTE.
+- **Aceptación futura:** con dos instalaciones de la misma cuenta, cerrar una y comprobar rechazo posterior de esa sesión y cierre de su WSS, manteniendo operativa la otra; conservar el borrado local incluso si falla la red. La prueba de cierre ante fallos queda condicionada a acordar mecanismo y latencia, sin prometer revocación instantánea ni global.
+
+## RF-015 Operación mínima y acceso a salones
+
+- **Descripción:** operación será propietaria de salones, mesas, paredes, posición, tamaño, enlaces lógicos y asignaciones. Administrador accede a todos los salones; mesero solo a los asignados; un salón admite varios meseros. Ambos pueden modificar layout dentro de su acceso.
+- **Prioridad:** primer recorrido futuro de operación, después del broker y la base de sesiones, antes de la distribución WSS.
+- **Estado:** APROBADO PENDIENTE.
+- **Aceptación futura:** mostrar esos elementos en ambos clientes, probar acceso administrativo total, acceso de dos meseros asignados al mismo salón y rechazo de otro no asignado; demostrar edición de layout por mesero autorizado.
+- **Pendientes:** matriz detallada de otros permisos CRUD y contratos; no se deduce autorización para crear/borrar salones, mesas o asignaciones.
+
+## RF-016 Bajas lógicas de operación
+
+- **Descripción:** las bajas serán lógicas, no borrados físicos; dar de baja un salón oculta también su contenido y conserva la trazabilidad.
+- **Prioridad:** junto con la persistencia operativa futura.
+- **Estado:** APROBADO PENDIENTE.
+- **Aceptación futura:** dar de baja un salón con contenido, verificar que deja de mostrarse con ese contenido y que sus registros y relaciones históricas siguen conservados; no ejecutar borrado físico. Aprobar antes el permiso CRUD correspondiente.
+
+## RF-017 Comandos parciales de layout
+
+- **Descripción:** los comandos expresarán cambios parciales, no reemplazos completos de salón o mesa; cambios de propiedades distintas se conservan ambos, y para el mismo campo gana el último procesado.
+- **Prioridad:** primer recorrido futuro de edición operativa.
+- **Estado:** APROBADO PENDIENTE.
+- **Aceptación futura:** dos clientes modifican propiedades distintas de la misma entidad y se conservan las dos; modifican el mismo campo y prevalece el último procesado. Una versión antigua por sí sola no rechaza el comando. Probar orden de procesamiento por salón y aumento atómico de su versión; las versiones de permisos son independientes (RNF-013).
+- **Pendientes:** representación de comandos y propiedades, validaciones y límites técnicos; no se aprueban payloads.
+
+## RF-018 Recuperación de vistas Flutter
+
+- **Descripción:** ambos Flutter aplicarán eventos consecutivos, ignorarán duplicados/antiguos y recargarán el estado por HTTPS si detectan un hueco; revisarán la versión al abrir, reconectar y cada 30 segundos mientras la vista sea visible.
+- **Prioridad:** junto con la integración futura de operación y realtime.
+- **Estado:** APROBADO PENDIENTE.
+- **Aceptación futura:** en ambos clientes Linux inyectar eventos que identifiquen versión anterior y nueva, secuencia consecutiva, duplicado, evento antiguo y hueco; comprobar aplicación, descarte o recarga HTTPS según corresponda y revisión de versión en los tres momentos. Obtener un snapshot consistente y probar carreras entre su respuesta HTTPS y eventos WSS sin retroceder a una versión anterior; el protocolo detallado queda pendiente de aprobación. Reconectar exige autenticación nueva y solo es válido hasta la expiración; desconectarse puede perder eventos sin replay garantizado.
+
+## RF-019 Exclusión de pedidos por mesa ocupada
+
+- **Descripción:** en un incremento posterior de pedidos, crear un pedido sobre una mesa libre la ocupará y bloqueará otro pedido hasta liberarla, con comprobación atómica.
+- **Prioridad:** FUTURA; fuera de aceptación del incremento actual y del recorrido mínimo de layout.
+- **Estado:** APROBADO PENDIENTE.
+- **Aceptación futura:** cuando se apruebe ese incremento, dos solicitudes concurrentes sobre una mesa libre solo permiten un pedido y la mesa no acepta otro hasta liberarse.
+- **Pendientes:** detalles de pedidos, ciclo de vida y liberación; no se incorporan pagos, reportes ni reglas anteriores por inferencia.
+
 ## Inventario existente NO aprobado como alcance del reemplazo
 
 Estos comportamientos se observaron en el código anterior, pero no se incorporan automáticamente como requisitos nuevos ni como condiciones obligatorias de compatibilidad:
 
 | Inventario | Evidencia existente | Confirmación pendiente |
 | --- | --- | --- |
-| Salones asignados, mesas, paredes y agrupaciones; edición de layout | `apps/cloud_api/features/halls/routes.ts:13-141`; `features/admin/routes.ts:360-434` dentro de cloud_api | Flujos administrativos/operativos y restricciones por rol |
+| Salones asignados, mesas, paredes y agrupaciones; edición de layout | `apps/cloud_api/features/halls/routes.ts:13-141`; `features/admin/routes.ts:360-434` dentro de cloud_api | RF-015 a RF-018 delimitan ahora el mínimo aprobado; otros flujos y permisos siguen pendientes |
 | Pedidos de mesa/externos, edición, traslado, entrega/deshacer y estados waiting/eating/closed | `apps/cloud_api/features/orders/routes.ts:133-364,548-678` | Ciclo de vida y reglas de entrega/cobro |
 | Empleados, asignaciones, registro inicial y sesiones de doce horas | `apps/cloud_api/features/admin/routes.ts:278-357`; `features/auth/routes.ts:8-119` dentro de cloud_api | Permisos, identidad y tratamiento de roles anteriores |
 | Historial, actividad, borrado de pedidos y métricas de ventas | `apps/cloud_api/features/admin/routes.ts:26-258` | Consultas/reportes, historial, borrados y retención |

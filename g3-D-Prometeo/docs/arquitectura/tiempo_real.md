@@ -1,54 +1,54 @@
 # Eventos y tiempo real
 
-**Estado: componentes y recorridos aprobados; contratos e implementación pendientes.**
+**Estado: decisiones aprobadas; RabbitMQ, realtime y operación NO implementados.**
+Fuente normativa de las reglas nuevas:
+[decisión 0004](decisiones/0004_eventos_sesiones_y_operacion_minima.md).
+Para continuar: [plan y punto de reanudación](../desarrollo/incrementos_tiempo_real_operacion.md).
 
-## Canales distintos
+## Canales y responsabilidades
 
-| Canal | Propósito aprobado |
+| Canal | Uso |
 |---|---|
-| HTTPS/TLS cliente → NGINX → servicios REST | Consultas y comandos de la aplicación |
-| AMQP 0-9-1 sobre TLS mediante RabbitMQ | Publicación-suscripción entre servicios |
-| WSS cliente → servicio de tiempo real | Actualizaciones para conexiones autenticadas y suscripciones autorizadas |
+| Flutter → HTTPS/TLS → NGINX → REST | Consultas, snapshots y comandos de negocio |
+| Servicios ↔ RabbitMQ AMQP 0-9-1/TLS, sin mTLS | Toda comunicación interservicio, incluida petición/respuesta |
+| Flutter ↔ WSS directo realtime | Datos de negocio solo hacia Flutter; autenticación, mantenimiento y control de suscripciones en ambos sentidos según contrato pendiente |
 
-El servicio de tiempo real es uno de los cinco servicios C++/Drogon.
-Se integra con identidad para autenticar el acceso y con RabbitMQ para consumir eventos.
-No sustituye a los servicios propietarios de las reglas de negocio.
-Los clientes no acceden directamente al broker ni a las bases de datos.
+Los clientes no acceden a broker ni bases. Identidad posee sesiones autorizadas
+de 12 horas en PostgreSQL; realtime posee sockets y consulta validación por
+RabbitMQ. Operación posee layout y permisos; realtime conserva copia versionada
+de permisos para autorizar envíos. No hay llamada HTTP interna a identidad.
+El conector anterior del diagrama se corregirá en otro incremento documental.
 
-## Recorridos del objetivo
+## Lectura operativa de las decisiones
 
-- Catálogo publica cambios mediante RabbitMQ; operación recibe el catálogo por eventos.
-- No hay llamada directa catálogo-operación ni se propone una consulta síncrona como alternativa implícita.
-- Identidad y operación participan en la integración por eventos; reportes construye sus proyecciones MongoDB a partir de la información de los dominios.
-- Tiempo real recibe eventos y distribuye actualizaciones a clientes autenticados según sus suscripciones y permisos.
+- Posesión ligada a WSS obligatoria, sin token en URL; formato pendiente.
+  No se retiran pública JWT, roles ni perfil de seguridad vigente por inferencia.
+- Logout invalida la sesión concreta y cierra sus WSS, no otros dispositivos;
+  mecanismo y latencia ante pérdida pendientes. Cierre por expiración y
+  reconexión solo mientras JWT vigente.
+- Permisos: copia completa al arrancar/reconectar/salto de versión y
+  comprobación cada 30 s; al detectar desincronización se suspenden envíos
+  protegidos. Revocación al aplicar actualización, no instantánea ni acotada
+  a 30 s bajo fallos.
+- Layout: comandos parciales, versión por salón y cambio+incremento atómicos
+  serializados por salón. Se acepta versión vieja: último cambio procesado en
+  la misma propiedad prevalece sin borrar cambios de otras propiedades/mesas.
+- Eventos llevan versión anterior/nueva: siguiente se aplica, antiguo/duplicado
+  se ignora, hueco fuerza snapshot HTTPS. Comprobación de versión al
+  abrir/reconectar y cada 30 s mientras visible. Snapshot consistente sin
+  rollback por carreras: protocolo detallado pendiente.
+- Publicar después de guardar puede perder notificación; reparación periódica.
+  No outbox aprobado, no replay desconectado ni exactamente una vez.
 
-Las conexiones del diagrama no definen nombres de eventos, exchanges, colas, claves de encaminamiento, mensajes ni endpoints.
-Tampoco aprueban un mecanismo de autenticación, tokens, duración de sesiones o modo de revocación.
-Los roles funcionales aprobados son mesero y admin; los identificadores técnicos y la matriz detallada de permisos siguen pendientes.
+## Fuera del incremento y contratos abiertos
 
-## Aspectos útiles del origen para evaluar, no contratos nuevos
+Catálogo→operación por eventos y proyecciones de reportes siguen siendo objetivo,
+no productores a implementar ahora. No se incorporan pagos, pedidos ni respaldo.
+La aceptación actual usa ambos Flutter en Linux; Android se difiere sin emulador.
 
-El código existente contiene actualizaciones pequeñas, versiones por recurso y comparación de versiones al reconectar.
-Estas capacidades pueden servir para caracterizar necesidades, pero no obligan a reproducir un Durable Object ni su protocolo.
-
-Conviene evaluar actualizaciones acotadas al recurso y evitar recargas globales innecesarias.
-La invalidación del catálogo debe analizarse aparte de cambios que no afectan al menú.
-El alcance de caché, los recursos, la resincronización y los mensajes se acordarán antes de implementar; no se fijan aquí nuevas garantías.
-
-## Decisiones aplazadas
-
-Consistencia y tratamiento de fallos están aplazados.
-RabbitMQ y WSS no demuestran por sí mismos entrega exactamente una vez, recuperación completa o ausencia de mensajes perdidos.
-
-Quedan por definir:
-
-- Contratos de eventos y WSS, serialización, evolución y compatibilidad.
-- Suscripciones, audiencias, autorización y revocación de accesos en conexiones abiertas.
-- Terminación TLS, certificados, credenciales y protección de datos sensibles en registros.
-- Orden, duplicados, confirmaciones, reintentos y eventos tardíos o ausentes.
-- Comportamiento de operación cuando su información de catálogo no esté actualizada.
-- Reconexión de clientes, resincronización y reconstrucción de proyecciones de reportes.
-- Consistencia entre una operación confirmada, su publicación y lo observado por clientes.
-
-No se aprueban outbox, colas de errores, retenciones, algoritmos de idempotencia ni umbrales operativos.
-Las [pruebas propuestas](../development/testing.md) deberán concretarse cuando se decidan esos comportamientos.
+No están aprobados nombres/payloads de eventos, endpoints nuevos, topología/ACL
+del broker, imagen, límites, retención, reintentos, confirmaciones, perfil WSS ni
+protocolo de snapshot. Números como 16 conexiones/16 KiB no son restricciones
+confirmadas. Los 30 s aprobados son periodicidad de comprobación, no garantía de
+latencia máxima. Las pruebas futuras se detallan en el plan; la
+[evidencia histórica](../development/testing.md) no acredita estos componentes.

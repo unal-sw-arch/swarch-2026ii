@@ -39,9 +39,9 @@ Restricciones confirmadas del sistema objetivo, según la [arquitectura](../arqu
 - **Prioridad:** pendiente de priorización.
 - **Estado:** aprobado — pendiente de implementación.
 - **Criterios de aceptación:**
-  - Se establece una conexión WSS autenticada desde un cliente Flutter al servicio realtime Drogon.
+  - Se establece una conexión WSS autenticada desde cada uno de los dos clientes Flutter en Linux al servicio realtime Drogon; criterio futuro, todavía no verificado.
   - La conexión y el evento de prueba se atribuyen al servicio realtime objetivo, no al Durable Object anterior.
-- **Pendientes:** autenticación, suscripción, audiencias, mensajes, versiones, reconexión y consistencia: PEN-01, PEN-05 y PEN-10.
+- **Pendientes:** perfil técnico de prueba de posesión WSS, suscripciones, mensajes y demás contratos: PEN-01, PEN-05 y PEN-10; RF-013 a RF-018 y RNF-012 a RNF-015 concretan el objetivo futuro, no su implementación.
 
 ## RNF-005 Cloudflare solo para respaldo
 
@@ -99,7 +99,7 @@ Restricciones confirmadas del sistema objetivo, según la [arquitectura](../arqu
   - Las claves privadas de instalación no se envían al servidor.
   - El gateway verifica TLS hacia identidad y esta hacia PostgreSQL; Flutter no desactiva validación de certificados.
   - Las claves, CA privada y secretos de infraestructura se generan fuera de Git; no aparecen en logs.
-- **Límites:** DPoP no garantiza seguridad ante compromiso de la instalación o robo conjunto de token y clave; revocación anticipada sigue en PEN-01.
+- **Límites:** DPoP no garantiza seguridad ante compromiso de la instalación o robo conjunto de token y clave. RF-013/RF-014 añaden registro e invalidación de una sesión como sustitución futura; no están implementados ni alteran retrospectivamente estas pruebas.
 
 ## RNF-010 Separación de responsabilidades y código limpio
 
@@ -142,6 +142,37 @@ Restricciones confirmadas del sistema objetivo, según la [arquitectura](../arqu
   distribuida, eventos ni restauración; PEN-05/PEN-09 siguen abiertos fuera de
   las transacciones locales aprobadas.
 
+## RNF-012 Canales exclusivos de comunicación
+
+- **Descripción:** los servicios se comunicarán estrictamente mediante RabbitMQ, AMQP 0-9-1 sobre TLS sin mTLS, incluida petición/respuesta. Los clientes usarán HTTPS por NGINX para lecturas/comandos y WSS directo a realtime.
+- **Prioridad:** base del siguiente recorrido futuro.
+- **Estado:** APROBADO PENDIENTE.
+- **Aceptación futura:** inspeccionar y probar recorridos sin HTTP entre servicios, acceso de clientes al broker ni consultas cruzadas de bases; verificar TLS del broker sin mTLS. WSS solo entrega datos de negocio servicio → Flutter; admite mensajes técnicos de autenticación/mantenimiento, nunca comandos de negocio del cliente.
+- **Pendientes:** exchanges, vhost, routing, payloads, límites y permisos técnicos no aprobados. Un broker funcionando no demuestra RNF-003: productores de catálogo y su integración con operación siguen fuera del recorrido mínimo.
+
+## RNF-013 Copia versionada de permisos en realtime
+
+- **Descripción:** realtime mantendrá copia de permisos propiedad de operación, con versión separada de layout; sincronizará al arrancar, reconectar o detectar hueco y verificará cada 30 segundos.
+- **Prioridad:** antes de distribuir datos protegidos de operación.
+- **Estado:** APROBADO PENDIENTE.
+- **Aceptación futura:** probar arranque, reconexión, hueco y comprobación periódica contra operación exclusivamente por RabbitMQ; al detectar desincronía, suspender datos protegidos hasta recuperar permisos consistentes. Probar retirada de asignación sin afectar accesos permitidos.
+- **Límites:** no se garantiza retirada instantánea ni máximo de 30 segundos ante fallos; detección y recuperación no equivalen a disponibilidad garantizada.
+
+## RNF-014 Versionado y reparación sin outbox
+
+- **Descripción:** operación procesará ordenadamente por salón e incrementará su versión atómicamente con cada cambio de layout; publicará después de guardar, sin outbox en el alcance aprobado.
+- **Prioridad:** junto con RF-017/RF-018.
+- **Estado:** APROBADO PENDIENTE.
+- **Aceptación futura:** demostrar versiones consecutivas por salón bajo concurrencia y orden coherente con los comandos parciales; simular pérdida de publicación tras guardar y comprobar reparación por revisión periódica y recarga del estado, sin prometer replay ni entrega exactamente una vez. Las revisiones de permisos y vista siguen RNF-013/RF-018.
+- **Límites:** guardar y publicar no es atómico y puede perderse la publicación. Outbox solo es mejora futura, no requisito implementado ni parte de la aceptación actual.
+
+## RNF-015 Plataformas de aceptación futuras
+
+- **Descripción:** el recorrido realtime/operación se aceptará en ambos Flutter sobre Linux. El operativo Android queda para una aceptación futura pendiente, sin emulador en este alcance.
+- **Prioridad:** transversal a los próximos incrementos.
+- **Estado:** APROBADO PENDIENTE.
+- **Aceptación futura:** registrar ejecución real y resultados separados para administrativo y operativo Linux, incluyendo WSS y recuperación; no presentar pruebas headless previas, mocks, web o una sola aplicación como verificación de ambas. Android no se presume verificado.
+
 ## Cualidades propuestas o pendientes, no aprobadas
 
-No se fijan objetivos de latencia, volumen, disponibilidad, RPO, RTO ni tiempos de recuperación. Replay DPoP y transacciones locales de catálogo están concretados; idempotencia de negocio, transacciones distribuidas, outbox, orden de eventos, reintentos, conflictos entre dominios y operación offline siguen en PEN-05 y PEN-09. Las medidas presentes en el código anterior son evidencia de inventario, no decisiones sobre el sistema objetivo.
+No se fijan objetivos de latencia, volumen, disponibilidad, RPO, RTO ni tiempos de recuperación. Las comprobaciones cada 30 segundos no son un máximo garantizado ante fallos. Replay DPoP y transacciones locales de catálogo están implementados; el orden por salón, los conflictos parciales y la recuperación descritos arriba están aprobados pero pendientes. Otros órdenes entre dominios, idempotencia de negocio, transacciones distribuidas, reintentos y operación offline siguen abiertos. Outbox queda solo como mejora futura. Las medidas presentes en el código anterior son evidencia de inventario, no decisiones sobre el sistema objetivo.

@@ -6,6 +6,10 @@ Flutter. Login y catálogo tienen aceptación registrada, incluido E2E de transp
 Flutter headless contra stack real; UI/web y keystore físicos siguen sin verificar.
 La aprobación de alcance no acredita por sí sola verificación.
 
+Línea base inspeccionada: **HEAD `6e3115d`**. RabbitMQ, realtime y operación
+siguen sin implementar. Las nuevas decisiones RF-013 a RF-019 y RNF-012 a
+RNF-015 están **APROBADO PENDIENTE**, con aceptación futura, no ejecutada.
+
 ## Lectura y autoridad
 
 - [Requisitos funcionales](funcionales.md): decisiones de comportamiento confirmadas e inventario todavía no aprobado.
@@ -15,6 +19,8 @@ La aprobación de alcance no acredita por sí sola verificación.
 - [Diagrama objetivo](../../diagrams/Components-and-connectors-view.png).
 - [Contrato de identidad](../contratos/identidad.md) y [decisión del primer recorrido](../arquitectura/decisiones/0002_login_local_y_dispositivos.md).
 - [Contrato de catálogo](../contratos/catalogo.md) y [decisión del incremento administrativo](../arquitectura/decisiones/0003_catalogo_administrativo_local.md).
+- [ADR 0004: tiempo real y operación](../arquitectura/decisiones/0004_eventos_sesiones_y_operacion_minima.md), ampliación futura de las decisiones anteriores.
+- [Plan de reanudación e incrementos para próximos agentes](../desarrollo/incrementos_tiempo_real_operacion.md).
 
 La fuente de aprobación son las decisiones expresas del usuario recogidas en este incremento. Un README anterior, una ruta existente o una prueba declarada no aprueban por sí mismos requisitos del reemplazo.
 
@@ -37,17 +43,17 @@ Las decisiones pendientes no crean contratos HTTP, mensajes, umbrales ni garant�
 
 | ID | Decisión necesaria | Requisitos relacionados |
 | --- | --- | --- |
-| PEN-01 | Permisos de negocio y revocación anticipada: acceso exclusivo por cliente, JWT RS256 de 12 horas, multidentidad por instalación y ausencia de registro inicial ya confirmados | RF-001, RF-006, RF-007, RF-009, RNF-009 |
+| PEN-01 | Matriz CRUD restante, perfil técnico de posesión WSS y mecanismo/latencia de cierre ante fallos. Confirmados como objetivo futuro: sesiones PostgreSQL de 12h, logout solo de esa sesión, administrador todos los salones, meseros solo asignados y edición de layout por mesero | RF-001, RF-006, RF-007, RF-009, RF-013 a RF-016, RNF-009 |
 | PEN-02 | Interacción entre pago mixto y cuenta dividida; importes parciales, saldos, sobrepagos y cierre | RF-002, RF-003 |
 | PEN-03 | Selección por producto, línea o cantidad; fracciones y medias unidades; reparto de productos repetidos | RF-003 |
 | PEN-04 | Porcentajes disponibles, base de cálculo, alcance por cuenta/pedido, moneda y redondeo de propina | RF-004 |
-| PEN-05 | Consistencia, orden, duplicados, idempotencia, conflictos, confirmaciones y tratamiento de fallos/reintentos | RF-002 a RF-005, RNF-002 a RNF-005 |
+| PEN-05 | Fallos/reintentos, idempotencia y consistencia no concretados fuera del mínimo. Para layout ya aprobados como futuro: cambios parciales, último procesado por campo, orden/versión atómica por salón, detección de huecos y reparación periódica sin outbox; no se promete entrega fiable ni retirada instantánea | RF-002 a RF-005, RF-017, RF-018, RNF-013, RNF-014 |
 | PEN-06 | Solo si se acuerda importar datos anteriores: tratamiento de roles kitchen/cashier/manager; este recorrido usa base nueva, sin importación | RF-001, RNF-007 |
 | PEN-07 | Asignación detallada de tablas, migración entre motores, preservación del historial, borrados y retención | RNF-002, RNF-007, RNF-008 |
 | PEN-08 | Reloj, zona horaria y anclaje del respaldo horario; primer respaldo; alcance y checkpoint multidominio; confirmación, atomicidad/snapshot y representación de borrados | RF-005, RNF-005 |
 | PEN-09 | RPO, RTO, restauración, retención y comportamiento ante respaldos fallidos | RF-005, RNF-005 |
-| PEN-10 | Contratos fuera de identidad y catálogo administrativo, WSS, eventos y compatibilidad; ambos contratos HTTPS/DPoP ya concretados | RNF-001, RNF-003, RNF-004, RNF-009, RNF-011 |
-| PEN-11 | Operación, historial, reportes y ampliaciones de catálogo fuera del contrato administrativo aprobado | RNF-001, RNF-002, RF-010 |
+| PEN-10 | Contratos futuros HTTP, WSS y RabbitMQ: exchanges, vhost, routing, payloads, límites, permisos técnicos y compatibilidad no aprobados. Identidad y catálogo HTTPS/DPoP siguen vigentes; no extender automáticamente su perfil a WSS | RNF-001, RNF-003, RNF-004, RNF-009, RNF-011 a RNF-014 |
+| PEN-11 | Detalles CRUD de operación, pedidos/liberación de mesa, historial, reportes y ampliaciones de catálogo. RF-015 a RF-019 delimitan solo decisiones mínimas futuras | RNF-001, RNF-002, RF-010, RF-015 a RF-019 |
 
 **Una hora es el período de respaldo aprobado, no un RPO ni un RTO.** El checkpoint solo avanza por una actualización confirmada; el mecanismo de confirmación y su coordinación entre dominios siguen pendientes.
 
@@ -60,6 +66,25 @@ Las decisiones pendientes no crean contratos HTTP, mensajes, umbrales ni garant�
 - Fuera de alcance: catálogo, operación, reportes, RabbitMQ, tiempo real, respaldo horario y descubrimiento automático.
 
 Los cambios de alcance, las prioridades y las decisiones pendientes deben confirmarse antes de convertirse en requisitos aprobados.
+
+## Alcance documental de tiempo real y operación
+
+- Se registran RF-013 a RF-019 y RNF-012 a RNF-015 sin implementar servicios,
+  editar contratos vigentes ni atribuir pruebas nuevas al código de identidad/catálogo.
+- El registro persistente e invalidación de sesiones sustituyen en el futuro
+  parte del primer recorrido; hoy el contrato de identidad y su evidencia siguen
+  describiendo el comportamiento implementado. No existe revocación de otros dispositivos aprobada.
+- La comunicación entre servicios será estrictamente RabbitMQ AMQP 0-9-1/TLS,
+  sin mTLS; clientes HTTPS por NGINX y WSS directo. No se aprueban todavía
+  nombres, payloads, límites ni permisos técnicos del broker.
+- Aceptación futura en ambos Flutter Linux; operativo Android pendiente, sin
+  emulador. RF-019 es regla de un incremento posterior de pedidos y **no**
+  pertenece a la aceptación actual ni al mínimo de layout.
+- Sin productores de catálogo, reportes, pagos ni backups en este recorrido;
+  RNF-003 permanece pendiente aunque un futuro incremento habilite el broker.
+- Cada incremento futuro exige propuesta nueva con alcance, archivos,
+  aceptación, división en commits y aprobación antes de implementar.
+  Esta aprobación documental no autoriza código, migraciones ni tocar datos.
 
 ## Alcance del incremento de catálogo
 
