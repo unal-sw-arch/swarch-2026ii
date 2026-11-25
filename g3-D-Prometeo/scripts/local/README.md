@@ -1,0 +1,155 @@
+# Preparación local segura para desarrollo
+
+Alcance: archivos locales para el primer recorrido Flutter → NGINX →
+identidad → PostgreSQL. No instala herramientas, descubre IP, inicia Docker,
+ejecuta migraciones, altera truststores ni limpia recursos anteriores.
+Entradas: `prepare_dev.py`; generación TLS: `dev_tls.py`.
+Contrato: [`docs/contratos/identidad.md`](../../docs/contratos/identidad.md).
+
+## Requisitos y preparación
+
+Python 3 estándar, OpenSSL en PATH y **Linux nativo sin root**, con UID/GID
+distintos de cero. Docker Engine/Compose para validar o integrar contenedores.
+No se instalan paquetes Python ni herramientas globales.
+
+Ejemplo **ilustrativo** con IP de documentación, sustituir por la dirección LAN
+elegida por el usuario y los orígenes reales de los clientes web:
+
+```sh
+python3 -B scripts/local/prepare_dev.py \
+  --host 192.0.2.24 --host prometeo.example \
+  --cors-origin https://admin.example:9443 \
+  --cors-origin https://operational.example:9444 \
+  --enable-development-fixtures
+docker compose --env-file .local/dev.env config --quiet
+```
+
+- `--host` es obligatorio y repetible. El primero define `PUBLIC_API_ORIGIN`;
+  todos figuran en SAN del gateway, además de `localhost`, `127.0.0.1`, `::1`.
+  Solo se admiten IP/DNS explícitos, sin wildcard ni zonas IPv6.
+  El DNS, firewall, disponibilidad de esa IP y acceso LAN los configura el operador.
+- `--port` predeterminado 8443 configura simultáneamente el origen y publicación
+  HTTPS. No editar uno sin el otro. No existe puerto HTTP ni redirección insegura.
+- `--cors-origin` es repetible, exacto y sin path/barra final. Por defecto no
+  permite ningún origen web. Puede incluir HTTP para un servidor de desarrollo
+  web, pero **la API siempre es HTTPS**; preferir servir también la web por HTTPS.
+- `--enable-development-fixtures` es opt-in, nunca predeterminado. Exporta
+  simultáneamente `PROMETEO_ENV=development` y
+  `PROMETEO_ENABLE_DEVELOPMENT_FIXTURES=1`. Las credenciales de prueba aprobadas
+  (`admin/admin`, `daguilastro/1234567890@Bc`) son inseguras y solo se habilitan
+  al inicializar la base nueva; no exponer el stack a redes no confiables.
+  Sin el flag se exporta `0`: no habrá usuarios de prueba ni registro público.
+- `--output-dir` permite otro directorio privado; el predeterminado es `.local/`.
+  `dev.env` contiene rutas absolutas; usarlo desde la raíz del repositorio.
+
+**No volcar `docker compose config` sin `--quiet`: contiene secretos.**
+No copiar `dev.env`, claves, backups ni contraseñas a Git o a incidencias.
+El coordinador incorpora `.local/` a `.gitignore`; `.dockerignore` ya excluye
+secretos de contextos Docker. Un output alternativo exige protegerlo e ignorarlo
+de forma explícita.
+
+## Material y permisos
+
+Se genera una CA RSA3072 de desarrollo (3650 días), certificados de servidor
+distintos EC P-256 (365 días) para gateway, `identity` y `postgres`, y otra clave
+**RSA3072** exclusiva para JWT RS256. Los certificados de servicio incluyen
+SAN y EKU `serverAuth`. CA privada: `.local/ca/private.key`; pública:
+`.local/ca/ca.crt`. No se monta la CA privada en ningún servicio.
+
+Directorios `0700`, archivos `0600`, umask `077`. Cuatro secretos PostgreSQL
+aleatorios independientes, cada uno de 256 bits: administrador e identidad,
+catálogo, operación. No son las contraseñas de las fixtures.
+Ni el manifiesto ni stdout contienen secretos.
+
+La imagen de identidad conserva `USER 10001:10001`. **Solo el Compose de
+desarrollo** requiere `PROMETEO_RUNTIME_UID/GID` generados a partir del usuario
+Linux y usa ese usuario no root para leer binds `0600`; no se ejecuta `chown`,
+sudo ni se amplían permisos. No hay fallback a root.
+Docker Desktop, hosts no Linux, user namespace remapping y Docker rootless
+tienen semánticas diferentes de ownership y **no están validados/soportados por
+esta preparación**. Si faltan getuid/getgid, o se invoca como root, falla cerrado.
+
+Volver a ejecutar con iguales argumentos conserva bytes, claves y secretos.
+Una configuración diferente, material incompleto o permisos inseguros hacen
+fallar sin regeneración implícita. Un lock exclusivo impide dos preparaciones
+simultáneas; tras un crash, revisar manualmente antes de retirar un lock residual.
+
+`--overwrite` es **autorización explícita de rotación total**: genera material
+nuevo y conserva el anterior en `.local/backups/<id>/`, sin borrarlo.
+No usarlo sobre un stack inicializado: las contraseñas del volumen PostgreSQL
+no cambian solas, las instalaciones dejarán de confiar en la CA anterior y los
+tokens previos no tendrán la misma clave JWT. Esta herramienta no implementa
+rotación de un servicio en uso ni recuperación de datos. No regenera ni elimina
+un directorio ajeno que carezca de su manifiesto.
+
+## Variables y TLS entre componentes
+
+El archivo generado contiene las variables de [`.env.example`](../../.env.example).
+Compose configura identidad con:
+
+```text
+IDENTITY_DATABASE_URL=host=postgres port=5432 dbname=prometeo_identity user=<usuario exclusivo> password=<secreto generado> sslmode=verify-full sslrootcert=/run/tls/ca.crt connect_timeout=5
+IDENTITY_TLS_CERT_FILE=/run/tls/identity.crt
+IDENTITY_TLS_KEY_FILE=/run/tls/identity.key
+JWT_PRIVATE_KEY_FILE=/run/secrets/jwt_private.pem
+JWT_KEY_ID=<dev-id generado>
+JWT_ISSUER=prometeo-identity
+PUBLIC_API_ORIGIN=https://<host explícito>:<puerto>
+DPOP_MAX_AGE_SECONDS=60
+```
+
+NGINX usa la autoridad de ese mismo origen; conecta TLS con CA y SAN `identity`.
+Identidad conecta TLS con CA y SAN `postgres`, base `prometeo_identity`.
+Las otras bases son `prometeo_catalog` y `prometeo_operation`, con usuarios
+distintos y sin servicios funcionales añadidos. Puertos/mounts y volumen nuevo:
+[gateway](../../api_gateway/README.md), [PostgreSQL](../../database/postgres/README.md).
+Las contraseñas generadas son hexadecimales para insertarse con seguridad en el
+conninfo; no sustituirlas manualmente por cadenas arbitrarias sin escapado libpq.
+
+## Confiar en la CA: siempre manual
+
+Distribuir **solo** `.local/ca/ca.crt` por un medio confiable y verificar su huella:
+
+```sh
+openssl x509 -in .local/ca/ca.crt -noout -fingerprint -sha256
+```
+
+El operador instala manualmente esa CA de desarrollo en el navegador/SO de cada
+dispositivo de prueba. Consultar el procedimiento de ese sistema y retirarla
+manualmente al finalizar; el script nunca modifica almacenes de confianza.
+No distribuir `private.key`, `*.key`, `private.pem` ni `dev.env`.
+
+Flutter nativo puede cargar explícitamente la CA usando el cliente implementado:
+
+```sh
+CA_BASE64="$(python3 -c 'import base64; print(base64.b64encode(open(".local/ca/ca.crt","rb").read()).decode())')"
+cd apps/admin_client
+flutter run \
+  --dart-define=RESTAURANT_API_URL=https://DIRECCION_LAN:8443 \
+  --dart-define=PROMETEO_CA_CERT_BASE64="$CA_BASE64"
+```
+
+Empezar desde la raíz; para el cliente operativo usar `apps/operational_client`
+en vez de `apps/admin_client`. `RESTAURANT_API_URL` debe coincidir exactamente con
+`PUBLIC_API_ORIGIN`, sin path. En web, `PROMETEO_CA_CERT_BASE64` no reemplaza la
+confianza manual del navegador. No usar excepciones TLS ni callbacks permisivos.
+
+## Verificación y alcance de la evidencia
+
+```sh
+python3 -B -m unittest discover -s scripts/local -p 'test_*.py' -v
+docker build --target config-test --tag prometeologin-gateway:config-test api_gateway
+```
+
+La suite Python usa material efímero bajo `/tmp/opencode` y OpenSSL real para
+SAN, cadena, tamaño RSA, secretos distintos, permisos, opt-in, idempotencia,
+rechazo sin sobreescritura, rotación con backup y bloqueo de root/concurrencia.
+Los tests Compose renderizan JSON con secretos efímeros y comprueban namespace,
+puerto único, TLS/mounts y UID requerido; no crean contenedores ni volúmenes.
+Si no hay Docker se omiten explícitamente los de Compose.
+Las pruebas Docker del gateway se describen en su README.
+
+No equivalen a login completo, confianza real en dispositivos, arranque del
+clúster, migraciones ni TLS entre servicios reales: pendientes del coordinador,
+sin ejecutar `compose up` desde esta tarea. Evidencia y acciones:
+[`WORK_LOG.md`](WORK_LOG.md).

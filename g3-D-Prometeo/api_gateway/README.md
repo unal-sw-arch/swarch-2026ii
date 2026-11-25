@@ -1,0 +1,91 @@
+# Gateway del primer recorrido
+
+NGINX termina HTTPS de LAN y conecta **HTTPS verificado** con `identity:8080`.
+No autentica JWT, no valida firmas DPoP, no ejecuta SQL ni implementa negocio.
+Contrato vinculante: [`docs/contratos/identidad.md`](../docs/contratos/identidad.md).
+
+## Entradas y límites
+
+- `POST /api/v1/auth/login`, `GET /api/v1/auth/session`,
+  `POST /api/v1/auth/logout`: se conservan ruta, método y cuerpo; identidad
+  decide los métodos y resultados funcionales.
+- `/health`, `/.well-known/jwks.json`: se encaminan sin reescribir.
+- Cualquier otra ruta devuelve 404, incluido `/api/v1/auth/register`.
+- Una DPoP con coma, incluidas cabeceras duplicadas concatenadas por NGINX,
+  se rechaza antes del upstream con 401 `INVALID_DPOP_PROOF`.
+  La validación de la prueba única pertenece exclusivamente a identidad.
+- Preflight `OPTIONS` de las tres rutas auth responde antes de exigir pruebas.
+  Los orígenes web deben estar explícitamente preparados; ninguno se permite
+  por defecto. No se usa `*` ni cookies/CORS con credenciales.
+  Se permiten `Content-Type`, `Authorization`, `DPoP`, `X-Prometeo-Client`;
+  se expone `WWW-Authenticate`.
+- `Cache-Control: no-store` en todas las respuestas del borde, incluidos errores.
+- Se sustituyen `Host`, `X-Forwarded-Host`, `X-Forwarded-Proto`, IP reenviada;
+  se eliminan `Forwarded` y `X-Forwarded-Port` del cliente. La autoridad externa
+  procede de configuración, no de una cabecera no confiable. Identidad usa
+  `PUBLIC_API_ORIGIN` para verificar DPoP.
+- Se verifica CA y SAN **`identity`**, con SNI y `proxy_ssl_verify on`.
+  No hay mTLS ni mecanismos que acepten cualquier certificado.
+
+## Preparación y Compose
+
+Desde la raíz, preparar la IP/DNS **elegida por el operador**, certificados,
+secretos y orígenes web con [scripts/local](../scripts/local/README.md).
+No hay descubrimiento de IP, cambios de truststore ni despliegue automático.
+
+```sh
+python3 -B scripts/local/prepare_dev.py --host DIRECCION_LAN
+docker compose --env-file .local/dev.env config --quiet
+docker build --target config-test --tag prometeologin-gateway:config-test api_gateway
+```
+
+`DIRECCION_LAN` es un marcador, no un nombre sugerido: sustituirlo por la IP/DNS
+real. Para web, añadir cada `--cors-origin https://HOST_WEB:PUERTO`.
+Los clientes Flutter se ejecutan aparte; Compose no sirve sus builds web.
+
+El Compose de desarrollo reemplaza el stack cloud anterior: solo PostgreSQL,
+identidad y gateway, proyecto `prometeologin`; no contiene el backend previo,
+MongoDB, RabbitMQ ni servicios futuros. **Único puerto al host: HTTPS 8443**
+(`--port` lo configura durante preparación). PostgreSQL e identidad no publican
+puertos. Volumen nuevo `prometeologin_identity_cluster_data`; no se usan ni
+eliminan `wrangler-state`, `mongo-data` ni recursos previos. No ejecutar
+`down --volumes`, `prune` ni `--remove-orphans` como parte de este recorrido.
+
+**El arranque del stack queda pendiente de autorización e integración por el
+coordinador**; construir una imagen o renderizar Compose no acredita login real.
+Cuando se autorice, el comando de arranque es
+`docker compose --env-file .local/dev.env up --build -d`.
+No se ha ejecutado aquí.
+
+## Archivos y mounts
+
+| Origen privado preparado | Destino de solo lectura | Consumidor |
+|---|---|---|
+| `.local/tls/gateway/` | `/run/tls` | gateway: `gateway.crt`, `gateway.key`, `ca.crt` |
+| `.local/nginx/cors_origins.conf` | `/etc/nginx/cors/origins.conf` | mapa exacto CORS |
+| `.local/tls/identity/` | `/run/tls` | identidad: `identity.crt`, `identity.key`, `ca.crt` |
+| `.local/jwt/private.pem` | `/run/secrets/jwt_private.pem` | RSA JWT de identidad |
+| `.local/tls/postgres/` | `/run/tls_source` | PostgreSQL: `postgres.crt`, `postgres.key`, `ca.crt` |
+
+La CA **privada nunca se monta**. Cada servicio tiene una clave distinta.
+PostgreSQL copia TLS a su almacenamiento interno con permisos propios;
+ver [interfaz DB](../database/postgres/README.md). Su healthcheck ejecuta `SELECT 1`
+con el rol de identidad, CA y `sslmode=verify-full`, antes de iniciar identidad.
+NGINX espera a que el contenedor de identidad haya iniciado, no afirma que ya
+esté saludable; `/health` es la comprobación de servicio disponible al operador.
+Si se recrea identidad cambiando su IP Docker, reiniciar también gateway para
+resolver nuevamente su nombre.
+
+## Logs y comprobación
+
+Access log JSON: IP, método, **path sin query**, estado y estado del upstream;
+en runtime sale por stdout. No registra cuerpos, Authorization ni DPoP.
+Se descarta el error log interno de NGINX porque puede incluir la línea completa
+de la solicitud, con queries sensibles. Esto limita el diagnóstico: usar estados
+y `/health`, nunca activar trazas con credenciales reales.
+
+La etapa Docker `config-test` ejecuta `nginx -t` y cinco pruebas sobre NGINX real
+con un certificado efímero, HTTPS validado, sin upstream simulado y sin publicar
+puertos. Comprueba preflight/CORS, DPoP duplicada, rutas retiradas, logs seguros
+y configuración de verificación upstream. **No prueba la conexión real con
+Drogon ni PostgreSQL**: esa aceptación queda para integración.

@@ -12,9 +12,10 @@
 
 ## Estado del proyecto
 
-La arquitectura siguiente está **aprobada como objetivo final; su implementación está pendiente**.
+La arquitectura siguiente está **aprobada como objetivo final**. El primer recorrido
+de login local está implementado y probado; los demás servicios siguen pendientes.
 Se reemplazará completamente el backend anterior, sin mantenerlo ejecutable ni diseñar una convivencia progresiva.
-Este incremento documental no implementa servicios, retira código ni ejecuta migraciones.
+El entorno nuevo usa una base de desarrollo independiente; no importa ni borra datos anteriores.
 
 El repositorio todavía contiene los clientes Flutter y el backend Cloudflare de origen.
 Sus README describen el código existente, no una arquitectura alternativa aprobada.
@@ -58,8 +59,47 @@ Los detalles no confirmados permanecen pendientes; no se deducen reglas de pagos
 - [Organización por funcionalidades](docs/development/adding-a-feature.md)
 - [Verificación](docs/development/testing.md)
 
-No hay todavía instrucciones de arranque del nuevo sistema.
-Los comandos existentes de Worker, Flutter y Compose no levantan la arquitectura objetivo y no deben presentarse como si lo hicieran.
+## Arrancar el primer recorrido en la red local
+
+Requisitos: Linux nativo sin root, Docker Engine/Compose, Python 3 y OpenSSL.
+Desde esta carpeta, sustituye `DIRECCION_LAN` por la IP o nombre del servidor:
+
+```bash
+python3 -B scripts/local/prepare_dev.py \
+  --host DIRECCION_LAN --enable-development-fixtures
+docker compose --env-file .local/dev.env up --build --detach
+```
+
+El gateway HTTPS escucha en el puerto 8443. Solo él publica un puerto; identidad
+y PostgreSQL permanecen en redes Docker. Las tres bases son `prometeo_identity`,
+`prometeo_catalog` y `prometeo_operation`; solo identidad tiene esquema funcional.
+
+| Usuario de desarrollo | Contraseña | Cliente |
+|---|---|---|
+| `admin` | `admin` | Administrativo |
+| `daguilastro` | `1234567890@Bc` | Operativo |
+
+**Credenciales inseguras de prueba, nunca de producción.** Solo se crean con
+opt-in al inicializar el volumen nuevo. No hay registro del primer administrador.
+
+Consulta [preparación, certificados y comandos Flutter](scripts/local/README.md)
+para confiar en la CA y compilar cada cliente con `RESTAURANT_API_URL`.
+En web también debes declarar los orígenes permitidos con `--cors-origin`;
+no hay CORS abierto por defecto. No desactives la validación de certificados.
+La confianza de la CA y la conectividad desde otro dispositivo requieren
+configuración manual; no hay descubrimiento automático de la IP.
+
+El token dura 12 horas y exige prueba DPoP con la clave de esa instalación.
+Varias instalaciones pueden usar una cuenta simultáneamente; copiar únicamente
+el token no permite restaurarlo en otra.
+
+**Alcance:** login, restauración y logout. Las pantallas posteriores todavía
+dependen de dominios no implementados; no se afirma que salones, catálogo,
+pedidos, pagos, dashboard, reportes, WSS o copias horarias ya funcionen.
+
+El backend cloud permanece como código de origen, pero el Compose ya no lo
+arranca ni lo ofrece como alternativa. Su retirada restante corresponde a
+incrementos posteriores, no a una estrategia de convivencia.
 
 ## Verificaciones del código presente
 

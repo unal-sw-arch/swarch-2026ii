@@ -2,8 +2,15 @@ node_modules/
 npm-debug.log*
 backups/
 .wrangler/
+.local/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+services/identity/build/
 
-# Local database exports are never source artifacts. Production uses D1.
+# Local database exports and development secrets are not source artifacts.
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm

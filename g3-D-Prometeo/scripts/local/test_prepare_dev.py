@@ -1,0 +1,201 @@
+"""Pruebas de comportamiento; solo Python stdlib y openssl."""
+import json
+import os
+from pathlib import Path
+import stat
+import subprocess
+import tempfile
+import unittest
+from unittest import mock
+
+import prepare_dev
+
+
+SCRIPT = Path(__file__).with_name("prepare_dev.py")
+
+
+class PrepareDevTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temp = tempfile.TemporaryDirectory(dir="/tmp/opencode")
+        cls.output = Path(cls.temp.name) / "dev"
+        cls.command = [
+            "python3", str(SCRIPT), "--host", "192.0.2.24",
+            "--host", "prometeo.test", "--cors-origin", "https://web.test:9443",
+            "--output-dir", str(cls.output),
+        ]
+        cls.prepared = subprocess.run(cls.command, capture_output=True, text=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.temp.cleanup()
+
+    def test_prepares_configuration(self):
+        self.assertEqual(self.prepared.returncode, 0, self.prepared.stderr)
+        env = (self.output / "dev.env").read_text()
+        self.assertIn("PUBLIC_API_ORIGIN=https://192.0.2.24:8443\n", env)
+        self.assertIn("PROMETEO_ENABLE_DEVELOPMENT_FIXTURES=0\n", env)
+        self.assertIn("PROMETEO_ENV=development\n", env)
+        self.assertIn(f"PROMETEO_RUNTIME_UID={os.getuid()}\n", env)
+        self.assertIn(f"PROMETEO_RUNTIME_GID={os.getgid()}\n", env)
+        self.assertIn('"https://web.test:9443" "https://web.test:9443";',
+                      (self.output / "nginx/cors_origins.conf").read_text())
+
+    def test_secrets_are_distinct_and_permissions_private(self):
+        env = dict(line.split("=", 1) for line in
+                   (self.output / "dev.env").read_text().splitlines())
+        keys = ["POSTGRES_PASSWORD", "PROMETEO_IDENTITY_DB_PASSWORD",
+                "PROMETEO_CATALOG_DB_PASSWORD", "PROMETEO_OPERATION_DB_PASSWORD"]
+        self.assertEqual(len({env[key] for key in keys}), 4)
+        self.assertTrue(all(len(env[key]) >= 32 for key in keys))
+        for path in [self.output, *self.output.rglob("*")]:
+            mode = stat.S_IMODE(path.stat().st_mode)
+            self.assertEqual(mode, 0o700 if path.is_dir() else 0o600, path)
+
+    def test_service_sans_and_distinct_keys(self):
+        expected = {
+            "gateway": ["IP Address:192.0.2.24", "DNS:prometeo.test", "DNS:localhost"],
+            "identity": ["DNS:identity"],
+            "postgres": ["DNS:postgres"],
+        }
+        public_keys = []
+        for service, names in expected.items():
+            folder = self.output / "tls" / service
+            text = subprocess.check_output([
+                "openssl", "x509", "-in", str(folder / f"{service}.crt"),
+                "-noout", "-text",
+            ], text=True)
+            for name in names:
+                self.assertIn(name, text)
+            verified = subprocess.run([
+                "openssl", "verify", "-CAfile", str(folder / "ca.crt"),
+                str(folder / f"{service}.crt"),
+            ], capture_output=True, text=True)
+            self.assertEqual(verified.returncode, 0, verified.stderr)
+            public_keys.append(subprocess.check_output([
+                "openssl", "pkey", "-in", str(folder / f"{service}.key"), "-pubout",
+            ]))
+        self.assertEqual(len(set(public_keys)), 3)
+        jwt = subprocess.check_output([
+            "openssl", "pkey", "-in", str(self.output / "jwt/private.pem"),
+            "-text", "-noout",
+        ], text=True)
+        self.assertIn("(3072 bit", jwt)
+
+    def test_repeat_preserves_every_file(self):
+        before = {p: p.read_bytes() for p in self.output.rglob("*") if p.is_file()}
+        result = subprocess.run(self.command, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(before, {p: p.read_bytes() for p in before})
+
+    def test_service_certificates_pass_strict_chain_and_hostname_validation(self):
+        for service, hostname in (
+            ("gateway", "localhost"), ("identity", "identity"), ("postgres", "postgres")
+        ):
+            folder = self.output / "tls" / service
+            verified = subprocess.run([
+                "openssl", "verify", "-x509_strict", "-purpose", "sslserver",
+                "-verify_hostname", hostname, "-CAfile", str(folder / "ca.crt"),
+                str(folder / f"{service}.crt"),
+            ], capture_output=True, text=True)
+            self.assertEqual(verified.returncode, 0, verified.stderr)
+
+    def test_changed_host_does_not_overwrite(self):
+        before = (self.output / "dev.env").read_bytes()
+        result = subprocess.run(self.command + ["--host", "new.test"],
+                                capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(before, (self.output / "dev.env").read_bytes())
+
+    def test_missing_host_and_invalid_origin_rejected(self):
+        cases = [
+            ["--output-dir", str(self.output)],
+            ["--host", "bad/name", "--output-dir", str(self.output)],
+            ["--host", "ok.test", "--cors-origin", "*"],
+            ["--host", "ok.test", "--cors-origin", "https://web.test/path"],
+            ["--host", "ok.test", "--cors-origin", "https://web.test\n"],
+            ["--host", "fe80::1%eth0"],
+            ["--host", "ok.test", "--port", "70000"],
+        ]
+        for index, args in enumerate(cases):
+            result = subprocess.run(["python3", str(SCRIPT), *args, "--output-dir",
+                                     str(Path(self.temp.name) / f"invalid-{index}")],
+                                    capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0, args)
+
+    def test_manifest_contains_no_passwords(self):
+        manifest = json.loads((self.output / "manifest.json").read_text())
+        self.assertEqual(manifest["hosts"], ["192.0.2.24", "prometeo.test"])
+        self.assertNotIn("password", json.dumps(manifest).lower())
+
+    def test_root_and_missing_posix_identity_are_rejected(self):
+        with mock.patch("prepare_dev.os.getuid", return_value=0):
+            with self.assertRaisesRegex(ValueError, "root"):
+                prepare_dev.runtime_identity()
+        with mock.patch("prepare_dev.os.getuid", None):
+            with self.assertRaisesRegex(ValueError, "Linux"):
+                prepare_dev.runtime_identity()
+
+    def test_incomplete_material_is_not_regenerated_implicitly(self):
+        key = self.output / "jwt/private.pem"
+        original = key.read_bytes()
+        try:
+            key.unlink()
+            result = subprocess.run(self.command, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse(key.exists())
+        finally:
+            key.write_bytes(original)
+            key.chmod(0o600)
+
+    def test_lock_prevents_a_concurrent_writer(self):
+        lock = self.output / ".prepare.lock"
+        try:
+            lock.touch(mode=0o600)
+            result = subprocess.run(self.command, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertTrue(lock.exists())
+        finally:
+            lock.unlink()
+
+    def test_unrecognized_output_is_not_changed(self):
+        output = Path(self.temp.name) / "unrecognized"
+        output.mkdir(mode=0o755)
+        marker = output / "user-work"
+        marker.write_text("do not change")
+        result = subprocess.run([
+            "python3", str(SCRIPT), "--host", "ok.test", "--output-dir", str(output),
+            "--overwrite",
+        ], capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(marker.read_text(), "do not change")
+        self.assertEqual(stat.S_IMODE(output.stat().st_mode), 0o755)
+
+    def test_reuse_rejects_keys_with_relaxed_permissions(self):
+        key = self.output / "jwt/private.pem"
+        try:
+            key.chmod(0o644)
+            result = subprocess.run(self.command, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(stat.S_IMODE(key.stat().st_mode), 0o644)
+        finally:
+            key.chmod(0o600)
+
+    def test_explicit_rotation_preserves_old_material_in_private_backup(self):
+        output = Path(self.temp.name) / "rotation"
+        command = ["python3", str(SCRIPT), "--host", "::1", "--output-dir", str(output),
+                   "--enable-development-fixtures"]
+        subprocess.run(command, check=True, capture_output=True)
+        before = (output / "jwt/private.pem").read_bytes()
+        subprocess.run(command + ["--overwrite"], check=True, capture_output=True)
+        self.assertNotEqual(before, (output / "jwt/private.pem").read_bytes())
+        backups = list((output / "backups").iterdir())
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(before, (backups[0] / "jwt/private.pem").read_bytes())
+        env = (output / "dev.env").read_text()
+        self.assertIn("PROMETEO_ENABLE_DEVELOPMENT_FIXTURES=1\n", env)
+        self.assertIn("PUBLIC_API_ORIGIN=https://[::1]:8443\n", env)
+
+
+if __name__ == "__main__":
+    unittest.main()
