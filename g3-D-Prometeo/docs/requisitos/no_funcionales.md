@@ -1,6 +1,6 @@
 # Requisitos no funcionales
 
-Restricciones confirmadas del sistema objetivo, según la [arquitectura](../arquitectura/README.md) y su [decisión](../arquitectura/decisiones/0001_arquitectura_objetivo.md). Los criterios son verificaciones futuras, no resultados de este incremento documental.
+Restricciones confirmadas del sistema objetivo, según la [arquitectura](../arquitectura/README.md) y su [decisión](../arquitectura/decisiones/0001_arquitectura_objetivo.md). Los criterios no implican ejecución; los resultados registrados se identifican explícitamente.
 
 ## RNF-001 Componentes de la arquitectura objetivo
 
@@ -101,9 +101,15 @@ Restricciones confirmadas del sistema objetivo, según la [arquitectura](../arqu
   - Las claves privadas de instalación no se envían al servidor.
   - El gateway verifica TLS hacia identidad y esta hacia PostgreSQL; Flutter no desactiva validación de certificados.
   - Las claves, CA privada y secretos de infraestructura se generan fuera de Git; no aparecen en logs.
-- **Límites:** DPoP no garantiza seguridad ante compromiso de la instalación o robo conjunto de token y clave. RF-013/RF-014 añaden registro e invalidación de una sesión como sustitución futura; no están implementados ni alteran retrospectivamente estas pruebas.
+- **Límites:** DPoP no garantiza seguridad ante compromiso de la instalación o robo conjunto de token y clave. P2a añade registro e invalidación individual en identidad (RF-013/RF-014), con aceptación propia sin alterar retrospectivamente estas pruebas. JWT anteriores sin `sid` reciben 401 allí; catálogo no consulta sesiones y puede aceptar esos pases y los revocados hasta `exp`. No revocación global.
+- **Ampliación P2a:** `sid` CSPRNG de 32 bytes, base64url de 43 caracteres; fila activa cotejada con `sub/aud/jkt/iat/exp`, 503 ante DB caída. Concurrencia aprobada: solicitud ya autorizada puede terminar tras logout; lecturas posteriores a revocación 401, logout simultáneos pueden 204 y repetido secuencial 401. Sin locks ni inmediatez; tres casos deterministas de interleaving aprobados con repositorios fake, no concurrencia PostgreSQL con hilos. Evidencia y límites en [ADR 0006](../arquitectura/decisiones/0006_sesiones_persistentes_identidad_p2a.md).
 
 ## RNF-010 Separación de responsabilidades y código limpio
+
+La revisión final de P2a `ctx_9ec90d32752d` aprobó por inspección y evidencia
+FK, cotejo temporal, cleanup, contrato e interleaving, sin bloqueos críticos,
+altos ni medios. Solo quedan sus commits a cargo del coordinador; no se
+solicita de nuevo esa revisión para retomar P2b tras confirmar los commits.
 
 - **Descripción:** aplicar `ub-mode` al modificar código; separar transporte, negocio, persistencia y presentación en archivos de responsabilidad acotada, también en los encargos a workers.
 - **Prioridad:** transversal, solicitada por el usuario.
@@ -188,7 +194,7 @@ Restricciones confirmadas del sistema objetivo, según la [arquitectura](../arqu
   topología y ACL de prueba. No es un contrato de eventos ni una configuración
   de producción.
 - **Prioridad:** incremento P1 seleccionado por el usuario.
-- **Estado:** implementado y aceptado el 2026-11-25; cambios sin commit. Decisión
+- **Estado:** implementado y aceptado el 2026-11-25; documentación en `25023b8`. Decisión
   y evidencia en [ADR 0005](../arquitectura/decisiones/0005_rabbitmq_aislado_p1.md)
   y [bitácora del broker](../../infrastructure/rabbitmq/WORK_LOG.md).
 - **Criterios de aceptación:**

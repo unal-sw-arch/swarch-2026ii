@@ -5,7 +5,8 @@
 La [arquitectura objetivo](../arquitectura/README.md) está aprobada. Identidad y
 login y catálogo administrativo tienen aceptación registrada, incluido E2E de
 transporte Flutter headless contra stack real. Operación, reportes,
-realtime, eventos y copias siguen pendientes.
+realtime, eventos y copias siguen pendientes. P1 tiene aceptación de broker
+aislado; P2a tiene aceptación de sesiones HTTPS persistentes, no AMQP/WSS.
 Las pruebas del login no demuestran disponibilidad, consistencia o recuperación de los dominios futuros.
 El resultado de las comprobaciones ejecutadas se informa al entregar el incremento, no se presupone en este documento.
 
@@ -36,7 +37,8 @@ Las pruebas de [identidad](../../services/identity/README.md),
 [catálogo](../../services/catalog/README.md), [PostgreSQL](../../database/postgres/README.md),
 [gateway](../../api_gateway/README.md), [preparación](../../scripts/local/README.md)
 y [autenticación Flutter](../../apps/packages/device_auth/README.md) tienen comandos propios.
-MongoDB y RabbitMQ siguen fuera de este incremento; no se anuncian pipelines inexistentes.
+MongoDB sigue pendiente; el broker RabbitMQ aislado P1 tiene evidencia en
+su bitácora. No se anuncian pipelines de integración interservicio inexistentes.
 
 ## Pruebas propuestas, no ejecutadas
 
@@ -203,3 +205,106 @@ incremento, pendientes y no aprobadas.
 - Actualizados estados y trazabilidad tras revisar manifest/result y ambos logs
   Flutter del E2E real; separados reinicio, widgets y almacenamiento simulado
   de copias/restauración y dispositivos físicos.
+
+## Resultado de P2a: sesiones persistentes
+
+Evidencia del autor leída el 2026-11-25, **no reejecutada por este worker
+documental**: [WORK_LOG de identidad](../../services/identity/WORK_LOG.md),
+manifiestos `/tmp/opencode/identity-sessions-m4u9irfe/manifest.json` y
+`/tmp/opencode/identity-sessions-jb01st76/manifest.json`, y `results.json`
+final (`outcome=passed`). Decisión y concurrencia aprobada en
+[0006](../arquitectura/decisiones/0006_sesiones_persistentes_identidad_p2a.md).
+P2a tiene revisión final independiente aprobada; commits pendientes del coordinador.
+
+Comandos registrados por el autor desde raíz:
+
+```sh
+python3 -B services/identity/tests/run_sessions_e2e.py
+python3 -B -m unittest discover -s database/postgres/tests -p 'test_*.py' -v
+```
+
+El arnés se ejecutó dos veces con exit 0; los argv, cwd, códigos y logs
+detallados están en `commands.json` de cada corrida. No repetir estos comandos
+sin aprobación de recursos nuevos aislados; este documento no autoriza servicios.
+
+| Verificación registrada | Resultado y alcance |
+|---|---|
+| Python sin base | 27/27 OK |
+| PostgreSQL Python real | 11/11 OK sin skips: TLS/ACL, migraciones, checksum de identity0003sessions y constraints |
+| CTest con DB TLS verify-full y opt-in | 5/5 OK sin skips; incluye `identity_postgres` |
+| Python HTTPS → gateway → identidad → PostgreSQL | 14/14 OK; `sid`, revocación individual, otra instalación válida, segundo logout 401 y JWT sin `sid` rechazado |
+| Flutter `device_auth` headless | 4/4 OK con HTTPS/DPoP reales; **MemoryStorage simulada** |
+| Reinicio identidad y stop/start PostgreSQL | Revocada 401, otra 200; filas y versiones/checksums/applied_at sin cambios |
+| DB detenida | Login/session/logout 503 `DATABASE_UNAVAILABLE` |
+| TLS negativo | CA/hostname cliente→gateway rechazados; hostname gateway→identidad erróneo produce 502 y restaurado 200; negativos DB en suite Python |
+| Logs | Escaneo concreto de secretos conocidos aprobado; no garantía universal de ausencia |
+
+El negativo TLS gateway→identidad fue suplementario sobre el stack final,
+después de la segunda ejecución; configuración restaurada. El build habitual
+y las primeras pruebas sin opt-in omitían DB: esos resultados históricos
+4 aprobadas+1 omitida **no** son los 5/5 reales de aceptación.
+El rojo inicial de compilación no es TDD conductual; la mutación temporal de
+`require_active` sí produjo fallos de seguridad/HTTP, según WORK_LOG.
+
+### Omisiones y pendientes de P2a
+
+- Expiración mediante claims vencidos firmados por fixture, no espera real de
+  12 horas. Sin UI Linux visible, Android, dispositivo físico ni keystore nativo.
+- Catálogo no participó en este arnés y no consulta sesiones; puede aceptar JWT
+  antiguos sin `sid` y revocados hasta `exp`. Sin revocación global, AMQP de
+  sesiones ni cierre WSS.
+- Concurrencia aprobada permite completar solicitudes ya autorizadas tras otro
+  logout y 204 de logout simultáneos; nuevas lecturas tras revocación 401,
+  repetición secuencial 401. Tres casos deterministas añadidos después están
+  verdes según el registro suplementario abajo, no dentro de las cifras previas.
+- La revisión previa `ctx_02a88699a123` halló FK enmascarada por sid colisionado,
+  cotejo temporal y cleanup silencioso; la revisión final independiente
+  `ctx_9ec90d32752d` aprobó sus correcciones, contrato e interleaving por
+  inspección y evidencia, sin bloqueos críticos, altos ni medios.
+- Las regresiones generales actuales fueron ejecutadas por el coordinador
+  (tabla suplementaria abajo), no por este worker. Las cifras de las secciones
+  anteriores siguen siendo históricas, no se sustituyen ni se suman.
+- Recursos de ambos manifiestos conservados sin limpieza ni parada: tres
+  servicios, CTest detenido exit 0, cuatro imágenes, redes, volumen y material
+  privado por corrida. No se inspeccionó ni alteró su estado desde esta tarea.
+
+### Evidencia suplementaria actual de concurrencia y regresiones
+
+Autor: `session_interleaving_tests.cpp`, tres casos deterministas con
+AuthService y firmas RSA/EC reales, reloj/repositorios fake y callback, sin
+hilos ni sleeps. Caracterizan GET autorizado→logout→GET completa, dos logout
+solapados y rechazo de replay pese a lectura activa. No prueban carreras
+PostgreSQL con hilos ni introducen locks.
+
+`docker build --target test -t prometeo-identity-interleaving-93e7e0ff22a7 services/identity`
+terminó exit0: **cinco grupos CTest aprobados**, incluido
+`identity_session_interleaving`, y **uno omitido**, `identity_postgres`, sin
+opt-in. Evidencia en `/tmp/opencode/identity-interleaving-iu9exnif/{build.log,result.json}`.
+Los **5/5 sin skips** de DB real corresponden a la aceptación anterior;
+DB/HTTPS/Flutter no se repitieron en este suplemento del autor.
+
+El coordinador comunicó por Orca `msg_7fc6dfd8eeb0` estas regresiones actuales,
+todas exit0:
+
+| Comprobación | Resultado |
+|---|---|
+| Typecheck npm | OK |
+| `npm test` | 13/13 |
+| `flutter analyze`, ambos clientes | Sin issues |
+| `flutter test`, administrativo | 47/47 |
+| `flutter test`, operativo | 39/39 |
+
+Logs comunicados: `/tmp/opencode/p2a-admin-tests.log` y
+`/tmp/opencode/p2a-operational-tests.log`. Revisión final independiente
+`ctx_9ec90d32752d` aprobada; commits pendientes del coordinador. No atribuir estas ejecuciones
+al worker documental ni declarar el conjunto P2 completo.
+
+Confirmados los commits, la continuación es proponer P2b; no volver a pedir
+la revisión final de P2a ya aprobada.
+
+### Verificación de este cierre documental
+
+Solo revisión de diff, whitespace y enlaces locales de las ocho rutas
+autorizadas; no prueba de producto ni nueva ejecución funcional. Bitácora
+durable y continuación en el
+[plan](../desarrollo/incrementos_tiempo_real_operacion.md#bitácora-de-cierre-documental-p2a--2026-11-25).

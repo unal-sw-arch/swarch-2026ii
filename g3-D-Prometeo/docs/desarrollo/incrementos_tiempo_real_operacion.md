@@ -3,27 +3,32 @@
 ## Punto de entrada para el siguiente agente
 
 **Bases históricas: implementación hasta el catálogo `6e3115d`; documentos de
-0004 y este plan en `03d5fbd`. P1 está implementado y aceptado el 2026-11-25,
-pero sus cambios siguen sin commit; el hash vigente se consulta con `git log`
-sobre las rutas afectadas, no se fija aquí.**
+0004 y este plan en `03d5fbd`. P1 está implementado, aceptado y documentado
+en `25023b8` (infraestructura `3d292ed`, pruebas `38d820f`/`6af4e14`).
+P2a tiene implementación, aceptación real y revisión final independiente
+aprobadas; commits pendientes del coordinador. P2 no está completo; P2b/P3–P6 pendientes.
+Consultar hashes vigentes con `git log` sobre las rutas afectadas.**
 Leer primero `AGENTS.md`, `CONTRIBUTING.md`, cargar `ub-mode` y revisar
 `git status` sin revertir cambios ajenos. La
 [decisión 0004](../arquitectura/decisiones/0004_eventos_sesiones_y_operacion_minima.md)
 centraliza lo aprobado; la
 [decisión 0005](../arquitectura/decisiones/0005_rabbitmq_aislado_p1.md)
 concreta P1; [tiempo real](../arquitectura/tiempo_real.md) resume canales.
+La [decisión 0006](../arquitectura/decisiones/0006_sesiones_persistentes_identidad_p2a.md)
+concreta P2a y la concurrencia aprobada; prevalece sobre los pendientes
+históricos de identificador/persistencia de 0004.
 No interpretar este plan como autorización general para implementar.
 
 ### Hecho y evidencia que debe conservarse
 
 | Estado existente | Referencia |
 |---|---|
-| Identidad local JWT RS256 12 h, DPoP ES256 y replay persistente; logout local, no registro nuevo de sesiones autorizadas | [0002](../arquitectura/decisiones/0002_login_local_y_dispositivos.md), [contrato identidad](../contratos/identidad.md) |
+| Identidad local JWT RS256 12 h, DPoP ES256 y replay persistente; P2a añade `sid`, registro y revocación individual | [0002](../arquitectura/decisiones/0002_login_local_y_dispositivos.md), [0006](../arquitectura/decisiones/0006_sesiones_persistentes_identidad_p2a.md), [contrato identidad](../contratos/identidad.md) |
 | Esquema PostgreSQL catálogo | `c69860e` |
 | Servicio catálogo Drogon, pública JWT montada y replay propio | `185f3c4`, [contrato catálogo](../contratos/catalogo.md) |
 | Flutter administrativo con transporte DPoP; catálogo independiente de salones | `6e3115d`, [0003](../arquitectura/decisiones/0003_catalogo_administrativo_local.md) |
 | Pruebas previas por componente y E2E transporte headless, no renderizado ni keystore físico | [testing](../development/testing.md), bitácoras abajo |
-| RabbitMQ, realtime, operación mínima y sesiones autorizadas de 0004 | Broker P1 **implementado y aceptado, sin commit** ([0005](../arquitectura/decisiones/0005_rabbitmq_aislado_p1.md)); realtime, operación y sesiones **pendientes** |
+| RabbitMQ, realtime, operación mínima y sesiones de 0004 | P1 aceptado y con commits; P2a implementado con aceptación real y revisión final independiente aprobadas, commits pendientes; sesiones AMQP/P2b, realtime y operación pendientes |
 
 Leer [bitácora PostgreSQL](../../database/postgres/WORK_LOG.md),
 [bitácora catálogo](../../services/catalog/WORK_LOG.md) y
@@ -42,6 +47,11 @@ Cualquier futura prueba autorizada que requiera servicios utilizará recursos
 **nuevos y aislados**, con nombres/puertos/volúmenes propios y manifiesto.
 No ejecutar servicios, instalaciones ni migraciones desde esta tarea documental;
 esto no prohíbe verificaciones locales sin servicios.
+P2a conserva además `/tmp/opencode/identity-sessions-m4u9irfe/manifest.json`
+y `/tmp/opencode/identity-sessions-jb01st76/manifest.json`, proyectos
+`identity-sessions-3771941d0fa8` y `identity-sessions-f2533e96b1ea`.
+Sus contenedores, imágenes, redes, volúmenes, secretos y copias Flutter no se
+detienen, reutilizan ni limpian. Inventario y evidencias en 0006 y WORK_LOG.
 
 ### Inspección de origen, no especificación
 
@@ -70,14 +80,15 @@ mapa anterior aún la describa como pendiente. Esquema físico sigue abierto.
 
 ## Partes futuras, dependencias y aceptación propuesta
 
-Todo lo siguiente, **salvo P1**, está pendiente de plan detallado y aprobación
-de ejecución. Las pruebas son aceptación prevista, no resultados ejecutados,
-excepto las de P1 ya registradas en la [decisión 0005](../arquitectura/decisiones/0005_rabbitmq_aislado_p1.md).
+P1 y P2a ya se ejecutaron en sus alcances aprobados; las partes restantes
+requieren plan detallado y aprobación. Las pruebas de P1/0005 y P2a/0006 son
+resultados registrados; las de P2b/P3–P6 son aceptación prevista.
 
 | Parte | Dependencias y archivos candidatos para el plan | Contratos por cerrar y aceptación prevista | División propuesta de commits |
 |---|---|---|---|
-| P1 Broker aislado — **IMPLEMENTADO Y ACEPTADO, sin commit** | Base actual; `docker-compose.yml`, `scripts/local/`, `infrastructure/rabbitmq/` y documentación de contratos | Imagen/versión, TLS sin mTLS, credenciales/ACL, topología y límites concretados para laboratorio. Probado AMQP 0-9-1 TLS real, rechazo plaintext/CA ajena/credenciales/ACL y petición/respuesta aislada; sin productores de catálogo. Detalle en [0005](../arquitectura/decisiones/0005_rabbitmq_aislado_p1.md) | Infraestructura/configuración; pruebas, arnés y documentación |
-| P2 Sesiones en identidad | P1; `services/identity/`, migración nueva en `database/postgres/migrations/identity/`, `docs/contratos/identidad.md` | Aprobar identificador, esquema, mensajes request/reply, correlación, timeout y logout. Probar registro 12 h, validación, expiración, persistencia/reinicio, sesión revocada y otra instalación intacta; no guardar sockets. Mantener RS256/ES256/roles/pública y regresión HTTPS | Migración/invariantes; servicio y contrato; integración RabbitMQ, subdividiendo si excede revisión pequeña |
+| P1 Broker aislado — **IMPLEMENTADO Y ACEPTADO** | `docker-compose.yml`, `scripts/local/`, `infrastructure/rabbitmq/` | TLS/ACL/RPC aislados; sin productores catálogo; [0005](../arquitectura/decisiones/0005_rabbitmq_aislado_p1.md) | `3d292ed`, `38d820f`, `6af4e14`, `25023b8` |
+| P2a Sesiones HTTPS — **IMPLEMENTADO, aceptación real y revisión final aprobadas** | `services/identity/`, nueva migración identidad 0003, tests DB/HTTPS y contrato | `sid`, registro, consulta activa y logout individual; persistencia, DB caída503, TLS y regresión RS256/DPoP probados; no AMQP/WSS ni revocación catálogo. Ver 0006 | Esquema+tests DB; servicio+tests C++/HTTP; arnés/E2E+evidencia/contrato; docs objetivo. Sin commits aún |
+| P2b Sesiones AMQP — **PROPUESTA PENDIENTE** | P1+P2a; lista exacta por aprobar | Cerrar request/reply, correlación, timeout, errores, ACL y propagación; acordar perfil de posesión WSS con P5 antes de implementar. No inventar contrato ni endurecer catálogo | Proponer división pequeña tras cerrar contratos |
 | P3 Operación: esquema y CRUD acotado | P2 para seguridad acordada; `database/postgres/migrations/operation/`, futuro `services/operation/`, gateway y contrato HTTP por proponer | Aprobar esquema y matriz CRUD, ocultación y referencias a identidad sin DB compartida. Probar admin todos/mesero asignados, varios meseros por salón, ocultación de contenido sin borrado, geometría/enlaces y persistencia. No pedidos | Esquema; lecturas/CRUD mínimo; permisos/asignaciones con pruebas cercanas |
 | P4 Comandos layout, versiones, eventos y permisos | P1+P3; operación, migraciones nuevas necesarias, contratos HTTP/eventos, pruebas | Cerrar propiedades/comandos parciales, eventos y snapshot sin rollback. Probar cambio+versión atómicos, serialización concurrente por salón, versión cliente vieja aceptada, misma propiedad último procesado y distintas conservadas; permisos con versión separada; pérdida publicación reparable sin outbox | Comandos/versiones; eventos/permisos y sincronización, subdivididos si necesario |
 | P5 Realtime | P1+P2+P4; futuro `services/realtime/`, configuración TLS y contratos WSS/AMQP | Cerrar posesión ligada a WSS sin token URL, suscripciones, logout y fallos. Probar WSS real, JWT copiado sin clave rechazado, petición/reply identidad, expiración, logout de una sesión y otra intacta; permisos arranque/reconexión/salto/30 s, suspensión al detectar desincronización y revocación al aplicar. No prometer máximo 30 s | Autenticación/sockets; permisos/suscripciones; eventos/recuperación |
@@ -103,7 +114,7 @@ debe dejarse verificable por separado antes de integrar la siguiente.
 
 Topología/ACL definitivas, payloads, correlación, límites y garantías RabbitMQ;
 formatos HTTP/eventos/WSS y evolución; timeouts y confirmaciones; perfil de
-posesión WSS; ID y registro de sesión; mecanismo/latencia logout; CRUD exacto y
+posesión WSS; validación AMQP y mecanismo/latencia de propagación logout; CRUD exacto y
 permisos restantes; snapshot consistente sin rollback; política detallada ante
 indisponibilidad. La topología y ACL de laboratorio de P1 no son norma definitiva.
 Los anteriores 16 conexiones/16 KiB y demás límites no están confirmados.
@@ -125,14 +136,25 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
 - [x] Entrega documental revisada y preparada para el commit local; obtener su hash con el comando indicado al final.
 - [x] Segundo incremento documental, parte documentos: CONTRIBUTING, arquitectura/README, datos y nota de diagrama en 0004 alineados con lo aprobado (bitácora del 2026-11-25, segunda entrada).
 - [x] Segundo incremento documental, parte diagrama: PNG regenerado sin HTTPS directo realtime-identidad, interfaces broker adaptadas a publicación-suscripción + petición/respuesta, y `diagrams/README.md` con la generación; PNG, modelo JSON y enlaces comprobados.
-- [x] P1: plan aprobado, implementado, pruebas y aceptación reales; revisión y commit local pendientes del coordinador (hash no fijado aquí).
-- [ ] P2: plan aprobado / implementado / pruebas / revisión / hash.
+- [x] P1: plan aprobado, implementado, pruebas y aceptación reales; commits por rutas indicados arriba.
+- [x] P2a: implementación y aceptación real registradas en WORK_LOG y manifiestos; concurrencia aprobada.
+- [x] P2a: tres casos deterministas de interleaving verdes con fakes; regresiones generales actuales del coordinador aprobadas (testing).
+- [x] P2a: revisión final independiente `ctx_9ec90d32752d` aprobada, sin bloqueos críticos/altos/medios.
+- [ ] P2a: commits del coordinador y confirmación de hashes por rutas pendientes.
+- [ ] P2b / P2 completo: contratos AMQP/WSS pendientes, propuesta y aprobación antes de implementar.
 - [ ] P3: plan aprobado / implementado / pruebas / revisión / hash.
 - [ ] P4: plan aprobado / implementado / pruebas / revisión / hash.
 - [ ] P5: plan aprobado / implementado / pruebas / revisión / hash.
 - [ ] P6a–d: planes aprobados / implementación / pruebas / revisión / hashes.
 
-**Siguiente acción:** proponer el alcance mínimo de P2 (sesiones en identidad)
+**Siguiente acción vigente:** confirmar los commits de P2a a cargo del coordinador;
+luego proponer P2b con contratos AMQP y perfil de posesión WSS
+pendientes antes de implementar. No repetir la revisión final de P2a ya
+aprobada, tocar catálogo ni marcar P2 completo.
+
+### Propuesta histórica anterior a P2a (no es la siguiente acción vigente)
+
+Se propuso el alcance mínimo de P2 (sesiones en identidad)
 con lista exacta de archivos, contratos, aceptación y división en commits,
 sujeto a aprobación; **no implementar todavía**. La propuesta debe incluir:
 
@@ -340,3 +362,58 @@ Pendiente inmediato: revisión del coordinador y commit local de P1 (el hash se
 consulta después, no se fija aquí). La siguiente propuesta es P2 (sesiones en
 identidad) según el alcance y la aceptación descritos arriba, sin implementarla
 todavía.
+
+## Bitácora de cierre documental P2a — 2026-11-25
+
+Task `task_66824af4afca`: cargadas `ub-mode`/`orchestration`, leídos
+AGENTS/CONTRIBUTING, 0004/0005, requisitos, testing, WORK_LOG de identidad,
+ambos manifiestos y `results.json` final. Se consultó `git status` y `git log`
+por rutas para distinguir trabajo ajeno, P1 ya versionado y P2a sin commit.
+Las bitácoras anteriores describen sus momentos históricos; este apartado y
+0006 fijan el estado para retomar.
+
+Escritura exclusiva en los cuatro documentos de requisitos, este plan,
+`docs/development/testing.md`, índice de decisiones y nuevo ADR 0006.
+Motivo: registrar alcance real, concurrencia aprobada y evidencia sin atribuir
+AMQP, WSS ni revocación global. No se tocaron contrato, servicio identidad,
+catálogo, infraestructura, scripts, DB ni otros documentos. Sin commits,
+staging, servicios, instalaciones, datos ni limpieza.
+
+Evidencia del autor, no reejecutada aquí: dos arneses exit 0; DB Python 11/11,
+CTest 5/5 sin skips, HTTPS 14/14 y Flutter headless 4/4 (MemoryStorage
+simulada); persistencia tras reinicios, DB caída503 y TLS negativo. Expiración
+con fixture vencido, no espera de 12h. Catálogo no consulta sesiones y puede
+aceptar pases sin `sid` o revocados hasta `exp`.
+
+La revisión previa `ctx_02a88699a123` detectó hallazgos; el autor registra
+correcciones FK con sid distinto, cotejo de tiempos y cleanup explícito.
+Después el autor añadió tres casos de interleaving deterministas verdes con
+fakes, sin hilos/sleeps: build exit0, cinco grupos CTest aprobados y DB omitida
+sin opt-in; no reemplaza DB real previa 5/5 sin skips. La aprobación del usuario
+y la actualización posterior de WORK_LOG/contrato quedan enlazadas en 0006.
+Mensaje Orca `msg_7fc6dfd8eeb0`: coordinador comunica regresión actual aprobada
+typecheck/npm13/13, analyze ambos sin issues, tests admin47/47 y operativo39/39;
+no se confunden con las pruebas históricas. Revisión final independiente
+`ctx_9ec90d32752d` ya recibida y aprobada sin bloqueos críticos, altos ni medios;
+FK, cotejo temporal, cleanup, contrato e interleaving aprobados por inspección
+y evidencia. Commits pendientes del coordinador.
+
+Verificación documental ejecutada: diff releído, `git diff --check` sin errores
+y 100 enlaces locales (rutas y anclas) correctos en las ocho rutas; ADR nuevo
+comprobado también sin whitespace final. Después de los
+commits, obtener hashes con `git log --all --` sobre migración, servicio,
+arnés/contrato y docs, sin insertar el hash del propio commit.
+Continuación: confirmar commits P2a y proponer P2b con archivos/contratos/aceptación/commits,
+sin repetir la revisión final ya aprobada;
+P3–P6, UI Linux real, Android/keystore nativo y AMQP/WSS siguen pendientes.
+
+### Ajuste final tras revisión — task_8378029b5d4c
+
+Actualizadas únicamente las ocho rutas documentales autorizadas para registrar
+la aprobación independiente final `ctx_9ec90d32752d` y el contrato ya alineado,
+sin nuevos requisitos ni commits. La reanudación debe confirmar primero los
+commits del coordinador y luego proponer P2b, sin solicitar otra vez una revisión
+ya aprobada. Obtener hashes reales con `git log --all --` sobre las rutas de
+migración/tests DB, servicio/tests C++, arnés/E2E/contrato y documentación;
+no inventarlos ni insertar el hash del commit que contiene esta bitácora,
+evitando circularidad.

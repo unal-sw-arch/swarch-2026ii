@@ -74,14 +74,14 @@ no designan un archivo literal.
 ## Incremento P1: broker RabbitMQ aislado
 
 La decisión es [0005](../arquitectura/decisiones/0005_rabbitmq_aislado_p1.md).
-P1 está **implementado y aceptado** el 2026-11-25, con los cambios todavía sin
-commit. La topología y las ACL son de laboratorio: no son el contrato definitivo
+P1 está **implementado y aceptado** el 2026-11-25, documentado en `25023b8`
+(el texto de 0005 conserva el momento previo al commit). La topología y las ACL son de laboratorio: no son el contrato definitivo
 de eventos y no añaden productores ni consumidores de negocio. La evidencia
 detallada está en [infrastructure/rabbitmq/WORK_LOG.md](../../infrastructure/rabbitmq/WORK_LOG.md).
 
 | Requisito | Componentes / implementación | Pruebas y evidencia | Estado |
 |---|---|---|---|
-| [RNF-016](no_funcionales.md#rnf-016-broker-local-amqp-0-9-1tls-aislado) | `docker-compose.yml` (servicio `rabbitmq`), `infrastructure/rabbitmq/{rabbitmq.conf,definitions.json,enabled_plugins,entrypoint.sh}`, `scripts/local/{prepare_dev.py,dev_tls.py,provision_rabbitmq.py}` | Suite `scripts/local` 76 OK (1 omitida), `test_compose` 23/23, provisionador 19 OK + 1 omitida, `--check` real sin diferencias, sonda AMQP 12/12, arnés 42 OK (25 omitidas) y `run_rabbitmq_tests.py` exit 0 con reinicio propio | **Implementado y aceptado**; sin commit |
+| [RNF-016](no_funcionales.md#rnf-016-broker-local-amqp-0-9-1tls-aislado) | `docker-compose.yml` (servicio `rabbitmq`), `infrastructure/rabbitmq/{rabbitmq.conf,definitions.json,enabled_plugins,entrypoint.sh}`, `scripts/local/{prepare_dev.py,dev_tls.py,provision_rabbitmq.py}` | Suite `scripts/local` 76 OK (1 omitida), `test_compose` 23/23, provisionador 19 OK + 1 omitida, `--check` real sin diferencias, sonda AMQP 12/12, arnés 42 OK (25 omitidas) y `run_rabbitmq_tests.py` exit 0 con reinicio propio | **Implementado y aceptado**; documentación `25023b8` |
 | [RNF-012](no_funcionales.md#rnf-012-canales-exclusivos-de-comunicación) | Solo el broker aislado; sin servicios consumidores ni WSS | El arnés comprueba TLS sin mTLS, 5671 único, 5672/15672 cerrados y AMQP petición/respuesta; no prueba canales completos entre servicios | **Parcial**: P1 no completa el requisito |
 | [RNF-003](no_funcionales.md#rnf-003-eventos-entre-dominios) | Sin productores de catálogo ni consumo en operación | No hay prueba catálogo→RabbitMQ→operación; instalar el broker no satisface el requisito | **Pendiente** |
 | [RNF-010](no_funcionales.md#rnf-010-separación-de-responsabilidades-y-código-limpio) | Configuración, entrypoint, provisionador y arnés con archivos de responsabilidad acotada | Revisión de estructura; sin métricas de herramientas auxiliares | Aplicado a P1, sin métricas |
@@ -100,22 +100,54 @@ proceden de la corrida de aceptación y del informe. No se modificaron código,
 Compose, scripts, pruebas, `.env.example`, `diagrams/`, datos ni recursos
 conservados. Sin commits, staging ni push.
 
+## Incremento P2a: sesiones persistentes en identidad
+
+Decisión [0006](../arquitectura/decisiones/0006_sesiones_persistentes_identidad_p2a.md);
+aceptación real y revisión final independiente aprobadas; commits
+pendientes del coordinador. P2 no está completo. La evidencia procede del
+[WORK_LOG de identidad](../../services/identity/WORK_LOG.md) y
+[verificación P2a](../development/testing.md#resultado-de-p2a-sesiones-persistentes),
+no de ejecuciones de este worker.
+
+| Requisito | Componentes / implementación | Evidencia real / pendiente |
+|---|---|---|
+| RF-013 parcial, RF-007, RNF-002 | `database/postgres/migrations/identity/0003_sessions.sql` (`identity0003sessions`), `services/identity/features/sessions/` y `features/auth/` | Registro antes de entregar JWT, `sid` CSPRNG 32 bytes/base64url43 y consulta activa cotejando sub/aud/jkt/iat/exp; Python DB 11/11 y CTest 5/5 sin skips; persistencia tras reinicios |
+| RF-014 parcial, RF-009 | AuthService, sesiones y controlador HTTP de identidad | HTTPS 14/14: revocada401, otra200, segundo logout401 y JWT sin sid401; cierre WSS no implementado |
+| RNF-009 | JWT RS256/12h/cnf.jkt, DPoP y TLS existentes | Regresión HTTPS, TLS negativo y DB caída503; Flutter headless4/4 con MemoryStorage simulada, no UI/Android/keystore; expiración con fixture, no espera12h |
+| RF-014 / RNF-009 concurrencia | Consulta activa y actualización de revocación separadas, sin locks nuevos | `services/identity/tests/session_interleaving_tests.cpp`: tres casos deterministas verdes con AuthService/JWT/DPoP reales y repositorios fake, sin hilos/sleeps; solicitud ya autorizada termina tras logout, nuevas lecturas401, logout simultáneos pueden204 y secuencial repetido401; replay aún rechazado |
+| RF-013/014 restantes, RNF-004/012 | AMQP de sesiones P2b y WSS P5 | Sin implementar: contratos, posesión WSS, validación por RabbitMQ y cierre/propagación pendientes |
+
+Catálogo sigue validando JWT localmente sin consultar `sessions`: puede aceptar
+pases sin `sid` y revocados hasta `exp`. No hay prueba ni garantía de
+revocación global. La revisión previa `ctx_02a88699a123` halló defectos de
+prueba/validación/cleanup; sus correcciones fueron aprobadas por inspección y
+evidencia en la revisión final `ctx_9ec90d32752d`, junto con contrato e
+interleaving, sin bloqueos críticos, altos ni medios.
+Regresiones actuales comunicadas por coordinador: typecheck aprobado, npm13/13,
+analyze ambos sin incidencias y Flutter admin47/47, operativo39/39. Build
+interleaving: cinco grupos aprobados y DB omitida sin opt-in; no sustituye
+DB real previa 5/5. Revisión final `ctx_9ec90d32752d` aprobada; tras confirmar
+los commits del coordinador, seguir con propuesta P2b sin repetir esa revisión.
+Manifiestos conservados:
+`/tmp/opencode/identity-sessions-m4u9irfe/manifest.json` y
+`/tmp/opencode/identity-sessions-jb01st76/manifest.json`.
+
 ## Decisiones futuras de tiempo real y operación
 
-Línea base real: **HEAD `6e3115d`** más P1 sin commit. Se conserva toda la
+Base histórica: catálogo `6e3115d`; P1 documentado en `25023b8`. Se conserva toda la
 evidencia anterior y el hash histórico `8f7547fba9503ab2600624c73601cb0d0d4e9b1d`;
 no se reejecutó esa aceptación en este incremento documental. Identidad y
-catálogo mantienen sus contratos implementados, sin atribuirles registro de
-sesiones, revocación, operación o WSS todavía inexistentes.
+catálogo conservan sus pruebas históricas; P2a añade sesiones y revocación
+solo en identidad según la sección anterior, sin operación ni WSS.
 
-Todos los requisitos siguientes, salvo el broker aislado ya aceptado en P1,
-tienen estado **APROBADO PENDIENTE**. La columna de aceptación describe pruebas
+RF-013/RF-014 son parciales por P2a; el resto de requisitos siguientes, salvo
+el broker aislado P1, tiene estado **APROBADO PENDIENTE**. La columna describe pruebas
 futuras, no archivos de pruebas creados ni resultados obtenidos.
 
 | Requisito | Responsable objetivo | Aceptación futura / límite |
 |---|---|---|
-| RF-013 | Identidad PostgreSQL, RabbitMQ, realtime | Registro de dos sesiones de 12h y validación petición/respuesta por broker; prueba de posesión WSS tras aprobar perfil. Sustitución futura del primer recorrido, no implementación actual |
-| RF-014 | Identidad, realtime, ambos Flutter | Logout invalida y cierra WSS solo de esa sesión; otro dispositivo sigue válido. Mecanismo y latencia ante fallos pendientes |
+| RF-013 | Identidad PostgreSQL, RabbitMQ, realtime | P2a cubre registro/consulta HTTPS; quedan petición/respuesta AMQP y prueba de posesión WSS tras aprobar perfil |
+| RF-014 | Identidad, realtime, ambos Flutter | P2a cubre revocación en identidad; cierre WSS, mecanismo y latencia ante fallos pendientes; no revocación global |
 | RF-015 | Operación PostgreSQL, ambos Flutter | Salones, mesas, paredes, posición/tamaño, enlaces y asignaciones; admin todos, varios meseros por salón, no asignado rechazado, mesero edita layout. Otros permisos CRUD pendientes |
 | RF-016 | Operación e historial | Baja lógica de salón oculta contenido conservando registros y trazabilidad, sin borrado físico |
 | RF-017 | Operación | Cambios parciales distintos se conservan, mismo campo último procesado; versión vieja por sí sola no rechaza; orden por salón y versión atómica |

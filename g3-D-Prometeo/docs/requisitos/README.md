@@ -1,18 +1,20 @@
 # Requisitos de Prometeo
 
 Esta es la línea documental del sistema objetivo aprobado. Se autorizaron login
-local, el incremento administrativo de catálogo y el broker aislado P1 con NGINX,
+local, el incremento administrativo de catálogo, el broker aislado P1 y las sesiones P2a con NGINX,
 Drogon, PostgreSQL, Flutter y RabbitMQ de laboratorio. Login y catálogo tienen
 aceptación registrada, incluido E2E de transporte Flutter headless contra stack
-real; el broker P1 tiene aceptación real y sigue sin commit. UI/web y keystore
+real; P1 tiene aceptación real y commits, P2a tiene aceptación real y revisión
+final independiente aprobadas, con commits pendientes. UI/web y keystore
 físicos siguen sin verificar. La aprobación de alcance no acredita por sí sola
 verificación.
 
-Línea base inspeccionada: **HEAD `6e3115d`** más P1 sin commit. RabbitMQ ya
+Base histórica de catálogo: `6e3115d`; P1 documentado en `25023b8`. RabbitMQ ya
 tiene un broker de laboratorio aislado y aceptado; la integración de servicios,
-realtime y operación siguen sin implementar. Las decisiones RF-013 a RF-019 y
-RNF-012 a RNF-015 están **APROBADO PENDIENTE**, con aceptación futura, no
-ejecutada. RNF-016 registra el broker P1 como implementado y aceptado, sin
+realtime y operación siguen sin implementar. RF-013/RF-014 están **PARCIAL**:
+P2a registra y revoca sesiones en identidad, no completa AMQP/WSS ni P2.
+RF-015 a RF-019 y RNF-012 a RNF-015 siguen **APROBADO PENDIENTE**.
+RNF-016 registra el broker P1 como implementado y aceptado, sin
 completar RNF-003 ni RNF-012.
 
 ## Lectura y autoridad
@@ -26,6 +28,7 @@ completar RNF-003 ni RNF-012.
 - [Contrato de catálogo](../contratos/catalogo.md) y [decisión del incremento administrativo](../arquitectura/decisiones/0003_catalogo_administrativo_local.md).
 - [ADR 0004: tiempo real y operación](../arquitectura/decisiones/0004_eventos_sesiones_y_operacion_minima.md), ampliación futura de las decisiones anteriores.
 - [ADR 0005: broker RabbitMQ aislado P1](../arquitectura/decisiones/0005_rabbitmq_aislado_p1.md) y su [bitácora](../../infrastructure/rabbitmq/WORK_LOG.md).
+- [ADR 0006: sesiones persistentes P2a](../arquitectura/decisiones/0006_sesiones_persistentes_identidad_p2a.md), concurrencia y límites de revocación.
 - [Plan de reanudación e incrementos para próximos agentes](../desarrollo/incrementos_tiempo_real_operacion.md).
 
 La fuente de aprobación son las decisiones expresas del usuario recogidas en este incremento. Un README anterior, una ruta existente o una prueba declarada no aprueban por sí mismos requisitos del reemplazo.
@@ -49,7 +52,7 @@ Las decisiones pendientes no crean contratos HTTP, mensajes, umbrales ni garant�
 
 | ID | Decisión necesaria | Requisitos relacionados |
 | --- | --- | --- |
-| PEN-01 | Matriz CRUD restante, perfil técnico de posesión WSS y mecanismo/latencia de cierre ante fallos. Confirmados como objetivo futuro: sesiones PostgreSQL de 12h, logout solo de esa sesión, administrador todos los salones, meseros solo asignados y edición de layout por mesero | RF-001, RF-006, RF-007, RF-009, RF-013 a RF-016, RNF-009 |
+| PEN-01 | Matriz CRUD restante, perfil técnico de posesión WSS y mecanismo/latencia de cierre ante fallos. P2a ya registra sesiones PostgreSQL de 12h y revoca solo esa sesión en identidad; sin revocación global. Administrador todos los salones, meseros solo asignados y edición por mesero siguen como objetivo futuro | RF-001, RF-006, RF-007, RF-009, RF-013 a RF-016, RNF-009 |
 | PEN-02 | Interacción entre pago mixto y cuenta dividida; importes parciales, saldos, sobrepagos y cierre | RF-002, RF-003 |
 | PEN-03 | Selección por producto, línea o cantidad; fracciones y medias unidades; reparto de productos repetidos | RF-003 |
 | PEN-04 | Porcentajes disponibles, base de cálculo, alcance por cuenta/pedido, moneda y redondeo de propina | RF-004 |
@@ -77,9 +80,9 @@ Los cambios de alcance, las prioridades y las decisiones pendientes deben confir
 
 - Se registran RF-013 a RF-019 y RNF-012 a RNF-015 sin implementar servicios,
   editar contratos vigentes ni atribuir pruebas nuevas al código de identidad/catálogo.
-- El registro persistente e invalidación de sesiones sustituyen en el futuro
-  parte del primer recorrido; hoy el contrato de identidad y su evidencia siguen
-  describiendo el comportamiento implementado. No existe revocación de otros dispositivos aprobada.
+- P2a ya añade registro persistente e invalidación individual en identidad
+  (ADR 0006); la evidencia del primer recorrido se conserva como histórica.
+  No existe revocación de otros dispositivos aprobada ni revocación global.
 - La comunicación entre servicios será estrictamente RabbitMQ AMQP 0-9-1/TLS,
   sin mTLS; clientes HTTPS por NGINX y WSS directo. P1 ya aporta topología y ACL
   de laboratorio; nombres definitivos, payloads, límites y permisos técnicos de
@@ -95,7 +98,8 @@ Los cambios de alcance, las prioridades y las decisiones pendientes deben confir
 
 ## Alcance del incremento P1 (broker aislado)
 
-- Implementado y aceptado el 2026-11-25, **sin commit**: servicio `rabbitmq`
+- Implementado y aceptado el 2026-11-25; commits de infraestructura/pruebas
+  `3d292ed`, `38d820f`, `6af4e14`, documentación `25023b8`: servicio `rabbitmq`
   4.4.1 fijado por digest, siempre arrancado, volumen nombrado, red `messaging`,
   cero puertos host, único listener AMQP/TLS `5671`, 5672/15672 cerrados, 25672
   interno no publicado y plugins desactivados.
@@ -124,3 +128,19 @@ Los cambios de alcance, las prioridades y las decisiones pendientes deben confir
   RabbitMQ, operación, reportes, WSS, importación previa ni copias/restauración.
 - Pruebas por componente registradas en [verificación](../development/testing.md);
   E2E de transporte headless contra stack real aprobado; no acredita UI/web ni keystore físicos.
+
+## Alcance de P2a (sesiones persistentes)
+
+- JWT con `sid` obligatorio, registro antes de entregar token y consulta activa
+  en `/session` y `/logout`; logout revoca solo ese `sid`.
+- Aceptación real: DB Python 11/11, CTest 5/5 sin skips, HTTPS 14/14,
+  Flutter headless 4/4 con MemoryStorage simulada; no UI ni Android/keystore.
+- Identidad rechaza JWT anteriores sin `sid`. Catálogo no consulta sesiones y
+  puede aceptar esos pases y los revocados hasta `exp`; no se modifica.
+- Concurrencia aprobada y tres casos deterministas de interleaving verdes con
+  repositorios fake; regresiones generales actuales aprobadas por coordinador.
+  Revisión final independiente `ctx_9ec90d32752d` aprobada sin bloqueos
+  críticos/altos/medios; commits pendientes del coordinador, P2 no completo.
+- Próximo incremento propuesto: P2b, cerrando contratos AMQP y posesión WSS
+  antes de implementar, tras confirmar commits P2a; cierre de sockets en P5.
+  No repetir la revisión final ya aprobada. P3–P6 no implementados.

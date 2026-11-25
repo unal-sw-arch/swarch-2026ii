@@ -97,7 +97,7 @@ Todos los requisitos de esta sección provienen de decisiones expresas del usuar
 - **Criterios de aceptación:**
   - El servidor acepta logout autenticado conforme al contrato y el cliente borra sus credenciales locales.
   - Un fallo de red no impide la eliminación local.
-  - No se anuncia revocación global anticipada que no esté implementada. La futura invalidación de esta sesión se especifica en RF-014, sin modificar la evidencia de este recorrido.
+  - No se anuncia revocación global. RF-014 y ADR 0006 añaden revocación individual en identidad en P2a, sin alterar la evidencia histórica de este recorrido ni endurecer catálogo.
 
 ## RF-010 Catálogo administrativo local
 
@@ -143,27 +143,30 @@ Todos los requisitos de esta sección provienen de decisiones expresas del usuar
   - Se puede abrir catálogo desde dashboard aunque overview/actividad antiguos fallen.
 - **Límites:** no implementa `/api/v1/halls`, dashboard completo ni operación.
 
-## Ampliación aprobada: aceptación futura, implementación pendiente
+## Ampliación aprobada: P2a parcial y aceptación futura restante
 
-Los siguientes IDs no sustituyen los resultados de RF-006 a RF-012. En
-`6e3115d` identidad y catálogo están implementados con los límites registrados;
-RabbitMQ, realtime y operación siguen pendientes. **APROBADO PENDIENTE** significa
+Los siguientes IDs no sustituyen los resultados históricos de RF-006 a RF-012.
+P1 tiene broker aceptado y P2a registra/revoca sesiones en identidad con
+aceptación real; AMQP de sesiones, realtime y operación siguen pendientes.
+**APROBADO PENDIENTE** significa
 decisión de objetivo, no permiso para implementar sin una nueva propuesta.
 
 ## RF-013 Registro y consulta de sesiones para realtime
 
 - **Descripción:** identidad registrará en su PostgreSQL cada sesión de 12 horas y atenderá la validación solicitada por realtime mediante petición/respuesta por RabbitMQ.
 - **Prioridad:** base del recorrido futuro de tiempo real, antes de operación.
-- **Estado:** APROBADO PENDIENTE.
-- **Aceptación futura:** demostrar persistencia de sesiones independientes para dos instalaciones, expiración sin renovación silenciosa y validación realtime → RabbitMQ → identidad → RabbitMQ → realtime; rechazar acceso vencido o inválido. Exigir prueba técnica de posesión en WSS antes de aceptar la conexión; su perfil detallado debe aprobarse antes de implementar.
-- **Límite:** el registro de sesiones es una sustitución futura del comportamiento vigente, no una tabla ni revocación ya implementadas. No redefine el DPoP HTTPS contratado.
+- **Estado:** PARCIAL: registro y consulta HTTPS implementados en P2a con aceptación real y revisión final independiente `ctx_9ec90d32752d` aprobadas; commits pendientes del coordinador. AMQP/WSS pendientes.
+- **Aceptación P2a registrada:** dos instalaciones con `sid` distintos, persistencia tras reinicios, 401 ante fila inválida y tokens sin `sid`, 503 con DB caída. La fila coincide con `sub/aud/jkt/iat/exp`; JWT RS256 de 12h y DPoP permanecen. Expiración mediante fixture vencido, no espera real de 12h.
+- **Aceptación futura:** validación realtime → RabbitMQ → identidad → RabbitMQ → realtime y prueba técnica de posesión WSS, cuyo perfil requiere aprobación.
+- **Límite:** [ADR 0006](../arquitectura/decisiones/0006_sesiones_persistentes_identidad_p2a.md) concreta P2a; no hay AMQP de sesiones ni WSS. Catálogo valida localmente, sin consultar sesiones.
 
 ## RF-014 Logout de una sesión y cierre WSS
 
 - **Descripción:** logout invalidará únicamente la sesión que lo solicita y cerrará sus conexiones WSS; las sesiones de otros dispositivos seguirán válidas.
 - **Prioridad:** junto con RF-013.
-- **Estado:** APROBADO PENDIENTE.
-- **Aceptación futura:** con dos instalaciones de la misma cuenta, cerrar una y comprobar rechazo posterior de esa sesión y cierre de su WSS, manteniendo operativa la otra; conservar el borrado local incluso si falla la red. La prueba de cierre ante fallos queda condicionada a acordar mecanismo y latencia, sin prometer revocación instantánea ni global.
+- **Estado:** PARCIAL: revocación individual en identidad implementada y probada en P2a; cierre WSS/propagación pendientes.
+- **Aceptación P2a registrada:** revocada 401 y otra instalación 200 incluso tras reinicios; logout secuencial repetido 401. Una solicitud ya autorizada leyendo sesión activa puede terminar aunque logout complete primero; nuevas lecturas tras revocación reciben 401 y logout simultáneos pueden devolver 204. Semántica aprobada, sin locks nuevos; tres casos deterministas de interleaving verdes con AuthService/JWT/DPoP reales y repositorios fake, no concurrencia PostgreSQL con hilos.
+- **Aceptación futura:** cerrar WSS de esa sesión sin afectar otras, con mecanismo/latencia ante fallos acordados. No revocación instantánea ni global: catálogo puede aceptar JWT revocados o anteriores sin `sid` hasta `exp`; conservar borrado local ante fallo de red.
 
 ## RF-015 Operación mínima y acceso a salones
 
