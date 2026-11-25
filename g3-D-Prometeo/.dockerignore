@@ -22,6 +22,7 @@ backups/
 # Clientes Flutter: no forman parte de la imagen del backend
 apps/operational_client/
 apps/admin_client/
+apps/packages/
 
 # Metadatos de herramientas
 .kiro/

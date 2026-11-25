@@ -3,7 +3,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../auth/admin_auth_view.dart';
 import '../../services/admin_api.dart';
-import '../../services/admin_session_store.dart';
 import '../auth/login_page.dart';
 import '../../services/cloud_api.dart';
 
@@ -15,19 +14,6 @@ Future<void> runInitialChecks() async {
     // Mantiene visible la animación el tiempo suficiente para evitar un destello.
     Future<void>.delayed(const Duration(milliseconds: 1400)),
   ]);
-}
-
-Future<AdminSession?> restoreStoredAdminSession() async {
-  try {
-    final token = await readAdminSessionToken();
-    if (token == null) return null;
-    final session = await verifyAdminSession(token);
-    if (session == null) await clearAdminSessionToken();
-    return session;
-  } on Object {
-    await clearAdminSessionToken();
-    return null;
-  }
 }
 
 class SplashScreen extends StatefulWidget {

@@ -2,23 +2,10 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:http/http.dart' as http;
+import 'package:device_auth/device_auth.dart';
 
-/// Origin of the Cloudflare Worker used by the application.
-///
-/// Production/profile builds should provide it with:
-/// `--dart-define=RESTAURANT_API_URL=https://example.workers.dev`.
-const _configuredOrigin = String.fromEnvironment(
-  'RESTAURANT_API_URL',
-  defaultValue: 'https://restauranteapp-cloud.daaguilarc.workers.dev',
-);
-
-Uri get cloudApiOrigin {
-  final value = Uri.parse(_configuredOrigin.trim());
-  if (!value.hasScheme || value.host.isEmpty) {
-    throw const FormatException('INVALID_RESTAURANT_API_URL');
-  }
-  return value.replace(path: '/', query: null, fragment: null);
-}
+/// Historical name retained for domain APIs; identity now uses the local gateway.
+Uri get cloudApiOrigin => identityOrigin();
 
 Uri cloudApiUri(String path) => cloudApiOrigin.resolve(path);
 
@@ -40,9 +27,15 @@ Uri cloudRealtimeUri(String token) {
 }
 
 Future<void> verifyCloudApiIsRunning() async {
-  final response = await http
-      .get(cloudApiUri('/health'), headers: {'Accept': 'application/json'})
-      .timeout(const Duration(seconds: 8));
+  final client = createIdentityTransport();
+  late http.Response response;
+  try {
+    response = await client
+        .get(cloudApiUri('/health'), headers: {'Accept': 'application/json'})
+        .timeout(const Duration(seconds: 8));
+  } finally {
+    client.close();
+  }
   if (response.statusCode != 200) {
     throw HttpException('HTTP_${response.statusCode}');
   }

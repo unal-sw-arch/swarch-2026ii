@@ -11,3 +11,33 @@ Aplicación Flutter para seleccionar salones, operar mesas, tomar y entregar ped
 - `test`: pruebas unitarias y de widgets.
 
 Los directorios de plataforma son administrados por Flutter. El identificador nativo de la aplicación se conserva para mantener compatibilidad con instalaciones existentes, aunque el paquete Dart se llama `restaurante_operational`.
+
+## Incremento de identidad local
+
+Login/restauración/logout siguen `docs/contratos/identidad.md`: cliente
+`operational`, exclusivamente rol `waiter`, JWT RS256 de 12 h verificado por el
+servidor y pruebas DPoP ES256 de una clave privada por instalación.
+No hay refresh, registro ni credenciales de fixture embebidas.
+La seguridad se reutiliza mediante `../packages/device_auth`, no desde el otro
+cliente; `services/client_auth_api.dart` adapta las respuestas a `ClientSession`.
+
+```sh
+flutter pub get
+flutter run --dart-define=RESTAURANT_API_URL=https://servidor.lan:8443
+flutter analyze
+flutter test
+```
+
+El valor por defecto es `https://localhost:8443`. En nativo puede añadirse la CA
+PEM de desarrollo con `--dart-define=PROMETEO_CA_CERT_BASE64=<base64-del-PEM>`;
+en web debe confiarse manualmente la raíz en navegador/SO. Solo HTTPS y nunca
+aceptación indiscriminada de certificados.
+Token y clave se guardan juntos en almacenamiento seguro; sin clave no se restaura.
+Una indisponibilidad conserva el registro y presenta reintento, no una falsa sesión
+autorizada. Logout borra ambos incluso sin conexión.
+
+**Límite:** las pantallas posteriores se conservan sin rediseño, pero sus módulos
+de salones, pedidos, catálogo, pagos y tiempo real todavía no están adaptados al
+nuevo backend. No se simulan sus respuestas ni se afirma funcionamiento completo.
+El Dockerfile web ahora requiere contexto `apps/`:
+`docker build -f apps/operational_client/Dockerfile apps`.

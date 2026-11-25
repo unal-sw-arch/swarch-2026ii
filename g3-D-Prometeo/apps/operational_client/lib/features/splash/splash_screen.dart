@@ -237,8 +237,8 @@ class _CloudUnavailable extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               spanish
-                  ? 'No se pudo conectar con el servicio en la nube.'
-                  : 'The cloud service could not be reached.',
+                  ? 'No se pudo conectar con el servidor local.'
+                  : 'The local server could not be reached.',
               textAlign: TextAlign.center,
               style: const TextStyle(color: Color(0xFF6D7075)),
             ),

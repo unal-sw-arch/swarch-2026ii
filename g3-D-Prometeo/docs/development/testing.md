@@ -2,8 +2,8 @@
 
 ## Estado y alcance
 
-La [arquitectura objetivo](../arquitectura/README.md) está aprobada, pero los nuevos servicios todavía están pendientes de implementación.
-Esta reorganización documental no demuestra disponibilidad, consistencia o recuperación.
+La [arquitectura objetivo](../arquitectura/README.md) está aprobada. Identidad y el recorrido de login tienen implementación y evidencia específica; los demás servicios siguen pendientes.
+Las pruebas del login no demuestran disponibilidad, consistencia o recuperación de los dominios futuros.
 El resultado de las comprobaciones ejecutadas se informa al entregar el incremento, no se presupone en este documento.
 
 Las comprobaciones del código aún presente se mantienen mientras ese código exista.
@@ -29,8 +29,10 @@ flutter test
 Su ejecución debe informarse con resultado y alcance; no se presupone que hayan pasado.
 Las pruebas que reflejen requisitos sustituidos deben revisarse contra la aprobación nueva, no convertir el comportamiento de origen en norma.
 
-Los comandos para C++/Drogon, CMake, PostgreSQL, MongoDB y RabbitMQ se acordarán cuando se defina la estructura y el entorno.
-No se documentan ejecutables, servicios, fixtures o pipelines futuros como si ya existieran.
+Las pruebas de [identidad](../../services/identity/README.md), [PostgreSQL](../../database/postgres/README.md),
+[gateway](../../api_gateway/README.md), [preparación](../../scripts/local/README.md)
+y [autenticación Flutter](../../apps/packages/device_auth/README.md) tienen comandos propios.
+MongoDB y RabbitMQ siguen fuera de este incremento; no se anuncian pipelines inexistentes.
 
 ## Pruebas propuestas, no ejecutadas
 
@@ -75,3 +77,47 @@ Se intentaron las comprobaciones obligatorias sin instalar dependencias ni modif
 Ambos `pubspec.yaml` ya declaran `flutter_test`: no se concluye que falte esa declaración ni que cada diagnóstico del análisis represente un defecto independiente.
 Se usó `--no-pub` para evitar resolución e instalación automática de dependencias en este incremento.
 Preparar dependencias y repetir las comprobaciones queda pendiente; los resultados anteriores no validan ni los clientes ni el backend existente.
+
+## Resultado del incremento funcional de login
+
+El coordinador resolvió dependencias locales con `npm ci` y los clientes con
+`flutter pub get` durante el trabajo del worker. No se instalaron herramientas
+globales de clean code ni se desactivó verificación TLS.
+
+| Verificación | Resultado |
+|---|---|
+| `npm run cloud:typecheck` | Aprobada |
+| `npm test` | 13/13 aprobadas |
+| `flutter analyze --no-pub`, ambos clientes y paquete `device_auth` | Sin incidencias en los tres |
+| `flutter test --no-pub`, operativo | 39/39 aprobadas |
+| `flutter test --no-pub`, administrativo | 39/39 aprobadas |
+| Suite normal de `device_auth` | 22 aprobadas, 4 integraciones omitidas sin opt-in |
+| Integración Flutter opt-in contra HTTPS real | 4/4 aprobadas; almacenamiento en memoria, no dispositivo físico |
+| `python3 -B -m unittest discover -s scripts/local -p 'test_*.py' -v` | 19/19 aprobadas, incluye validación X.509 estricta |
+| Unitarias PostgreSQL | 25/25 aprobadas |
+| Integración PostgreSQL aislada, worker Orca | 7/7 antes y después de reinicio, TLS/ACL/migraciones/replays |
+| CTest identidad en Docker | Seguridad, configuración y HTTP aprobados; integración DB separada se omite sin opt-in |
+| Build runtime identidad | Aprobado; arranque sin root y UID alternativo comprobados |
+| Pruebas de gateway en build aislado, worker Orca | 5/5 HTTPS/CORS/rutas/cabeceras/logs, `nginx -t` aprobado |
+| E2E independiente `scripts/tests/test_identity_e2e.py` | 12/12 aprobadas contra NGINX, Drogon y PostgreSQL reales |
+| Compilación web release de ambos clientes, worker Orca | Aprobada |
+
+La integración real se ejecutó con origen `https://localhost:18443`, certificado
+confiado explícitamente y un proyecto Compose de validación independiente,
+publicando solo loopback. No se probaron dispositivos físicos, almacenes de claves
+de Android/iOS, acceso LAN desde otra máquina, rendimiento, rotación o revocación global.
+
+### Fallos reproducidos y corregidos al integrar
+
+1. El generador omitía `Authority Key Identifier`; Python/OpenSSL estricto
+   rechazó el certificado. Nueva prueba roja y luego verde al generar SKI/AKI;
+   no se relajó TLS.
+2. El registro de rutas pasaba una lambda local como lvalue; Drogon conservaba
+   una referencia que quedaba colgante. GDB reprodujo SIGSEGV en
+   `WorkerPool::submit`. Se registran handlers propietarios temporales; E2E real
+   y pruebas Flutter pasan después de la corrección.
+
+Los workers de PostgreSQL, infraestructura y clientes entregaron evidencia.
+El worker de identidad y el encargo Flutter adicional se interrumpieron por
+límite de uso; el coordinador terminó, revisó y verificó ese trabajo directamente,
+sin marcar sus dispatches fallidos como exitosos ni iniciar sustitutos.

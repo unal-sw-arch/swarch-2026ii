@@ -8,7 +8,6 @@ import 'package:restaurante_admin/services/admin_api.dart';
 import 'package:restaurante_admin/features/dashboard/admin_dashboard.dart';
 import 'package:restaurante_admin/features/auth/login_page.dart';
 import 'package:restaurante_admin/main.dart';
-import 'package:restaurante_admin/features/auth/registration_page.dart';
 import 'package:restaurante_admin/features/splash/splash_screen.dart';
 import 'package:restaurante_admin/features/dashboard/halls/hall_layout_page.dart';
 import 'package:restaurante_admin/features/dashboard/halls/halls_page.dart';
@@ -135,7 +134,7 @@ void main() {
     expect(find.byType(LoginPage), findsNothing);
   });
 
-  testWidgets('crossfades between login and registration', (tester) async {
+  testWidgets('login has no initial administrator registration entry', (tester) async {
     await tester.pumpWidget(
       const RestaurantApp(
         initialChecks: completeChecksImmediately,
@@ -144,62 +143,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('open-register')));
-    await tester.pump(const Duration(milliseconds: 210));
     expect(find.byType(LoginPage), findsOneWidget);
-    expect(find.byType(RegistrationPage), findsOneWidget);
-
-    await tester.pumpAndSettle();
-    expect(find.byType(LoginPage), findsNothing);
-    expect(find.text('Admin Registration'), findsOneWidget);
-
-    await tester.ensureVisible(find.byKey(const ValueKey('return-to-login')));
-    await tester.tap(find.byKey(const ValueKey('return-to-login')));
-    await tester.pumpAndSettle();
-    expect(find.byType(LoginPage), findsOneWidget);
-  });
-
-  testWidgets('registration submits its fields and returns to login', (
-    tester,
-  ) async {
-    var submitted = false;
-    var returnedToLogin = false;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: RegistrationPage(
-          strings: AppStrings.fromLocale(const Locale('en')),
-          onSignIn: () => returnedToLogin = true,
-          onRegisterAdmin:
-              ({
-                required fullName,
-                required username,
-                required password,
-              }) async {
-                expect(fullName, 'Jane Doe');
-                expect(username, 'jane.doe');
-                expect(password, 'a-secure-password');
-                submitted = true;
-                return const RegisteredAdmin(
-                  id: 1,
-                  fullName: 'Jane Doe',
-                  username: 'jane.doe',
-                  role: 'admin',
-                );
-              },
-        ),
-      ),
-    );
-
-    final fields = find.byType(TextField);
-    await tester.enterText(fields.at(0), 'Jane Doe');
-    await tester.enterText(fields.at(1), 'jane.doe');
-    await tester.enterText(fields.at(2), 'a-secure-password');
-    await tester.tap(find.byKey(const ValueKey('create-account')));
-    await tester.pumpAndSettle();
-
-    expect(submitted, isTrue);
-    expect(returnedToLogin, isTrue);
-    expect(find.text('Account created successfully.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('open-register')), findsNothing);
+    expect(find.text('Register'), findsNothing);
+    expect(find.byKey(const ValueKey('create-account')), findsNothing);
   });
 
   testWidgets('dashboard adapts to desktop and mobile sizes', (tester) async {
