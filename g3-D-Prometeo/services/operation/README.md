@@ -1,9 +1,12 @@
 # Servicio operación C++20 / Drogon
 
-Lecturas HTTPS/TLS de layout en `8080`, PostgreSQL propio `prometeo_operation`,
-tablas `public`. Este incremento (P3-2a) solo expone listas y layout de salón;
-no hay escrituras, pedidos, eventos, historial ni migración automática al
-arrancar. Contrato: [`../../docs/contratos/operacion.md`](../../docs/contratos/operacion.md).
+Lecturas HTTPS/TLS de layout y escrituras acotadas de salón en `8080`,
+PostgreSQL propio `prometeo_operation`, tablas `public`. P3-2a expone listas y
+layout; P3-3a añade alta de salón, ocultación/desocultación y
+asignación/desasignación de meseros, todas exclusivas de administrador. No hay
+geometría editable, pedidos, eventos, historial, WSS ni migración automática al
+arrancar. Contrato:
+[`../../docs/contratos/operacion.md`](../../docs/contratos/operacion.md).
 
 ## Configuración requerida
 
@@ -19,6 +22,23 @@ arrancar. Contrato: [`../../docs/contratos/operacion.md`](../../docs/contratos/o
 Sin secretos por defecto. No se imprime conninfo, tokens, cuerpos ni excepciones
 de bibliotecas. Configuración inválida impide abrir el listener. Rol técnico de
 operación sin privilegios DDL; migraciones las aplica el componente DB aparte.
+
+## Rutas
+
+| Método y ruta | Rol | Resultado |
+|---|---|---|
+| GET `/api/v1/operation/halls` | admin, waiter | Lista filtrada por rol |
+| GET `/api/v1/operation/halls/{id}/layout` | admin, waiter | Layout del salón |
+| POST `/api/v1/operation/halls` | admin | 201 alta de salón |
+| PATCH `/api/v1/operation/halls/{id}` | admin | 200 ocultar/desocultar |
+| POST `/api/v1/operation/halls/{id}/employees` | admin | 204 asignar mesero |
+| DELETE `/api/v1/operation/halls/{id}/employees/{userId}` | admin | 204 desasignar mesero |
+| GET `/health` | sin auth | Probe de base |
+
+Las escrituras exigen `Content-Type: application/json` y cuerpo estricto. Un
+`waiter` válido recibe 403 `ADMIN_REQUIRED`; JWT/DPoP inválidos siguen dando
+401. El replay DPoP se consume antes de comprobar rol o cuerpo, igual que en
+catálogo.
 
 ## Construcción y pruebas
 
@@ -44,12 +64,18 @@ OPERATION_TEST_DATABASE_URL='host=... dbname=prometeo_operation user=... sslmode
   ctest --test-dir build -R operation_postgres --output-on-failure
 ```
 
+Las pruebas PostgreSQL cubren persistencia de alta, unicidad concurrente,
+ocultación lógica, idempotencia de asignaciones, incrementos de
+`permissions_version` solo ante cambios y `updated_at`.
+
 ## Límites operativos
 
 Dos workers de persistencia, 32 trabajos en espera, rechazo por saturación 503;
 máximo dos conexiones libpq simultáneas por proceso. Timeout de conexión 5 s,
 sentencia 5 s y bloqueo 3 s. HTTP: dos threads, cuerpo 64 KiB, 256 conexiones e
 inactividad 30 s. Las conexiones se abren por operación y se cierran al terminar.
-Las lecturas usan REPEATABLE READ READ ONLY y ordenan por `id`; el replay DPoP se
-consume de forma atómica en `public.dpop_replays` de esta misma base. No hay
-pool persistente, reintentos automáticos ni consulta a identidad.
+Las lecturas usan REPEATABLE READ READ ONLY y ordenan por `id`; las escrituras
+usan transacciones con bloqueo de fila cuando comparan el valor anterior. El
+replay DPoP se consume de forma atómica en `public.dpop_replays` de esta misma
+base. No hay pool persistente, reintentos automáticos, consulta a identidad ni
+verificación de existencia de usuarios asignados.

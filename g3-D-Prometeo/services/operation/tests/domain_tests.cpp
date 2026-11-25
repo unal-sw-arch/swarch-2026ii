@@ -1,8 +1,16 @@
 #include "features/halls/domain.h"
+#include "features/auth/crypto.h"
 #include <iostream>
 using namespace operation;
 namespace {
 void check(bool ok) { if (!ok) throw std::runtime_error("check failed"); }
+template <class F> void rejects(F action, int status, const std::string& code) {
+    try { action(); } catch (const AuthError& error) {
+        check(error.status == status && error.what() == code);
+        return;
+    }
+    throw std::runtime_error("accepted invalid input");
+}
 ValidatedProof principal(Role role, int user_id = 7) {
     return {role, user_id, "jkt", "jti", 1700000061};
 }
@@ -35,6 +43,35 @@ int main() {
         check(json["walls"].size() == 1 && json["walls"][0]["width"].asDouble() == 200);
         check(json["groups"].size() == 1 && json["groups"][0]["visibleIdentifier"] == "G1");
         check(json["groups"][0]["tableIds"].size() == 2 && json["groups"][0]["tableIds"][0].asInt() == 4);
+
+        // Strict write bodies: exact fields, exact types and explicit codes.
+        check(parse_create_hall(strict_json(R"({"name":"Comedor"})")) == "Comedor");
+        check(parse_update_hall(strict_json(R"({"hidden":true})")));
+        check(!parse_update_hall(strict_json(R"({"hidden":false})")));
+        check(parse_assignment_user(strict_json(R"({"userId":7})")) == 7);
+        for (const auto& body : {R"({})", R"({"name":7})", R"({"name":null})",
+                 R"({"name":"Comedor","extra":1})"}) {
+            rejects([&] { parse_create_hall(strict_json(body)); }, 400, "INVALID_JSON");
+        }
+        try {
+            parse_create_hall(strict_json(R"({"name":"Comedor"}x)"));
+            throw std::runtime_error("accepted trailing content");
+        } catch (const std::invalid_argument&) {}
+        rejects([] { parse_create_hall(strict_json(R"({"name":""})")); }, 400, "VALIDATION_ERROR");
+        rejects([] { parse_create_hall(strict_json(R"({"name":"a\u0000b"})")); }, 400, "VALIDATION_ERROR");
+        try {
+            parse_create_hall(strict_json(R"({"name":"a","name":"b"})"));
+            throw std::runtime_error("accepted duplicate key");
+        } catch (const std::invalid_argument&) {}
+        rejects([] { parse_update_hall(strict_json(R"({})")); }, 400, "INVALID_JSON");
+        rejects([] { parse_update_hall(strict_json(R"({"hidden":"true"})")); }, 400, "INVALID_JSON");
+        rejects([] { parse_update_hall(strict_json(R"({"hidden":true,"x":1})")); }, 400, "INVALID_JSON");
+        rejects([] { parse_assignment_user(strict_json(R"({})")); }, 400, "INVALID_JSON");
+        rejects([] { parse_assignment_user(strict_json(R"({"userId":0})")); }, 400, "INVALID_JSON");
+        rejects([] { parse_assignment_user(strict_json(R"({"userId":-1})")); }, 400, "INVALID_JSON");
+        rejects([] { parse_assignment_user(strict_json(R"({"userId":1.5})")); }, 400, "INVALID_JSON");
+        rejects([] { parse_assignment_user(strict_json(R"({"userId":"7"})")); }, 400, "INVALID_JSON");
+        rejects([] { parse_assignment_user(strict_json(R"({"userId":7,"x":1})")); }, 400, "INVALID_JSON");
         std::cout << "domain passed\n";
     } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
 }

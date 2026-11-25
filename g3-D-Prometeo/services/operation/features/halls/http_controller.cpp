@@ -1,12 +1,15 @@
 #include "http_controller.h"
 #include "domain.h"
+#include "../auth/crypto.h"
 #include <algorithm>
+#include <cctype>
 #include <charconv>
 #include <regex>
 namespace operation {
 namespace {
-drogon::HttpResponsePtr response(int status, const Json::Value& body) {
-    auto result = drogon::HttpResponse::newHttpJsonResponse(body);
+drogon::HttpResponsePtr response(int status, const Json::Value& body = Json::nullValue) {
+    auto result = status == 204 ? drogon::HttpResponse::newHttpResponse() :
+        drogon::HttpResponse::newHttpJsonResponse(body);
     result->setStatusCode(static_cast<drogon::HttpStatusCode>(status));
     result->addHeader("Cache-Control", "no-store");
     return result;
@@ -21,7 +24,27 @@ drogon::HttpResponsePtr error_response(int status, const std::string& code) {
 std::string method(const drogon::HttpRequestPtr& request) {
     return request->isHead() ? "HEAD" : request->methodString();
 }
-bool hall_id(const std::string& raw, int& id) {
+bool json_type(std::string value) {
+    value = value.substr(0, value.find(';'));
+    auto first = value.find_first_not_of(" \t"), last = value.find_last_not_of(" \t");
+    if (first == std::string::npos) return false;
+    value = value.substr(first, last - first + 1);
+    std::transform(value.begin(), value.end(), value.begin(),
+        [](unsigned char c) { return std::tolower(c); });
+    return value == "application/json";
+}
+Json::Value json_body(const drogon::HttpRequestPtr& request) {
+    if (!json_type(request->getHeader("content-type"))) throw AuthError(400, "INVALID_JSON");
+    Json::Value body;
+    try { body = strict_json(std::string(request->body())); }
+    catch (const std::exception&) { throw AuthError(400, "INVALID_JSON"); }
+    if (!body.isObject()) throw AuthError(400, "INVALID_JSON");
+    return body;
+}
+void require_admin(const ValidatedProof& principal) {
+    if (principal.role != Role::Admin) throw AuthError(403, "ADMIN_REQUIRED");
+}
+bool positive_id(const std::string& raw, int& id) {
     if (raw.empty() || raw.size() > 10 || raw.find_first_not_of("0123456789") != std::string::npos)
         return false;
     auto [end, error] = std::from_chars(raw.data(), raw.data() + raw.size(), id);
@@ -39,11 +62,16 @@ Json::Value listed_halls(const std::vector<Hall>& halls, const ValidatedProof& p
     for (const auto* hall : visible) body["halls"].append(hall_json(*hall));
     return body;
 }
+int required_id(const std::string& raw) {
+    int id = 0;
+    if (!positive_id(raw, id)) throw AuthError(404, "HALL_NOT_FOUND");
+    return id;
+}
 }  // namespace
 void HttpController::register_routes() {
     drogon::app().registerHandlerViaRegex("/api/v1/operation.*",
         [this](const drogon::HttpRequestPtr& request, Callback&& callback) { dispatch(request, std::move(callback)); },
-        {drogon::Get});
+        {drogon::Get, drogon::Post, drogon::Patch, drogon::Delete});
     drogon::app().registerHandler("/health",
         [this](const drogon::HttpRequestPtr& request, Callback&& callback) { dispatch(request, std::move(callback)); },
         {drogon::Get});
@@ -70,17 +98,50 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
         if (original.empty()) original = path;  // Constructed test requests.
         auto proof = security_.validate(request->getHeader("authorization"), request->getHeader("dpop"), verb, original);
         if (!repository_.consume(proof, clock_())) throw AuthError(401, "INVALID_DPOP_PROOF");
-        if (verb != "GET") throw AuthError(404, "NOT_FOUND");
-        if (path == "/api/v1/operation/halls")
-            return response(200, listed_halls(repository_.halls(proof.user_id), proof));
+        if (verb == "GET") {
+            if (path == "/api/v1/operation/halls")
+                return response(200, listed_halls(repository_.halls(proof.user_id), proof));
+            std::smatch match;
+            if (std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/layout)"))) {
+                int id = required_id(match[1].str());
+                auto layout = repository_.layout(proof.user_id, id);
+                if (!layout) throw AuthError(404, "HALL_NOT_FOUND");
+                if (!can_view_layout(proof, layout->hall)) throw AuthError(403, "HALL_FORBIDDEN");
+                return response(200, layout_json(*layout));
+            }
+        }
+        // Writes are checked after the replay was consumed, so a rejected
+        // request still spends its jti, exactly like catalog mutations.
         std::smatch match;
-        if (std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/layout)"))) {
-            int id = 0;
-            if (!hall_id(match[1].str(), id)) throw AuthError(404, "HALL_NOT_FOUND");
-            auto layout = repository_.layout(proof.user_id, id);
-            if (!layout) throw AuthError(404, "HALL_NOT_FOUND");
-            if (!can_view_layout(proof, layout->hall)) throw AuthError(403, "HALL_FORBIDDEN");
-            return response(200, layout_json(*layout));
+        if (verb == "POST" && path == "/api/v1/operation/halls") {
+            require_admin(proof);
+            auto hall = repository_.create_hall(parse_create_hall(json_body(request)));
+            return response(201, hall_json(hall));
+        }
+        if (verb == "PATCH" &&
+            std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+))"))) {
+            require_admin(proof);
+            int id = required_id(match[1].str());
+            auto hidden = parse_update_hall(json_body(request));
+            auto hall = repository_.update_hall_hidden(id, hidden);
+            if (!hall) throw AuthError(404, "HALL_NOT_FOUND");
+            return response(200, hall_json(*hall));
+        }
+        if (verb == "POST" &&
+            std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/employees)"))) {
+            require_admin(proof);
+            int id = required_id(match[1].str());
+            auto user_id = parse_assignment_user(json_body(request));
+            repository_.assign_employee(id, user_id);
+            return response(204);
+        }
+        if (verb == "DELETE" &&
+            std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/employees/([^/]+))"))) {
+            require_admin(proof);
+            int id = required_id(match[1].str());
+            int user_id = required_id(match[2].str());
+            repository_.remove_employee(id, user_id);
+            return response(204);
         }
         return error_response(404, "NOT_FOUND");
     } catch (const AuthError& e) { return error_response(e.status, e.what()); }

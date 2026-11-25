@@ -157,4 +157,66 @@ std::optional<Layout> PostgresRepository::layout(int user_id, int hall_id) {
     db.query("COMMIT");
     return layout;
 }
+Hall PostgresRepository::create_hall(const std::string& name) {
+    Database db(conninfo_);
+    try {
+        auto result = db.query("INSERT INTO public.hall(name) VALUES($1) "
+            "RETURNING id,name,(hidden_at IS NOT NULL),false", {name});
+        return read_hall(result, 0);
+    } catch (const DatabaseError& error) {
+        if (error.state == "23505") throw AuthError(409, "HALL_EXISTS");
+        throw;
+    }
+}
+std::optional<Hall> PostgresRepository::update_hall_hidden(int hall_id, bool hidden) {
+    Database db(conninfo_);
+    db.query("BEGIN");
+    auto current = db.query("SELECT id,name,(hidden_at IS NOT NULL),false "
+        "FROM public.hall WHERE id=$1 FOR UPDATE", {number(hall_id)});
+    if (PQntuples(current.get()) == 0) {
+        db.query("COMMIT");
+        return std::nullopt;
+    }
+    auto hall = read_hall(current, 0);
+    if (hall.hidden != hidden) {
+        auto updated = db.query("UPDATE public.hall SET "
+            "hidden_at=CASE WHEN $2::boolean THEN now() ELSE NULL END,"
+            "permissions_version=permissions_version+1,updated_at=now() "
+            "WHERE id=$1 RETURNING id,name,(hidden_at IS NOT NULL),false",
+            {number(hall_id), hidden ? "true" : "false"});
+        hall = read_hall(updated, 0);
+    }
+    db.query("COMMIT");
+    return hall;
+}
+void PostgresRepository::assign_employee(int hall_id, int user_id) {
+    Database db(conninfo_);
+    db.query("BEGIN");
+    try {
+        auto inserted = db.query("INSERT INTO public.employee_halls(user_id,hall_id) "
+            "VALUES($1,$2) ON CONFLICT(user_id,hall_id) DO NOTHING RETURNING user_id",
+            {number(user_id), number(hall_id)});
+        if (PQntuples(inserted.get()) == 1)
+            db.query("UPDATE public.hall SET permissions_version=permissions_version+1,"
+                "updated_at=now() WHERE id=$1", {number(hall_id)});
+        db.query("COMMIT");
+    } catch (const DatabaseError& error) {
+        if (error.state == "23503") throw AuthError(404, "HALL_NOT_FOUND");
+        throw;
+    }
+}
+void PostgresRepository::remove_employee(int hall_id, int user_id) {
+    Database db(conninfo_);
+    db.query("BEGIN");
+    auto removed = db.query("DELETE FROM public.employee_halls "
+        "WHERE user_id=$1 AND hall_id=$2 RETURNING user_id", {number(user_id), number(hall_id)});
+    if (PQntuples(removed.get()) == 1)
+        db.query("UPDATE public.hall SET permissions_version=permissions_version+1,"
+            "updated_at=now() WHERE id=$1", {number(hall_id)});
+    else {
+        auto hall = db.query("SELECT 1 FROM public.hall WHERE id=$1", {number(hall_id)});
+        if (PQntuples(hall.get()) == 0) throw AuthError(404, "HALL_NOT_FOUND");
+    }
+    db.query("COMMIT");
+}
 }  // namespace operation

@@ -22,6 +22,23 @@ bool listed(const std::vector<Hall>& halls, int id, bool hidden, bool assigned) 
     auto found = std::find_if(halls.begin(), halls.end(), [&](const Hall& hall) { return hall.id == id; });
     return found != halls.end() && found->hidden == hidden && found->assigned == assigned;
 }
+struct HallState {
+    long long layout_version, permissions_version;
+    bool hidden;
+    std::string updated_at;
+};
+HallState hall_state(Database& db, int id) {
+    auto result = db.query("SELECT layout_version,permissions_version,"
+        "(hidden_at IS NOT NULL),updated_at::text FROM public.hall WHERE id=$1", {number(id)});
+    check(PQntuples(result.get()) == 1);
+    return {std::stoll(text(result, 0, 0)), std::stoll(text(result, 0, 1)),
+        boolean(result, 0, 2), text(result, 0, 3)};
+}
+bool assigned(Database& db, int hall_id, int user_id) {
+    auto result = db.query("SELECT 1 FROM public.employee_halls "
+        "WHERE hall_id=$1 AND user_id=$2", {number(hall_id), number(user_id)});
+    return PQntuples(result.get()) == 1;
+}
 }  // namespace
 int main() {
     const auto* conninfo = std::getenv("OPERATION_TEST_DATABASE_URL");
@@ -74,6 +91,68 @@ int main() {
         auto hidden_layout = repo.layout(1, hidden);
         check(hidden_layout.has_value() && hidden_layout->hall.hidden);
         check(!repo.layout(7, 9999999).has_value());
+
+        // P3-3a writes: real uniqueness, logical hiding, assignments and versions.
+        auto created = repo.create_hall("P3-3a Sala");
+        check(created.id > 0 && created.name == "P3-3a Sala" && !created.hidden && !created.assigned);
+        auto state = hall_state(db, created.id);
+        check(state.layout_version == 1 && state.permissions_version == 1 && !state.hidden);
+        rejects([&] { repo.create_hall("P3-3a Sala"); }, 409, "HALL_EXISTS");
+        auto concurrent_create = [&](const char* name) -> std::string {
+            try { repo.create_hall(name); return "created"; }
+            catch (const AuthError& error) { return error.what(); }
+        };
+        auto first_create = std::async(std::launch::async,
+            [&] { return concurrent_create("P3-3a Concurrente"); });
+        auto second_create = std::async(std::launch::async,
+            [&] { return concurrent_create("P3-3a Concurrente"); });
+        auto first_result = first_create.get(), second_result = second_create.get();
+        check((first_result == "created") != (second_result == "created"));
+        check(first_result == "HALL_EXISTS" || second_result == "HALL_EXISTS");
+
+        auto hidden_update = repo.update_hall_hidden(created.id, true);
+        check(hidden_update.has_value() && hidden_update->id == created.id && hidden_update->hidden);
+        state = hall_state(db, created.id);
+        check(state.hidden && state.permissions_version == 2 && state.layout_version == 1);
+        auto hidden_stamp = state.updated_at;
+        auto unchanged = repo.update_hall_hidden(created.id, true);
+        check(unchanged.has_value() && unchanged->hidden);
+        state = hall_state(db, created.id);
+        check(state.permissions_version == 2 && state.updated_at == hidden_stamp);
+        auto visible_update = repo.update_hall_hidden(created.id, false);
+        check(visible_update.has_value() && !visible_update->hidden);
+        state = hall_state(db, created.id);
+        check(!state.hidden && state.permissions_version == 3 && state.updated_at != hidden_stamp);
+        auto visible_stamp = state.updated_at;
+        check(!repo.update_hall_hidden(9999999, true).has_value());
+
+        repo.assign_employee(created.id, 41);
+        check(assigned(db, created.id, 41));
+        state = hall_state(db, created.id);
+        check(state.permissions_version == 4 && state.updated_at != visible_stamp);
+        auto assigned_stamp = state.updated_at;
+        repo.assign_employee(created.id, 41);
+        state = hall_state(db, created.id);
+        check(state.permissions_version == 4 && state.updated_at == assigned_stamp);
+        auto first_assign = std::async(std::launch::async,
+            [&] { repo.assign_employee(created.id, 42); });
+        auto second_assign = std::async(std::launch::async,
+            [&] { repo.assign_employee(created.id, 42); });
+        first_assign.get(); second_assign.get();
+        check(assigned(db, created.id, 42));
+        state = hall_state(db, created.id);
+        check(state.permissions_version == 5);
+        rejects([&] { repo.assign_employee(9999999, 42); }, 404, "HALL_NOT_FOUND");
+
+        repo.remove_employee(created.id, 41);
+        check(!assigned(db, created.id, 41));
+        state = hall_state(db, created.id);
+        check(state.permissions_version == 6 && state.updated_at != assigned_stamp);
+        auto removed_stamp = state.updated_at;
+        repo.remove_employee(created.id, 41);
+        state = hall_state(db, created.id);
+        check(state.permissions_version == 6 && state.updated_at == removed_stamp);
+        rejects([&] { repo.remove_employee(9999999, 41); }, 404, "HALL_NOT_FOUND");
 
         ValidatedProof replay{Role::Waiter, 7, "jkt", "jti", 1700000061};
         auto first = std::async(std::launch::async, [&] { return repo.consume(replay, 1700000000); });

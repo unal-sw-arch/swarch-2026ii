@@ -1,9 +1,19 @@
 #include "domain.h"
+#include <initializer_list>
 namespace operation {
 namespace {
 bool visible_to(const ValidatedProof& principal, const Hall& hall) {
     if (principal.role == Role::Admin) return true;
     return hall.assigned && !hall.hidden;
+}
+void require_exact(const Json::Value& body, std::initializer_list<const char*> fields) {
+    if (!body.isObject() || body.size() != fields.size()) throw AuthError(400, "INVALID_JSON");
+    for (auto it = body.begin(); it != body.end(); ++it) {
+        bool known = false;
+        for (const auto* field : fields)
+            if (it.name() == field) { known = true; break; }
+        if (!known) throw AuthError(400, "INVALID_JSON");
+    }
 }
 }  // namespace
 bool can_list_hall(const ValidatedProof& principal, const Hall& hall) {
@@ -56,5 +66,29 @@ Json::Value layout_json(const Layout& layout) {
         body["groups"].append(value);
     }
     return body;
+}
+std::string parse_create_hall(const Json::Value& body) {
+    require_exact(body, {"name"});
+    const auto& value = body["name"];
+    if (!value.isString()) throw AuthError(400, "INVALID_JSON");
+    auto name = value.asString();
+    if (name.empty() || name.find('\0') != std::string::npos)
+        throw AuthError(400, "VALIDATION_ERROR");
+    return name;
+}
+bool parse_update_hall(const Json::Value& body) {
+    require_exact(body, {"hidden"});
+    const auto& value = body["hidden"];
+    if (!value.isBool()) throw AuthError(400, "INVALID_JSON");
+    return value.asBool();
+}
+int parse_assignment_user(const Json::Value& body) {
+    require_exact(body, {"userId"});
+    const auto& value = body["userId"];
+    if ((value.type() != Json::intValue && value.type() != Json::uintValue) || !value.isInt64())
+        throw AuthError(400, "INVALID_JSON");
+    auto user_id = value.asInt64();
+    if (user_id < 1 || user_id > 2147483647) throw AuthError(400, "INVALID_JSON");
+    return static_cast<int>(user_id);
 }
 }  // namespace operation

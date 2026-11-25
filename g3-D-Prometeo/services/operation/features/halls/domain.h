@@ -37,4 +37,9 @@ bool can_list_hall(const ValidatedProof& principal, const Hall& hall);
 bool can_view_layout(const ValidatedProof& principal, const Hall& hall);
 Json::Value hall_json(const Hall& hall);
 Json::Value layout_json(const Layout& layout);
+// Strict write bodies. They reject extra/missing/wrongly typed fields with
+// INVALID_JSON, and semantic name errors with VALIDATION_ERROR.
+std::string parse_create_hall(const Json::Value& body);
+bool parse_update_hall(const Json::Value& body);
+int parse_assignment_user(const Json::Value& body);
 }  // namespace operation
