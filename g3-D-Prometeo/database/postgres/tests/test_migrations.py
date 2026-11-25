@@ -12,11 +12,35 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class MigrationTests(unittest.TestCase):
     def test_unapproved_domain_never_opens_connection(self):
-        for domain in ("operation", "../identity", "", "unknown"):
+        for domain in ("operations", "../identity", "", "unknown"):
             with self.subTest(domain=domain), patch("migrations.run_sql") as run:
                 with self.assertRaises(ValueError):
                     migrate_domain({}, domain)
                 run.assert_not_called()
+
+    def test_approved_domains_migrate_only_their_own_database(self):
+        for domain in ("identity", "catalog", "operation"):
+            with self.subTest(domain=domain), patch("migrations.run_sql") as run:
+                migrate_domain({}, domain)
+                self.assertTrue(run.call_args_list)
+                for call in run.call_args_list:
+                    self.assertEqual(call.args[1], f"prometeo_{domain}")
+                    self.assertEqual(
+                        call.args[2]["PROMETEO_MIGRATION_DOMAIN"], domain,
+                    )
+
+    def test_operation_sequence_and_checksum_reach_the_runner(self):
+        paths = migration_files(ROOT / "migrations/operation")
+        with patch("migrations.run_sql") as run:
+            migrate_domain({}, "operation")
+        args, kwargs = run.call_args
+        self.assertEqual(args[0], paths[0])
+        self.assertEqual(args[1], "prometeo_operation")
+        self.assertEqual(args[2]["PROMETEO_MIGRATION_VERSION"], "0001")
+        self.assertEqual(
+            args[2]["PROMETEO_MIGRATION_CHECKSUM"], migration_checksum(paths[0]),
+        )
+        self.assertIn("CREATE TABLE public.hall", kwargs["contents"])
 
     def test_orders_numbered_migrations_and_checksum_changes_when_content_changes(self):
         with tempfile.TemporaryDirectory(dir="/tmp/opencode") as directory:
@@ -47,4 +71,8 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(
             [path.name for path in migration_files(ROOT / "migrations/catalog")],
             ["0001_catalog.sql", "0002_dpop_replays.sql", "0003_product_value_bigint.sql"],
+        )
+        self.assertEqual(
+            [path.name for path in migration_files(ROOT / "migrations/operation")],
+            ["0001_operation_layout.sql"],
         )

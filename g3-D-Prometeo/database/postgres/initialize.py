@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 from configuration import ConfigurationError, load_roles, role_environment
-from migrations import migrate_domain
+from migrations import APPROVED_DOMAINS, migrate_domain
 from psql_runner import PsqlError, run_sql
 
 ROOT = Path(__file__).resolve().parent
@@ -21,7 +21,7 @@ def initialize(environment):
     for role in roles:
         scoped = dict(connection, PROMETEO_DOMAIN_DB_USER=role.username)
         run_sql(ROOT / "sql/domain_permissions.sql", role.database, scoped)
-        if role.domain in ("identity", "catalog"):
+        if role.domain in APPROVED_DOMAINS:
             migrate_domain(scoped, role.domain)
 
 

@@ -6,6 +6,7 @@ import re
 from psql_runner import run_sql
 
 ROOT = Path(__file__).resolve().parent
+APPROVED_DOMAINS = ("identity", "catalog", "operation")
 
 
 def migration_files(directory):
@@ -26,7 +27,7 @@ def migration_checksum(path):
 
 
 def migrate_domain(environment, domain):
-    if domain not in ("identity", "catalog"):
+    if domain not in APPROVED_DOMAINS:
         raise ValueError("Dominio sin migraciones aprobadas")
     template = (ROOT / "sql/migration_transaction.sql").read_text(encoding="utf-8")
     for path in migration_files(ROOT / "migrations" / domain):
@@ -45,3 +46,7 @@ def migrate_identity(environment):
 
 def migrate_catalog(environment):
     migrate_domain(environment, "catalog")
+
+
+def migrate_operation(environment):
+    migrate_domain(environment, "operation")
