@@ -193,6 +193,22 @@ satisfechas las aceptaciones funcionales completas de RF-015/RF-016.
 El detalle de comandos, resultados y límites consta en el
 [plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-p3-2a-lecturas-de-operación).
 
+## Incremento P3-3a: salones y asignaciones
+
+Implementadas **cuatro escrituras acotadas** de salón, exclusivas de
+administrador. No se declara aceptado P3 ni satisfechas las aceptaciones
+funcionales completas de RF-015/RF-016; geometría, otros CRUD, UI y eventos
+siguen pendientes.
+
+| Requisito | Implementación / referencia portable | Evidencia y límite |
+|---|---|---|
+| RF-015 parcial | [`services/operation`](../../services/operation), [contrato](operacion.md) | `POST /api/v1/operation/halls` (201, nombre único, 409 `HALL_EXISTS`), `PATCH /halls/{id}` (200, ocultar/desocultar), asignación y desasignación idempotentes (204). Solo admin; waiter válido 403 `ADMIN_REQUIRED`. Sin geometría, edición de layout, pedidos ni UI |
+| RF-016 parcial | `hidden_at`, `permissions_version`, `updated_at` | Ocultación lógica sin borrado; la versión de permisos solo cambia con ocultación o asignación efectiva. Sin historial, eventos ni retirada física |
+| RNF-002 parcial | `services/operation` + `prometeo_operation` | Escrituras paramétricas en transacción, unicidad real en base (sin preconsulta TOCTOU) e idempotencia; pruebas PostgreSQL opt-in de persistencia, concurrencia y versiones. Sin consulta a identidad ni verificación de usuarios asignados |
+
+El detalle de comandos, resultados y límites consta en el
+[plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-p3-3a-salones-y-asignaciones).
+
 ## Decisiones futuras de tiempo real y operación
 
 Base histórica: catálogo `6e3115d`; P1 documentado en `25023b8`. Se conserva toda la
@@ -209,8 +225,8 @@ futuras, no archivos de pruebas creados ni resultados obtenidos.
 |---|---|---|
 | RF-013 | Identidad PostgreSQL, RabbitMQ, realtime | P2a cubre registro/consulta HTTPS y P2b consulta de estado AMQP; queda prueba de posesión WSS tras aprobar perfil y aceptación completa |
 | RF-014 | Identidad, realtime, ambos Flutter | P2a cubre revocación en identidad; cierre WSS, mecanismo y latencia ante fallos pendientes; no revocación global |
-| RF-015 | Operación PostgreSQL, ambos Flutter | Lecturas P3-2a implementadas: admin todos (ocultos visibles), waiter asignados no ocultos, 403/404 de layout. Pendientes: edición de layout por mesero, UI Linux real, otros permisos CRUD y aceptación funcional completa |
-| RF-016 | Operación e historial | Baja lógica de salón oculta contenido conservando registros y trazabilidad, sin borrado físico |
+| RF-015 | Operación PostgreSQL, ambos Flutter | Lecturas P3-2a y escrituras P3-3a implementadas: admin todos (ocultos visibles), waiter asignados no ocultos, 403/404 de layout, alta/ocultación de salón y asignación de meseros solo admin. Pendientes: geometría/edición de layout por mesero, UI Linux real, otros permisos CRUD y aceptación funcional completa |
+| RF-016 | Operación e historial | P3-3a oculta y desoculta lógicamente conservando contenido y trazabilidad, sin borrado físico; asignación/desasignación idempotentes. Historial y eventos siguen pendientes |
 | RF-017 | Operación | Cambios parciales distintos se conservan, mismo campo último procesado; versión vieja por sí sola no rechaza; orden por salón y versión atómica |
 | RF-018 | Ambos Flutter Linux, HTTPS y WSS | Eventos con versión anterior/nueva, secuencia consecutiva, descarte de duplicados/antiguos y recarga HTTPS ante hueco; snapshot consistente sin retroceso ante carreras respuesta/eventos, protocolo detallado pendiente; revisión abrir/reconectar/cada 30s visible, nueva autenticación hasta exp, sin replay garantizado |
 | RF-019 | Operación, futuro dominio de pedidos | FUTURA, excluida de aceptación actual: comprobación atómica ocupa mesa libre con un solo pedido y bloquea otro hasta liberación; detalles aplazados |

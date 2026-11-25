@@ -155,8 +155,11 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
 - [x] P3-2a: contrato y lecturas de operación (admin/waiter, oculto, 403/404),
   replay propio, gateway, Compose y material TLS operación implementados y
   verificados; sin commits ni aceptación funcional completa de P3.
-- [ ] P3: escrituras/CRUD, edición de layout, UI Linux real y aceptación
-  funcional completa pendientes (las lecturas P3-2a no completan P3).
+- [x] P3-3a: salones y asignaciones (alta, ocultación, asignación y
+  desasignación solo admin) implementados y probados; pendiente revisión del
+  coordinador y división de commits.
+- [ ] P3: geometría/edición de layout, otros CRUD, UI Linux real y aceptación
+  funcional completa pendientes (P3-2a y P3-3a no completan P3).
 - [ ] P4: plan aprobado / implementado / pruebas / revisión / hash.
 - [ ] P5: plan aprobado / implementado / pruebas / revisión / hash.
 - [ ] P6a–d: planes aprobados / implementación / pruebas / revisión / hashes.
@@ -837,3 +840,94 @@ preexistentes no se tocaron. Logs de servicios en `e2e-services.log`.
 - No se tocaron recursos conservados de P1/P2a/P2b/catálogo ni se repitieron
   sus aceptaciones. Sin commits, staging ni push; evidencia en
   `/tmp/opencode/p3-2a/`.
+
+## Evidencia P3-3a: salones y asignaciones
+
+Task P3-3a, 2026-11-25, worker OpenCode/Orca sin subagentes. Base limpia
+`eaf6c1b` (`task_609d0c746266`). Cargadas `ub-mode`, `orca-cli` y
+`orchestration`; leídos `AGENTS.md`, `CONTRIBUTING.md` y el contrato de
+operación. Sin commits, staging, push, despliegues, instalaciones ni descargas.
+
+### Alcance implementado
+
+Cuatro escrituras acotadas en `services/operation/features/halls`, exclusivas de
+administrador:
+
+| Método y ruta | Resultado |
+|---|---|
+| POST `/api/v1/operation/halls` | 201 `{id,name,hidden:false}`; nombre único real |
+| PATCH `/api/v1/operation/halls/{id}` | 200 `{id,name,hidden}`; `hidden_at` y `permissions_version` si cambia |
+| POST `/api/v1/operation/halls/{id}/employees` | 204; asignación idempotente |
+| DELETE `/api/v1/operation/halls/{id}/employees/{userId}` | 204; desasignación idempotente |
+
+Cuerpos JSON estrictos (`name`, `hidden`, `userId`), errores 400
+`INVALID_JSON`/`VALIDATION_ERROR`, 409 `HALL_EXISTS`, 404 `HALL_NOT_FOUND` y
+403 `ADMIN_REQUIRED` para `waiter`. El replay DPoP se consume antes de comprobar
+rol o cuerpo. `updated_at` cambia con la fila; las versiones no se devuelven. No
+hay geometría, pedidos, eventos, historial, WSS, cambios de gateway, Compose ni
+migraciones.
+
+### TDD rojo/verde
+
+CWD `g3-D-Prometeo`; compilación offline en imagen local con Drogon/jwt-cpp ya
+instalados (`prometeo-catalog-worker-test:ctx3cfbe85f845c`, `--network none`).
+
+| Fase | Comando (patrón) | Exit | Log |
+|---|---|---|---|
+| Rojo de dominio/HTTP/repositorio fake | build de `operation_{domain,http,postgres}_tests` antes de implementar símbolos y rutas | **2** (símbolos y expectativas de rol/cuerpos ausentes) | `build-red.log` |
+| Verde de compilación | mismo build | **0** | `build-green.log` |
+| CTest unitario | `ctest --test-dir /build --output-on-failure` sin base | **0**, 5/6 (postgres omitido 77) | `ctest-unit-2.log` |
+| PostgreSQL real | `operation_postgres_tests` contra base TLS nueva y aislada | **0** | `operation-postgres-tests.log` |
+
+### PostgreSQL nuevo y aislado
+
+Contenedor `prometeo-operation-test-p33a-…` con `--network none`, `tmpfs`, TLS
+efímero y **cero puertos publicados**; migraciones `operation` `0001`/`0002`
+aplicadas dentro del contenedor. La prueba real cubre alta con
+`layout_version=1`/`permissions_version=1`, duplicado y concurrencia de nombre
+único, ocultación/desocultación con incremento solo al cambiar, `updated_at`
+estable en no-op, asignación/desasignación idempotentes, incremento concurrente
+una sola vez y 404 de salón inexistente. El contenedor y su imagen de prueba se
+retiraron al terminar.
+
+### E2E real por el gateway
+
+Stack **nuevo** con proyecto propio, imágenes locales, certificados de
+`prepare_dev.py` (SAN `operation`, gateway `localhost`) y puerto host aislado.
+Login real admin y waiter contra identidad; DPoP real en cada llamada. El guion
+E2E temporal vive en `/tmp/opencode/p3-3a/` (fuera del repositorio) y reutiliza
+`scripts/tests/dpop_client.py` sin modificarlo. Escenarios: admin crea salón,
+lo oculta y asigna al mesero; el mesero deja de verlo al ocultar y lo ve al
+desocultar; conserva 403 en salón no asignado; las cuatro rutas devuelven 403
+`ADMIN_REQUIRED` para mesero; duplicado 409 `HALL_EXISTS`; ids y cuerpos
+inválidos 404/400. Resultados y logs en `e2e-results.json`, `e2e-run.log` y
+`e2e-services.log`.
+
+### Pruebas de componentes y regresiones
+
+| Comando | CWD | Exit / resultado | Log |
+|---|---|---|---|
+| `npm run cloud:typecheck` | raíz | **0** | `npm-typecheck.log` |
+| `npm test` | raíz | **0**, 13/13 | `npm-test.log` |
+| `flutter analyze --no-pub` | `apps/admin_client` | **0** | `admin-analyze.log` |
+| `flutter test --no-pub` | `apps/admin_client` | **0**, 47/47 | `admin-test.log` |
+| `flutter analyze --no-pub` | `apps/operational_client` | **0** | `operational-analyze.log` |
+| `flutter test --no-pub` | `apps/operational_client` | **0**, 39/39 | `operational-test.log` |
+| `git diff --check` | raíz | **0** | `git-diff-check-final.log` |
+
+### Límites y discrepancias
+
+- No se implementan geometría, edición de layout, pedidos, eventos RabbitMQ,
+  historial, WSS, versiones en respuesta ni revocación global. Un JWT local
+  sigue válido hasta `exp`.
+- No se verifica que `userId` exista en identidad: bases separadas y sin FK.
+- La imagen PostgreSQL base cacheada y las dependencias Drogon/jwt-cpp son
+  locales; no se reconstruyó la etapa `dependencies` del Dockerfile por requerir
+  red. No se validó una construcción desde cero.
+- El clúster PostgreSQL aislado se levantó con los mismos pasos del script
+  (`tmpfs`, TLS efímero, `--network none`, migraciones montadas), esperando
+  explícitamente a que terminara el reinicio del entrypoint; no se modificó el
+  script del repositorio.
+- No se tocaron recursos conservados de P1/P2a/P2b/catálogo ni se repitieron
+  sus aceptaciones. Sin commits, staging ni push; evidencia en
+  `/tmp/opencode/p3-3a/`.
