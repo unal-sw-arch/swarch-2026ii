@@ -8,8 +8,11 @@ en `25023b8` (infraestructura `3d292ed`, pruebas `38d820f`/`6af4e14`).
 P2a tiene implementación, aceptación real y revisión final independiente
 aprobadas y commits `08e4bb6`, `70f95a0`, `4c1b2a6`, `c7809fc`.
 P2b tiene topología/provisión, adaptador y E2E real de consulta de estado
-implementados y revisados; sin commits, cierre documental pendiente de revisión.
-P2 global y P3–P6 no están completos; posesión WSS y logout socket siguen pendientes.
+implementados, revisados y commiteados. P3–P6 están implementados por partes y
+la recuperación por snapshot versionado ya está commiteada; quedan la aceptación
+funcional completa, el E2E conjunto de dos clientes, UI Linux renderizada,
+Android, multi-instancia y la reply privada. **Outbox está descartado
+definitivamente y la revocación global de JWT queda fuera de alcance.**
 Consultar hashes vigentes con `git log` sobre las rutas afectadas.**
 Leer primero `AGENTS.md`, `CONTRIBUTING.md`, cargar `ub-mode` y revisar
 `git status` sin revertir cambios ajenos. La
@@ -31,7 +34,7 @@ No interpretar este plan como autorización general para implementar.
 | Servicio catálogo Drogon, pública JWT montada y replay propio | `185f3c4`, [contrato catálogo](../contratos/catalogo.md) |
 | Flutter administrativo con transporte DPoP; catálogo independiente de salones | `6e3115d`, [0003](../arquitectura/decisiones/0003_catalogo_administrativo_local.md) |
 | Pruebas previas por componente y E2E transporte headless, no renderizado ni keystore físico | [testing](../development/testing.md), bitácoras abajo |
-| RabbitMQ, realtime, operación mínima y sesiones de 0004 | P1/P2a aceptados y con commits; P2b consulta de estado AMQP implementada y E2E real revisado, sin commits; realtime, posesión WSS y operación pendientes |
+| RabbitMQ, realtime, operación mínima y sesiones de 0004 | P1/P2a/P2b aceptados y con commits; operación, realtime, WSS, UI de operación y recuperación por snapshot versionado implementados y commiteados; aceptación funcional completa y E2E conjunto de convergencia pendientes |
 
 Leer [bitácora PostgreSQL](../../database/postgres/WORK_LOG.md),
 [bitácora catálogo](../../services/catalog/WORK_LOG.md) y
@@ -124,7 +127,10 @@ de estado, correlación, errores, confirm/ack y tiempos técnicos en el contrato
 ni su laboratorio ni el de P1 son topología definitiva de producción.
 Los anteriores 16 conexiones/16 KiB y demás límites no están confirmados.
 30 s es periodicidad aprobada de comprobación de permisos/layout, no garantía
-de revocación máxima. Outbox solo es mejora posible, no implementación aprobada.
+de revocación máxima. **Outbox está descartado definitivamente:** no es mejora
+futura, pendiente ni trabajo autorizado. La **revocación global de JWT queda
+fuera de alcance**; se conserva la revocación individual de identidad y el
+cierre de sus WSS. Sin replay de eventos: la reparación es HTTPS+versiones.
 
 No productores catálogo, reportes, pagos, backup ni negocio pedidos en P1–P6.
 Guardar como requisito futuro sin ejecutar: pedido sobre mesa libre la ocupa,
@@ -149,7 +155,8 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
 - [x] P2b: topología/provisión, adaptador y consulta de estado AMQP con E2E real revisado.
 - [x] P2b: limpieza posterior autorizada de todos los recursos nuevos del E2E; evidencia privada conservada.
 - [x] P2b: revisión del cierre documental y commits locales `8376da9`, `c845488`, `b90700e`, `3686338`.
-- [ ] P2 completo: posesión WSS, propagación/logout socket y aceptación restante pendientes.
+- [ ] P2 completo: quedan multi-instancia segura, reply privada y aceptación
+  restante; la posesión WSS y el cierre por logout ya están implementados.
 - [x] P3-1: esquema de operación aprobado, migración implementada y pruebas
   unitarias/integración ejecutadas; revisión del coordinador y commits locales.
 - [x] P3-2a: contrato y lecturas de operación (admin/waiter, oculto, 403/404),
@@ -173,8 +180,10 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
 - [x] P6c: edición de geometría en ambos clientes (administrativo y operativo),
   con el backend como autoridad de permisos.
 - [x] P4 eventos: publicación tras commit de layout y permisos, topología y
-  provisión aisladas; consumidor realtime pendiente.
-- [ ] P4: consumidor realtime, snapshot sin rollback e historial pendientes.
+  provisión aisladas; consumidor realtime implementado en P5d.
+- [x] P4 recuperación: snapshot consistente con versiones de layout/permisos y
+  `/versions`, sin rollback ni replay.
+- [ ] P4: historial de operación y aceptación funcional completa pendientes.
 - [x] P5a: contrato realtime y handshake WSS con DPoP, anti-replay local y
   consulta AMQP de sesión; suscripciones, eventos y permisos por salón
   pendientes.
@@ -186,23 +195,28 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
   permisos por salón y cierre 4401; E2E real de stack verificado.
 - [x] P5e: reconexión AMQP con backoff, auditoría de permisos cada 30 s con
   suspensión de envíos, cierre por expiración del JWT y reanudación.
-- [ ] P5: snapshot inicial, replay de eventos, multi-instancia y reconexión
-  automática del cliente WSS pendientes.
-- [ ] P5: suscripciones, eventos, permisos/snapshot, cierre por logout e
-  integración de stack pendientes.
+- [x] P5 recuperación: snapshot versionado por HTTPS, `/versions`, ausencia de
+  replay y gate de auditoría al restablecer el consumidor AMQP.
+- [x] P5 clientes: reconexión WSS con backoff 1–30 s, DPoP nuevo, resuscripción
+  del salón vigente y 4401/expiración sin refresh.
+- [ ] P5: multi-instancia, reply privada y aceptación funcional completa siguen
+  pendientes; outbox descartado y revocación global fuera de alcance.
 - [x] P6a–c: transporte de lecturas/escrituras y UI de operación en ambos clientes.
 - [x] P6d: transporte WSS real con DPoP y E2E headless verificado.
 - [x] P6e: eventos en vivo aplicados en la UI de ambos clientes (con fakes).
-- [ ] P6: UI Linux renderizada, integración WSS en más pantallas, Android y
-  aceptación funcional completa pendientes.
+- [x] P6 recuperación: controladores de snapshot/versiones en ambos clientes,
+  backoff, reparación a 30 s, barrera de permisos y regresiones unitarias.
+- [ ] P6: E2E conjunto real de dos clientes con pérdida de eventos, UI Linux
+  renderizada, Android y aceptación funcional completa pendientes.
 
-**Siguiente acción vigente:** P3 y P6a‑c tienen commits locales; P4 publica
-eventos y P5a tiene handshake WSS verificado de forma aislada. Quedan la
-integración de stack (Compose/TLS/puertos), el consumidor realtime con
-suscripciones y permisos por salón, snapshot, cierre por logout, historial y
-WSS real. No repetir aceptación P1/P2a/P2b, crear servicios no aprobados,
-limpiar recursos conservados ni marcar P2/P3/P5 completos.
-Las bitácoras inferiores conservan los estados históricos, no instrucciones vigentes.
+**Siguiente acción vigente:** el bloque de recuperación backend/admin/operativo
+está commiteado. Falta ejecutar las regresiones completas y el E2E real de dos
+clientes (editar, desconectar, perder eventos, reconectar y converger, más
+ocultación/desasignación y logout) con stack nuevo aislado, y retirar solo esos
+recursos conservando evidencia. No repetir aceptación P1/P2a/P2b, crear
+servicios no aprobados, limpiar recursos conservados ni marcar P2/P3/P5
+completos. Las bitácoras inferiores conservan los estados históricos, no
+instrucciones vigentes.
 
 ### Propuesta histórica anterior a P2a (no es la siguiente acción vigente)
 
@@ -1413,6 +1427,43 @@ Implementado en `services/realtime`:
 | Rojo por mutaciones | 5 copias: backoff, redeclaración, intervalo 30 s, fail-open y expiración |
 | Regresiones del coordinador | typecheck 0; npm 13/13; device_auth 32/32; Flutter 109/109 y 87/87 |
 
-Límites: reanudación silenciosa, hasta 30 s de latencia de coherencia, sin
-replay de eventos perdidos, sin reconexión automática del cliente WSS ni
-multi-instancia. Evidencia en `/tmp/opencode/p5e/`.
+Límites de este incremento histórico: hasta 30 s de latencia de coherencia, sin
+replay de eventos perdidos ni multi-instancia. La reconexión automática del
+cliente y la auditoría obligatoria tras caída del consumidor se añadieron en el
+bloque de recuperación posterior. Evidencia en `/tmp/opencode/p5e/`.
+
+## Evidencia recuperación por snapshot versionado
+
+Bloque de recuperación, 2026-11-26; base `fd436d6`. Tres workers OpenCode/Orca
+con rutas disjuntas (`services/operation`+`services/realtime`+contrato/ADR,
+`apps/admin_client` y `apps/operational_client`), revisados e integrados por el
+coordinador en commits locales:
+
+| Commit | Propósito |
+|---|---|
+| `ea16ec5` | `feat(operation)`: `/layout` versionado y `/versions` con snapshot consistente |
+| `706ee98` | `feat(realtime)`: gate por caída del consumidor y admin conservado en ocultos |
+| `c1b55b4` | `docs(operation)`: recuperación por versiones, outbox descartado y revocación global fuera de alcance |
+| `432a6f9` | `feat(admin_client)`: convergencia con snapshot versionado |
+| `838644d` | `feat(operational_client)`: convergencia con snapshot versionado |
+
+Evidencia de los workers:
+
+| Fase | Resultado | Informe |
+|---|---|---|
+| Operación | build y **10/10** CTest sin skips con PostgreSQL nuevo; PATCH concurrente con barreras | `/tmp/opencode/recovery-backend/report.md` |
+| Realtime | **7/7** CTest, incluidos WSS real de caída/restauración y retención de admin | `/tmp/opencode/recovery-backend/report.md` |
+| Admin | `flutter analyze --no-pub` 0; `flutter test --no-pub` **143** y 1 opt-in omitida | `/tmp/opencode/recovery-admin/report.md` |
+| Operativo | `flutter analyze --no-pub` 0; `flutter test --no-pub` **112** | `/tmp/opencode/recovery-operational/report.md` |
+
+La recuperación es exclusivamente HTTPS+versiones: no hay replay de eventos ni
+`previousVersion`. Outbox se registra como **descartado definitivamente** y la
+revocación global de JWT como **fuera de alcance**. La retirada por
+`hall.hidden`/`employee.removed` aplica solo a meseros. La caída del consumidor
+AMQP suspende envíos y no se reanuda solo por reconectar: exige auditoría por
+RPC fresca por suscripción.
+
+**Pendiente en este punto:** regresiones completas del coordinador y E2E real de
+dos clientes con pérdida de eventos, ocultación/desasignación y logout. Los
+recursos de laboratorio de los workers se retiraron conservando sus evidencias;
+no se reutilizan recursos conservados de incrementos anteriores.

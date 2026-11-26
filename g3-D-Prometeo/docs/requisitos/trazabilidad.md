@@ -344,7 +344,7 @@ confirmar permisos, la suscripción **no recibe eventos** hasta confirmar
 
 | Requisito | Implementación / referencia portable | Evidencia y límite |
 |---|---|---|
-| RNF-013/RF-014 parciales | [`subscriptions/audit`](../../services/realtime/features/subscriptions/audit.cpp), [contrato](realtime.md) | Auditoría 30 s, suspensión ante incoherencia, reanudación silenciosa y cierre 4401 por exp. Sin replay de eventos perdidos |
+| RNF-013/RF-014 parciales | [`subscriptions/audit`](../../services/realtime/features/subscriptions/audit.cpp), [contrato](realtime.md) | Auditoría 30 s, suspensión ante incoherencia, reanudación solo con consumidor conectado y RPC fresca, y cierre 4401 por exp. Sin replay de eventos perdidos |
 | RNF-012 parcial | [`amqp/backoff`](../../services/realtime/features/amqp/backoff.cpp) | Reconexión 1–30 s con redeclaración de cola; sin exactly-once ni recuperación de backlog |
 
 El detalle consta en el
@@ -359,11 +359,31 @@ UI renderizada.
 | Requisito | Implementación / referencia portable | Evidencia y límite |
 |---|---|---|
 | RF-018 parcial | [`realtime_api`](../../apps/admin_client/lib/services/realtime_api) en ambos clientes, [contrato](realtime.md) | WSS con DPoP, `subscribe`/`unsubscribe`, eventos y cierre 4401 tipado. E2E real: login, suscripción, edición HTTPS y evento; sin UI renderizada |
-| RF-015 parcial | Vistas `operation_reads` de ambos clientes | Aplican `table/wall.updated` en sitio, recargan altas/bajas, limpian por `hall.hidden`/`employee.removed` y degradan a HTTPS con reintento. Sin edición concurrente de listas/asignaciones |
+| RF-015 parcial | Vistas `operation_reads` de ambos clientes | Aplican `table/wall.updated` en sitio, recargan altas/bajas y degradan a HTTPS con reintento. El mesero limpia por ocultación o baja propia; el admin conserva ocultos y no infiere retirada por evento. Sin edición concurrente de listas/asignaciones |
 | RNF-009 parcial | `device_auth` | Firma WSS con la clave persistida y token propio; no hay segunda sesión. Solo nativo `dart:io`, no web |
 
 El detalle consta en el
 [plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-p6de-transporte-wss-y-ui-en-vivo).
+
+## Recuperación por snapshot versionado
+
+Operación lee datos, asignación, visibilidad y ambas versiones en una
+transacción `REPEATABLE READ READ ONLY` y expone `/versions`; ambos clientes
+reparan por HTTPS, ignoran duplicados/antiguos, aplican deltas consecutivos y
+reconectan con backoff. La caída del consumidor AMQP suspende envíos y exige
+auditoría fresca por suscripción antes de reanudar. No hay replay ni outbox.
+
+| Requisito | Implementación / referencia portable | Evidencia y límite |
+|---|---|---|
+| RF-017 parcial | [`services/operation/features/halls`](../../services/operation/features/halls), [contrato operación](operacion.md) | `layoutVersion`/`permissionsVersion` en `/layout` y `/versions`, snapshot consistente y reparación por versión. 10/10 CTest con PostgreSQL nuevo y PATCH concurrente; sin replay |
+| RF-018 parcial | `parts/recovery_controller.dart` (admin), `parts/hall_recovery.dart` (operativo), [contrato realtime](realtime.md) | Huecos, duplicados, carreras, polling 30 s, reconexión 1–30 s, DPoP nuevo y 4401/exp sin refresh. 143+112 pruebas; E2E conjunto pendiente de ejecución |
+| RNF-013 parcial | [`subscriptions/hub`](../../services/realtime/features/subscriptions/hub.cpp) | Pérdida del consumidor suspende todas las suscripciones con aviso único; reconectar no reanuda sin auditoría fresca; admin conserva ocultos |
+| RNF-014 / RNF-004 | Operación → RabbitMQ → realtime → clientes Flutter | Snapshot HTTPS+versiones como reparación; **outbox descartado definitivamente** y revocación global JWT fuera de alcance; revocación individual y cierres WSS conservados |
+
+El detalle consta en el
+[plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-recuperación-por-snapshot-versionado)
+y en los informes de `/tmp/opencode/recovery-backend/`,
+`/tmp/opencode/recovery-admin/` y `/tmp/opencode/recovery-operational/`.
 
 ## Decisiones futuras de tiempo real y operación
 
@@ -379,17 +399,17 @@ futuras, no archivos de pruebas creados ni resultados obtenidos.
 
 | Requisito | Responsable objetivo | Aceptación futura / límite |
 |---|---|---|
-| RF-013 | Identidad PostgreSQL, RabbitMQ, realtime | P2a cubre registro/consulta HTTPS y P2b consulta de estado AMQP; queda prueba de posesión WSS tras aprobar perfil y aceptación completa |
-| RF-014 | Identidad, realtime, ambos Flutter | P2a cubre revocación en identidad; cierre WSS, mecanismo y latencia ante fallos pendientes; no revocación global |
-| RF-015 | Operación PostgreSQL, ambos Flutter | Lecturas P3-2a, escrituras de salón P3-3a, estructura P3-3b, geometría P4a/P4c y gestión P3-5 implementadas: admin todos (ocultos visibles), waiter asignados no ocultos, 403/404, CRUD acotado, edición de geometría y UI administrativa de salones/asignaciones. Pendientes: eventos, otros permisos CRUD y aceptación funcional completa |
-| RF-016 | Operación e historial | P3-3a oculta y desoculta lógicamente conservando contenido y trazabilidad, sin borrado físico; P3-3b borra estructura explícitamente y no borra enlaces implícitamente al borrar una mesa. Historial y eventos siguen pendientes |
-| RF-017 | Operación | **PARCIAL**: P4a cubre cambios parciales, mismo campo último procesado, aceptación de versión vieja y versión atómica serializada por salón. Pendientes: eventos con versión, detección de huecos y snapshot sin rollback |
-| RF-018 | Ambos Flutter Linux, HTTPS y WSS | Eventos con versión anterior/nueva, secuencia consecutiva, descarte de duplicados/antiguos y recarga HTTPS ante hueco; snapshot consistente sin retroceso ante carreras respuesta/eventos, protocolo detallado pendiente; revisión abrir/reconectar/cada 30s visible, nueva autenticación hasta exp, sin replay garantizado |
+| RF-013 | Identidad PostgreSQL, RabbitMQ, realtime | P2a cubre registro/consulta HTTPS, P2b la consulta AMQP y P5a la posesión WSS con DPoP, anti-replay y sesión ACTIVE. Queda aceptación funcional completa y multi-instancia; no revocación global |
+| RF-014 | Identidad, realtime, ambos Flutter | P2a y P5c cubren revocación individual persistida y evento de sesión; realtime cierra solo los WSS de ese `sid` con 4401. La revocación global de JWT está **fuera de alcance**, no pendiente; el mejor esfuerzo ante pérdida sigue documentado |
+| RF-015 | Operación PostgreSQL, ambos Flutter | Lecturas, escrituras de salón, estructura, geometría, gestión, eventos, permisos por salón, versiones y recuperación por snapshot implementados: admin todos (ocultos visibles), waiter asignados no ocultos, 403/404, UI administrativa y edición desde ambos clientes. Pendientes: otros permisos CRUD y aceptación funcional completa/E2E conjunto |
+| RF-016 | Operación e historial | Ocultación lógica conservando contenido y trazabilidad, sin borrado físico; el admin conserva acceso a ocultos y no se retira por evento. Historial de cambios sigue pendiente |
+| RF-017 | Operación | **PARCIAL**: cambios parciales, último procesado por campo, versión atómica por salón, snapshot consistente con `layoutVersion`/`permissionsVersion` y `/versions`. Pendientes: historial y aceptación funcional completa; no hay replay ni previousVersion |
+| RF-018 | Ambos Flutter Linux, HTTPS y WSS | Snapshot versionado, secuencia consecutiva, descarte de duplicados/antiguos, reparación HTTPS ante hueco, revisión al abrir/reconectar/cada 30 s visible, reconexión WSS 1–30 s, nueva autenticación hasta exp, 4401 sin refresh y barrera de permisos. E2E conjunto real pendiente de ejecución; sin replay |
 | RF-019 | Operación, futuro dominio de pedidos | FUTURA, excluida de aceptación actual: comprobación atómica ocupa mesa libre con un solo pedido y bloquea otro hasta liberación; detalles aplazados |
-| RNF-012 | Todos los servicios, RabbitMQ TLS, NGINX, realtime | Solo AMQP 0-9-1/TLS sin mTLS entre servicios; HTTPS por gateway y WSS directo, datos de negocio solo hacia Flutter. P1 cubre broker de laboratorio y P2b consulta de estado identidad; canales completos y WSS siguen pendientes |
-| RNF-013 | Operación → RabbitMQ → realtime | Copia de permisos con versión aparte; sincronización al arrancar/reconectar/hueco y revisión cada 30s; suspender datos protegidos al detectar desincronía. No retirada instantánea ni máximo de 30s ante fallos |
-| RNF-014 | Operación, realtime y ambos Flutter | Publicación después de guardar puede perderse; simular pérdida y reparación periódica. Sin outbox, exactamente una vez ni replay garantizado |
-| RNF-015 / RNF-004 | Ambos clientes Flutter Linux | Ejecutar aceptación real separada en ambos; aún no verificada. Android operativo futuro pendiente, sin emulador |
+| RNF-012 | Todos los servicios, RabbitMQ TLS, NGINX, realtime | AMQP 0-9-1/TLS sin mTLS entre servicios; HTTPS por gateway y WSS directo, datos de negocio solo hacia Flutter. Canales P1/P2b/operación/realtime implementados con E2E de transporte; multi-instancia y reply privada pendientes |
+| RNF-013 | Operación → RabbitMQ → realtime | Permisos por suscripción con versión aparte; auditoría al abrir/restablecer consumo y cada 30 s; suspensión ante incoherencia o caída del consumidor, con auditoría fresca antes de reanudar. No retirada instantánea ni máximo de 30 s ante fallos |
+| RNF-014 | Operación, realtime y ambos Flutter | Publicación después de guardar puede perderse; la reparación es snapshot HTTPS+versiones y suscripción, sin replay. **Outbox descartado definitivamente**; sin exactly-once |
+| RNF-015 / RNF-004 | Ambos clientes Flutter Linux | Transporte WSS, reconexión y recuperación implementados con pruebas deterministas; E2E conjunto real de convergencia pendiente de ejecución. Android operativo futuro pendiente, sin emulador |
 | RNF-003 | Catálogo → RabbitMQ → operación | Sigue pendiente, no satisfecha por instalar/probar broker. Productores de catálogo excluidos del mínimo |
 
 ### Validación del incremento documental anterior
