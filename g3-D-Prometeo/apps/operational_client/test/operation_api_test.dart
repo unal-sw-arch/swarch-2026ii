@@ -628,12 +628,40 @@ void main() {
     int amount = 3000,
     int createdBy = 9,
     String createdAt = '2026-11-26T12:30:00Z',
+    int? accountId,
+    int tip = 0,
+    int? tendered,
+    int? change,
   }) => {
     'id': id,
     'method': method,
     'amount': amount,
     'createdBy': createdBy,
     'createdAt': createdAt,
+    'accountId': accountId,
+    'tip': tip,
+    'tendered': tendered,
+    'change': change,
+  };
+
+  Map<String, Object?> accountJson({
+    int id = 1,
+    String kind = 'products',
+    int? amount,
+    List<Map<String, Object?>> items = const [
+      {'itemId': 21, 'quantity': 1},
+    ],
+    int? subtotal,
+    String status = 'open',
+    String? paidAt,
+  }) => {
+    'id': id,
+    'kind': kind,
+    if (kind == 'amount') 'amount': amount,
+    if (kind == 'products') 'items': items,
+    'subtotal': subtotal ?? (kind == 'amount' ? amount : 3500),
+    'status': status,
+    'paidAt': paidAt,
   };
 
   Map<String, Object?> orderJson({
@@ -646,7 +674,11 @@ void main() {
     int quantity = 2,
     int delivered = 1,
     String? closedAt,
+    List<Map<String, Object?>> accounts = const [],
     List<Map<String, Object?>> payments = const [],
+    int? accountsTotal,
+    int? unassigned,
+    int? totalTip,
   }) {
     final items = [
       {
@@ -659,9 +691,17 @@ void main() {
       },
     ];
     final total = 3500 * quantity;
+    final computedAccountsTotal = accounts.fold<int>(
+      0,
+      (sum, account) => sum + (account['subtotal']! as int),
+    );
     final totalPaid = payments.fold<int>(
       0,
       (sum, payment) => sum + (payment['amount']! as int),
+    );
+    final computedTip = payments.fold<int>(
+      0,
+      (sum, payment) => sum + ((payment['tip'] as int?) ?? 0),
     );
     return {
       'id': id,
@@ -675,9 +715,13 @@ void main() {
       'closedAt': closedAt,
       'items': items,
       'total': total,
+      'accounts': accounts,
+      'accountsTotal': accountsTotal ?? computedAccountsTotal,
+      'unassigned': unassigned ?? total - computedAccountsTotal,
       'payments': payments,
       'totalPaid': totalPaid,
       'remaining': total - totalPaid,
+      'totalTip': totalTip ?? computedTip,
     };
   }
 
@@ -1108,6 +1152,368 @@ void main() {
       expect(requests.length, before);
     },
   );
+
+  test('orders parses split accounts, tips and cash change', () async {
+    final accounts = [
+      accountJson(id: 4),
+      accountJson(
+        id: 5,
+        kind: 'amount',
+        amount: 3500,
+        subtotal: 3500,
+        status: 'paid',
+        paidAt: '2026-11-26T12:30:00Z',
+      ),
+    ];
+    final payments = [
+      paymentJson(
+        id: 31,
+        accountId: 4,
+        amount: 3500,
+        tip: 500,
+        tendered: 5000,
+        change: 1000,
+      ),
+    ];
+    responseBody = {
+      'hallId': 7,
+      'ordersVersion': 3,
+      'orders': [
+        orderJson(
+          accounts: accounts,
+          payments: payments,
+          accountsTotal: 7000,
+          unassigned: 0,
+          totalTip: 500,
+        ),
+      ],
+    };
+    final order = (await OperationApi(
+      token: token,
+      identity: identity,
+    ).orders(7)).orders.single;
+
+    expect(order.accounts.length, 2);
+    expect(order.accounts.first.kind, OrderAccountKind.products);
+    expect(order.accounts.first.items.single.itemId, 21);
+    expect(order.accounts.first.items.single.quantity, 1);
+    expect(order.accounts.first.subtotal, 3500);
+    expect(order.accounts.first.status, OrderAccountStatus.open);
+    expect(order.accounts.last.kind, OrderAccountKind.amount);
+    expect(order.accounts.last.amount, 3500);
+    expect(order.accounts.last.status, OrderAccountStatus.paid);
+    expect(order.accounts.last.paidAt, DateTime.utc(2026, 11, 26, 12, 30));
+    expect(order.accountsTotal, 7000);
+    expect(order.unassigned, 0);
+    expect(order.totalTip, 500);
+    expect(order.assignedQuantity(21), 1);
+    expect(order.tipForAccount(4), 500);
+    final payment = order.payments.single;
+    expect(payment.accountId, 4);
+    expect(payment.tip, 500);
+    expect(payment.tendered, 5000);
+    expect(payment.change, 1000);
+  });
+
+  test(
+    'orders defaults missing account and tip fields for old payloads',
+    () async {
+      final legacy = orderJson()
+        ..remove('accounts')
+        ..remove('accountsTotal')
+        ..remove('unassigned')
+        ..remove('totalTip');
+      final legacyPayment = paymentJson(amount: 3000)
+        ..remove('accountId')
+        ..remove('tip')
+        ..remove('tendered')
+        ..remove('change');
+      responseBody = {
+        'hallId': 7,
+        'ordersVersion': 1,
+        'orders': [
+          {
+            ...legacy,
+            'payments': [legacyPayment],
+            'totalPaid': 3000,
+            'remaining': 4000,
+          },
+        ],
+      };
+      final order = (await OperationApi(
+        token: token,
+        identity: identity,
+      ).orders(7)).orders.single;
+
+      expect(order.accounts, isEmpty);
+      expect(order.accountsTotal, 0);
+      expect(order.unassigned, 7000);
+      expect(order.totalTip, 0);
+      expect(order.payments.single.tip, 0);
+      expect(order.payments.single.accountId, isNull);
+      expect(order.payments.single.change, isNull);
+    },
+  );
+
+  test('orders rejects incoherent accounts, tips and change', () async {
+    final api = OperationApi(token: token, identity: identity);
+    final validAccounts = [accountJson(id: 4)];
+    final valid = orderJson(
+      accounts: validAccounts,
+      accountsTotal: 3500,
+      unassigned: 3500,
+      totalTip: 0,
+    );
+    final cases = <Map<String, Object?>>[
+      {...valid, 'accountsTotal': 0},
+      {...valid, 'unassigned': 7000},
+      {...valid, 'totalTip': 1},
+      {
+        ...valid,
+        'accounts': [accountJson(id: 4, subtotal: 1)],
+        'accountsTotal': 1,
+        'unassigned': 6999,
+      },
+      {
+        ...valid,
+        'accounts': [
+          accountJson(
+            id: 4,
+            items: const [
+              {'itemId': 21, 'quantity': 3},
+            ],
+            subtotal: 10500,
+          ),
+        ],
+        'accountsTotal': 10500,
+        'unassigned': -3500,
+      },
+      {
+        ...valid,
+        'accounts': [
+          accountJson(
+            id: 4,
+            items: const [
+              {'itemId': 99, 'quantity': 1},
+            ],
+          ),
+        ],
+      },
+      {
+        ...valid,
+        'accounts': [accountJson(id: 4), accountJson(id: 4)],
+        'accountsTotal': 7000,
+        'unassigned': 0,
+      },
+      {
+        ...valid,
+        'accounts': [
+          {
+            ...accountJson(id: 4, kind: 'amount', amount: 3500),
+            'items': const [
+              {'itemId': 21, 'quantity': 1},
+            ],
+          },
+        ],
+      },
+      {
+        ...valid,
+        'accounts': [
+          {...accountJson(id: 4), 'items': <Object>[]},
+        ],
+      },
+      {
+        ...valid,
+        'accounts': [
+          {...accountJson(id: 4), 'amount': 3500},
+        ],
+      },
+      {
+        ...valid,
+        'accounts': [accountJson(id: 4, kind: 'amount', amount: 0)],
+      },
+      {
+        ...valid,
+        'payments': [paymentJson(accountId: 4, amount: 3500, tip: -1)],
+        'totalPaid': 3500,
+        'remaining': 3500,
+        'totalTip': -1,
+      },
+      {
+        ...valid,
+        'payments': [
+          paymentJson(accountId: 4, amount: 3500, tendered: 5000, change: 200),
+        ],
+        'totalPaid': 3500,
+        'remaining': 3500,
+      },
+      {
+        ...valid,
+        'payments': [paymentJson(accountId: 9, amount: 3500)],
+        'totalPaid': 3500,
+        'remaining': 3500,
+      },
+      {
+        ...valid,
+        'payments': [paymentJson(accountId: 4, amount: 3000)],
+        'totalPaid': 3000,
+        'remaining': 4000,
+      },
+    ];
+    for (final payload in cases) {
+      responseBody = {
+        'hallId': 7,
+        'ordersVersion': 1,
+        'orders': [payload],
+      };
+      await expectLater(
+        api.orders(7),
+        throwsA(
+          isA<OperationApiException>().having(
+            (error) => error.code,
+            'code',
+            'INVALID_RESPONSE',
+          ),
+        ),
+        reason: 'payload: $payload',
+      );
+    }
+  });
+
+  test('account commands use their exact routes and bodies', () async {
+    responseBody = orderEnvelope();
+    final api = OperationApi(token: token, identity: identity);
+
+    await api.createOrderAccount(
+      7,
+      kind: OrderAccountKind.products,
+      items: const [
+        OrderAccountItem(itemId: 21, quantity: 1),
+        OrderAccountItem(itemId: 22, quantity: 2),
+      ],
+    );
+    expect(requests.last.method, 'POST');
+    expect(requests.last.url.path, '/api/v1/operation/orders/7/accounts');
+    expect(requestBody(requests.last), {
+      'kind': 'products',
+      'items': [
+        {'itemId': 21, 'quantity': 1},
+        {'itemId': 22, 'quantity': 2},
+      ],
+    });
+
+    await api.createOrderAccount(
+      7,
+      kind: OrderAccountKind.amount,
+      amount: 1500,
+    );
+    expect(requests.last.url.path, '/api/v1/operation/orders/7/accounts');
+    expect(requestBody(requests.last), {'kind': 'amount', 'amount': 1500});
+
+    await api.deleteOrderAccount(7, 4);
+    expect(requests.last.method, 'DELETE');
+    expect(requests.last.url.path, '/api/v1/operation/orders/7/accounts/4');
+    expect(requests.last.body, isEmpty);
+
+    await api.payOrderAccount(7, 4, ' cash ', tip: 500, tendered: 5000);
+    expect(requests.last.method, 'POST');
+    expect(requests.last.url.path, '/api/v1/operation/orders/7/accounts/4/pay');
+    expect(requestBody(requests.last), {
+      'method': 'cash',
+      'tip': 500,
+      'tendered': 5000,
+    });
+
+    await api.payOrderAccount(7, 4, 'card');
+    expect(requestBody(requests.last), {'method': 'card'});
+    expect(dpopClaims(requests.last)['htm'], 'POST');
+  });
+
+  test('account commands validate locally before sending', () async {
+    final api = OperationApi(token: token, identity: identity);
+    final before = requests.length;
+    const item = OrderAccountItem(itemId: 21, quantity: 1);
+    await expectLater(
+      api.createOrderAccount(7, kind: OrderAccountKind.products),
+      throwsArgumentError,
+    );
+    await expectLater(
+      api.createOrderAccount(
+        7,
+        kind: OrderAccountKind.products,
+        items: const [item],
+        amount: 1,
+      ),
+      throwsArgumentError,
+    );
+    await expectLater(
+      api.createOrderAccount(7, kind: OrderAccountKind.amount, amount: 0),
+      throwsArgumentError,
+    );
+    await expectLater(
+      api.createOrderAccount(
+        7,
+        kind: OrderAccountKind.amount,
+        items: const [item],
+        amount: 100,
+      ),
+      throwsArgumentError,
+    );
+    await expectLater(
+      api.createOrderAccount(
+        7,
+        kind: OrderAccountKind.products,
+        items: const [OrderAccountItem(itemId: 21, quantity: 0)],
+      ),
+      throwsRangeError,
+    );
+    await expectLater(
+      api.createOrderAccount(
+        7,
+        kind: OrderAccountKind.products,
+        items: const [item, item],
+      ),
+      throwsArgumentError,
+    );
+    for (final method in ['', '   ', 'x' * 41]) {
+      await expectLater(api.payOrderAccount(7, 4, method), throwsArgumentError);
+    }
+    await expectLater(
+      api.payOrderAccount(7, 4, 'cash', tip: -1),
+      throwsRangeError,
+    );
+    await expectLater(
+      api.payOrderAccount(7, 4, 'cash', tendered: 0),
+      throwsRangeError,
+    );
+    expect(requests.length, before);
+  });
+
+  test('payOrder and closeOrder send optional tip and tendered', () async {
+    responseBody = orderEnvelope();
+    final api = OperationApi(token: token, identity: identity);
+
+    await api.payOrder(7, 'cash', 2000, tip: 100, tendered: 3000);
+    expect(requestBody(requests.last), {
+      'method': 'cash',
+      'amount': 2000,
+      'tip': 100,
+      'tendered': 3000,
+    });
+
+    await api.payOrder(7, 'card', 1500);
+    expect(requestBody(requests.last), {'method': 'card', 'amount': 1500});
+
+    await api.closeOrder(7, paymentMethod: 'cash', tip: 250, tendered: 4000);
+    expect(requestBody(requests.last), {
+      'paymentMethod': 'cash',
+      'tip': 250,
+      'tendered': 4000,
+    });
+
+    await api.closeOrder(7);
+    expect(requestBody(requests.last), isEmpty);
+  });
 
   test('orderHistory requests the limit and parses closed orders', () async {
     final closed = orderJson(

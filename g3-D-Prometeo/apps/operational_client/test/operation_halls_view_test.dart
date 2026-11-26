@@ -86,7 +86,21 @@ class _FakeOperationApi extends OperationApi {
   int payCalls = 0;
   String? lastPayMethod;
   int? lastPayAmount;
+  int? lastPayTip;
+  int? lastPayTendered;
   OperationApiException? payError;
+  int createProductsAccountCalls = 0;
+  int createAmountAccountCalls = 0;
+  int deleteAccountCalls = 0;
+  int payAccountCalls = 0;
+  List<OrderAccountItem> lastAccountItems = const [];
+  int? lastAccountAmount;
+  int? lastDeletedAccountId;
+  int? lastPaidAccountId;
+  String? lastAccountPayMethod;
+  int? lastAccountPayTip;
+  int? lastAccountPayTendered;
+  OperationApiException? accountError;
   int historyCalls = 0;
   int lastHistoryLimit = 0;
   List<OperationOrder> historyOrders;
@@ -314,11 +328,15 @@ class _FakeOperationApi extends OperationApi {
   Future<OperationOrder> payOrder(
     int orderId,
     String method,
-    int amount,
-  ) async {
+    int amount, {
+    int tip = 0,
+    int? tendered,
+  }) async {
     payCalls++;
     lastPayMethod = method;
     lastPayAmount = amount;
+    lastPayTip = tip;
+    lastPayTendered = tendered;
     if (payError != null) {
       final failure = payError!;
       payError = null;
@@ -331,12 +349,154 @@ class _FakeOperationApi extends OperationApi {
       amount: amount,
       createdBy: 7,
       createdAt: DateTime.utc(2026, 11, 25, 12, 30),
+      tip: tip,
+      tendered: tendered,
+      change: tendered == null ? null : tendered - amount - tip,
     );
     final payments = [...order.payments, payment];
     final paid = payments.fold(0, (sum, value) => sum + value.amount);
     final closed = paid >= order.total;
     final updated = _copy(
       order,
+      payments: payments,
+      status: closed ? OrderStatus.closed : order.status,
+      closedAt: closed ? DateTime.utc(2026, 11, 25, 13) : order.closedAt,
+    );
+    _setOrder(updated);
+    return updated;
+  }
+
+  int _assignmentSubtotal(OperationOrder order, List<OrderAccountItem> items) {
+    var subtotal = 0;
+    for (final assignment in items) {
+      final line = order.items.firstWhere(
+        (item) => item.id == assignment.itemId,
+      );
+      subtotal += line.unitValue * assignment.quantity;
+    }
+    return subtotal;
+  }
+
+  int _nextAccountId(OperationOrder order) =>
+      order.accounts.fold(
+        0,
+        (max, account) => account.id > max ? account.id : max,
+      ) +
+      1;
+
+  @override
+  Future<OperationOrder> createOrderAccount(
+    int orderId, {
+    required OrderAccountKind kind,
+    List<OrderAccountItem> items = const [],
+    int? amount,
+  }) async {
+    if (kind == OrderAccountKind.products) {
+      createProductsAccountCalls++;
+      lastAccountItems = List.unmodifiable(items);
+    } else {
+      createAmountAccountCalls++;
+      lastAccountAmount = amount;
+    }
+    if (accountError != null) {
+      final failure = accountError!;
+      accountError = null;
+      throw failure;
+    }
+    final order = openOrders.firstWhere((value) => value.id == orderId);
+    final account = OrderAccount(
+      id: _nextAccountId(order),
+      kind: kind,
+      amount: kind == OrderAccountKind.amount ? amount : null,
+      items: kind == OrderAccountKind.products
+          ? List.unmodifiable(items)
+          : const [],
+      subtotal: kind == OrderAccountKind.amount
+          ? amount!
+          : _assignmentSubtotal(order, items),
+      status: OrderAccountStatus.open,
+      paidAt: null,
+    );
+    final updated = _copy(order, accounts: [...order.accounts, account]);
+    _setOrder(updated);
+    return updated;
+  }
+
+  @override
+  Future<OperationOrder> deleteOrderAccount(int orderId, int accountId) async {
+    deleteAccountCalls++;
+    lastDeletedAccountId = accountId;
+    if (accountError != null) {
+      final failure = accountError!;
+      accountError = null;
+      throw failure;
+    }
+    final order = openOrders.firstWhere((value) => value.id == orderId);
+    final updated = _copy(
+      order,
+      accounts: [
+        for (final account in order.accounts)
+          if (account.id != accountId) account,
+      ],
+    );
+    _setOrder(updated);
+    return updated;
+  }
+
+  @override
+  Future<OperationOrder> payOrderAccount(
+    int orderId,
+    int accountId,
+    String method, {
+    int tip = 0,
+    int? tendered,
+  }) async {
+    payAccountCalls++;
+    lastPaidAccountId = accountId;
+    lastAccountPayMethod = method;
+    lastAccountPayTip = tip;
+    lastAccountPayTendered = tendered;
+    if (accountError != null) {
+      final failure = accountError!;
+      accountError = null;
+      throw failure;
+    }
+    final order = openOrders.firstWhere((value) => value.id == orderId);
+    final account = order.accounts.firstWhere((value) => value.id == accountId);
+    final payment = OrderPayment(
+      id: order.payments.length + 1,
+      method: method,
+      amount: account.subtotal,
+      createdBy: 7,
+      createdAt: DateTime.utc(2026, 11, 25, 12, 30),
+      accountId: account.id,
+      tip: tip,
+      tendered: tendered,
+      change: tendered == null ? null : tendered - account.subtotal - tip,
+    );
+    final payments = [...order.payments, payment];
+    final accounts = [
+      for (final value in order.accounts)
+        if (value.id == accountId)
+          OrderAccount(
+            id: value.id,
+            kind: value.kind,
+            amount: value.amount,
+            items: value.items,
+            subtotal: value.subtotal,
+            status: OrderAccountStatus.paid,
+            paidAt: DateTime.utc(2026, 11, 25, 13),
+          )
+        else
+          value,
+    ];
+    final paid = payments.fold(0, (sum, value) => sum + value.amount);
+    final closed =
+        accounts.every((value) => value.status == OrderAccountStatus.paid) &&
+        paid >= order.total;
+    final updated = _copy(
+      order,
+      accounts: accounts,
       payments: payments,
       status: closed ? OrderStatus.closed : order.status,
       closedAt: closed ? DateTime.utc(2026, 11, 25, 13) : order.closedAt,
@@ -352,45 +512,59 @@ class _FakeOperationApi extends OperationApi {
     bool external = false,
     String? customerName,
     List<OrderItem> items = const [],
-  }) => OperationOrder(
-    id: id,
-    hallId: hallId,
-    tableId: tableId,
-    external: external,
-    customerName: customerName,
-    status: OrderStatus.waiting,
-    openedBy: 7,
-    openedAt: DateTime.utc(2026, 11, 25, 12),
-    closedAt: null,
-    items: items,
-    total: items.fold(0, (sum, item) => sum + item.unitValue * item.quantity),
-    payments: const [],
-    totalPaid: 0,
-    remaining: items.fold(
+  }) {
+    final total = items.fold(
       0,
       (sum, item) => sum + item.unitValue * item.quantity,
-    ),
-  );
+    );
+    return OperationOrder(
+      id: id,
+      hallId: hallId,
+      tableId: tableId,
+      external: external,
+      customerName: customerName,
+      status: OrderStatus.waiting,
+      openedBy: 7,
+      openedAt: DateTime.utc(2026, 11, 25, 12),
+      closedAt: null,
+      items: items,
+      total: total,
+      accounts: const [],
+      accountsTotal: 0,
+      unassigned: total,
+      payments: const [],
+      totalPaid: 0,
+      remaining: total,
+      totalTip: 0,
+    );
+  }
 
   OperationOrder _copy(
     OperationOrder order, {
     int? tableId,
     bool? external,
     List<OrderItem>? items,
+    List<OrderAccount>? accounts,
     List<OrderPayment>? payments,
     OrderStatus? status,
     DateTime? closedAt,
   }) {
     final nextItems = items ?? order.items;
+    final nextAccounts = accounts ?? order.accounts;
     final nextPayments = payments ?? order.payments;
     final total = nextItems.fold(
       0,
       (sum, item) => sum + item.unitValue * item.quantity,
     );
+    final accountsTotal = nextAccounts.fold(
+      0,
+      (sum, account) => sum + account.subtotal,
+    );
     final totalPaid = nextPayments.fold(
       0,
       (sum, payment) => sum + payment.amount,
     );
+    final totalTip = nextPayments.fold(0, (sum, payment) => sum + payment.tip);
     return OperationOrder(
       id: order.id,
       hallId: order.hallId,
@@ -403,9 +577,13 @@ class _FakeOperationApi extends OperationApi {
       closedAt: closedAt ?? order.closedAt,
       items: List.unmodifiable(nextItems),
       total: total,
+      accounts: List.unmodifiable(nextAccounts),
+      accountsTotal: accountsTotal,
+      unassigned: total - accountsTotal,
       payments: List.unmodifiable(nextPayments),
       totalPaid: totalPaid,
       remaining: total - totalPaid,
+      totalTip: totalTip,
     );
   }
 
@@ -552,9 +730,13 @@ extension on OperationOrder {
     closedAt: closedAt,
     items: items,
     total: total,
+    accounts: accounts,
+    accountsTotal: accountsTotal,
+    unassigned: unassigned,
     payments: payments,
     totalPaid: totalPaid,
     remaining: remaining,
+    totalTip: totalTip,
   );
 }
 
@@ -633,9 +815,53 @@ OperationOrder _openOrder({int delivered = 0}) => OperationOrder(
     ),
   ],
   total: 7000,
+  accounts: const [],
+  accountsTotal: 0,
+  unassigned: 7000,
   payments: const [],
   totalPaid: 0,
   remaining: 7000,
+  totalTip: 0,
+);
+
+OperationOrder _orderWithAccount() => OperationOrder(
+  id: 100,
+  hallId: 7,
+  tableId: 11,
+  external: false,
+  customerName: null,
+  status: OrderStatus.waiting,
+  openedBy: 7,
+  openedAt: DateTime.utc(2026, 11, 25, 12),
+  closedAt: null,
+  items: const [
+    OrderItem(
+      id: 1,
+      productId: 5,
+      name: 'Café',
+      unitValue: 3500,
+      quantity: 2,
+      deliveredQuantity: 0,
+    ),
+  ],
+  total: 7000,
+  accounts: const [
+    OrderAccount(
+      id: 4,
+      kind: OrderAccountKind.products,
+      amount: null,
+      items: [OrderAccountItem(itemId: 1, quantity: 1)],
+      subtotal: 3500,
+      status: OrderAccountStatus.open,
+      paidAt: null,
+    ),
+  ],
+  accountsTotal: 3500,
+  unassigned: 3500,
+  payments: const [],
+  totalPaid: 0,
+  remaining: 7000,
+  totalTip: 0,
 );
 
 Future<void> _pump(WidgetTester tester, _FakeOperationApi api) async {
@@ -1165,6 +1391,362 @@ void main() {
     expect(find.byKey(const ValueKey('order-card-100')), findsNothing);
   });
 
+  testWidgets('shows accounts totals and locks lines and direct charge', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      openOrders: [_orderWithAccount()],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+
+    expect(find.text('Cuentas: 3500'), findsOneWidget);
+    expect(find.text('Sin asignar: 3500'), findsOneWidget);
+    expect(find.text('Propina: 0'), findsOneWidget);
+    expect(find.byKey(const ValueKey('order-account-100-4')), findsOneWidget);
+    expect(find.textContaining('Cuenta #4 · Productos · 3500'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('order-accounts-locked-100')),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const ValueKey('order-pay-100')))
+          .onPressed,
+      isNull,
+    );
+    expect(
+      tester
+          .widget<OutlinedButton>(find.byKey(const ValueKey('order-add-100')))
+          .onPressed,
+      isNull,
+    );
+    expect(
+      tester
+          .widget<IconButton>(find.byKey(const ValueKey('order-edit-100-1')))
+          .onPressed,
+      isNull,
+    );
+    expect(
+      tester
+          .widget<IconButton>(find.byKey(const ValueKey('order-remove-100-1')))
+          .onPressed,
+      isNull,
+    );
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.byKey(const ValueKey('order-accounts-100')),
+          )
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('creates a product account from whole units', (tester) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      openOrders: [_openOrder()],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+
+    await _tapKey(tester, 'order-accounts-100');
+    expect(find.byKey(const ValueKey('accounts-dialog')), findsOneWidget);
+    expect(find.byKey(const ValueKey('accounts-empty')), findsOneWidget);
+
+    await _tapKey(tester, 'accounts-create-products');
+    expect(
+      find.byKey(const ValueKey('account-create-products-dialog')),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.byKey(const ValueKey('account-create-products-submit')),
+          )
+          .onPressed,
+      isNull,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('account-create-quantity-1')),
+      '1',
+    );
+    await tester.pump();
+    await _tapKey(tester, 'account-create-products-submit');
+
+    expect(api.createProductsAccountCalls, 1);
+    expect(api.lastAccountItems.single.itemId, 1);
+    expect(api.lastAccountItems.single.quantity, 1);
+    expect(
+      find.byKey(const ValueKey('account-create-products-dialog')),
+      findsNothing,
+    );
+    expect(find.byKey(const ValueKey('account-row-1')), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('account-subtotal-1')))
+          .data,
+      'Subtotal: 3500',
+    );
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('accounts-unassigned')))
+          .data,
+      'Sin asignar: 3500',
+    );
+
+    await _tapKey(tester, 'accounts-close');
+    expect(find.byKey(const ValueKey('order-account-100-1')), findsOneWidget);
+  });
+
+  testWidgets('creates an amount account and validates the unassigned limit', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      openOrders: [_orderWithAccount()],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+
+    await _tapKey(tester, 'order-accounts-100');
+    await _tapKey(tester, 'accounts-create-amount');
+    expect(
+      find.byKey(const ValueKey('account-create-amount-dialog')),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<Text>(
+            find.byKey(const ValueKey('account-create-amount-unassigned')),
+          )
+          .data,
+      'Sin asignar: 3500',
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('account-create-amount-value')),
+      '4000',
+    );
+    await _tapKey(tester, 'account-create-amount-submit');
+    expect(
+      find.text('El importe no puede superar lo no asignado (3500).'),
+      findsOneWidget,
+    );
+    expect(api.createAmountAccountCalls, 0);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('account-create-amount-value')),
+      '1500',
+    );
+    await _tapKey(tester, 'account-create-amount-submit');
+    expect(api.createAmountAccountCalls, 1);
+    expect(api.lastAccountAmount, 1500);
+    expect(find.byKey(const ValueKey('account-row-5')), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('accounts-unassigned')))
+          .data,
+      'Sin asignar: 2000',
+    );
+  });
+
+  testWidgets('pays an account with percentage tip and cash change', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      openOrders: [_orderWithAccount()],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+
+    await _tapKey(tester, 'order-accounts-100');
+    await _tapKey(tester, 'account-pay-4');
+    expect(find.byKey(const ValueKey('account-pay-dialog')), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('account-pay-subtotal')))
+          .data,
+      'Subtotal: 3500',
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('account-pay-method')),
+      'cash',
+    );
+    await tester.pump();
+    await _tapKey(tester, 'payment-tip-percent-mode');
+    await tester.enterText(
+      find.byKey(const ValueKey('payment-tip-percent')),
+      '10',
+    );
+    await tester.pump();
+    expect(find.text('Propina: 350'), findsOneWidget);
+    expect(find.text('Total a pagar: 3850'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('account-pay-tendered')),
+      '5000',
+    );
+    await tester.pump();
+    expect(find.text('Cambio: 1150'), findsOneWidget);
+
+    await _tapKey(tester, 'account-pay-submit');
+    expect(api.payAccountCalls, 1);
+    expect(api.lastPaidAccountId, 4);
+    expect(api.lastAccountPayMethod, 'cash');
+    expect(api.lastAccountPayTip, 350);
+    expect(api.lastAccountPayTendered, 5000);
+    expect(find.byKey(const ValueKey('account-pay-dialog')), findsNothing);
+    expect(find.byKey(const ValueKey('account-status-4')), findsOneWidget);
+    expect(find.text('Pagada'), findsOneWidget);
+  });
+
+  testWidgets('rejects cash tendered below the account due locally', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      openOrders: [_orderWithAccount()],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+
+    await _tapKey(tester, 'order-accounts-100');
+    await _tapKey(tester, 'account-pay-4');
+    await tester.enterText(
+      find.byKey(const ValueKey('account-pay-method')),
+      'cash',
+    );
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const ValueKey('account-pay-tendered')),
+      '1000',
+    );
+    await _tapKey(tester, 'account-pay-submit');
+
+    expect(
+      find.text(
+        'El efectivo entregado no puede ser menor que la cuenta más la '
+        'propina (3500).',
+      ),
+      findsOneWidget,
+    );
+    expect(api.payAccountCalls, 0);
+    expect(find.byKey(const ValueKey('account-pay-dialog')), findsOneWidget);
+  });
+
+  testWidgets('shows account errors and keeps the dialog for retrying', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      openOrders: [_orderWithAccount()],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+
+    api.accountError = const OperationApiException(
+      'ACCOUNT_PAID',
+      statusCode: 409,
+    );
+    await _tapKey(tester, 'order-accounts-100');
+    await _tapKey(tester, 'account-pay-4');
+    await tester.enterText(
+      find.byKey(const ValueKey('account-pay-method')),
+      'card',
+    );
+    await _tapKey(tester, 'account-pay-submit');
+
+    expect(find.text('La cuenta ya está pagada.'), findsOneWidget);
+    expect(api.payAccountCalls, 1);
+    expect(find.byKey(const ValueKey('account-pay-dialog')), findsOneWidget);
+
+    await _tapKey(tester, 'account-pay-submit');
+    expect(api.payAccountCalls, 2);
+    expect(find.byKey(const ValueKey('account-pay-dialog')), findsNothing);
+    expect(find.text('Pagada'), findsOneWidget);
+  });
+
+  testWidgets('deletes an open account after confirmation', (tester) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      openOrders: [_orderWithAccount()],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+
+    await _tapKey(tester, 'order-accounts-100');
+    await _tapKey(tester, 'account-delete-4');
+    expect(find.byKey(const ValueKey('account-delete-dialog')), findsOneWidget);
+    await _tapKey(tester, 'account-delete-confirm');
+
+    expect(api.deleteAccountCalls, 1);
+    expect(api.lastDeletedAccountId, 4);
+    expect(find.byKey(const ValueKey('account-row-4')), findsNothing);
+    expect(find.byKey(const ValueKey('accounts-empty')), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('accounts-unassigned')))
+          .data,
+      'Sin asignar: 7000',
+    );
+  });
+
+  testWidgets('direct payment sends a manual tip and cash change', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      openOrders: [_openOrder()],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+
+    await _tapKey(tester, 'order-pay-100');
+    await tester.enterText(
+      find.byKey(const ValueKey('orders-pay-method')),
+      'cash',
+    );
+    await tester.pump();
+    await _tapKey(tester, 'payment-tip-amount-mode');
+    await tester.enterText(
+      find.byKey(const ValueKey('payment-tip-amount')),
+      '200',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('orders-pay-tendered')),
+      '7500',
+    );
+    await tester.pump();
+    expect(find.text('Cambio: 300'), findsOneWidget);
+
+    await _tapKey(tester, 'orders-pay-submit');
+    expect(api.payCalls, 1);
+    expect(api.lastPayAmount, 7000);
+    expect(api.lastPayTip, 200);
+    expect(api.lastPayTendered, 7500);
+  });
+
   testWidgets('shows recent closed orders with totals and payments', (
     tester,
   ) async {
@@ -1189,6 +1771,9 @@ void main() {
         ),
       ],
       total: 7000,
+      accounts: const [],
+      accountsTotal: 0,
+      unassigned: 0,
       payments: [
         OrderPayment(
           id: 4,
@@ -1200,6 +1785,7 @@ void main() {
       ],
       totalPaid: 7000,
       remaining: 0,
+      totalTip: 0,
     );
     final api = _FakeOperationApi(
       hallsResult: [_hall(7, 'Salón principal')],

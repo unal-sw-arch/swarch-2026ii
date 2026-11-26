@@ -591,6 +591,34 @@ String ordersErrorText(Object error, bool spanish) {
         return spanish
             ? 'El método de pago es obligatorio.'
             : 'The payment method is required.';
+      case 'ACCOUNT_NOT_FOUND':
+        return spanish
+            ? 'La cuenta ya no existe en el pedido.'
+            : 'The account no longer exists in the order.';
+      case 'ACCOUNT_PAID':
+        return spanish
+            ? 'La cuenta ya está pagada.'
+            : 'The account is already paid.';
+      case 'ACCOUNTS_EXIST':
+        return spanish
+            ? 'El pedido tiene cuentas: gestiona las líneas desde ellas.'
+            : 'The order has accounts: manage the lines from them.';
+      case 'ACCOUNTS_REQUIRED':
+        return spanish
+            ? 'Cobra cada cuenta del pedido en lugar del pago directo.'
+            : 'Charge each order account instead of a direct payment.';
+      case 'ACCOUNTS_OPEN':
+        return spanish
+            ? 'Quedan cuentas abiertas por cobrar.'
+            : 'There are open accounts left to charge.';
+      case 'ACCOUNTS_INCOMPLETE':
+        return spanish
+            ? 'Las cuentas no cubren todo el pedido.'
+            : 'The accounts do not cover the whole order.';
+      case 'ORDER_HAS_PAYMENTS':
+        return spanish
+            ? 'El pedido ya tiene pagos; no se pueden crear cuentas.'
+            : 'The order already has payments; accounts cannot be created.';
       case 'ORDER_CLOSED':
         return spanish
             ? 'El pedido ya está cobrado y cerrado.'

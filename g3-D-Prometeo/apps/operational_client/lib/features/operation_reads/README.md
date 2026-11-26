@@ -21,8 +21,9 @@ la vista solo traduce su error.
   Carga al abrir y tras `subscribed`, hace polling cada 30 s con single-flight
   y generaciones para descartar respuestas viejas. Un `order.*` se aplica solo
   si es consecutivo y el pedido está completo; un duplicado se ignora, un hueco
-  recarga el snapshot y `order.closed` elimina el pedido. `order.payment_added`
-  aplica el pedido con sus pagos parciales; si un pago cubre el total, el
+  recarga el snapshot y `order.closed` elimina el pedido. `order.payment_added`,
+  `order.accounts_changed` y `order.account_paid` aplican el pedido completo con
+  sus cuentas, propinas y pagos parciales; si un cobro cubre el total, el
   `order.closed` consecutivo lo retira. Un 403/404 limpia selección/estado y
   notifica; `PERMISSIONS_UNAVAILABLE` oculta pedidos, productos e historial
   hasta una suscripción nueva confirmada; `4401`/401 detienen el polling.
@@ -33,18 +34,42 @@ la vista solo traduce su error.
 - `parts/orders_panel.dart`: panel «Pedidos», pedido externo con nombre
   opcional, historial bajo demanda, alta de producto con cantidad 1..99, cambio
   de cantidad de una línea (1..99 y nunca menor que lo entregado), borrado de
-  línea, entrega de una unidad o de todas, traslado a mesa libre y cobro con
-  importe libre hasta el restante. Cada pedido muestra pagado, restante y la
-  lista de pagos. Los diálogos validan localmente y muestran el error del backend
-  (`ITEM_ALREADY_DELIVERED`, `INVALID_DELIVERY`, `PAYMENT_EXCEEDS_TOTAL`,
-  `PAYMENT_METHOD_REQUIRED`, `ORDER_CLOSED`, ...). Cada mesa del layout tiene un
-  botón para crear o abrir su pedido.
+  línea, entrega de una unidad o de todas, traslado a mesa libre, gestión de
+  cuentas y cobro directo con importe libre hasta el restante. Cada pedido
+  muestra pagado, restante, `accountsTotal`, `unassigned`, `totalTip`, las
+  cuentas con su subtotal/estado/propina y los pagos con propina y cambio. Si el
+  pedido tiene cuentas, se deshabilitan el cobro directo y las mutaciones de
+  líneas que el backend bloquea (`ACCOUNTS_EXIST`); la entrega y el traslado
+  siguen disponibles. Los diálogos validan localmente y muestran el error del
+  backend (`ITEM_ALREADY_DELIVERED`, `INVALID_DELIVERY`,
+  `PAYMENT_EXCEEDS_TOTAL`, `PAYMENT_METHOD_REQUIRED`, `ORDER_CLOSED`,
+  `ACCOUNT_NOT_FOUND`, `ACCOUNT_PAID`, `ACCOUNTS_OPEN`, `ACCOUNTS_INCOMPLETE`,
+  `ORDER_HAS_PAYMENTS`, ...). Cada mesa del layout tiene un botón para crear o
+  abrir su pedido.
 - `parts/orders_dialogs.dart`: diálogos de pedido externo, producto, cambio de
   cantidad, borrado de línea y traslado. El borrado confirma la acción y deja que
   el backend rechace una línea ya entregada para mostrar su error.
-- `parts/payment_dialog.dart`: cobro con total, pagado y restante visibles;
-  método obligatorio de 1..40 caracteres e importe entero positivo que no supere
-  el restante. Cada envío registra un pago y el pedido se cierra al cubrirlo.
+- `parts/payment_dialog.dart`: cobro directo con total, pagado y restante
+  visibles; método obligatorio de 1..40 caracteres e importe entero positivo que
+  no supere el restante. Permite propina sin propina/porcentaje libre/importe
+  manual. En `cash` el efectivo entregado puede superar el importe más la
+  propina y el cambio se muestra antes de enviar; `card` y `transfer` son
+  exactos. Cada envío registra un pago y el pedido se cierra al cubrirlo.
+- `parts/payment_tip.dart`: `TipSelection` y `TipFields` compartidos por ambos
+  cobros; el porcentaje se redondea a entero sobre la base y la propina nunca
+  forma parte del total de productos.
+- `parts/accounts_dialog.dart`: lista las cuentas de un pedido con subtotal,
+  estado y propina; crea cuentas por selección de líneas con cantidad entera
+  (sin superar lo disponible) o por importe exacto dentro de `unassigned`;
+  elimina cuentas abiertas con confirmación y abre el cobro de cada cuenta.
+- `parts/account_create_dialogs.dart`: diálogos de alta de cuenta por líneas con
+  cantidad entera y por importe exacto; validan disponibilidad y `unassigned`
+  antes de enviar.
+- `parts/account_payment_dialog.dart`: cobra el subtotal completo de una cuenta
+  con método, propina y, en `cash`, efectivo entregado con cambio visible. La
+  tarjeta y la transferencia no admiten sobrepago.
+- `parts/account_mutation.dart`: resultado tipado (`order` o `error`) de las
+  mutaciones de cuenta para que los diálogos conserven el pedido actualizado.
 - `parts/order_history_dialog.dart`: lista los pedidos cerrados recientes con su
   total, pagado y pagos; muestra el error del backend y permite reintentar.
 - Navegación: botón «Salones (solo lectura)» en la barra de la pantalla de

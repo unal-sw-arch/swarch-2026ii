@@ -136,17 +136,24 @@ class OperationApi {
   Future<OperationOrder> closeOrder(
     int orderId, {
     String? paymentMethod,
+    int tip = 0,
+    int? tendered,
   }) async {
     final trimmed = paymentMethod?.trim();
     if (trimmed != null && trimmed.length > 40) {
       throw ArgumentError.value(paymentMethod, 'paymentMethod');
     }
+    _paymentExtras(tip: tip, tendered: tendered);
     final payment = trimmed == null || trimmed.isEmpty ? null : trimmed;
     return _order(
       await _request(
         'POST',
         '/api/v1/operation/orders/$orderId/close',
-        body: {'paymentMethod': ?payment},
+        body: {
+          'paymentMethod': ?payment,
+          if (tip > 0) 'tip': tip,
+          'tendered': ?tendered,
+        },
       ),
     );
   }
@@ -155,20 +162,121 @@ class OperationApi {
   Future<OperationOrder> payOrder(
     int orderId,
     String method,
-    int amount,
-  ) async {
+    int amount, {
+    int tip = 0,
+    int? tendered,
+  }) async {
     final trimmed = method.trim();
     if (trimmed.isEmpty || trimmed.length > 40) {
       throw ArgumentError.value(method, 'method');
     }
     if (amount <= 0) throw RangeError.value(amount, 'amount');
+    _paymentExtras(tip: tip, tendered: tendered);
     return _order(
       await _request(
         'POST',
         '/api/v1/operation/orders/$orderId/payments',
-        body: {'method': trimmed, 'amount': amount},
+        body: {
+          'method': trimmed,
+          'amount': amount,
+          if (tip > 0) 'tip': tip,
+          'tendered': ?tendered,
+        },
       ),
     );
+  }
+
+  /// Crea una cuenta por líneas de producto o por importe exacto.
+  ///
+  /// `kind: products` exige `items` no vacío y no admite `amount`;
+  /// `kind: amount` exige un importe positivo y no admite `items`.
+  Future<OperationOrder> createOrderAccount(
+    int orderId, {
+    required OrderAccountKind kind,
+    List<OrderAccountItem> items = const [],
+    int? amount,
+  }) async {
+    final Map<String, Object?> body;
+    switch (kind) {
+      case OrderAccountKind.products:
+        if (amount != null || items.isEmpty) {
+          throw ArgumentError('A products account needs items and no amount.');
+        }
+        final itemIds = <int>{};
+        for (final item in items) {
+          if (item.itemId <= 0) {
+            throw ArgumentError.value(item.itemId, 'itemId');
+          }
+          if (item.quantity < 1 || item.quantity > 99) {
+            throw RangeError.range(item.quantity, 1, 99, 'quantity');
+          }
+          if (!itemIds.add(item.itemId)) {
+            throw ArgumentError.value(item.itemId, 'itemId');
+          }
+        }
+        body = {
+          'kind': kind.wire,
+          'items': [
+            for (final item in items)
+              {'itemId': item.itemId, 'quantity': item.quantity},
+          ],
+        };
+      case OrderAccountKind.amount:
+        if (items.isNotEmpty || amount == null || amount <= 0) {
+          throw ArgumentError('An amount account needs a positive amount.');
+        }
+        body = {'kind': kind.wire, 'amount': amount};
+    }
+    return _order(
+      await _request(
+        'POST',
+        '/api/v1/operation/orders/$orderId/accounts',
+        body: body,
+      ),
+    );
+  }
+
+  /// Elimina una cuenta abierta del pedido.
+  Future<OperationOrder> deleteOrderAccount(int orderId, int accountId) async =>
+      _order(
+        await _request(
+          'DELETE',
+          '/api/v1/operation/orders/$orderId/accounts/$accountId',
+        ),
+      );
+
+  /// Cobra una cuenta completa, con propina y cambio opcionales.
+  Future<OperationOrder> payOrderAccount(
+    int orderId,
+    int accountId,
+    String method, {
+    int tip = 0,
+    int? tendered,
+  }) async {
+    final trimmed = method.trim();
+    if (trimmed.isEmpty || trimmed.length > 40) {
+      throw ArgumentError.value(method, 'method');
+    }
+    _paymentExtras(tip: tip, tendered: tendered);
+    return _order(
+      await _request(
+        'POST',
+        '/api/v1/operation/orders/$orderId/accounts/$accountId/pay',
+        body: {
+          'method': trimmed,
+          if (tip > 0) 'tip': tip,
+          'tendered': ?tendered,
+        },
+      ),
+    );
+  }
+
+  /// Valida los extras de pago que el servidor exige no negativos/positivos.
+  void _paymentExtras({required int tip, required int? tendered}) {
+    if (tip < 0) throw RangeError.value(tip, 'tip');
+    if (tendered != null && tendered <= 0) {
+      throw RangeError.value(tendered, 'tendered');
+    }
   }
 
   OperationOrder _order(Map<String, dynamic> body) =>

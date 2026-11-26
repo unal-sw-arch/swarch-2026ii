@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../services/operation_api/operation_api.dart';
 import '../../services/realtime_api/realtime_api.dart';
+import 'parts/account_mutation.dart';
+import 'parts/accounts_dialog.dart';
 import 'parts/geometry_edit_dialog.dart';
 import 'parts/hall_recovery.dart';
 import 'parts/order_history_dialog.dart';
@@ -595,9 +597,15 @@ class _OperationHallsViewState extends State<OperationHallsView>
         total: order.total,
         totalPaid: order.totalPaid,
         remaining: order.remaining,
-        onSubmit: (method, amount) async {
+        onSubmit: (method, amount, tip, tendered) async {
           try {
-            final updated = await _api.payOrder(order.id, method, amount);
+            final updated = await _api.payOrder(
+              order.id,
+              method,
+              amount,
+              tip: tip,
+              tendered: tendered,
+            );
             if (!mounted) return null;
             _orders.applyMutation(updated);
             return null;
@@ -608,6 +616,97 @@ class _OperationHallsViewState extends State<OperationHallsView>
       ),
     );
   }
+
+  Future<void> _manageAccounts(OperationOrder order) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => AccountsDialog(
+        spanish: _es,
+        order: order,
+        onCreateProducts: (items) => _createProductsAccount(order.id, items),
+        onCreateAmount: (amount) => _createAmountAccount(order.id, amount),
+        onDelete: (account) => _deleteAccount(order.id, account),
+        onPay: (account, method, tip, tendered) =>
+            _payAccount(order.id, account, method, tip, tendered),
+      ),
+    );
+  }
+
+  Future<AccountMutation> _createProductsAccount(
+    int orderId,
+    List<OrderAccountItem> items,
+  ) async {
+    try {
+      final updated = await _api.createOrderAccount(
+        orderId,
+        kind: OrderAccountKind.products,
+        items: items,
+      );
+      if (!mounted) return _unavailableAccountMutation();
+      _orders.applyMutation(updated);
+      return accountSuccess(updated);
+    } on Object catch (error) {
+      return accountFailure(_orderError(error));
+    }
+  }
+
+  Future<AccountMutation> _createAmountAccount(int orderId, int amount) async {
+    try {
+      final updated = await _api.createOrderAccount(
+        orderId,
+        kind: OrderAccountKind.amount,
+        amount: amount,
+      );
+      if (!mounted) return _unavailableAccountMutation();
+      _orders.applyMutation(updated);
+      return accountSuccess(updated);
+    } on Object catch (error) {
+      return accountFailure(_orderError(error));
+    }
+  }
+
+  Future<AccountMutation> _deleteAccount(
+    int orderId,
+    OrderAccount account,
+  ) async {
+    try {
+      final updated = await _api.deleteOrderAccount(orderId, account.id);
+      if (!mounted) return _unavailableAccountMutation();
+      _orders.applyMutation(updated);
+      return accountSuccess(updated);
+    } on Object catch (error) {
+      return accountFailure(_orderError(error));
+    }
+  }
+
+  Future<AccountMutation> _payAccount(
+    int orderId,
+    OrderAccount account,
+    String method,
+    int tip,
+    int? tendered,
+  ) async {
+    try {
+      final updated = await _api.payOrderAccount(
+        orderId,
+        account.id,
+        method,
+        tip: tip,
+        tendered: tendered,
+      );
+      if (!mounted) return _unavailableAccountMutation();
+      _orders.applyMutation(updated);
+      return accountSuccess(updated);
+    } on Object catch (error) {
+      return accountFailure(_orderError(error));
+    }
+  }
+
+  AccountMutation _unavailableAccountMutation() => accountFailure(
+    _es
+        ? 'La vista ya no está disponible.'
+        : 'The view is no longer available.',
+  );
 
   Future<void> _openHistory() async {
     if (_selected == null) return;
@@ -761,6 +860,7 @@ class _OperationHallsViewState extends State<OperationHallsView>
     onDeliverItem: (order, item) => unawaited(_deliverItem(order, item)),
     onDeliverAll: (order) => unawaited(_deliverAll(order)),
     onTransfer: (order) => unawaited(_transfer(order)),
+    onAccounts: (order) => unawaited(_manageAccounts(order)),
     onPay: (order) => unawaited(_pay(order)),
   );
 

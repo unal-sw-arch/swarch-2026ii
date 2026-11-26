@@ -29,6 +29,7 @@ class OrdersPanel extends StatelessWidget {
     required this.onDeliverItem,
     required this.onDeliverAll,
     required this.onTransfer,
+    required this.onAccounts,
     required this.onPay,
   });
 
@@ -47,6 +48,7 @@ class OrdersPanel extends StatelessWidget {
   final void Function(OperationOrder order, OrderItem item) onDeliverItem;
   final ValueChanged<OperationOrder> onDeliverAll;
   final ValueChanged<OperationOrder> onTransfer;
+  final ValueChanged<OperationOrder> onAccounts;
   final ValueChanged<OperationOrder> onPay;
 
   @override
@@ -131,6 +133,7 @@ class OrdersPanel extends StatelessWidget {
                 onDeliverItem: (item) => onDeliverItem(order, item),
                 onDeliverAll: () => onDeliverAll(order),
                 onTransfer: () => onTransfer(order),
+                onAccounts: () => onAccounts(order),
                 onPay: () => onPay(order),
               ),
               const SizedBox(height: 10),
@@ -172,6 +175,7 @@ class _OrderCard extends StatelessWidget {
     required this.onDeliverItem,
     required this.onDeliverAll,
     required this.onTransfer,
+    required this.onAccounts,
     required this.onPay,
   });
 
@@ -184,6 +188,7 @@ class _OrderCard extends StatelessWidget {
   final ValueChanged<OrderItem> onDeliverItem;
   final VoidCallback onDeliverAll;
   final VoidCallback onTransfer;
+  final VoidCallback onAccounts;
   final VoidCallback onPay;
 
   String get _origin {
@@ -205,6 +210,31 @@ class _OrderCard extends StatelessWidget {
     OrderStatus.eating => spanish ? 'Servido' : 'Eating',
     OrderStatus.closed => spanish ? 'Cobrado' : 'Closed',
   };
+
+  String _paymentLabel(OrderPayment payment) {
+    final buffer = StringBuffer('${payment.method} · ${payment.amount}');
+    if (payment.tip > 0) {
+      buffer.write(' · ${spanish ? 'propina' : 'tip'} ${payment.tip}');
+    }
+    final change = payment.change;
+    if (change != null && change > 0) {
+      buffer.write(' · ${spanish ? 'cambio' : 'change'} $change');
+    }
+    return buffer.toString();
+  }
+
+  String _accountLabel(OrderAccount account) {
+    final kind = account.kind == OrderAccountKind.products
+        ? (spanish ? 'Productos' : 'Products')
+        : (spanish ? 'Importe' : 'Amount');
+    final status = account.status == OrderAccountStatus.open
+        ? (spanish ? 'Abierta' : 'Open')
+        : (spanish ? 'Pagada' : 'Paid');
+    final tip = order.tipForAccount(account.id);
+    final tipText = tip > 0 ? ' · ${spanish ? 'propina' : 'tip'} $tip' : '';
+    return '${spanish ? 'Cuenta' : 'Account'} #${account.id} · $kind · '
+        '${account.subtotal} · $status$tipText';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -254,16 +284,48 @@ class _OrderCard extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
+              Text(
+                '${spanish ? 'Cuentas' : 'Accounts'}: ${order.accountsTotal}',
+                key: ValueKey('order-accounts-total-${order.id}'),
+                style: const TextStyle(color: _ordersMuted),
+              ),
+              Text(
+                '${spanish ? 'Sin asignar' : 'Unassigned'}: '
+                '${order.unassigned}',
+                key: ValueKey('order-unassigned-${order.id}'),
+                style: const TextStyle(color: _ordersMuted),
+              ),
+              Text(
+                '${spanish ? 'Propina' : 'Tip'}: ${order.totalTip}',
+                key: ValueKey('order-total-tip-${order.id}'),
+                style: const TextStyle(color: _ordersMuted),
+              ),
             ],
           ),
           if (order.payments.isNotEmpty) ...[
             const SizedBox(height: 6),
             for (final payment in order.payments)
               Text(
-                '${payment.method} · ${payment.amount}',
+                _paymentLabel(payment),
                 key: ValueKey('order-payment-${order.id}-${payment.id}'),
                 style: const TextStyle(color: _ordersMuted),
               ),
+          ],
+          if (order.accounts.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            for (final account in order.accounts)
+              Text(
+                _accountLabel(account),
+                key: ValueKey('order-account-${order.id}-${account.id}'),
+                style: const TextStyle(color: _ordersMuted),
+              ),
+            Text(
+              spanish
+                  ? 'Las cuentas bloquean las líneas y el cobro directo.'
+                  : 'Accounts lock the lines and the direct charge.',
+              key: ValueKey('order-accounts-locked-${order.id}'),
+              style: const TextStyle(color: _ordersMuted, fontSize: 12),
+            ),
           ],
           const SizedBox(height: 8),
           for (final item in order.items)
@@ -285,13 +347,17 @@ class _OrderCard extends StatelessWidget {
                   key: ValueKey('order-edit-${order.id}-${item.id}'),
                   tooltip: spanish ? 'Cambiar cantidad' : 'Change quantity',
                   icon: const Icon(Icons.edit_outlined, size: 18),
-                  onPressed: () => onEditQuantity(item),
+                  onPressed: order.accounts.isEmpty
+                      ? () => onEditQuantity(item)
+                      : null,
                 ),
                 IconButton(
                   key: ValueKey('order-remove-${order.id}-${item.id}'),
                   tooltip: spanish ? 'Quitar línea' : 'Remove line',
                   icon: const Icon(Icons.delete_outline, size: 18),
-                  onPressed: () => onRemoveItem(item),
+                  onPressed: order.accounts.isEmpty
+                      ? () => onRemoveItem(item)
+                      : null,
                 ),
                 if (item.pendingQuantity > 0)
                   TextButton(
@@ -308,7 +374,7 @@ class _OrderCard extends StatelessWidget {
             children: [
               OutlinedButton.icon(
                 key: ValueKey('order-add-${order.id}'),
-                onPressed: onAddProduct,
+                onPressed: order.accounts.isEmpty ? onAddProduct : null,
                 icon: const Icon(Icons.add, size: 18),
                 label: Text(spanish ? 'Añadir producto' : 'Add product'),
               ),
@@ -326,9 +392,15 @@ class _OrderCard extends StatelessWidget {
                   icon: const Icon(Icons.swap_horiz, size: 18),
                   label: Text(spanish ? 'Trasladar' : 'Transfer'),
                 ),
+              OutlinedButton.icon(
+                key: ValueKey('order-accounts-${order.id}'),
+                onPressed: onAccounts,
+                icon: const Icon(Icons.call_split, size: 18),
+                label: Text(spanish ? 'Cuentas' : 'Accounts'),
+              ),
               FilledButton.icon(
                 key: ValueKey('order-pay-${order.id}'),
-                onPressed: onPay,
+                onPressed: order.accounts.isEmpty ? onPay : null,
                 icon: const Icon(Icons.payments_outlined, size: 18),
                 label: Text(spanish ? 'Cobrar' : 'Charge'),
               ),

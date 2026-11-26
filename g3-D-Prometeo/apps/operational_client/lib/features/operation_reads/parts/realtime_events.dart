@@ -71,6 +71,8 @@ class OperationRealtimeEvent {
     'order.delivered' ||
     'order.transferred' ||
     'order.payment_added' ||
+    'order.accounts_changed' ||
+    'order.account_paid' ||
     'order.closed' => OperationRealtimeEffect.orders,
     'table.created' ||
     'wall.created' ||
