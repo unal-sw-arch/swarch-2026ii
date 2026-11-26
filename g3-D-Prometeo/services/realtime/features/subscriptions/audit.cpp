@@ -21,7 +21,7 @@ std::size_t SubscriptionAuditor::run_once() {
         }
         const auto decision = decide_subscription(target.role, permission);
         if (decision.allowed) {
-            if (hub_.resume_subscription(target.connection_id, target.hall_id))
+            if (hub_.resume_subscription(target.connection_id, target.hall_id, target.generation))
                 std::cerr << "Realtime subscription audit resumed hall "
                           << target.hall_id << '\n';
             continue;

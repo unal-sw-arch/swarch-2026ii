@@ -6,6 +6,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -29,6 +30,7 @@ struct AuditTarget {
     int user_id = 0;
     Role role = Role::waiter;
     int hall_id = 0;
+    std::uint64_t generation = 0;
 };
 
 class SubscriptionHub {
@@ -61,7 +63,11 @@ public:
     // PERMISSIONS_UNAVAILABLE only on the first transition to suspended.
     bool suspend_subscription(std::uint64_t id, int hall_id);
     // Clears a suspension; forwarding resumes silently.
-    bool resume_subscription(std::uint64_t id, int hall_id);
+    bool resume_subscription(std::uint64_t id, int hall_id,
+        std::optional<std::uint64_t> generation = std::nullopt);
+    // A lost ephemeral consumer invalidates coherence. Reconnection opens the
+    // audit gate, but each subscription must still pass a fresh RPC.
+    void consumer_connected(bool connected);
     bool is_suspended(std::uint64_t id, int hall_id) const;
     std::vector<AuditTarget> audit_targets() const;
     std::size_t subscription_count(std::uint64_t id) const;
@@ -85,6 +91,8 @@ private:
 
     mutable std::mutex mutex_;
     Clock clock_;
+    bool consumer_connected_ = true;
+    std::uint64_t generation_ = 0;
     std::map<std::uint64_t, Connection> connections_;
     std::map<int, std::set<std::uint64_t>> halls_;
 };

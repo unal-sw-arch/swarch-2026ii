@@ -8,6 +8,7 @@
 #include "features/identity/session_status.h"
 #include "features/operation/event_consumer.h"
 #include "features/subscriptions/hub.h"
+#include "features/subscriptions/audit.h"
 #include "features/subscriptions/maintenance.h"
 #include "features/subscriptions/permissions.h"
 #include "features/subscriptions/permissions_amqp.h"
@@ -72,7 +73,14 @@ int main() {
         if (config.operation_rabbitmq) {
             events = std::make_unique<realtime::AmqpOperationEventSource>(
                 *config.operation_rabbitmq, realtime::operation_queue_name(),
-                [&hub](realtime::OperationEvent event) { hub.publish(event); });
+                [&hub](realtime::OperationEvent event) { hub.publish(event); },
+                [&hub, &permissions](bool connected) {
+                    hub.consumer_connected(connected);
+                    if (connected) {
+                        realtime::SubscriptionAuditor auditor(hub, *permissions);
+                        auditor.run_once();
+                    }
+                });
             events->start();
         }
         std::unique_ptr<realtime::RevocationSource> revocations;

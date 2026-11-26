@@ -34,18 +34,21 @@ std::string operation_queue_name() {
 }
 
 AmqpOperationEventSource::AmqpOperationEventSource(RabbitMqConfig config,
-    std::string queue_name, std::function<void(OperationEvent)> handler)
+    std::string queue_name, std::function<void(OperationEvent)> handler,
+    std::function<void(bool)> connection_changed)
     : AmqpOperationEventSource(
           [config] { return std::make_unique<AmqpConsumerLink>(config); },
-          std::move(queue_name), std::move(handler), wait_for_reconnect) {
+          std::move(queue_name), std::move(handler), wait_for_reconnect,
+          std::move(connection_changed)) {
     validate_rabbitmq_config(config);
 }
 
 AmqpOperationEventSource::AmqpOperationEventSource(ConsumerLinkFactory factory,
     std::string queue_name, std::function<void(OperationEvent)> handler,
-    ReconnectWait wait)
+    ReconnectWait wait, std::function<void(bool)> connection_changed)
     : factory_(std::move(factory)), queue_name_(std::move(queue_name)),
-      handler_(std::move(handler)), wait_(std::move(wait)) {}
+      handler_(std::move(handler)), wait_(std::move(wait)),
+      connection_changed_(std::move(connection_changed)) {}
 
 AmqpOperationEventSource::~AmqpOperationEventSource() {
     if (thread_.joinable()) {
@@ -61,6 +64,7 @@ void AmqpOperationEventSource::start() {
 
 void AmqpOperationEventSource::run(std::stop_token stop) {
     Backoff backoff(kInitialBackoff, kMaximumBackoff);
+    if (connection_changed_) connection_changed_(false);
     while (!stop.stop_requested()) {
         try {
             auto link = factory_();
@@ -68,6 +72,8 @@ void AmqpOperationEventSource::run(std::stop_token stop) {
             link->declare_exclusive_queue(queue_name_);
             link->bind_queue(queue_name_, kExchange, kRouting);
             link->consume(queue_name_);
+            // The callback audits permissions before the first new delivery.
+            if (connection_changed_) connection_changed_(true);
             backoff.reset();
             while (!stop.stop_requested()) {
                 auto delivery = link->poll(kPollTimeout);
@@ -80,6 +86,7 @@ void AmqpOperationEventSource::run(std::stop_token stop) {
             }
             return;
         } catch (const std::exception&) {
+            if (connection_changed_) connection_changed_(false);
             std::cerr << "Realtime operation event consumer lost its connection\n";
         }
         if (stop.stop_requested()) return;

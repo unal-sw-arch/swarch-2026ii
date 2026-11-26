@@ -37,7 +37,10 @@ Permisos y eventos: [operación](../../docs/contratos/operacion.md).
   independientes con TLS, prefetch 1 y ack manual. Reintentan con backoff
   acotado de 1, 2, 4, 8, 16 y 30 s; al reconectar el consumidor de eventos
   vuelve a declarar su cola exclusiva y su binding. Las suscripciones WSS no
-  cambian: solo se reanuda el consumo.
+  se conservan, pero la caída del consumidor de operación suspende sus envíos
+  protegidos con `PERMISSIONS_UNAVAILABLE`. Al restablecer consumo se audita por
+  RPC cada suscripción antes de nuevas entregas; solo una confirmación fresca
+  reanuda. Una auditoría iniciada antes de la caída no levanta la suspensión.
 - Al alcanzar el `exp` del JWT se cierra la conexión con 4401 y se deja de
   reenviar eventos a esa conexión. No hay refresh.
 - Sin identidad/RabbitMQ accesibles no se autoriza nada; se cierra 4401. Sin la
@@ -142,7 +145,8 @@ del repositorio. Las pruebas brokerless no sustituyen esa aceptación.
 
 El consumidor acepta `entityId:null` en `hall.created`, `hall.shown` y
 `hall.hidden`, como publica operación; el resto de `kind` exige entero positivo.
-`hall.hidden` retira suscripciones y `hall.shown` se reenvía conservando
+`hall.hidden` retira suscripciones **de meseros**, no de admin; lo mismo aplica
+a `employee.removed` coincidente con el usuario. `hall.shown` se reenvía conservando
 `entityId:null`.
 
 P5e ejecutó CTest **7/7** en verde sobre el build CMake offline. La reconexión

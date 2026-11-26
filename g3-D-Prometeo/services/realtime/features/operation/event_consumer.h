@@ -19,17 +19,20 @@ public:
 
 // Own thread, TLS, prefetch 1 and manual ack. Reconnects with bounded backoff,
 // re-declaring its exclusive queue and binding before consuming again. A
-// failure or reconnection does not affect WSS handshakes or permission queries.
+// failure notifies the subscription gate; restoration audits permissions
+// before polling new deliveries, without blocking WSS handshakes.
 // Deliveries lost while disconnected are not recovered.
 class AmqpOperationEventSource final : public OperationEventSource {
 public:
     AmqpOperationEventSource(RabbitMqConfig config, std::string queue_name,
-        std::function<void(OperationEvent)> handler);
+        std::function<void(OperationEvent)> handler,
+        std::function<void(bool)> connection_changed = {});
     // Test seam: injectable connection factory and wait, so reconnection is
     // exercised without a broker and without real sleeps.
     AmqpOperationEventSource(ConsumerLinkFactory factory, std::string queue_name,
         std::function<void(OperationEvent)> handler,
-        ReconnectWait wait = wait_for_reconnect);
+        ReconnectWait wait = wait_for_reconnect,
+        std::function<void(bool)> connection_changed = {});
     ~AmqpOperationEventSource() override;
     void start() override;
 
@@ -40,6 +43,7 @@ private:
     std::string queue_name_;
     std::function<void(OperationEvent)> handler_;
     ReconnectWait wait_;
+    std::function<void(bool)> connection_changed_;
     std::jthread thread_;
 };
 }

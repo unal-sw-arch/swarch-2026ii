@@ -103,6 +103,25 @@ OperationEvent event(int hall, const std::string& kind, std::optional<int> entit
 }
 
 void hub_limits_and_routing() {
+    {
+        SubscriptionHub roles;
+        auto admin = std::make_shared<FakeSink>();
+        auto waiter = std::make_shared<FakeSink>();
+        roles.add_connection(1, "admin", 7, Role::admin, 9000000000, admin);
+        roles.add_connection(2, "waiter", 7, Role::waiter, 9000000000, waiter);
+        roles.subscribe(1, 1);
+        roles.subscribe(2, 1);
+        roles.publish(event(1, "employee.removed", 7));
+        check(roles.subscription_count(1) == 1 && roles.subscription_count(2) == 0,
+            "employee removal must not remove admin");
+        roles.subscribe(2, 1);
+        roles.publish(event(1, "hall.hidden", std::nullopt));
+        check(roles.subscription_count(1) == 1 && roles.subscription_count(2) == 0,
+            "hidden hall must not remove admin");
+        admin->sent.clear();
+        roles.publish(event(1, "table.updated", 3));
+        check(admin->sent.size() == 1, "hidden hall admin remains indexed");
+    }
     SubscriptionHub hub;
     auto first = std::make_shared<FakeSink>();
     auto second = std::make_shared<FakeSink>();

@@ -42,6 +42,30 @@ struct FakePermission : PermissionClient {
     }
 };
 
+void consumer_outage_gate() {
+    SubscriptionHub hub([] { return 100; });
+    auto sink = std::make_shared<FakeSink>();
+    hub.add_connection(1, "sid", 7, Role::waiter, 200, sink);
+    hub.subscribe(1, 1);
+    const auto before = hub.audit_targets();
+    hub.consumer_connected(false);
+    check(hub.is_suspended(1, 1), "consumer outage suspends protected sends");
+    check(sink->sent.size() == 1, "outage uses existing permissions notice");
+    hub.consumer_connected(false);
+    check(sink->sent.size() == 1, "repeated consumer failure does not repeat notice");
+    hub.subscribe(1, 1);
+    check(hub.is_suspended(1, 1), "resubscription cannot bypass disconnected consumer");
+    hub.resume_subscription(1, 1);
+    check(hub.is_suspended(1, 1), "periodic permission success cannot hide outage");
+    hub.consumer_connected(true);
+    check(!hub.resume_subscription(1, 1, before[0].generation),
+        "audit started before outage cannot restore coherence");
+    check(hub.is_suspended(1, 1), "reconnect alone cannot resume");
+    const auto fresh = hub.audit_targets();
+    check(hub.resume_subscription(1, 1, fresh[0].generation) &&
+        !hub.is_suspended(1, 1), "fresh successful audit restores forwarding");
+}
+
 HallPermission permission(const std::string& status, int hall, bool assigned,
     bool hidden, int layout = 5, int permissions = 2) {
     return HallPermission{"corr", status, hall, assigned, hidden, layout, permissions};
@@ -70,6 +94,7 @@ struct Topology {
     std::vector<std::uint64_t> acks;
     std::vector<long long> waits;
     std::vector<int> handled_halls;
+    std::vector<bool> connections;
     std::set<int> delivered;
     // Released by the injected wait when it asks the loop to stop, so the test
     // observes the finished thread without sleeping.
@@ -150,11 +175,18 @@ void event_consumer_reconnects_and_redeclares() {
             [&topology](OperationEvent value) {
                 topology.handled_halls.push_back(value.hall_id);
             },
-            wait);
+            wait, [&topology](bool connected) {
+                topology.connections.push_back(connected);
+                if (connected)
+                    check(topology.consumes.size() == topology.handled_halls.size() + 1,
+                        "fresh audit runs after consume and before delivery");
+            });
         source.start();
         topology.done.wait();
     }
     check(topology.created == 2, "consumer reconnects after the link fails");
+    check(topology.connections == std::vector<bool>({false, true, false, true, false}),
+        "initial loss, restored consumer and both failures notify permission gate");
     check(topology.declares.size() == 2, "exclusive queue is declared again");
     check(topology.binds.size() == 2, "binding is declared again");
     check(topology.consumes.size() == 2, "consumption resumes on the new link");
@@ -403,6 +435,7 @@ void maintenance_expires_and_audits() {
 
 int main() {
     try {
+        consumer_outage_gate();
         backoff_is_bounded();
         event_consumer_reconnects_and_redeclares();
         revocation_consumer_reconnects();

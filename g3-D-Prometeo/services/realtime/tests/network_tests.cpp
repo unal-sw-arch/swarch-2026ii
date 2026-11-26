@@ -572,10 +572,14 @@ int main() {
             client.send_text(R"({"type":"subscribe","hallId":1})");
             expect_subscribed(client.expect_message(), 1, 7, 3);
             server.hub.publish(event(1, "hall.hidden", std::nullopt));
-            expect_error(client.expect_message(), "HALL_FORBIDDEN");
+            expect_event(client.expect_message(), 1);
+            server.hub.publish(event(1, "employee.removed", 1));
+            expect_event(client.expect_message(), 1);
+            server.hub.publish(event(1, "table.updated", 5));
+            expect_event(client.expect_message(), 1);
             client.send_text(R"({"type":"ping"})");
             check(client.expect_message().payload == R"({"type":"pong"})",
-                "hall.hidden does not close the WSS");
+                "admin keeps hidden and unassigned hall over WSS");
             std::cout << "network: subscribe/event/unsubscribe/hall.hidden\n";
         }
         // Revocation closes exactly the matching sid with 4401.
@@ -606,6 +610,30 @@ int main() {
         auto waiter_token = fixture.token(waiter);
 
         server.permission.value = permission("AUTHORIZED", 2, true, false, 11, 4);
+        {
+            WsClient client(listen_port, certificate.ca_file);
+            client.upgrade(listen_port, "DPoP " + waiter_token,
+                proof_for(waiter_token, "net-consumer-recovery"));
+            client.send_text(R"({"type":"subscribe","hallId":2})");
+            expect_subscribed(client.expect_message(), 2, 11, 4);
+            server.hub.consumer_connected(false);
+            expect_error(client.expect_message(), "PERMISSIONS_UNAVAILABLE");
+            SubscriptionAuditor auditor(server.hub, server.permission);
+            auditor.run_once();
+            server.hub.publish(event(2, "table.updated", 5));
+            client.send_text(R"({"type":"ping"})");
+            check(client.expect_message().payload == R"({"type":"pong"})",
+                "periodic success during outage does not resume protected sends");
+            server.hub.consumer_connected(true);
+            server.hub.publish(event(2, "table.updated", 5));
+            client.send_text(R"({"type":"ping"})");
+            check(client.expect_message().payload == R"({"type":"pong"})",
+                "reconnected consumer waits for confirmed audit");
+            auditor.run_once();
+            server.hub.publish(event(2, "table.updated", 5));
+            expect_event(client.expect_message(), 2);
+            std::cout << "network: consumer outage blocks events until fresh RPC audit\n";
+        }
         {
             WsClient client(listen_port, certificate.ca_file);
             client.upgrade(listen_port, "DPoP " + waiter_token,

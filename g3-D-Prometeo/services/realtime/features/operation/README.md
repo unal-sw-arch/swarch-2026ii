@@ -9,12 +9,14 @@ conexiones WSS suscritas. No publica eventos ni conoce reglas de negocio.
 
 - `events.h/.cpp`: parseo estricto del envelope de siete campos, lista cerrada
   de 15 `kind`, mensaje WSS `{"type":"event","event":{...}}` y reglas de
-  retirada para `hall.hidden`/`employee.removed`.
+  retirada para `hall.hidden`/`employee.removed` que el hub aplica solo a meseros.
 - `event_consumer.h/.cpp`: hilo propio con TLS, prefetch 1, ack manual y cola
   exclusiva `prometeo.operation.realtime.<instancia>` ligada a
   `prometeo.operation.events` con `prometeo.operation.hall.*`. No declara
   exchanges. Ante un fallo reintenta con backoff acotado de 1…30 s y, al
-  reconectar, vuelve a declarar su cola y binding antes de consumir.
+  reconectar, vuelve a declarar su cola y binding antes de consumir. Notifica
+  pérdida/restauración al hub: suspender envíos protegidos y comprobar permisos
+  por RPC por suscripción antes de la primera entrega restablecida.
 
 ## Límites
 
