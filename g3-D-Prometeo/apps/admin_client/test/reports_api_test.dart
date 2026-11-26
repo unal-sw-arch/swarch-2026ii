@@ -1,0 +1,583 @@
+import 'dart:convert';
+
+import 'package:device_auth/device_auth.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:restaurante_admin/services/admin_api.dart';
+import 'package:restaurante_admin/services/admin_identity.dart';
+import 'package:restaurante_admin/services/admin_session_store.dart';
+import 'package:restaurante_admin/services/reports_api/reports_api.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late List<http.Request> requests;
+  late IdentityClient identity;
+  late String token;
+  late int status;
+  late Object? responseBody;
+
+  Map<String, dynamic> summaryJson() => {
+    'hallId': 1,
+    'date': '2026-11-26',
+    'orders': 2,
+    'total': 18000,
+    'payments': {
+      'count': 4,
+      'total': 18000,
+      'byMethod': {'card': 6000, 'cash': 12000},
+    },
+    'topProducts': [
+      {'productId': 5, 'name': 'Café', 'quantity': 4, 'total': 14000},
+      {'productId': 6, 'name': 'Pan', 'quantity': 4, 'total': 4000},
+    ],
+  };
+
+  Map<String, dynamic> orderJson({
+    int id = 7,
+    int hallId = 1,
+    String status = 'closed',
+    bool external = false,
+    Object? tableId = 3,
+    Object? customerName,
+    int total = 8000,
+    String closedAt = '2026-11-26T12:00:00Z',
+  }) => {
+    'id': id,
+    'hallId': hallId,
+    'tableId': tableId,
+    'external': external,
+    'customerName': customerName,
+    'status': status,
+    'openedBy': 9,
+    'openedAt': '2026-11-26T11:00:00Z',
+    'closedAt': closedAt,
+    'items': <Object>[],
+    'total': total,
+    'totalPaid': total,
+    'remaining': 0,
+    'payments': <Object>[],
+  };
+
+  Map<String, dynamic> saleJson({
+    int orderId = 7,
+    int hallId = 1,
+    String status = 'closed',
+    bool external = false,
+    Object? tableId = 3,
+    Object? customerName,
+    int total = 8000,
+    int totalPaid = 8000,
+    String closedAt = '2026-11-26T12:00:00Z',
+    List<Map<String, Object?>>? payments,
+  }) => {
+    'order': orderJson(
+      id: orderId,
+      hallId: hallId,
+      status: status,
+      external: external,
+      tableId: tableId,
+      customerName: customerName,
+      total: total,
+      closedAt: closedAt,
+    ),
+    'total': total,
+    'totalPaid': totalPaid,
+    'payments':
+        payments ??
+        [
+          {'method': 'cash', 'amount': 5000},
+          {'method': 'card', 'amount': 3000},
+        ],
+  };
+
+  setUp(() async {
+    FlutterSecureStorage.setMockInitialValues({});
+    requests = [];
+    status = 200;
+    responseBody = summaryJson();
+    identity = IdentityClient(
+      origin: Uri.parse('https://localhost:8443'),
+      clientName: 'admin',
+      expectedRole: 'admin',
+      storage: adminSessionStorage,
+      httpClient: MockClient((request) async {
+        requests.add(request);
+        if (request.url.path == '/api/v1/auth/login') {
+          return http.Response(
+            jsonEncode({
+              'token': 'reports-token',
+              'token_type': 'DPoP',
+              'expiresAt': DateTime.now()
+                  .toUtc()
+                  .add(const Duration(hours: 12))
+                  .toIso8601String(),
+              'user': {
+                'id': 1,
+                'fullName': 'Administrator',
+                'username': 'administrator',
+                'role': 'admin',
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response(
+          responseBody is String
+              ? responseBody as String
+              : jsonEncode(responseBody),
+          status,
+        );
+      }),
+    );
+    token = (await loginAdmin(
+      username: 'administrator',
+      password: 'password',
+      identity: identity,
+    )).token;
+  });
+
+  Map<String, dynamic> dpopClaims(http.Request request) {
+    final proof = request.headers['DPoP']!;
+    return jsonDecode(
+          utf8.decode(
+            base64Url.decode(base64Url.normalize(proof.split('.')[1])),
+          ),
+        )
+        as Map<String, dynamic>;
+  }
+
+  test(
+    'summary sends the exact route and query and parses every field',
+    () async {
+      responseBody = summaryJson();
+
+      final summary = await ReportsApi(
+        token: token,
+        identity: identity,
+      ).summary(hallId: 1, date: '2026-11-26');
+
+      expect(summary.hallId, 1);
+      expect(summary.date, '2026-11-26');
+      expect(summary.orders, 2);
+      expect(summary.total, 18000);
+      expect(summary.payments.count, 4);
+      expect(summary.payments.total, 18000);
+      expect(summary.payments.byMethod, {'card': 6000, 'cash': 12000});
+      expect(summary.topProducts.map((product) => product.productId), [5, 6]);
+      expect(summary.topProducts.first.name, 'Café');
+      expect(summary.topProducts.first.quantity, 4);
+      expect(summary.topProducts.first.total, 14000);
+
+      final request = requests.last;
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/v1/reports/summary');
+      expect(request.url.queryParameters, {
+        'hallId': '1',
+        'date': '2026-11-26',
+      });
+      expect(
+        request.url.toString(),
+        'https://localhost:8443/api/v1/reports/summary'
+        '?hallId=1&date=2026-11-26',
+      );
+      expect(request.headers['Authorization'], 'DPoP $token');
+      expect(request.headers['Authorization'], isNot(contains('Bearer')));
+      expect(request.headers['X-Prometeo-Client'], 'admin');
+      final claims = dpopClaims(request);
+      expect(claims['htm'], 'GET');
+      expect(
+        claims['htu'],
+        'https://localhost:8443/api/v1/reports/summary',
+      );
+      expect(claims['ath'], isNotEmpty);
+    },
+  );
+
+  test('summary accepts an empty aggregate', () async {
+    responseBody = {
+      'hallId': 1,
+      'date': '2026-11-26',
+      'orders': 0,
+      'total': 0,
+      'payments': {
+        'count': 0,
+        'total': 0,
+        'byMethod': <String, int>{},
+      },
+      'topProducts': <Object>[],
+    };
+
+    final summary = await ReportsApi(
+      token: token,
+      identity: identity,
+    ).summary(hallId: 1, date: '2026-11-26');
+
+    expect(summary.orders, 0);
+    expect(summary.total, 0);
+    expect(summary.payments.count, 0);
+    expect(summary.payments.total, 0);
+    expect(summary.payments.byMethod, isEmpty);
+    expect(summary.topProducts, isEmpty);
+  });
+
+  test(
+    'sales sends the exact limit and parses table and external sales in UTC',
+    () async {
+      responseBody = {
+        'hallId': 1,
+        'sales': [
+          saleJson(),
+          saleJson(
+            orderId: 8,
+            external: true,
+            tableId: null,
+            customerName: 'Ana',
+            total: 12000,
+            totalPaid: 12000,
+            closedAt: '2026-11-26T14:00:00+02:00',
+            payments: [
+              {'method': 'card', 'amount': 12000},
+            ],
+          ),
+        ],
+      };
+
+      final api = ReportsApi(token: token, identity: identity);
+      final result = await api.sales(hallId: 1, limit: 7);
+
+      expect(result.hallId, 1);
+      expect(result.sales, hasLength(2));
+      final table = result.sales.first;
+      expect(table.orderId, 7);
+      expect(table.hallId, 1);
+      expect(table.tableId, 3);
+      expect(table.external, isFalse);
+      expect(table.customerName, isNull);
+      expect(table.closedAt.isUtc, isTrue);
+      expect(table.closedAt, DateTime.utc(2026, 11, 26, 12));
+      expect(table.total, 8000);
+      expect(table.totalPaid, 8000);
+      expect(table.payments.map((payment) => payment.method), [
+        'cash',
+        'card',
+      ]);
+      expect(table.payments.map((payment) => payment.amount), [5000, 3000]);
+
+      final external = result.sales.last;
+      expect(external.orderId, 8);
+      expect(external.tableId, isNull);
+      expect(external.external, isTrue);
+      expect(external.customerName, 'Ana');
+      expect(external.closedAt, DateTime.utc(2026, 11, 26, 12));
+
+      final request = requests.last;
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/v1/reports/sales');
+      expect(request.url.queryParameters, {'hallId': '1', 'limit': '7'});
+      expect(
+        request.url.toString(),
+        'https://localhost:8443/api/v1/reports/sales?hallId=1&limit=7',
+      );
+      expect(request.headers['Authorization'], 'DPoP $token');
+      expect(request.headers['Authorization'], isNot(contains('Bearer')));
+      expect(request.headers['X-Prometeo-Client'], 'admin');
+      final claims = dpopClaims(request);
+      expect(claims['htm'], 'GET');
+      expect(
+        claims['htu'],
+        'https://localhost:8443/api/v1/reports/sales',
+      );
+
+      responseBody = {'hallId': 1, 'sales': <Object>[]};
+      expect((await api.sales(hallId: 1)).sales, isEmpty);
+    },
+  );
+
+  test(
+    'accepts a zero-total closed sale without payments and rejects a paid one',
+    () async {
+      responseBody = {
+        'hallId': 1,
+        'sales': [
+          saleJson(total: 0, totalPaid: 0, payments: <Map<String, Object?>>[]),
+        ],
+      };
+
+      final api = ReportsApi(token: token, identity: identity);
+      final result = await api.sales(hallId: 1);
+
+      expect(result.sales.single.total, 0);
+      expect(result.sales.single.totalPaid, 0);
+      expect(result.sales.single.payments, isEmpty);
+
+      responseBody = {
+        'hallId': 1,
+        'sales': [
+          saleJson(payments: <Map<String, Object?>>[]),
+        ],
+      };
+
+      await expectLater(
+        api.sales(hallId: 1),
+        throwsA(
+          isA<ReportsApiException>().having(
+            (error) => error.code,
+            'code',
+            'INVALID_RESPONSE',
+          ),
+        ),
+      );
+    },
+  );
+
+  test('accepts top product names without a length limit', () async {
+    final name = 'Producto ${'muy ' * 80}largo';
+    responseBody = {
+      ...summaryJson(),
+      'topProducts': [
+        {'productId': 5, 'name': name, 'quantity': 1, 'total': 100},
+      ],
+    };
+
+    final summary = await ReportsApi(
+      token: token,
+      identity: identity,
+    ).summary(hallId: 1, date: '2026-11-26');
+
+    expect(summary.topProducts.single.name, name);
+    expect(summary.topProducts.single.name.length, greaterThan(200));
+  });
+
+  test('maps server errors to typed codes and statuses', () async {
+    final cases = <(int, String)>[
+      (400, 'INVALID_QUERY'),
+      (401, 'INVALID_DPOP_PROOF'),
+      (401, 'INVALID_SESSION'),
+      (503, 'DATABASE_UNAVAILABLE'),
+    ];
+    for (final (statusCode, code) in cases) {
+      status = statusCode;
+      responseBody = {'error': code};
+      await expectLater(
+        ReportsApi(
+          token: token,
+          identity: identity,
+        ).summary(hallId: 1, date: '2026-11-26'),
+        throwsA(
+          isA<ReportsApiException>()
+              .having((error) => error.code, 'code', code)
+              .having((error) => error.statusCode, 'status', statusCode),
+        ),
+      );
+    }
+
+    status = 400;
+    responseBody = 'not json';
+    await expectLater(
+      ReportsApi(
+        token: token,
+        identity: identity,
+      ).summary(hallId: 1, date: '2026-11-26'),
+      throwsA(
+        isA<ReportsApiException>()
+            .having((error) => error.code, 'code', 'HTTP_400')
+            .having((error) => error.statusCode, 'status', 400),
+      ),
+    );
+  });
+
+  test('rejects 200 payloads that violate the summary contract', () async {
+    final cases = <Map<String, dynamic>>[
+      {...summaryJson(), 'hallId': 2},
+      {...summaryJson(), 'date': '2026-11-25'},
+      {...summaryJson(), 'orders': -1},
+      {...summaryJson(), 'total': -1},
+      {
+        ...summaryJson(),
+        'payments': {
+          'count': -1,
+          'total': 18000,
+          'byMethod': {'cash': 18000},
+        },
+      },
+      {
+        ...summaryJson(),
+        'payments': {
+          'count': 1,
+          'total': 18000,
+          'byMethod': {'cash': -1},
+        },
+      },
+      {
+        ...summaryJson(),
+        'payments': {
+          'count': 1,
+          'total': 18000,
+          'byMethod': {'cash': '18000'},
+        },
+      },
+      {
+        ...summaryJson(),
+        'topProducts': [
+          {'productId': 0, 'name': 'Café', 'quantity': 1, 'total': 0},
+        ],
+      },
+      {
+        ...summaryJson(),
+        'topProducts': [
+          {'productId': 5, 'name': '', 'quantity': 1, 'total': 0},
+        ],
+      },
+      {
+        ...summaryJson(),
+        'topProducts': [
+          {'productId': 5, 'name': 'Café', 'quantity': 0, 'total': 0},
+        ],
+      },
+      {
+        ...summaryJson(),
+        'topProducts': [
+          {'productId': 5, 'name': 'Café', 'quantity': 1, 'total': -1},
+        ],
+      },
+    ];
+
+    for (final payload in cases) {
+      responseBody = payload;
+      await expectLater(
+        ReportsApi(
+          token: token,
+          identity: identity,
+        ).summary(hallId: 1, date: '2026-11-26'),
+        throwsA(
+          isA<ReportsApiException>().having(
+            (error) => error.code,
+            'code',
+            'INVALID_RESPONSE',
+          ),
+        ),
+      );
+    }
+  });
+
+  test('rejects 200 payloads that violate the sales contract', () async {
+    final cases = <Map<String, dynamic>>[
+      {'hallId': 2, 'sales': [saleJson()]},
+      {'hallId': 1, 'sales': [saleJson(hallId: 2)]},
+      {'hallId': 1, 'sales': [saleJson(status: 'waiting')]},
+      {'hallId': 1, 'sales': [saleJson(external: true, tableId: 3)]},
+      {'hallId': 1, 'sales': [saleJson(external: false, tableId: null)]},
+      {'hallId': 1, 'sales': [saleJson(totalPaid: 9000)]},
+      {
+        'hallId': 1,
+        'sales': [
+          saleJson(
+            total: -1,
+            totalPaid: -1,
+            payments: [
+              {'method': 'cash', 'amount': 1},
+            ],
+          ),
+        ],
+      },
+      {
+        'hallId': 1,
+        'sales': [
+          saleJson(
+            totalPaid: -1,
+            payments: [
+              {'method': 'cash', 'amount': 1},
+            ],
+          ),
+        ],
+      },
+      {
+        'hallId': 1,
+        'sales': [
+          saleJson(payments: <Map<String, Object?>>[]),
+        ],
+      },
+      {
+        'hallId': 1,
+        'sales': [
+          saleJson(
+            payments: [
+              {'method': 'cash', 'amount': 0},
+            ],
+          ),
+        ],
+      },
+      {
+        'hallId': 1,
+        'sales': [
+          {
+            ...saleJson(),
+            'total': 9000,
+            'totalPaid': 9000,
+            'payments': [
+              {'method': 'cash', 'amount': 9000},
+            ],
+          },
+        ],
+      },
+      {
+        'hallId': 1,
+        'sales': [saleJson(), saleJson()],
+      },
+    ];
+
+    for (final payload in cases) {
+      responseBody = payload;
+      await expectLater(
+        ReportsApi(
+          token: token,
+          identity: identity,
+        ).sales(hallId: 1),
+        throwsA(
+          isA<ReportsApiException>().having(
+            (error) => error.code,
+            'code',
+            'INVALID_RESPONSE',
+          ),
+        ),
+      );
+    }
+  });
+
+  test('rejects invalid arguments before sending any request', () async {
+    final api = ReportsApi(token: token, identity: identity);
+    final sent = requests.length;
+
+    await expectLater(
+      api.summary(hallId: 0, date: '2026-11-26'),
+      throwsArgumentError,
+    );
+    await expectLater(
+      api.summary(hallId: -1, date: '2026-11-26'),
+      throwsArgumentError,
+    );
+    for (final date in [
+      '',
+      '2026-02-30',
+      '2026-13-01',
+      '26-11-2026',
+      '2026-11-26T00:00:00Z',
+    ]) {
+      await expectLater(
+        api.summary(hallId: 1, date: date),
+        throwsArgumentError,
+      );
+    }
+    await expectLater(api.sales(hallId: 0), throwsArgumentError);
+    await expectLater(api.sales(hallId: 1, limit: 0), throwsArgumentError);
+    await expectLater(api.sales(hallId: 1, limit: 201), throwsArgumentError);
+    expect(requests.length, sent);
+  });
+
+  test('uses the shared administrative identity client', () {
+    expect(ReportsApi(token: token).identity, same(adminIdentity));
+  });
+}
