@@ -26,11 +26,36 @@ TLS verificado y sin redirecciones. Prueba: `flutter test test/catalog_transport
   total, último medio de pago y `closedAt` (u `openedAt` si sigue abierto).
 - `getHistoryRooms(token)` usa `OperationApi.halls()` y adapta los salones a
   `RoomSummary` con estadísticas en cero; la pantalla de historial solo usa id
-  y nombre. `getRooms` sigue intacto para salones y empleados.
+  y nombre. `getRooms` sigue intacto para salones; empleados ya usa
+  `OperationApi.halls()` mediante `getEmployeeRooms`.
 - Las funciones aceptan un `IdentityClient` opcional solo para pruebas; por
   defecto usan `adminIdentity` (DPoP). Los errores tipados de reportes y
   operación se convierten en `AdminRegistrationException` conservando código y
   estado HTTP.
+
+## Empleados
+
+- `getEmployees(token)` lanza en paralelo `GET /api/v1/identity/admin/employees`
+  y `OperationApi.employeeAssignments()` (`GET /api/v1/operation/employees`) y
+  combina `roomIds` por `userId`. `EmployeeAccount` conserva `active` (por
+  defecto `true`) y `roomIds`.
+- `getEmployeeRooms(token)` usa `OperationApi.halls()` y adapta cada salón a
+  `RoomSummary` con estadísticas en cero; el diálogo de empleado ya no usa
+  `/api/v1/halls`.
+- `createEmployee` crea la cuenta en identidad y después asigna cada salón con
+  `OperationApi.assignEmployee`. Si una asignación falla lanza
+  `EMPLOYEE_ASSIGNMENT_FAILED` con código HTTP y detalle; la cuenta creada no se
+  borra ni se desactiva (estado parcial documentado).
+- `updateEmployee` hace PATCH de `role` y, si llega contenido, `password`; nunca
+  envía `username`. Después lee las asignaciones actuales y aplica solo la
+  diferencia con `assignEmployee`/`removeEmployee`.
+- `deleteEmployee` ejecuta el DELETE de identidad (baja lógica) y luego quita
+  las asignaciones actuales del empleado. Si la limpieza falla informa
+  `EMPLOYEE_ASSIGNMENT_FAILED`; la cuenta ya no puede iniciar sesión.
+- Todo el transporte usa `adminIdentity.authenticatedRequest` con DPoP (nunca
+  Bearer); `identity` solo se inyecta en pruebas. Los códigos de identidad
+  (`USERNAME_EXISTS`, `SELF_DEACTIVATION`, `LAST_ADMIN`, `EMPLOYEE_NOT_FOUND`)
+  se conservan en `AdminRegistrationException`.
 
 ## Solo consulta
 

@@ -1061,6 +1061,114 @@ void main() {
     }
   });
 
+  test('employeeAssignments GETs and parses userIds with hallIds', () async {
+    responseBody = {
+      'employees': [
+        {
+          'userId': 3,
+          'hallIds': [7, 9],
+        },
+        {'userId': 12, 'hallIds': <int>[]},
+      ],
+    };
+
+    final assignments = await OperationApi(
+      token: token,
+      identity: identity,
+    ).employeeAssignments();
+
+    expect(assignments.keys, [3, 12]);
+    expect(assignments[3], [7, 9]);
+    expect(assignments[12], isEmpty);
+    final request = requests.last;
+    expect(request.method, 'GET');
+    expect(
+      request.url.toString(),
+      'https://localhost:8443/api/v1/operation/employees',
+    );
+    expect(dpopClaims(request)['htm'], 'GET');
+    expect(dpopClaims(request)['ath'], isNotEmpty);
+  });
+
+  test('employeeAssignments rejects malformed payloads', () async {
+    final cases = <Object?>[
+      'not json',
+      <Object>[],
+      <String, Object?>{},
+      {'employees': null},
+      {'employees': '3'},
+      {
+        'employees': [
+          {'userId': 3, 'hallIds': '7'},
+        ],
+      },
+      {
+        'employees': [
+          {
+            'userId': 3,
+            'hallIds': [7, '9'],
+          },
+        ],
+      },
+      {
+        'employees': [
+          {
+            'userId': 0,
+            'hallIds': [7],
+          },
+        ],
+      },
+      {
+        'employees': [
+          {
+            'userId': 3,
+            'hallIds': [7, 7],
+          },
+        ],
+      },
+      {
+        'employees': [
+          {
+            'userId': 3,
+            'hallIds': [7],
+          },
+          {
+            'userId': 3,
+            'hallIds': [9],
+          },
+        ],
+      },
+    ];
+
+    for (final payload in cases) {
+      responseBody = payload;
+      await expectLater(
+        OperationApi(token: token, identity: identity).employeeAssignments(),
+        throwsA(
+          isA<OperationApiException>().having(
+            (error) => error.code,
+            'code',
+            'INVALID_RESPONSE',
+          ),
+        ),
+      );
+    }
+  });
+
+  test('employeeAssignments keeps the server error code', () async {
+    status = 403;
+    responseBody = {'error': 'ADMIN_REQUIRED'};
+
+    await expectLater(
+      OperationApi(token: token, identity: identity).employeeAssignments(),
+      throwsA(
+        isA<OperationApiException>()
+            .having((error) => error.code, 'code', 'ADMIN_REQUIRED')
+            .having((error) => error.statusCode, 'status', 403),
+      ),
+    );
+  });
+
   test('assignEmployee POSTs userId and accepts 204', () async {
     status = 204;
     responseBody = '';

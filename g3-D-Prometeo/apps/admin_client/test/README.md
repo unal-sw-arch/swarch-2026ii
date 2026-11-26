@@ -41,6 +41,15 @@ navegación del dashboard y renderizado sin overflow en viewports estrechos.
 `admin_api_transport_test.dart` comprueba que `getAdminOverview`,
 `getAdminActivities`, `getOrderHistorySummary`, `getOrderHistoryEntries` y
 `getHistoryRooms` usan los transportes nuevos y adaptan los modelos de la UI.
+También cubre empleados: `getEmployees` combina identidad y asignaciones,
+`createEmployee` crea y asigna, `updateEmployee` aplica solo la diferencia,
+`deleteEmployee` desactiva y limpia, y los errores `USERNAME_EXISTS`,
+`SELF_DEACTIVATION`, `LAST_ADMIN` y `EMPLOYEE_ASSIGNMENT_FAILED`.
+`operation_api_test.dart` cubre `employeeAssignments` (ruta, parseo estricto y
+errores) además de `employees`, `assignEmployee` y `removeEmployee`.
+`employees_page_test.dart` verifica la pantalla de empleados: chips
+Activo/Inactivo, bloqueo de edición de inactivos, roles solo `waiter`/`admin`,
+textos de baja lógica y ausencia de borrado físico.
 `widget_test.dart` incluye el historial de solo lectura: carga, filtros por
 estado y ausencia de botones o diálogos de borrado.
 

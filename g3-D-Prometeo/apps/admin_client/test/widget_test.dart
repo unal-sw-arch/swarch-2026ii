@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:restaurante_admin/services/admin_api.dart';
 import 'package:restaurante_admin/features/dashboard/admin_dashboard.dart';
@@ -23,6 +24,9 @@ Future<void> failChecksImmediately() async => throw Exception('not found');
 Future<AdminSession?> restoreNoSession() async => null;
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  FlutterSecureStorage.setMockInitialValues({});
+
   test('formats stored pesos directly with spaces', () {
     expect(formatPesos(1800), r'$1 800');
     expect(formatPesos(123400), r'$123 400');
@@ -849,6 +853,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 130));
     expect(find.byKey(const ValueKey('employee-name')), findsOneWidget);
     expect(find.byKey(const ValueKey('employee-password')), findsOneWidget);
+    expect(find.byKey(const ValueKey('employee-role')), findsOneWidget);
+    expect(find.text('Eliminar'), findsNothing);
+    expect(find.byIcon(Icons.delete_outline), findsNothing);
     await tester.tapAt(const Offset(1180, 780));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('employee-name')), findsNothing);

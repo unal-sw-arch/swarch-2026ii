@@ -65,6 +65,33 @@ class OperationApi {
     );
   }
 
+  /// Asignaciones de todos los empleados: `userId -> hallIds`.
+  ///
+  /// Respuesta estricta de `GET /api/v1/operation/employees`; un `userId`
+  /// repetido o un id no positivo invalida el documento completo.
+  Future<Map<int, List<int>>> employeeAssignments() async {
+    final body = await _get('/api/v1/operation/employees');
+    final assignments = <int, List<int>>{};
+    for (final value in _listField(body, 'employees')) {
+      final entry = _object(value);
+      final userId = _intField(entry, 'userId');
+      if (userId <= 0 || assignments.containsKey(userId)) {
+        throw _invalidResponse();
+      }
+      final hallIds = <int>[];
+      for (final hallValue in _listField(entry, 'hallIds')) {
+        if (hallValue is! int ||
+            hallValue <= 0 ||
+            hallIds.contains(hallValue)) {
+          throw _invalidResponse();
+        }
+        hallIds.add(hallValue);
+      }
+      assignments[userId] = List.unmodifiable(hallIds);
+    }
+    return Map.unmodifiable(assignments);
+  }
+
   /// Asigna un mesero existente por id (204, idempotente en el servidor).
   Future<void> assignEmployee(int hallId, int userId) => _requestEmpty(
     'POST',

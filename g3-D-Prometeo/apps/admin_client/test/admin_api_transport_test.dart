@@ -15,6 +15,7 @@ void main() {
   late IdentityClient identity;
   late String token;
   late Map<String, Object?> responses;
+  late Map<String, int> statuses;
   late int status;
 
   setUp(() async {
@@ -22,6 +23,7 @@ void main() {
     requests = [];
     status = 200;
     responses = {};
+    statuses = {};
     identity = IdentityClient(
       origin: Uri.parse('https://localhost:8443'),
       clientName: 'admin',
@@ -49,7 +51,10 @@ void main() {
           );
         }
         final body = responses[request.url.path];
-        return http.Response(jsonEncode(body), status);
+        return http.Response(
+          jsonEncode(body),
+          statuses[request.url.path] ?? status,
+        );
       }),
     );
     token = (await loginAdmin(
@@ -291,6 +296,358 @@ void main() {
       expect(requests.last.url.path, '/api/v1/operation/halls');
     },
   );
+
+  test(
+    'getEmployeeRooms uses OperationApi.halls with zero statistics',
+    () async {
+      responses['/api/v1/operation/halls'] = {
+        'halls': [
+          {'id': 7, 'name': 'Terraza', 'hidden': false},
+          {'id': 8, 'name': 'Salón', 'hidden': true},
+        ],
+      };
+
+      final rooms = await getEmployeeRooms(token, identity: identity);
+
+      expect(rooms.map((room) => room.id), [7, 8]);
+      expect(rooms.map((room) => room.name), ['Terraza', 'Salón']);
+      for (final room in rooms) {
+        expect(room.tableCount, 0);
+        expect(room.orderCount, 0);
+        expect(room.totalSales, 0);
+        expect(room.averageSale, 0);
+      }
+      expect(requests.last.url.path, '/api/v1/operation/halls');
+      expect(requests.last.headers['Authorization'], 'DPoP $token');
+    },
+  );
+
+  Map<String, Object?> employeeJson({
+    int id = 3,
+    String fullName = 'Ana Torres',
+    String username = 'ana',
+    String role = 'waiter',
+    bool active = true,
+  }) => {
+    'id': id,
+    'fullName': fullName,
+    'username': username,
+    'role': role,
+    'active': active,
+  };
+
+  test('getEmployees combines identity accounts with assignments', () async {
+    responses['/api/v1/identity/admin/employees'] = {
+      'employees': [
+        employeeJson(id: 3),
+        employeeJson(id: 9, username: 'luis', active: false),
+      ],
+    };
+    responses['/api/v1/operation/employees'] = {
+      'employees': [
+        {
+          'userId': 3,
+          'hallIds': [7, 8],
+        },
+      ],
+    };
+
+    final employees = await getEmployees(token, identity: identity);
+
+    expect(employees.map((employee) => employee.id), [3, 9]);
+    expect(employees.first.roomIds, [7, 8]);
+    expect(employees.first.active, isTrue);
+    expect(employees.last.roomIds, isEmpty);
+    expect(employees.last.active, isFalse);
+    final identityRequest = requests.singleWhere(
+      (request) => request.url.path == '/api/v1/identity/admin/employees',
+    );
+    expect(identityRequest.headers['Authorization'], 'DPoP $token');
+    expect(dpopClaims(identityRequest)['htm'], 'GET');
+    expect(
+      requests.map((request) => request.url.path),
+      contains('/api/v1/operation/employees'),
+    );
+  });
+
+  test('createEmployee creates in identity and assigns every room', () async {
+    responses['/api/v1/identity/admin/employees'] = {
+      'employee': employeeJson(id: 21),
+    };
+    statuses['/api/v1/identity/admin/employees'] = 201;
+    for (final hallId in [7, 8]) {
+      statuses['/api/v1/operation/halls/$hallId/employees'] = 204;
+    }
+
+    final created = await createEmployee(
+      token: token,
+      fullName: 'Ana Torres',
+      username: 'ana',
+      password: 'longpassword12',
+      role: 'waiter',
+      roomIds: [8, 7],
+      identity: identity,
+    );
+
+    expect(created.id, 21);
+    expect(created.active, isTrue);
+    expect(created.roomIds, [7, 8]);
+    final identityRequest = requests.singleWhere(
+      (request) =>
+          request.url.path == '/api/v1/identity/admin/employees' &&
+          request.method == 'POST',
+    );
+    expect(jsonDecode(identityRequest.body), {
+      'fullName': 'Ana Torres',
+      'username': 'ana',
+      'password': 'longpassword12',
+      'role': 'waiter',
+    });
+    for (final hallId in [7, 8]) {
+      final assignment = requests.singleWhere(
+        (request) =>
+            request.url.path == '/api/v1/operation/halls/$hallId/employees' &&
+            request.method == 'POST',
+      );
+      expect(jsonDecode(assignment.body), {'userId': 21});
+    }
+  });
+
+  test('createEmployee reports USERNAME_EXISTS from identity', () async {
+    responses['/api/v1/identity/admin/employees'] = {
+      'error': 'USERNAME_EXISTS',
+    };
+    statuses['/api/v1/identity/admin/employees'] = 409;
+
+    await expectLater(
+      createEmployee(
+        token: token,
+        fullName: 'Ana Torres',
+        username: 'ana',
+        password: 'longpassword12',
+        role: 'waiter',
+        roomIds: const [],
+        identity: identity,
+      ),
+      throwsA(
+        isA<AdminRegistrationException>()
+            .having((error) => error.code, 'code', 'USERNAME_EXISTS')
+            .having((error) => error.statusCode, 'status', 409),
+      ),
+    );
+    expect(
+      requests.where(
+        (request) => request.url.path.startsWith('/api/v1/operation/'),
+      ),
+      isEmpty,
+    );
+  });
+
+  test(
+    'createEmployee reports a failed assignment and keeps the account',
+    () async {
+      responses['/api/v1/identity/admin/employees'] = {
+        'employee': employeeJson(id: 21),
+      };
+      statuses['/api/v1/identity/admin/employees'] = 201;
+      responses['/api/v1/operation/halls/7/employees'] = {
+        'error': 'HALL_NOT_FOUND',
+      };
+      statuses['/api/v1/operation/halls/7/employees'] = 404;
+      statuses['/api/v1/operation/halls/8/employees'] = 204;
+
+      await expectLater(
+        createEmployee(
+          token: token,
+          fullName: 'Ana Torres',
+          username: 'ana',
+          password: 'longpassword12',
+          role: 'waiter',
+          roomIds: [7, 8],
+          identity: identity,
+        ),
+        throwsA(
+          isA<AdminRegistrationException>()
+              .having(
+                (error) => error.code,
+                'code',
+                'EMPLOYEE_ASSIGNMENT_FAILED',
+              )
+              .having((error) => error.statusCode, 'status', 404),
+        ),
+      );
+      expect(
+        requests.where(
+          (request) =>
+              request.url.path == '/api/v1/operation/halls/8/employees',
+        ),
+        isEmpty,
+      );
+      expect(
+        requests.where(
+          (request) =>
+              request.url.path == '/api/v1/identity/admin/employees/21',
+        ),
+        isEmpty,
+      );
+    },
+  );
+
+  test('updateEmployee applies only the assignment difference', () async {
+    responses['/api/v1/identity/admin/employees/9'] = {
+      'employee': employeeJson(id: 9, role: 'admin'),
+    };
+    responses['/api/v1/operation/employees'] = {
+      'employees': [
+        {
+          'userId': 9,
+          'hallIds': [7, 8],
+        },
+      ],
+    };
+    for (final hallId in [7, 8, 10]) {
+      statuses['/api/v1/operation/halls/$hallId/employees/9'] = 204;
+      statuses['/api/v1/operation/halls/$hallId/employees'] = 204;
+    }
+
+    final updated = await updateEmployee(
+      token: token,
+      id: 9,
+      role: 'admin',
+      roomIds: [8, 10],
+      password: 'anotherpassword',
+      identity: identity,
+    );
+
+    expect(updated.roomIds, [8, 10]);
+    expect(updated.role, 'admin');
+    final patch = requests.singleWhere(
+      (request) =>
+          request.url.path == '/api/v1/identity/admin/employees/9' &&
+          request.method == 'PATCH',
+    );
+    final patchBody = jsonDecode(patch.body) as Map<String, dynamic>;
+    expect(patchBody, {'role': 'admin', 'password': 'anotherpassword'});
+    expect(patchBody.containsKey('username'), isFalse);
+    expect(
+      requests.where(
+        (request) =>
+            request.method == 'DELETE' &&
+            request.url.path == '/api/v1/operation/halls/7/employees/9',
+      ),
+      hasLength(1),
+    );
+    expect(
+      requests.where(
+        (request) =>
+            request.method == 'POST' &&
+            request.url.path == '/api/v1/operation/halls/10/employees',
+      ),
+      hasLength(1),
+    );
+    expect(
+      requests.where(
+        (request) =>
+            request.url.path == '/api/v1/operation/halls/8/employees/9',
+      ),
+      isEmpty,
+    );
+  });
+
+  test('deleteEmployee deactivates and removes current assignments', () async {
+    statuses['/api/v1/identity/admin/employees/9'] = 204;
+    responses['/api/v1/identity/admin/employees/9'] = '';
+    responses['/api/v1/operation/employees'] = {
+      'employees': [
+        {
+          'userId': 9,
+          'hallIds': [7, 8],
+        },
+      ],
+    };
+    statuses['/api/v1/operation/halls/7/employees/9'] = 204;
+    statuses['/api/v1/operation/halls/8/employees/9'] = 204;
+
+    await deleteEmployee(token: token, id: 9, identity: identity);
+
+    expect(
+      requests.where(
+        (request) =>
+            request.method == 'DELETE' &&
+            request.url.path == '/api/v1/identity/admin/employees/9',
+      ),
+      hasLength(1),
+    );
+    for (final hallId in [7, 8]) {
+      expect(
+        requests.where(
+          (request) =>
+              request.method == 'DELETE' &&
+              request.url.path == '/api/v1/operation/halls/$hallId/employees/9',
+        ),
+        hasLength(1),
+      );
+    }
+  });
+
+  test('deleteEmployee keeps SELF_DEACTIVATION and LAST_ADMIN', () async {
+    for (final (statusCode, code) in [
+      (409, 'SELF_DEACTIVATION'),
+      (409, 'LAST_ADMIN'),
+    ]) {
+      requests.clear();
+      responses['/api/v1/identity/admin/employees/1'] = {'error': code};
+      statuses['/api/v1/identity/admin/employees/1'] = statusCode;
+
+      await expectLater(
+        deleteEmployee(token: token, id: 1, identity: identity),
+        throwsA(
+          isA<AdminRegistrationException>()
+              .having((error) => error.code, 'code', code)
+              .having((error) => error.statusCode, 'status', statusCode),
+        ),
+      );
+      expect(
+        requests.where(
+          (request) => request.url.path.startsWith('/api/v1/operation/'),
+        ),
+        isEmpty,
+      );
+    }
+  });
+
+  test('deleteEmployee reports a failed assignment cleanup', () async {
+    statuses['/api/v1/identity/admin/employees/9'] = 204;
+    responses['/api/v1/operation/employees'] = {
+      'employees': [
+        {
+          'userId': 9,
+          'hallIds': [7],
+        },
+      ],
+    };
+    responses['/api/v1/operation/halls/7/employees/9'] = {
+      'error': 'DATABASE_UNAVAILABLE',
+    };
+    statuses['/api/v1/operation/halls/7/employees/9'] = 503;
+
+    await expectLater(
+      deleteEmployee(token: token, id: 9, identity: identity),
+      throwsA(
+        isA<AdminRegistrationException>()
+            .having((error) => error.code, 'code', 'EMPLOYEE_ASSIGNMENT_FAILED')
+            .having((error) => error.statusCode, 'status', 503),
+      ),
+    );
+    expect(
+      requests.where(
+        (request) =>
+            request.method == 'DELETE' &&
+            request.url.path == '/api/v1/identity/admin/employees/9',
+      ),
+      hasLength(1),
+    );
+  });
 
   test('admin reads keep the server error code and status', () async {
     status = 503;

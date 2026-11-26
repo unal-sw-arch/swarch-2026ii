@@ -4,10 +4,12 @@ class _EmployeeDialog extends StatefulWidget {
   const _EmployeeDialog({
     required this.spanish,
     required this.token,
+    required this.loadHalls,
     this.employee,
   });
   final bool spanish;
   final String token;
+  final LoadEmployeeHalls loadHalls;
   final EmployeeAccount? employee;
   @override
   State<_EmployeeDialog> createState() => _EmployeeDialogState();
@@ -43,7 +45,7 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
       });
     }
     try {
-      final rooms = await getRooms(widget.token);
+      final rooms = await widget.loadHalls(widget.token);
       if (mounted) {
         setState(() {
           _rooms = rooms;
@@ -123,32 +125,61 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = error.toString().contains('USERNAME_TAKEN')
-              ? (widget.spanish
-                    ? 'Ese usuario ya existe.'
-                    : 'That username already exists.')
-              : (widget.spanish
-                    ? 'No se pudieron guardar los cambios.'
-                    : 'Changes could not be saved.');
+          _error = _readableError(
+            error,
+            saveFailed: widget.spanish
+                ? 'No se pudieron guardar los cambios.'
+                : 'Changes could not be saved.',
+          );
         });
       }
     }
   }
 
-  Future<void> _delete() async {
+  String _readableError(Object error, {required String saveFailed}) {
+    final code = error is AdminRegistrationException ? error.code : '';
+    return switch (code) {
+      'USERNAME_EXISTS' || 'USERNAME_TAKEN' =>
+        widget.spanish
+            ? 'Ese nombre de usuario ya existe.'
+            : 'That username already exists.',
+      'SELF_DEACTIVATION' =>
+        widget.spanish
+            ? 'No puedes desactivar tu propia cuenta.'
+            : 'You cannot deactivate your own account.',
+      'LAST_ADMIN' =>
+        widget.spanish
+            ? 'Debe quedar al menos un administrador activo.'
+            : 'At least one active administrator must remain.',
+      'EMPLOYEE_NOT_FOUND' =>
+        widget.spanish
+            ? 'El empleado ya no existe.'
+            : 'The employee no longer exists.',
+      'EMPLOYEE_ASSIGNMENT_FAILED' =>
+        widget.spanish
+            ? 'La cuenta se guardó, pero falló la asignación de salones. Revisa las asignaciones.'
+            : 'The account was saved, but room assignment failed. Review the assignments.',
+      _ => saveFailed,
+    };
+  }
+
+  Future<void> _deactivate() async {
     setState(() => _busy = true);
     try {
       await deleteEmployee(token: widget.token, id: widget.employee!.id);
       if (mounted) {
         Navigator.pop(context, true);
       }
-    } on Object {
+    } on Object catch (error) {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = widget.spanish
-              ? 'No se pudo eliminar el empleado.'
-              : 'The employee could not be deleted.';
+          _error = _readableError(
+            error,
+            saveFailed: widget.spanish
+                ? 'No se pudo desactivar el empleado.'
+                : 'The employee could not be deactivated.',
+          );
         });
       }
     }
@@ -230,6 +261,7 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
                   ),
                 const SizedBox(height: 13),
                 DropdownButtonFormField<String>(
+                  key: const ValueKey('employee-role'),
                   initialValue: _role,
                   decoration: InputDecoration(
                     labelText: widget.spanish ? 'Rol' : 'Role',
@@ -332,18 +364,34 @@ class _EmployeeDialogState extends State<_EmployeeDialog> {
                     style: const TextStyle(color: Colors.red),
                   ),
                 ],
-                const SizedBox(height: 22),
+                if (widget.employee != null && widget.employee!.active) ...[
+                  Text(
+                    widget.spanish
+                        ? 'Desactivar es una baja lógica: la cuenta se conserva, no podrá iniciar sesión y se quitan sus salones asignados.'
+                        : 'Deactivating is a soft delete: the account is kept, cannot sign in, and its room assignments are removed.',
+                    key: const ValueKey('deactivate-employee-hint'),
+                    style: const TextStyle(color: _muted, fontSize: 11),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                const SizedBox(height: 12),
                 Row(
                   children: [
-                    if (widget.employee != null)
-                      TextButton.icon(
+                    if (widget.employee != null && widget.employee!.active)
+                      KeyedSubtree(
+                        // Clave heredada para pruebas existentes.
                         key: const ValueKey('delete-employee'),
-                        onPressed: _busy ? null : _delete,
-                        style: TextButton.styleFrom(
-                          foregroundColor: Colors.red,
+                        child: TextButton.icon(
+                          key: const ValueKey('deactivate-employee'),
+                          onPressed: _busy ? null : _deactivate,
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.red,
+                          ),
+                          icon: const Icon(Icons.person_off_outlined),
+                          label: Text(
+                            widget.spanish ? 'Desactivar' : 'Deactivate',
+                          ),
                         ),
-                        icon: const Icon(Icons.delete_outline),
-                        label: Text(widget.spanish ? 'Eliminar' : 'Delete'),
                       ),
                     const Spacer(),
                     FilledButton(
