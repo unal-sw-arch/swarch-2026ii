@@ -112,6 +112,18 @@ Json::Value employee_ids_json(const std::vector<int>& user_ids) {
     for (int user_id : user_ids) body["userIds"].append(user_id);
     return body;
 }
+Json::Value employee_assignments_json(const std::vector<UserAssignments>& employees) {
+    Json::Value body;
+    body["employees"] = Json::Value(Json::arrayValue);
+    for (const auto& employee : employees) {
+        Json::Value row;
+        row["userId"] = employee.user_id;
+        row["hallIds"] = Json::Value(Json::arrayValue);
+        for (int hall_id : employee.hall_ids) row["hallIds"].append(hall_id);
+        body["employees"].append(row);
+    }
+    return body;
+}
 Json::Value layout_json(const Layout& layout) {
     Json::Value body;
     body["layoutVersion"] = Json::Int64(layout.layout_version);

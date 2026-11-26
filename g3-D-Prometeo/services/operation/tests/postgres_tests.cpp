@@ -226,6 +226,18 @@ int main() {
         check(empty_assignments.has_value() && empty_assignments->empty());
         check(!repo.employee_ids(9999999).has_value());
 
+        // P8: global projection grouped by user and ordered ascending.
+        auto assignments_projection = repo.employee_assignments();
+        check(assignments_projection.size() == 3);
+        check(assignments_projection[0].user_id == 3 &&
+            assignments_projection[0].hall_ids == std::vector<int>{created.id});
+        check(assignments_projection[1].user_id == 7 &&
+            assignments_projection[1].hall_ids == std::vector<int>({visible, hidden}));
+        check(assignments_projection[2].user_id == 42 &&
+            assignments_projection[2].hall_ids == std::vector<int>{created.id});
+        check(std::none_of(assignments_projection.begin(), assignments_projection.end(),
+            [](const UserAssignments& row) { return row.user_id == 41 || row.hall_ids.empty(); }));
+
         // P3-3b: layout structure writes, strict hall scoping and versions.
         auto layout_hall = repo.create_hall("P3-3b Sala");
         auto empty_state = hall_state(db, layout_hall.id);

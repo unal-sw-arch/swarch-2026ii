@@ -49,6 +49,11 @@ struct HallVersions {
     long long permissions_version;
     long long orders_version = 1;
 };
+// Read-only administrative projection of employee_halls grouped by user.
+struct UserAssignments {
+    int user_id;
+    std::vector<int> hall_ids;
+};
 Json::Value versions_json(const HallVersions& versions);
 // Partial geometry command: only the sent fields change. The optional client
 // version is informational; the hall's own layout_version is authoritative.
@@ -75,6 +80,8 @@ Json::Value table_update_json(const Table& table, long long layout_version);
 Json::Value wall_update_json(const Wall& wall, long long layout_version);
 // Bare, ordered user ids assigned to a hall. No identity fields are available.
 Json::Value employee_ids_json(const std::vector<int>& user_ids);
+// Users with at least one hall assignment, ordered by userId; hallIds ascending.
+Json::Value employee_assignments_json(const std::vector<UserAssignments>& employees);
 // Strict write bodies. They reject extra/missing/wrongly typed fields with
 // INVALID_JSON, and semantic name/geometry errors with VALIDATION_ERROR.
 std::string parse_create_hall(const Json::Value& body);

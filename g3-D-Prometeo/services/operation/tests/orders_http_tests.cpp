@@ -43,6 +43,7 @@ public:
     EmployeeChange assign_employee(int, int) override { ++assignments; return {true, 4, 2, 1}; }
     EmployeeChange remove_employee(int, int) override { return {true, 4, 2, 1}; }
     std::optional<std::vector<int>> employee_ids(int) override { return std::nullopt; }
+    std::vector<UserAssignments> employee_assignments() override { return {}; }
     TableChange create_table(int, const TableDraft&) override { throw AuthError(503, "DB"); }
     EntityChange delete_table(int, int) override { throw AuthError(503, "DB"); }
     WallChange create_wall(int, const WallDraft&) override { throw AuthError(503, "DB"); }

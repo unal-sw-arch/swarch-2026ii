@@ -171,6 +171,11 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
         if (verb == "GET") {
             if (path == "/api/v1/operation/halls")
                 return response(200, listed_halls(repository_.halls(proof.user_id), proof));
+            if (path == "/api/v1/operation/employees") {
+                require_admin(proof);
+                return response(200,
+                    employee_assignments_json(repository_.employee_assignments()));
+            }
             if (path == "/api/v1/operation/activities") {
                 require_admin(proof);
                 auto raw_limit = request->getParameter("limit");

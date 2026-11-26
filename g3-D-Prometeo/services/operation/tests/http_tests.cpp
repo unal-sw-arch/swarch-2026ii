@@ -15,7 +15,7 @@ public:
     int table_creates = 0, table_deletes = 0, wall_creates = 0, wall_deletes = 0;
     int group_creates = 0, group_deletes = 0, links = 0, unlinks = 0;
     int table_updates = 0, wall_updates = 0, table_effective = 0, wall_effective = 0;
-    int hall_lookups = 0, employee_reads = 0;
+    int hall_lookups = 0, employee_reads = 0, assignment_reads = 0;
     int last_user = 0;
     std::map<int, long long> layout_versions;
     bool accept = true, health = true, failure = false, fail_activity = false;
@@ -106,6 +106,19 @@ public:
     bool has_hall(int hall_id) const {
         return std::any_of(stored.begin(), stored.end(),
             [&](const Hall& hall) { return hall.id == hall_id; });
+    }
+    std::vector<UserAssignments> employee_assignments() override {
+        ++assignment_reads;
+        if (failure) throw std::runtime_error("SECRET MUST NOT ESCAPE");
+        std::map<int, std::vector<int>> grouped;
+        for (const auto& assignment : assignments)
+            grouped[assignment.second].push_back(assignment.first);
+        std::vector<UserAssignments> employees;
+        for (auto& [user_id, hall_ids] : grouped) {
+            std::sort(hall_ids.begin(), hall_ids.end());
+            employees.push_back({user_id, std::move(hall_ids)});
+        }
+        return employees;
     }
     TableChange create_table(int hall_id, const TableDraft& draft) override {
         if (!has_hall(hall_id)) throw AuthError(404, "HALL_NOT_FOUND");
@@ -616,6 +629,33 @@ int main() {
         if (status(response) != 200 ||
             (*response->getJsonObject())["userIds"].size() != 1 ||
             (*response->getJsonObject())["userIds"][0].asInt() != 1) return 1;
+
+        // P8: global read-only assignment projection, admin only.
+        auto assignment_reads_before = repo.assignment_reads;
+        response = controller.handle(authenticated(session, waiter_token,
+            "/api/v1/operation/employees"));
+        expect_error(response, 403, "ADMIN_REQUIRED");
+        if (repo.assignment_reads != assignment_reads_before) return 1;
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/employees"));
+        if (status(response) != 200) return 1;
+        if (repo.assignment_reads != assignment_reads_before + 1) return 1;
+        auto projected = *response->getJsonObject();
+        if (projected.size() != 1 || !projected["employees"].isArray() ||
+            projected["employees"].size() != 3) return 1;
+        if (projected["employees"][0]["userId"].asInt() != 1 ||
+            projected["employees"][0]["hallIds"].size() != 1 ||
+            projected["employees"][0]["hallIds"][0].asInt() != 2) return 1;
+        if (projected["employees"][1]["userId"].asInt() != 3 ||
+            projected["employees"][1]["hallIds"][0].asInt() != 1) return 1;
+        if (projected["employees"][2]["userId"].asInt() != 9 ||
+            projected["employees"][2]["hallIds"][0].asInt() != 1) return 1;
+        if (projected["employees"][0].isMember("fullName") ||
+            projected["employees"][0].isMember("username")) return 1;
+        if (response->getHeader("cache-control") != "no-store") return 1;
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/employees/1"));
+        expect_error(response, 404, "NOT_FOUND");
 
         // P3-3b: all layout structure writes are admin-only. The proof is
         // consumed before the role check, and no repository mutation occurs.

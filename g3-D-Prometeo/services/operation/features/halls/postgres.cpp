@@ -339,6 +339,23 @@ std::optional<std::vector<int>> PostgresRepository::employee_ids(int hall_id) {
     db.query("COMMIT");
     return ids;
 }
+std::vector<UserAssignments> PostgresRepository::employee_assignments() {
+    Database db(conninfo_);
+    db.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    // Unique (user_id, hall_id) rows; grouping preserves both ascending orders.
+    auto result = db.query("SELECT user_id,hall_id FROM public.employee_halls "
+        "ORDER BY user_id,hall_id");
+    std::vector<UserAssignments> employees;
+    for (int row = 0; row < PQntuples(result.get()); ++row) {
+        int user_id = integer(result, row, 0);
+        int hall_id = integer(result, row, 1);
+        if (employees.empty() || employees.back().user_id != user_id)
+            employees.push_back({user_id, {}});
+        employees.back().hall_ids.push_back(hall_id);
+    }
+    db.query("COMMIT");
+    return employees;
+}
 TableChange PostgresRepository::create_table(int hall_id, const TableDraft& draft) {
     Database db(conninfo_);
     db.query("BEGIN");

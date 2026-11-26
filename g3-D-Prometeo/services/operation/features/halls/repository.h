@@ -98,6 +98,8 @@ public:
     // Read-only assignments for one hall; nullopt means the hall does not
     // exist. Ids come ordered ascending and carry no identity data.
     virtual std::optional<std::vector<int>> employee_ids(int hall_id) = 0;
+    // Read-only global assignment projection grouped by user, both ascending.
+    virtual std::vector<UserAssignments> employee_assignments() = 0;
     virtual TableChange create_table(int hall_id, const TableDraft& draft) = 0;
     virtual EntityChange delete_table(int hall_id, int table_id) = 0;
     virtual WallChange create_wall(int hall_id, const WallDraft& draft) = 0;
@@ -133,6 +135,7 @@ public:
     EmployeeChange assign_employee(int hall_id, int user_id) override;
     EmployeeChange remove_employee(int hall_id, int user_id) override;
     std::optional<std::vector<int>> employee_ids(int hall_id) override;
+    std::vector<UserAssignments> employee_assignments() override;
     TableChange create_table(int hall_id, const TableDraft& draft) override;
     EntityChange delete_table(int hall_id, int table_id) override;
     WallChange create_wall(int hall_id, const WallDraft& draft) override;

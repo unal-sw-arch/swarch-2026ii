@@ -52,6 +52,7 @@ solo se registra el fallo de publicación.
 | GET `/api/v1/operation/halls` | admin, waiter | Lista filtrada por rol |
 | GET `/api/v1/operation/halls/{id}/layout` | admin, waiter | Layout del salón |
 | GET `/api/v1/operation/halls/{id}/employees` | admin | 200 `{userIds:[...]}` ordenados |
+| GET `/api/v1/operation/employees` | admin | 200 `{employees:[{userId,hallIds:[...]}]}` ordenados |
 | GET `/api/v1/operation/halls/{id}/products` | admin, waiter | 200 `{hallId,products:[...]}`; solo activos del salón |
 | GET `/api/v1/operation/halls/{id}/orders` | admin, waiter | 200 snapshot de pedidos abiertos y `ordersVersion` |
 | GET `/api/v1/operation/halls/{id}/orders/history?limit=50&status=closed` | admin, waiter | 200 `{hallId,orders:[...]}` filtrados, `limit` 1..200 |
@@ -133,6 +134,15 @@ mesero válido recibe 403 `ADMIN_REQUIRED`; un salón inexistente o un id mal
 formado responde 404 `HALL_NOT_FOUND`. La lectura usa una transacción
 REPEATABLE READ de solo lectura y una consulta paramétrica con scoping por
 `hall_id`; no crea ni modifica filas.
+
+P8 añade `GET /api/v1/operation/employees`, también exclusiva de administrador:
+devuelve `{"employees":[{"userId":int,"hallIds":[int,...]}]}` agrupado por
+usuario, con `userId` y `hallIds` únicos y ascendentes. Solo aparecen usuarios
+con al menos una asignación. Es una lectura `REPEATABLE READ READ ONLY` de
+`employee_halls`; no consulta identidad, no añade nombres y no modifica filas.
+Las altas y bajas siguen siendo `POST`/`DELETE /halls/{id}/employees*`, de modo
+que el cliente compone identidad y asignaciones y aplica diferencias con esos
+comandos.
 
 Los comandos parciales P4a aceptan al menos un campo de `x`, `y`, `width`,
 `height`, `rotation` y una `version` opcional e informativa; una versión antigua

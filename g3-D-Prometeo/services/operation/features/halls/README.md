@@ -35,6 +35,12 @@ válido recibe 403 `ADMIN_REQUIRED`; un salón inexistente o id mal formado,
 404 `HALL_NOT_FOUND`. La lectura usa una transacción de solo lectura y una
 consulta paramétrica con scoping por salón; no hay escrituras nuevas.
 
+P8 añade `GET /api/v1/operation/employees` (exclusiva de administrador), que
+agrupa `employee_halls` por `userId` con `hallIds` únicos y ascendentes. Solo
+incluye usuarios con asignaciones y no consulta identidad ni añade nombres. Es
+una lectura `REPEATABLE READ READ ONLY`; los `POST`/`DELETE` de asignación no
+cambian.
+
 Escrituras P3-3a, solo administrador: alta de salón (201, nombre único),
 ocultación lógica con `hidden_at` (PATCH 200), asignación idempotente (POST 204)
 y desasignación idempotente (DELETE 204). `permissions_version` se incrementa
