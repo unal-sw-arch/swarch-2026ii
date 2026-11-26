@@ -76,8 +76,8 @@ void RealtimeController::handleNewConnection(const drogon::HttpRequestPtr& reque
         const auto id = next_connection_id_.fetch_add(1);
         connection->setContext(std::make_shared<ConnectionState>(
             ConnectionState{session, id}));
-        hub_.add_connection(id, session.sid, session.user_id,
-            std::make_shared<ConnectionSink>(connection));
+        hub_.add_connection(id, session.sid, session.user_id, session.role,
+            session.expires_at, std::make_shared<ConnectionSink>(connection));
         // Application-level {"type":"ping"} is the contract; transport pings are
         // not part of the message set.
         connection->disablePing();

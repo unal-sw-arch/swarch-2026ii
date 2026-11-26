@@ -1,4 +1,5 @@
 #pragma once
+#include "close_codes.h"
 #include "features/auth/authenticator.h"
 #include "features/subscriptions/hub.h"
 #include "features/subscriptions/permissions.h"
@@ -6,13 +7,6 @@
 #include <drogon/WebSocketController.h>
 
 namespace realtime {
-// Application-level close codes. 4401 closes failed handshakes and revoked
-// sessions; 4403/4408/1012 remain reserved for later increments.
-inline constexpr int kCloseUnauthorized = 4401;
-inline constexpr int kCloseForbidden = 4403;
-inline constexpr int kCloseTimeout = 4408;
-inline constexpr int kCloseRestart = 1012;
-
 class RealtimeController : public drogon::WebSocketController<RealtimeController, false> {
 public:
     RealtimeController(Authenticator& authenticator, PermissionClient& permissions,

@@ -106,8 +106,8 @@ void hub_limits_and_routing() {
     SubscriptionHub hub;
     auto first = std::make_shared<FakeSink>();
     auto second = std::make_shared<FakeSink>();
-    hub.add_connection(1, "sid-a", 7, first);
-    hub.add_connection(2, "sid-b", 8, second);
+    hub.add_connection(1, "sid-a", 7, Role::waiter, 9000000000, first);
+    hub.add_connection(2, "sid-b", 8, Role::waiter, 9000000000, second);
 
     for (int hall = 1; hall <= 100; ++hall)
         check(hub.subscribe(1, hall) == SubscribeStatus::subscribed, "subscription accepted");
@@ -176,9 +176,10 @@ void hub_revocation() {
     auto second = std::make_shared<FakeSink>();
     auto other = std::make_shared<FakeSink>();
     const auto sid = base64url(std::string(32, '\x01'));
-    hub.add_connection(1, sid, 7, first);
-    hub.add_connection(2, sid, 7, second);
-    hub.add_connection(3, base64url(std::string(32, '\x02')), 7, other);
+    hub.add_connection(1, sid, 7, Role::waiter, 9000000000, first);
+    hub.add_connection(2, sid, 7, Role::waiter, 9000000000, second);
+    hub.add_connection(3, base64url(std::string(32, '\x02')), 7, Role::waiter,
+        9000000000, other);
     hub.subscribe(1, 1);
     hub.revoke("not-the-sid");
     check(first->closed == -1 && second->closed == -1 && other->closed == -1,

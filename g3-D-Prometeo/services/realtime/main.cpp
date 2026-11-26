@@ -8,6 +8,7 @@
 #include "features/identity/session_status.h"
 #include "features/operation/event_consumer.h"
 #include "features/subscriptions/hub.h"
+#include "features/subscriptions/maintenance.h"
 #include "features/subscriptions/permissions.h"
 #include "features/subscriptions/permissions_amqp.h"
 #include "features/ws/ws_controller.h"
@@ -59,7 +60,11 @@ int main() {
 
         realtime::Authenticator authenticator(tokens, dpop, replay, *sessions,
             config.ws_origin, clock);
-        realtime::SubscriptionHub hub;
+        realtime::SubscriptionHub hub(clock);
+        // Expiry and permission re-checks run on their own thread so WSS
+        // handshakes and messages are never blocked by AMQP latency.
+        realtime::RealtimeMaintenance maintenance(hub, *permissions, clock);
+        maintenance.start();
         auto controller = std::make_shared<realtime::RealtimeController>(
             authenticator, *permissions, hub);
 

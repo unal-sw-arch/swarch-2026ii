@@ -22,6 +22,7 @@ FetchContent_Declare(rabbitmq_c
 FetchContent_MakeAvailable(rabbitmq_c)
 
 add_library(realtime_core
+  features/amqp/backoff.cpp
   features/auth/domain.cpp
   features/auth/crypto.cpp
   features/auth/tokens.cpp
@@ -32,6 +33,8 @@ add_library(realtime_core
   features/identity/session_status.cpp
   features/identity/revocation_contract.cpp
   features/operation/events.cpp
+  features/subscriptions/audit.cpp
+  features/subscriptions/maintenance.cpp
   features/subscriptions/permissions.cpp
   features/subscriptions/contract.cpp
   features/subscriptions/hub.cpp
@@ -61,6 +64,7 @@ endif()
 
 add_library(realtime_runtime config.cpp
   features/amqp/transport.cpp
+  features/amqp/consumer_link.cpp
   features/identity/amqp_client.cpp
   features/identity/revocation_consumer.cpp
   features/operation/event_consumer.cpp
@@ -80,4 +84,8 @@ if(BUILD_TESTING)
   add_executable(realtime_network_tests tests/network_tests.cpp)
   target_link_libraries(realtime_network_tests PRIVATE realtime_runtime)
   add_test(NAME realtime_network COMMAND realtime_network_tests)
+
+  add_executable(realtime_resilience_tests tests/resilience_tests.cpp)
+  target_link_libraries(realtime_resilience_tests PRIVATE realtime_runtime)
+  add_test(NAME realtime_resilience COMMAND realtime_resilience_tests)
 endif()

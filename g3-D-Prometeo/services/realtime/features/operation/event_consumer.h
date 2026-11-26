@@ -1,5 +1,7 @@
 #pragma once
 #include "events.h"
+#include "features/amqp/backoff.h"
+#include "features/amqp/consumer_link.h"
 #include "features/amqp/transport.h"
 #include <functional>
 #include <string>
@@ -15,22 +17,29 @@ public:
     virtual void start() = 0;
 };
 
-// Own thread, TLS, prefetch 1 and manual ack. Declares only its own queue; no
-// exchange declaration, reconnect or retry. A failure ends this consumer
-// without affecting WSS handshakes or permission queries.
+// Own thread, TLS, prefetch 1 and manual ack. Reconnects with bounded backoff,
+// re-declaring its exclusive queue and binding before consuming again. A
+// failure or reconnection does not affect WSS handshakes or permission queries.
+// Deliveries lost while disconnected are not recovered.
 class AmqpOperationEventSource final : public OperationEventSource {
 public:
     AmqpOperationEventSource(RabbitMqConfig config, std::string queue_name,
         std::function<void(OperationEvent)> handler);
+    // Test seam: injectable connection factory and wait, so reconnection is
+    // exercised without a broker and without real sleeps.
+    AmqpOperationEventSource(ConsumerLinkFactory factory, std::string queue_name,
+        std::function<void(OperationEvent)> handler,
+        ReconnectWait wait = wait_for_reconnect);
     ~AmqpOperationEventSource() override;
     void start() override;
 
 private:
     void run(std::stop_token stop);
 
-    RabbitMqConfig config_;
+    ConsumerLinkFactory factory_;
     std::string queue_name_;
     std::function<void(OperationEvent)> handler_;
+    ReconnectWait wait_;
     std::jthread thread_;
 };
 }

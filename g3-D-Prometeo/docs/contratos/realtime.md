@@ -1,14 +1,15 @@
-# Tiempo real: contrato WSS, suscripciones y eventos (P5a/P5d/P6d)
+# Tiempo real: contrato WSS, suscripciones y eventos (P5a/P5d/P5e/P6d)
 
-**Estado: P5a y P5d implementados en `services/realtime/`; P6d implementa el
-transporte WSS nativo en ambos clientes Flutter y su E2E real opt-in. Sin
+**Estado: P5a, P5d y P5e implementados en `services/realtime/`; P6d implementa
+el transporte WSS nativo en ambos clientes Flutter y su E2E real opt-in. Sin
 commits de estos incrementos.** Cubre transporte WSS directo, posesión DPoP en
 el upgrade, anti-replay local, consulta de estado de sesión a identidad por
 AMQP, suscripciones por salón con permisos de operación, eventos de operación,
-cierre de sockets por revocación de sesión y un cliente Flutter de transporte
-con cabeceras DPoP. **No** implementa snapshot inicial, replay de eventos,
-exactly-once, UI de tiempo real ni integración de suscripciones en las
-features.
+reconexión AMQP con backoff acotado, comprobación periódica de permisos,
+expiración del JWT, cierre de sockets por revocación de sesión y un cliente
+Flutter de transporte con cabeceras DPoP. **No** implementa snapshot inicial,
+replay de eventos, exactly-once, UI de tiempo real ni integración de
+suscripciones en las features.
 
 Normativa relacionada: [decisión 0004](../arquitectura/decisiones/0004_eventos_sesiones_y_operacion_minima.md),
 [contrato de identidad](identidad.md) y [arquitectura de tiempo real](../arquitectura/tiempo_real.md).
@@ -167,13 +168,15 @@ sobrante producen `INVALID_MESSAGE`.
 | `{"type":"subscribe","hallId":N}` | `{"type":"subscribed","hallId":N,"layoutVersion":L,"permissionsVersion":P}` |
 | `{"type":"unsubscribe","hallId":N}` | `{"type":"unsubscribed","hallId":N}` |
 | — | `{"type":"event","event":{...}}` para eventos de un salón suscrito |
+| — | `{"type":"error","error":"PERMISSIONS_UNAVAILABLE"}` una sola vez al suspender una suscripción existente por no poder confirmar permisos |
 | mensaje inválido o tipo desconocido | `{"type":"error","error":"INVALID_MESSAGE"}` / `"UNKNOWN_TYPE"` / `"MESSAGE_TOO_LARGE"` |
 
 `hallId` es entero positivo. Un marco binario recibe `INVALID_MESSAGE`. Los
 errores de mensaje o suscripción no cierran la conexión por sí solos; los fallos
-de handshake y la revocación de sesión sí.
+de handshake y la revocación de sesión sí. `PERMISSIONS_UNAVAILABLE` tampoco
+cierra el WSS: la suscripción queda suspendida hasta la siguiente revisión.
 
-## Suscripciones y permisos (P5d)
+## Suscripciones y permisos (P5d/P5e)
 
 `subscribe` consulta **por cada suscripción** el contrato P5b de
 [operación](operacion.md#consulta-amqp-de-permisos-p5b), no un snapshot global:
@@ -196,9 +199,36 @@ de handshake y la revocación de sesión sí.
 - Máximo **100 salones distintos por conexión**. Superarlo devuelve
   `TOO_MANY_SUBSCRIPTIONS`; el límite se comprueba antes de consultar.
 
-Los permisos se evalúan al suscribir. No hay comprobación periódica ni
-revocación por cambio de asignación salvo que llegue el evento correspondiente.
-Una suscripción nueva no recibe eventos anteriores.
+Los permisos se evalúan al suscribir y se **revisan cada 30 s** por cada salón
+suscrito con el mismo cliente de permisos P5b (P5e):
+
+- La revisión corre en un hilo de mantenimiento propio; nunca en el hilo WSS.
+  Primero toma una copia de las suscripciones bajo el mutex del registro y
+  después consulta operación fuera de él.
+- Si la respuesta es una denegación definitiva para el mesero (no asignado,
+  `hidden=true` o `DENIED`) se retira esa suscripción y se envía
+  `{"type":"error","error":"HALL_FORBIDDEN"}` sin cerrar el WSS.
+- **Suspensión ante incoherencia (decisión 0004):** si la consulta falla (sin
+  respuesta, timeout, `UNAVAILABLE`, error de transporte) **no** se retira la
+  suscripción ni se cierra el WSS, pero esa suscripción queda **suspendida**:
+  deja de recibir eventos hasta que una revisión posterior confirme permisos.
+  Se envía una sola vez
+  `{"type":"error","error":"PERMISSIONS_UNAVAILABLE"}`; las siguientes
+  auditorías fallidas no repiten el aviso.
+- **Recuperación:** en la siguiente revisión (cada 30 s), una respuesta válida
+  `AUTHORIZED` con `assigned=true` y `hidden=false` reanuda el envío de forma
+  silenciosa. No se envía un mensaje de restauración para no ampliar el
+  protocolo de servidor que consumen los clientes actuales.
+- **Denegación definitiva:** si la revisión confirma `DENIED`, no asignado u
+  oculto, se retira la suscripción y se envía `HALL_FORBIDDEN` como antes,
+  incluso si estaba suspendida.
+- El admin sigue la misma regla P5d: una respuesta válida siempre lo autoriza y
+  no depende de `status`, `assigned` ni `hidden`. Una consulta fallida también
+  suspende su suscripción hasta confirmar; nunca se retira por el fallo.
+- Una resincronización explícita (`subscribe` al mismo salón) que obtenga una
+  respuesta válida reanuda la suscripción suspendida. `unsubscribe` la elimina.
+- Una suscripción nueva no recibe eventos anteriores. La revisión periódica no
+  crea suscripciones ni recupera eventos perdidos.
 
 ### Eventos de operación
 
@@ -209,8 +239,15 @@ Realtime consume el exchange existente
 - Cola propia **exclusiva y efímera** `prometeo.operation.realtime.<instancia>`
   con binding `prometeo.operation.hall.*`. El servicio declara solo esa cola y
   su binding; no declara exchanges ni otras colas.
-- Un hilo con TLS, prefetch 1, ack manual y timeout de poll de 1 s. Sin
-  reconexión ni reintento. Un evento mal formado se descarta con ack.
+- Un hilo con TLS, prefetch 1, ack manual y timeout de poll de 1 s. Un evento
+  mal formado se descarta con ack.
+- **Reconexión automática (P5e):** si la conexión o el consumo fallan, el mismo
+  hilo reintenta con backoff exponencial acotado de 1, 2, 4, 8, 16, 30, 30… s.
+  No hay reintento inmediato en bucle. Antes de consumir de nuevo vuelve a
+  declarar su cola exclusiva y su binding en la conexión nueva.
+- La reconexión no altera las suscripciones del cliente: viven en memoria y
+  solo se reanuda el consumo. Los eventos publicados mientras el consumidor
+  estaba caído no se recuperan; no hay replay ni exactly-once.
 - El envelope se reenvía como `{"type":"event","event":{...}}` a las conexiones
   suscritas a ese `hallId`; los eventos sin suscriptores se ignoran.
 - `hall.hidden`: retira esa suscripción a todos los suscriptores y envía
@@ -256,7 +293,7 @@ UI ni estado de aplicación y no añade dependencias.
   (`dart:io`), no web. La recuperación de eventos perdidos sigue siendo una
   recarga HTTPS, fuera de este transporte.
 
-## Revocación de sesión (P5d)
+## Revocación de sesión (P5d/P5e)
 
 Realtime consume la cola preprovisionada del vhost P2b con las mismas cuatro
 variables `REALTIME_RABBITMQ_*`:
@@ -264,21 +301,36 @@ variables `REALTIME_RABBITMQ_*`:
 - Cola `prometeo.identity.session.revoked.q`, binding
   `prometeo.identity.session.revoked`, envelope
   `{"sid","userId","client","revokedAt"}` de [identidad](identidad.md#evento-de-revocación-de-sesión-p5c).
-- Hilo propio con TLS, prefetch 1, ack manual y sin declarar recursos. Sin
-  reintento ni reconexión.
+- Hilo propio con TLS, prefetch 1, ack manual y sin declarar recursos.
+- **Reconexión automática (P5e):** ante un fallo vuelve a consumir la cola
+  preprovisionada con el mismo backoff acotado de 1…30 s; no declara recursos.
 - Al recibir un `sid`, se comparan **exactamente** las sesiones de las
   conexiones registradas y se cierran con **4401**. No se cierran otras
   sesiones ni se afectan handshakes nuevos.
 - Un fallo del consumidor, del broker o un evento perdido no cierra el socket:
-  la revocación por evento es de mejor esfuerzo. La fuente de verdad sigue
-  siendo identidad; un handshake nuevo con el `sid` revocado se rechaza al
-  consultar `ACTIVE`.
+  la revocación por evento es de mejor esfuerzo. Las revocaciones perdidas
+  durante una caída no se recuperan. La fuente de verdad sigue siendo identidad;
+  un handshake nuevo con el `sid` revocado se rechaza al consultar `ACTIVE`.
+
+## Expiración del JWT (P5e)
+
+La conexión vive como máximo hasta el `exp` firmado del JWT que autorizó su
+handshake. No hay refresh ni renovación dentro del WSS.
+
+- El registro guarda `expires_at` por conexión. El hilo de mantenimiento revisa
+  la expiración cada segundo y cierra con **4401** toda conexión cuyo
+  `expires_at <= ahora`.
+- Un evento de operación que llegue después de `exp` no se reenvía a esa
+  conexión: la comprobación de expiración se aplica también antes del enrutado.
+- El cierre por expiración no incluye razón ni detalle interno. La sesión debe
+  volver a autenticarse con un JWT nuevo por el handshake, con su propia prueba
+  DPoP y consulta de estado; eso queda fuera de este incremento.
 
 ## Códigos de cierre WSS
 
 | Código | Uso |
 |---|---|
-| `4401` | Autenticación fallida: JWT, DPoP, replay, sesión no `ACTIVE`, identidad/RabbitMQ no disponibles. También cierre por evento de revocación de sesión. |
+| `4401` | Autenticación fallida: JWT, DPoP, replay, sesión no `ACTIVE`, identidad/RabbitMQ no disponibles. También cierre por evento de revocación de sesión y por alcanzar el `exp` del JWT. |
 | `4403` | Permisos insuficientes. Reservado; las denegaciones de suscripción se informan con `error`, no cerrando el socket. |
 | `4408` | Timeout de la conexión o de una operación protegida. Reservado. |
 | `1012` | Reinicio del servicio. Reservado. |
@@ -329,36 +381,47 @@ archivo está presente. Sin él, arranca degradado y rechaza handshakes.
 - Sin snapshot inicial, replay de eventos, exactly-once ni orden global de
   eventos. Los eventos pueden perderse si el broker, la conexión del consumidor
   o el cliente fallan; la reparación es recargar por HTTPS.
-- Los permisos se evalúan al suscribir; una desasignación u ocultación solo se
-  refleja al recibir `employee.removed`/`hall.hidden` o al volver a suscribir.
-  No hay comprobación periódica ni promesa de latencia de revocación.
+- Los permisos se evalúan al suscribir y se revisan cada 30 s por salón. Una
+  desasignación u ocultación se retira en la siguiente revisión o al recibir
+  `employee.removed`/`hall.hidden`; no hay promesa de latencia menor de 30 s.
+  Una consulta fallida mantiene la suscripción pero la suspende: no se reenvían
+  eventos ni se cierra el WSS, y se avisa una sola vez con
+  `PERMISSIONS_UNAVAILABLE` hasta recuperar coherencia.
 - La revocación de sesión por evento es de mejor esfuerzo y no inmediata. Si el
   broker falla o el evento se pierde, el WSS permanece abierto hasta que el
-  cliente cierre o expire la sesión. No hay replay de revocaciones.
+  cliente cierre o expire el JWT. La reconexión reanuda el consumo, pero no
+  recupera revocaciones perdidas.
 - El registro de suscripciones es en memoria y por instancia. No se comparte
   entre réplicas. La cola de revocaciones es compartida: con varias réplicas,
   cada evento cierra solo los sockets de la instancia que lo consume. La
   coordinación multi-instancia queda pendiente.
 - La cola de eventos es exclusiva y efímera: no acumula backlog para una
-  instancia caída ni permite replay tras reinicio.
-- Sin topología RabbitMQ de producción, DLQ, outbox, reconexión automática ni
-  reintentos. Sin multiplexación acreditada de la cola reply compartida de
+  instancia caída ni permite replay tras reinicio. La reconexión solo reanuda el
+  consumo desde el momento en que el broker vuelve a aceptar la conexión.
+- Sin topología RabbitMQ de producción, DLQ ni outbox. La reconexión y el
+  backoff son locales al consumidor; no garantizan entrega, orden ni
+  exactly-once. Sin multiplexación acreditada de la cola reply compartida de
   identidad. Una respuesta tardía puede quedar en la cola y ser drenada por una
   consulta posterior.
-- La consulta de permisos puede ocupar el hilo de Drogon hasta 5 s; no hay cola
-  de trabajos ni deadline global.
+- La consulta de permisos de una suscripción puede ocupar el hilo de Drogon
+  hasta 5 s; la revisión periódica usa el mismo cliente en su propio hilo y no
+  hay cola de trabajos ni deadline global.
+- El cierre por expiración depende del hilo de mantenimiento (revisión de 1 s),
+  de modo que el socket puede tardar hasta ~1 s en cerrarse tras `exp`; aun así
+  no se le reenvían eventos con `exp` alcanzado.
 - Sin UI ni integración de suscripciones en las features. El transporte Flutter
-  no reconecta, no re-suscribe, no hace heartbeat ni buffering y es solo nativo
-  (`dart:io`); no se compila para web. No hay aceptación de UI real.
+  no reconecta ni re-suscribe en este incremento, no hace heartbeat ni buffering
+  y es solo nativo (`dart:io`); no se compila para web. La reconexión del cliente
+  WSS queda pendiente. No hay aceptación de UI real.
 
 ## Verificación realizada
 
 - Build CMake offline sin red dentro de una imagen existente, con la fuente de
   rabbitmq-c ya presente mediante `FETCHCONTENT_SOURCE_DIR_RABBITMQ_C` y
   `FETCHCONTENT_UPDATES_DISCONNECTED=ON`.
-- CTest **6/6** en verde: `realtime_security`, `realtime_replay`,
-  `realtime_identity_contract`, `realtime_subscriptions`, `realtime_config` y
-  `realtime_network`.
+- CTest **7/7** en verde: `realtime_security`, `realtime_replay`,
+  `realtime_identity_contract`, `realtime_subscriptions`, `realtime_config`,
+  `realtime_network` y `realtime_resilience`.
 - `realtime_subscriptions` cubre la decisión admin/mesero (asignado, oculto,
   `DENIED`, `UNAVAILABLE`), el contrato de permisos, el límite de 100, el
   enrutado por `hallId`, la retirada por `employee.removed`/`hall.hidden`, la
@@ -369,12 +432,26 @@ archivo está presente. Sin él, arranca degradado y rechaza handshakes.
   prueba inválida, replay, `ping`/`pong`, suscripción admin/mesero
   autorizada/denegada/oculta/`UNAVAILABLE`, evento recibido, `unsubscribe`
   idempotente, retirada por `hall.hidden`/`employee.removed` y cierre 4401 por
-  revocación.
-- Mutaciones de prueba sobre la decisión, el límite, el enrutado y la
-  comparación de `sid` hacen fallar las pruebas correspondientes; la evidencia
-  está fuera del repositorio.
+  revocación. P5e añade WSS real para retirada por revisión periódica,
+  suspensión con `PERMISSIONS_UNAVAILABLE` sin eventos, reanudación tras
+  confirmar permisos, handshake y `ping` con una auditoría bloqueada y cierre
+  4401 al alcanzar `exp`.
+- `realtime_resilience` cubre, con relojes y esperas inyectables y sin sleeps
+  reales: backoff 1, 2, 4, 8, 16 y 30 s acotado; reconexión que vuelve a
+  declarar cola exclusiva y binding y reanuda el consumo; reconexión de
+  revocaciones sin declarar recursos; revisión de permisos a los 30 s
+  avanzando el reloj; retirada solo ante denegación definitiva; suspensión por
+  `nullopt`/`UNAVAILABLE` con aviso único y sin eventos; reanudación al
+  confirmar; admin suspendido igual y conservado; expiración sin reenvío y
+  cierre 4401.
+- Mutaciones de prueba sobre la decisión, el límite, el enrutado, la
+  comparación de `sid`, el backoff, la reconexión, la revisión periódica, la
+  suspensión y la expiración hacen fallar las pruebas correspondientes; la
+  evidencia está fuera del repositorio (`/tmp/opencode/p5e/`).
 - El consumo AMQP real de eventos y revocaciones se ejecutó en la integración
-  P5d con broker y servicios reales; las pruebas brokerless no lo sustituyen.
+  P5d con broker y servicios reales. La reconexión automática de P5e no se ha
+  ejecutado contra un broker real en este incremento: las pruebas simulan el
+  enlace caído y la reconexión, y no sustituyen esa aceptación.
 - P6d ejecutó `flutter analyze --no-pub` sin incidencias en ambos clientes y en
   `device_auth`; los unitarios nuevos cubren cabeceras WSS DPoP sin red,
   mensajes estrictos, `subscribe`/`unsubscribe`, errores tipados y cierres

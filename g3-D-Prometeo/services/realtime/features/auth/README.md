@@ -12,7 +12,9 @@ guarda anti-replay local y orquesta la consulta de estado a identidad.
 - `dpop.h/.cpp`: prueba ES256/P-256 con `htm`, `htu`, `ath`, `iat` y `jti`.
 - `replay_guard.h/.cpp`: mapa en memoria `(jkt, jti)` con TTL y capacidad.
 - `authenticator.h/.cpp`: orden JWT → DPoP → replay → sesión `ACTIVE`; devuelve
-  `RealtimeSession` solo si todo coincide.
+  `RealtimeSession` solo si todo coincide. El `exp` firmado viaja en
+  `RealtimeSession.expires_at` y lo aplican el registro WSS y el mantenimiento
+  para cerrar con 4401 al alcanzarlo; no hay refresh.
 - `crypto.*`, `jose.h`: utilidades criptográficas y parseo JOSE estricto.
 - `domain.h`: tipos, pares de rol/cliente y error interno.
 

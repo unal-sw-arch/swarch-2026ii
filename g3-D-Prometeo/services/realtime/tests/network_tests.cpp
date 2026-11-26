@@ -1,6 +1,8 @@
 #include "fixtures.h"
 #include "features/auth/authenticator.h"
+#include "features/operation/event_consumer.h"
 #include "features/subscriptions/hub.h"
+#include "features/subscriptions/maintenance.h"
 #include "features/subscriptions/permissions.h"
 #include "features/ws/ws_controller.h"
 #include <drogon/drogon.h>
@@ -13,9 +15,11 @@
 #include <sys/socket.h>
 #include <unistd.h>
 #include <chrono>
+#include <condition_variable>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <mutex>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -337,9 +341,69 @@ OperationEvent event(int hall, const std::string& kind, std::optional<int> entit
 struct FakePermission : PermissionClient {
     std::optional<HallPermission> value;
     std::vector<std::pair<int, int>> calls;
+    std::mutex block_mutex;
+    std::condition_variable block_condition;
+    bool block = false;
+    bool entered = false;
+    bool released = false;
+
     std::optional<HallPermission> query(int user_id, int hall_id) override {
+        if (block) {
+            std::unique_lock lock(block_mutex);
+            entered = true;
+            block_condition.notify_all();
+            block_condition.wait(lock, [this] { return released; });
+        }
         calls.emplace_back(user_id, hall_id);
         return value;
+    }
+    void wait_entered() {
+        std::unique_lock lock(block_mutex);
+        block_condition.wait(lock, [this] { return entered; });
+    }
+    void release() {
+        {
+            std::unique_lock lock(block_mutex);
+            released = true;
+        }
+        block_condition.notify_all();
+    }
+};
+
+// Deterministic wait for consumer threads: blocks until the test releases it,
+// so no real sleep is needed and the thread never spins. Shared state keeps the
+// callable copyable, as std::function requires.
+struct BlockingWaitState {
+    std::mutex mutex;
+    std::condition_variable condition;
+    bool entered = false;
+    bool released = false;
+};
+
+struct BlockingWait {
+    std::shared_ptr<BlockingWaitState> state = std::make_shared<BlockingWaitState>();
+    bool operator()(std::stop_token stop, std::chrono::milliseconds) {
+        auto& shared = *state;
+        std::unique_lock lock(shared.mutex);
+        shared.entered = true;
+        shared.condition.notify_all();
+        shared.condition.wait(lock, [&shared, stop] {
+            return shared.released || stop.stop_requested();
+        });
+        return !shared.released && !stop.stop_requested();
+    }
+    void wait_entered() {
+        auto& shared = *state;
+        std::unique_lock lock(shared.mutex);
+        shared.condition.wait(lock, [&shared] { return shared.entered; });
+    }
+    void release() {
+        {
+            auto& shared = *state;
+            std::unique_lock lock(shared.mutex);
+            shared.released = true;
+        }
+        state->condition.notify_all();
     }
 };
 
@@ -351,6 +415,8 @@ struct Server {
           replay([&] { return fixture.now; }, 60),
           authenticator(tokens, dpop, replay, status, "wss://localhost:" +
               std::to_string(listen_port), [&] { return fixture.now; }),
+          hub([&fixture] { return fixture.now; }),
+          maintenance(hub, permission, [&fixture] { return fixture.now; }),
           controller(std::make_shared<RealtimeController>(authenticator, permission, hub)) {
         drogon::app().setLogLevel(trantor::Logger::kError)
             .setThreadNum(2)
@@ -366,6 +432,9 @@ struct Server {
         throw std::runtime_error("realtime listener did not start");
     }
     ~Server() {
+        // A blocked audit query must be able to finish before the maintenance
+        // thread is joined, including on a test failure path.
+        permission.release();
         drogon::app().quit();
         if (thread.joinable()) thread.join();
     }
@@ -375,6 +444,7 @@ struct Server {
     Authenticator authenticator;
     FakePermission permission;
     SubscriptionHub hub;
+    RealtimeMaintenance maintenance;
     std::shared_ptr<RealtimeController> controller;
     std::thread thread;
 };
@@ -458,6 +528,26 @@ int main() {
             client.upgrade(listen_port, "DPoP " + token, replay_proof);
             check(client.expect_close() == 4401, "replayed handshake must close 4401");
             std::cout << "network: replayed handshake -> close 4401\n";
+        }
+        // A consumer that cannot reach AMQP retries on its own thread and never
+        // blocks WSS handshakes.
+        {
+            BlockingWait failing_wait;
+            AmqpOperationEventSource failing(
+                []() -> std::unique_ptr<ConsumerLink> {
+                    throw std::runtime_error("broker unavailable");
+                },
+                "realtime.test.queue", [](OperationEvent) {}, failing_wait);
+            failing.start();
+            failing_wait.wait_entered();
+            WsClient client(listen_port, certificate.ca_file);
+            client.upgrade(listen_port, "DPoP " + token,
+                proof_for(token, "net-failing-amqp"));
+            client.send_text(R"({"type":"ping"})");
+            check(client.expect_message().payload == R"({"type":"pong"})",
+                "AMQP consumer failure must not block WSS handshakes");
+            failing_wait.release();
+            std::cout << "network: failing AMQP consumer does not block handshakes\n";
         }
 
         // Admin subscriptions still query for versions and ignore DENIED/hidden.
@@ -545,6 +635,109 @@ int main() {
             client.send_text(R"({"type":"subscribe","hallId":0})");
             expect_error(client.expect_message(), "INVALID_MESSAGE");
             std::cout << "network: waiter denied/hidden/unavailable rejections\n";
+        }
+        // Periodic audit removes a subscription after a definitive denial.
+        server.permission.value = permission("AUTHORIZED", 4, true, false, 2, 1);
+        {
+            WsClient client(listen_port, certificate.ca_file);
+            client.upgrade(listen_port, "DPoP " + waiter_token,
+                proof_for(waiter_token, "net-audit-removal"));
+            client.send_text(R"({"type":"subscribe","hallId":4})");
+            expect_subscribed(client.expect_message(), 4, 2, 1);
+            server.permission.value = permission("AUTHORIZED", 4, true, true, 2, 1);
+            fixture.now += 30;
+            server.maintenance.tick();
+            expect_error(client.expect_message(), "HALL_FORBIDDEN");
+            bool still_subscribed = false;
+            for (const auto& target : server.hub.audit_targets())
+                if (target.hall_id == 4) still_subscribed = true;
+            check(!still_subscribed, "periodic audit removes the subscription");
+            server.hub.publish(event(4, "table.updated", 5));
+            client.send_text(R"({"type":"ping"})");
+            check(client.expect_message().payload == R"({"type":"pong"})",
+                "removed subscription receives no event");
+            std::cout << "network: periodic audit removes forbidden subscription\n";
+        }
+        // A failed permission query suspends event forwarding without removing
+        // the subscription or closing the WSS.
+        server.permission.value = permission("AUTHORIZED", 5, true, false, 3, 2);
+        {
+            WsClient client(listen_port, certificate.ca_file);
+            client.upgrade(listen_port, "DPoP " + waiter_token,
+                proof_for(waiter_token, "net-audit-suspend"));
+            client.send_text(R"({"type":"subscribe","hallId":5})");
+            expect_subscribed(client.expect_message(), 5, 3, 2);
+            server.permission.value.reset();
+            fixture.now += 30;
+            server.maintenance.tick();
+            expect_error(client.expect_message(), "PERMISSIONS_UNAVAILABLE");
+            std::uint64_t connection_id = 0;
+            for (const auto& target : server.hub.audit_targets())
+                if (target.hall_id == 5) connection_id = target.connection_id;
+            check(connection_id != 0, "failed permission query keeps the subscription");
+            check(server.hub.is_suspended(connection_id, 5),
+                "failed permission query suspends the subscription");
+            client.send_text(R"({"type":"ping"})");
+            check(client.expect_message().payload == R"({"type":"pong"})",
+                "suspension does not close the WSS");
+
+            server.permission.value = permission("AUTHORIZED", 5, true, false, 3, 2);
+            fixture.now += 30;
+            server.maintenance.tick();
+            check(!server.hub.is_suspended(connection_id, 5),
+                "authorized reply resumes the subscription");
+            server.hub.publish(event(5, "table.updated", 5));
+            expect_event(client.expect_message(), 5);
+            std::cout << "network: failed audit query suspends, authorized resumes\n";
+        }
+        // The audit runs on the maintenance thread; a slow permission query does
+        // not block a new handshake or ping.
+        server.permission.value = permission("AUTHORIZED", 6, true, false, 4, 3);
+        {
+            WsClient subscriber(listen_port, certificate.ca_file);
+            subscriber.upgrade(listen_port, "DPoP " + waiter_token,
+                proof_for(waiter_token, "net-audit-slow"));
+            subscriber.send_text(R"({"type":"subscribe","hallId":6})");
+            expect_subscribed(subscriber.expect_message(), 6, 4, 3);
+            server.permission.block = true;
+            fixture.now += 30;
+            std::thread audit_thread([&server] { server.maintenance.tick(); });
+            struct JoinAudit {
+                FakePermission& permission;
+                std::thread& thread;
+                ~JoinAudit() {
+                    permission.release();
+                    if (thread.joinable()) thread.join();
+                }
+            } join{server.permission, audit_thread};
+            server.permission.wait_entered();
+            {
+                WsClient client(listen_port, certificate.ca_file);
+                client.upgrade(listen_port, "DPoP " + waiter_token,
+                    proof_for(waiter_token, "net-audit-nonblock"));
+                client.send_text(R"({"type":"ping"})");
+                check(client.expect_message().payload == R"({"type":"pong"})",
+                    "slow audit must not block WSS handshakes");
+            }
+            server.permission.release();
+            server.permission.block = false;
+            join.thread.join();
+            std::cout << "network: slow audit does not block WSS\n";
+        }
+        // Reaching `exp` closes the socket with 4401 and stops event delivery.
+        status.value = fixture::active_session(fixture, options);
+        if (status.value) status.value->expires_at = options.expires;
+        {
+            WsClient client(listen_port, certificate.ca_file);
+            client.upgrade(listen_port, "DPoP " + token,
+                proof_for(token, "net-jwt-expiry"));
+            client.send_text(R"({"type":"ping"})");
+            check(client.expect_message().payload == R"({"type":"pong"})",
+                "connection is usable before exp");
+            fixture.now = options.expires;
+            server.maintenance.tick();
+            check(client.expect_close() == 4401, "JWT exp closes the WSS with 4401");
+            std::cout << "network: JWT exp -> close 4401\n";
         }
         std::cout << "network passed\n";
     } catch (const std::exception& error) {

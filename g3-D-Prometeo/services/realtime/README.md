@@ -1,9 +1,10 @@
-# Realtime (P5a/P5d)
+# Realtime (P5a/P5d/P5e)
 
 Servicio C++/Drogon de tiempo real. Implementa el transporte WSS, el handshake
 con DPoP, anti-replay local, la consulta de sesión a identidad, las
-suscripciones por salón con permisos de operación y el consumo de eventos de
-operación y revocaciones de sesión.
+suscripciones por salón con permisos de operación, el consumo de eventos de
+operación y revocaciones de sesión, la reconexión AMQP con backoff acotado, la
+revisión periódica de permisos y el cierre por expiración del JWT.
 
 Contrato normativo: [`docs/contratos/realtime.md`](../../docs/contratos/realtime.md).
 Decisiones: [0004](../../docs/arquitectura/decisiones/0004_eventos_sesiones_y_operacion_minima.md).
@@ -25,14 +26,27 @@ Permisos y eventos: [operación](../../docs/contratos/operacion.md).
   eventos de un salón suscrito. El admin siempre se autoriza; el mesero exige
   `AUTHORIZED`, `assigned=true` y `hidden=false`. Sin respuesta de operación no
   se autoriza.
+- Revisión de permisos cada 30 s por salón en un hilo de mantenimiento, con el
+  mismo cliente P5b. Una denegación definitiva retira la suscripción y envía
+  `HALL_FORBIDDEN`. Si la consulta falla (sin respuesta, timeout,
+  `UNAVAILABLE` o error), la suscripción no se retira ni se cierra el WSS, pero
+  queda suspendida: no recibe eventos y se avisa una sola vez con
+  `PERMISSIONS_UNAVAILABLE`. Una revisión posterior que confirme permisos
+  reanuda el envío; el admin sigue la misma regla.
 - Consumo de eventos de operación y de revocaciones de sesión en hilos
-  independientes con TLS, prefetch 1, ack manual y sin reconexión.
+  independientes con TLS, prefetch 1 y ack manual. Reintentan con backoff
+  acotado de 1, 2, 4, 8, 16 y 30 s; al reconectar el consumidor de eventos
+  vuelve a declarar su cola exclusiva y su binding. Las suscripciones WSS no
+  cambian: solo se reanuda el consumo.
+- Al alcanzar el `exp` del JWT se cierra la conexión con 4401 y se deja de
+  reenviar eventos a esa conexión. No hay refresh.
 - Sin identidad/RabbitMQ accesibles no se autoriza nada; se cierra 4401. Sin la
   configuración de operación, el servicio arranca pero toda suscripción falla
   con `UNAVAILABLE` y no consume eventos ni revocaciones.
 - Sin snapshot inicial, replay de eventos, exactly-once, revocación inmediata
-  ni registro multi-instancia. `employee.assigned`/`hall.shown` no autorizan por
-  sí solos.
+  ni registro multi-instancia. Los eventos y revocaciones perdidos durante una
+  caída del consumidor no se recuperan. `employee.assigned`/`hall.shown` no
+  autorizan por sí solos.
 - En Compose se activa con el perfil `realtime` y publica solo loopback
   `127.0.0.1:${REALTIME_HTTPS_PORT:-9443}:8443`; el listener del contenedor es
   `8443` y no se publica por la interfaz LAN. Compose inyecta los dos grupos
@@ -45,10 +59,10 @@ Permisos y eventos: [operación](../../docs/contratos/operacion.md).
 | `main.cpp` | Composición, configuración, listener TLS y arranque Drogon. |
 | `config.*` | Validación de variables `REALTIME_*`. |
 | `features/auth/` | JWT, DPoP, replay y orquestación del handshake. |
-| `features/amqp/` | Transporte AMQP 0-9-1/TLS compartido. |
-| `features/identity/` | Contrato P2b, consulta de sesión y revocaciones. |
-| `features/operation/` | Envelope y consumidor de eventos de operación. |
-| `features/subscriptions/` | Permisos por salón, contrato RPC y registro WSS. |
+| `features/amqp/` | Transporte AMQP 0-9-1/TLS, enlace de consumidor y backoff acotado. |
+| `features/identity/` | Contrato P2b, consulta de sesión y revocaciones reconectables. |
+| `features/operation/` | Envelope y consumidor reconectable de eventos de operación. |
+| `features/subscriptions/` | Permisos por salón, contrato RPC, registro WSS, auditoría a 30 s y mantenimiento. |
 | `features/ws/` | Controlador WebSocket, mensajes, cierre y enrutado. |
 | `tests/` | Seguridad, replay, contratos, suscripciones, configuración y WSS real. |
 
@@ -109,7 +123,14 @@ En un entorno con red, el `Dockerfile` fija Drogon, jwt-cpp y rabbitmq-c por
 commit, igual que identidad/catálogo. CTest incluye `realtime_network`, que
 levanta un listener TLS con certificado efímero, un cliente de identidad y un
 cliente de permisos inyectados, y comprueba suscripción autorizada/denegada,
-evento recibido, `unsubscribe` y cierre `4401` por revocación.
+evento recibido, `unsubscribe`, cierre `4401` por revocación, retirada por
+revisión periódica, suspensión con `PERMISSIONS_UNAVAILABLE` sin eventos y
+reanudación al confirmar permisos, handshake con auditoría bloqueada y cierre
+`4401` al alcanzar `exp`. `realtime_resilience` cubre con relojes y esperas
+inyectables, sin sleeps reales, el backoff acotado, la redeclaración de
+cola/binding al reconectar, la reanudación del consumo, la revisión a 30 s, la
+suspensión sin retirada ante error de consulta, el aviso único, la reanudación
+tras confirmar, la suspensión de admin y la expiración del JWT.
 
 El E2E real aislado de P5d se ejecutó sobre un stack nuevo con imágenes locales:
 login admin/mesero, `subscribed` con versiones, eventos `table.updated` reales,
@@ -123,3 +144,8 @@ El consumidor acepta `entityId:null` en `hall.created`, `hall.shown` y
 `hall.hidden`, como publica operación; el resto de `kind` exige entero positivo.
 `hall.hidden` retira suscripciones y `hall.shown` se reenvía conservando
 `entityId:null`.
+
+P5e ejecutó CTest **7/7** en verde sobre el build CMake offline. La reconexión
+real contra un broker caído y restaurado no se ejecutó en este incremento; las
+pruebas inyectan el enlace y la espera. Evidencia en `/tmp/opencode/p5e/`, fuera
+del repositorio.
