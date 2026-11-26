@@ -181,8 +181,9 @@ class PrepareDevTests(unittest.TestCase):
     def test_service_certificates_pass_strict_chain_and_hostname_validation(self):
         for service, hostname in (
             ("gateway", "localhost"), ("identity", "identity"), ("postgres", "postgres"),
-            ("catalog", "catalog"), ("operation", "operation"), ("realtime", "realtime"),
-            ("realtime", "localhost"),
+            ("catalog", "catalog"), ("operation", "operation"),
+            ("realtime", "realtime"), ("realtime", "localhost"),
+            ("reports", "reports"),
         ):
             folder = self.output / "tls" / service
             verified = subprocess.run([
@@ -270,7 +271,7 @@ class PrepareDevTests(unittest.TestCase):
         folder = self.output / "rabbitmq"
         self.assertEqual(stat.S_IMODE(folder.stat().st_mode), 0o700)
         files = {}
-        for name, count in (("p2b.env", 4), ("operation.env", 12), ("services.env", 28)):
+        for name, count in (("p2b.env", 4), ("operation.env", 14), ("services.env", 38)):
             path = folder / name
             self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600, name)
             lines = path.read_text().splitlines()
@@ -284,7 +285,8 @@ class PrepareDevTests(unittest.TestCase):
                            ("SERVICE", "prometeo_operation_service"),
                            ("REALTIME", "prometeo_operation_realtime"),
                            ("CATALOG_PUBLISHER", "prometeo_catalog_publisher"),
-                           ("CATALOG_CONSUMER", "prometeo_operation_catalog")):
+                           ("CATALOG_CONSUMER", "prometeo_operation_catalog"),
+                           ("REPORTS_CONSUMER", "prometeo_reports_consumer")):
             self.assertEqual(operation[f"PROMETEO_OPERATION_{role}_USER"], user)
         secrets = [p2b["PROMETEO_P2B_CLIENT_PASSWORD"],
                    p2b["PROMETEO_P2B_WORKER_PASSWORD"],
@@ -293,10 +295,13 @@ class PrepareDevTests(unittest.TestCase):
                    operation["PROMETEO_OPERATION_SERVICE_PASSWORD"],
                    operation["PROMETEO_OPERATION_REALTIME_PASSWORD"],
                    operation["PROMETEO_OPERATION_CATALOG_PUBLISHER_PASSWORD"],
-                   operation["PROMETEO_OPERATION_CATALOG_CONSUMER_PASSWORD"]]
+                   operation["PROMETEO_OPERATION_CATALOG_CONSUMER_PASSWORD"],
+                   operation["PROMETEO_OPERATION_REPORTS_CONSUMER_PASSWORD"],
+                   services["REPORTS_MONGO_ROOT_PASSWORD"],
+                   services["REPORTS_MONGO_PASSWORD"]]
         for secret in secrets:
             self.assertRegex(secret, r"^[0-9a-f]{32}$")
-        self.assertEqual(len(set(secrets)), 8)
+        self.assertEqual(len(set(secrets)), 11)
         self.assertEqual(services["IDENTITY_RABBITMQ_URL"],
                          "amqps://rabbitmq:5671/prometeo-p2b-lab")
         self.assertEqual(services["REALTIME_RABBITMQ_URL"],
@@ -311,6 +316,18 @@ class PrepareDevTests(unittest.TestCase):
                          "amqps://rabbitmq:5671/prometeo-operation-lab")
         self.assertEqual(services["OPERATION_CATALOG_RABBITMQ_URL"],
                          "amqps://rabbitmq:5671/prometeo-operation-lab")
+        self.assertEqual(services["REPORTS_RABBITMQ_URL"],
+                         "amqps://rabbitmq:5671/prometeo-operation-lab")
+        self.assertEqual(services["REPORTS_MONGO_ROOT_USER"],
+                         "prometeo_reports_root")
+        self.assertEqual(services["REPORTS_MONGO_USER"],
+                         "prometeo_reports_service")
+        self.assertEqual(services["REPORTS_MONGO_DATABASE"], "prometeo_reports")
+        self.assertEqual(
+            services["REPORTS_MONGO_URL"],
+            "mongodb://prometeo_reports_service:"
+            + services["REPORTS_MONGO_PASSWORD"]
+            + "@mongo:27017/prometeo_reports?authSource=prometeo_reports")
         self.assertEqual(services["IDENTITY_RABBITMQ_USER"], "prometeo_p2b_worker")
         self.assertEqual(services["REALTIME_RABBITMQ_USER"], "prometeo_p2b_client")
         self.assertEqual(services["OPERATION_RABBITMQ_USER"],
@@ -323,6 +340,8 @@ class PrepareDevTests(unittest.TestCase):
                          "prometeo_catalog_publisher")
         self.assertEqual(services["OPERATION_CATALOG_RABBITMQ_USER"],
                          "prometeo_operation_catalog")
+        self.assertEqual(services["REPORTS_RABBITMQ_USER"],
+                         "prometeo_reports_consumer")
         self.assertEqual(services["IDENTITY_RABBITMQ_PASSWORD"],
                          p2b["PROMETEO_P2B_WORKER_PASSWORD"])
         self.assertEqual(services["REALTIME_RABBITMQ_PASSWORD"],
@@ -339,9 +358,11 @@ class PrepareDevTests(unittest.TestCase):
                          operation["PROMETEO_OPERATION_CATALOG_PUBLISHER_PASSWORD"])
         self.assertEqual(services["OPERATION_CATALOG_RABBITMQ_PASSWORD"],
                          operation["PROMETEO_OPERATION_CATALOG_CONSUMER_PASSWORD"])
+        self.assertEqual(services["REPORTS_RABBITMQ_PASSWORD"],
+                         operation["PROMETEO_OPERATION_REPORTS_CONSUMER_PASSWORD"])
         for prefix in ("IDENTITY", "OPERATION", "REALTIME",
                        "REALTIME_OPERATION", "OPERATION_PERMISSIONS",
-                       "OPERATION_CATALOG"):
+                       "OPERATION_CATALOG", "REPORTS"):
             self.assertEqual(services[f"{prefix}_RABBITMQ_TLS_CA"],
                              "/run/tls-rabbitmq/ca.crt")
         # Catálogo reutiliza la CA ya montada en /run/tls, sin bind adicional.
@@ -361,8 +382,8 @@ class PrepareDevTests(unittest.TestCase):
             folder = output / "rabbitmq"
             operation_lines = (folder / "operation.env").read_text().splitlines(True)
             services_lines = (folder / "services.env").read_text().splitlines(True)
-            self.assertEqual(len(operation_lines), 12)
-            self.assertEqual(len(services_lines), 28)
+            self.assertEqual(len(operation_lines), 14)
+            self.assertEqual(len(services_lines), 38)
             (folder / "operation.env").write_text("".join(operation_lines[:4]))
             (folder / "services.env").write_text("".join(services_lines[:12]))
             before = {path: path.read_bytes() for path in output.rglob("*")
@@ -372,8 +393,8 @@ class PrepareDevTests(unittest.TestCase):
             services = (folder / "services.env").read_text().splitlines(True)
             self.assertEqual(operation[:4], operation_lines[:4])
             self.assertEqual(services[:12], services_lines[:12])
-            self.assertEqual(len(operation), 12)
-            self.assertEqual(len(services), 28)
+            self.assertEqual(len(operation), 14)
+            self.assertEqual(len(services), 38)
             operation_values = dict(line.strip().split("=", 1) for line in operation)
             services_values = dict(line.strip().split("=", 1) for line in services)
             self.assertEqual(operation_values["PROMETEO_OPERATION_SERVICE_USER"],
@@ -446,8 +467,14 @@ class PrepareDevTests(unittest.TestCase):
             (folder / "services.env").write_text("".join(services_lines[:12]))
             subprocess.run(command, check=True, capture_output=True)
             self.assertEqual((folder / "operation.env").read_text(), operation)
-            self.assertEqual((folder / "services.env").read_text(),
-                             "".join(services_lines))
+            extended = (folder / "services.env").read_text().splitlines(True)
+            self.assertEqual(extended[:12], services_lines[:12])
+            self.assertEqual(len(extended), 38)
+            values = dict(line.strip().split("=", 1) for line in extended)
+            self.assertEqual(values["REPORTS_RABBITMQ_USER"],
+                             "prometeo_reports_consumer")
+            self.assertEqual(values["REPORTS_MONGO_USER"],
+                             "prometeo_reports_service")
 
     def test_integration_credentials_are_added_additively_and_keep_existing_secrets(self):
         folder = self.output / "rabbitmq"
@@ -457,8 +484,18 @@ class PrepareDevTests(unittest.TestCase):
             (folder / "services.env").unlink()
             result = subprocess.run(self.command, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(original["services.env"],
-                             (folder / "services.env").read_bytes())
+            regenerated = (folder / "services.env").read_text().splitlines()
+            old = original["services.env"].decode().splitlines()
+            old_values = dict(line.split("=", 1) for line in old)
+            new_values = dict(line.split("=", 1) for line in regenerated)
+            for key, value in old_values.items():
+                if key.startswith("REPORTS_MONGO_"):
+                    continue
+                self.assertEqual(new_values[key], value, key)
+            self.assertEqual(new_values["REPORTS_MONGO_USER"],
+                             "prometeo_reports_service")
+            self.assertNotEqual(new_values["REPORTS_MONGO_PASSWORD"],
+                                old_values["REPORTS_MONGO_PASSWORD"])
             self.assertEqual(original["p2b.env"], (folder / "p2b.env").read_bytes())
             self.assertEqual(original["operation.env"],
                              (folder / "operation.env").read_bytes())

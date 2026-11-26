@@ -10,10 +10,10 @@
     },
     {
       "arguments": {},
-      "destination": "prometeo.operation.permissions.request.q",
+      "destination": "prometeo.reports.operation.q",
       "destination_type": "queue",
-      "routing_key": "prometeo.operation.permissions.query",
-      "source": "prometeo.operation.permissions.request",
+      "routing_key": "prometeo.operation.hall.*",
+      "source": "prometeo.operation.events",
       "vhost": "prometeo-operation-lab"
     },
     {
@@ -22,6 +22,14 @@
       "destination_type": "queue",
       "routing_key": "prometeo.operation.permissions.#",
       "source": "prometeo.operation.permissions.reply",
+      "vhost": "prometeo-operation-lab"
+    },
+    {
+      "arguments": {},
+      "destination": "prometeo.operation.permissions.request.q",
+      "destination_type": "queue",
+      "routing_key": "prometeo.operation.permissions.query",
+      "source": "prometeo.operation.permissions.request",
       "vhost": "prometeo-operation-lab"
     }
   ],
@@ -75,6 +83,13 @@
       "arguments": {},
       "auto_delete": false,
       "durable": true,
+      "name": "prometeo.operation.permissions.reply.q",
+      "vhost": "prometeo-operation-lab"
+    },
+    {
+      "arguments": {},
+      "auto_delete": false,
+      "durable": true,
       "name": "prometeo.operation.permissions.request.q",
       "vhost": "prometeo-operation-lab"
     },
@@ -82,7 +97,7 @@
       "arguments": {},
       "auto_delete": false,
       "durable": true,
-      "name": "prometeo.operation.permissions.reply.q",
+      "name": "prometeo.reports.operation.q",
       "vhost": "prometeo-operation-lab"
     }
   ],

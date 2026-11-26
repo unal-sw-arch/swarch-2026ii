@@ -68,8 +68,9 @@ class ComposeTests(unittest.TestCase):
         services = self.config["services"]
         self.assertEqual(
             set(services), {"postgres", "identity", "catalog", "operation", "gateway",
-                            "rabbitmq", "realtime"})
-        for name in ("postgres", "identity", "catalog", "operation", "rabbitmq"):
+                            "rabbitmq", "realtime", "reports", "mongo"})
+        for name in ("postgres", "identity", "catalog", "operation", "rabbitmq",
+                     "reports", "mongo"):
             self.assertFalse(services[name].get("ports"))
         self.assertEqual(len(services["gateway"]["ports"]), 1)
         published = services["gateway"]["ports"][0]
@@ -295,6 +296,67 @@ class ComposeTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("PROMETEO_RUNTIME_UID", result.stderr)
 
+    def test_mongo_uses_named_volume_no_ports_and_healthcheck(self):
+        mongo = self.config["services"]["mongo"]
+        self.assertEqual(mongo["image"], "mongo:8.0")
+        self.assertNotIn("ports", mongo)
+        self.assertNotIn("expose", mongo)
+        self.assertEqual(set(mongo["networks"]), {"analytics"})
+        volume = [mount for mount in mongo["volumes"] if mount["type"] == "volume"]
+        self.assertEqual([(mount["source"], mount["target"]) for mount in volume],
+                         [("reports_data", "/data/db")])
+        self.assertEqual(self.config["volumes"]["reports_data"]["name"],
+                         "prometeologin_reports_data")
+        env = mongo["environment"]
+        credentials = dict(line.split("=", 1) for line in
+                           (self.output / "rabbitmq/services.env").read_text().splitlines())
+        for name in ("REPORTS_MONGO_ROOT_USER", "REPORTS_MONGO_ROOT_PASSWORD",
+                     "REPORTS_MONGO_USER", "REPORTS_MONGO_PASSWORD",
+                     "REPORTS_MONGO_DATABASE", "REPORTS_MONGO_URL"):
+            self.assertEqual(env[name], credentials[name])
+        self.assertEqual(env["MONGO_INITDB_DATABASE"], "prometeo_reports")
+        self.assertEqual(mongo["healthcheck"]["test"][0], "CMD-SHELL")
+        self.assertIn("REPORTS_MONGO_USER", mongo["healthcheck"]["test"][1])
+        self.assertIn("REPORTS_MONGO_PASSWORD", mongo["healthcheck"]["test"][1])
+        self.assertNotIn("mongo-data", json.dumps(self.config))
+
+    def test_reports_uses_mongo_and_rabbitmq_with_tls_and_jwt(self):
+        reports = self.config["services"]["reports"]
+        env = reports["environment"]
+        identity = self.config["services"]["identity"]["environment"]
+        credentials = dict(line.split("=", 1) for line in
+                           (self.output / "rabbitmq/services.env").read_text().splitlines())
+        self.assertEqual(set(reports["networks"]), {"api", "analytics", "messaging"})
+        self.assertEqual(env["REPORTS_TLS_CERT_FILE"], "/run/tls/reports.crt")
+        self.assertEqual(env["REPORTS_TLS_KEY_FILE"], "/run/tls/reports.key")
+        self.assertEqual(env["JWT_PUBLIC_KEY_FILE"], "/run/secrets/jwt_public.pem")
+        self.assertEqual(env["JWT_KEY_ID"], identity["JWT_KEY_ID"])
+        self.assertEqual(env["JWT_ISSUER"], identity["JWT_ISSUER"])
+        self.assertEqual(env["PUBLIC_API_ORIGIN"], identity["PUBLIC_API_ORIGIN"])
+        for name in ("REPORTS_MONGO_URL", "REPORTS_MONGO_DATABASE",
+                     "REPORTS_MONGO_USER", "REPORTS_MONGO_PASSWORD",
+                     "REPORTS_MONGO_ROOT_USER", "REPORTS_MONGO_ROOT_PASSWORD",
+                     "REPORTS_RABBITMQ_URL", "REPORTS_RABBITMQ_USER",
+                     "REPORTS_RABBITMQ_PASSWORD", "REPORTS_RABBITMQ_TLS_CA"):
+            self.assertEqual(env[name], credentials[name])
+        self.assertEqual(env["REPORTS_RABBITMQ_USER"], "prometeo_reports_consumer")
+        self.assertEqual(env["REPORTS_RABBITMQ_URL"],
+                         "amqps://rabbitmq:5671/prometeo-operation-lab")
+        self.assertEqual(env["REPORTS_RABBITMQ_TLS_CA"],
+                         "/run/tls-rabbitmq/ca.crt")
+        self.assertEqual(env["REPORTS_MONGO_DATABASE"], "prometeo_reports")
+        self.assertEqual(set(reports["depends_on"]), {"mongo", "rabbitmq"})
+        for dependency in ("mongo", "rabbitmq"):
+            self.assertEqual(reports["depends_on"][dependency]["condition"],
+                             "service_healthy")
+        mounts = {mount["target"]: mount for mount in reports["volumes"]}
+        self.assertEqual(set(mounts), {"/run/tls", "/run/secrets/jwt_public.pem",
+                                       "/run/tls-rabbitmq/ca.crt"})
+        self.assertFalse(any("private.pem" in mount["source"]
+                             for mount in reports["volumes"]))
+        self.assertEqual(self.config["services"]["gateway"]["depends_on"]["reports"]
+                         ["condition"], "service_started")
+
     def test_rabbitmq_publishes_no_port_and_is_pinned_by_digest(self):
         rabbitmq = self.config["services"]["rabbitmq"]
         self.assertEqual(rabbitmq["image"], RABBITMQ_IMAGE)
@@ -307,7 +369,8 @@ class ComposeTests(unittest.TestCase):
     def test_rabbitmq_runs_only_on_dedicated_messaging_network(self):
         rabbitmq = self.config["services"]["rabbitmq"]
         self.assertEqual(set(rabbitmq["networks"]), {"messaging"})
-        self.assertEqual(set(self.config["networks"]), {"api", "database", "messaging"})
+        self.assertEqual(set(self.config["networks"]),
+                         {"api", "database", "messaging", "analytics"})
         self.assertNotIn("default", self.config["networks"])
         self.assertTrue(self.config["networks"]["messaging"]["internal"])
         self.assertTrue(self.config["networks"]["database"]["internal"])
@@ -317,6 +380,8 @@ class ComposeTests(unittest.TestCase):
             "catalog": {"api", "database", "messaging"},
             "operation": {"api", "database", "messaging"},
             "realtime": {"api", "messaging"},
+            "reports": {"api", "analytics", "messaging"},
+            "mongo": {"analytics"},
             "gateway": {"api"},
         }
         for name, networks in expected.items():

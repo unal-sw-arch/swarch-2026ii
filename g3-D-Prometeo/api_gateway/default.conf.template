@@ -108,6 +108,23 @@ server {
         proxy_pass https://operation:8080;
     }
 
+    location = /api/v1/reports/health {
+        if ($cors_rejected) { return 403; }
+        if ($request_method = OPTIONS) { return 204; }
+        if ($duplicate_dpop) { return 401 '{"error":"INVALID_DPOP_PROOF"}'; }
+        if ($duplicate_session_header) { return 401 '{"error":"INVALID_SESSION"}'; }
+        proxy_ssl_name reports;
+        proxy_pass https://reports:8080/health;
+    }
+    location ~ ^/api/v1/reports(?:/|$) {
+        if ($cors_rejected) { return 403; }
+        if ($request_method = OPTIONS) { return 204; }
+        if ($duplicate_dpop) { return 401 '{"error":"INVALID_DPOP_PROOF"}'; }
+        if ($duplicate_session_header) { return 401 '{"error":"INVALID_SESSION"}'; }
+        proxy_ssl_name reports;
+        proxy_pass https://reports:8080;
+    }
+
     location = /health {
         proxy_pass https://identity:8080;
     }

@@ -1,7 +1,8 @@
 # Gateway del primer recorrido
 
-NGINX termina HTTPS de LAN y conecta **HTTPS verificado** con `identity:8080`
-y `catalog:8080`, sin puertos internos publicados.
+NGINX termina HTTPS de LAN y conecta **HTTPS verificado** con `identity:8080`,
+`catalog:8080`, `operation:8080` y `reports:8080`, sin puertos internos
+publicados.
 No autentica JWT, no valida firmas DPoP, no ejecuta SQL ni implementa negocio.
 Contrato vinculante: [`docs/contratos/identidad.md`](../docs/contratos/identidad.md).
 
@@ -14,6 +15,9 @@ Contrato vinculante: [`docs/contratos/identidad.md`](../docs/contratos/identidad
 - `/api/v1/catalog` y sus descendientes conservan ruta, método y cuerpo hacia
   catálogo, con CA/SNI/SAN `catalog`. La excepción exacta
   `/api/v1/catalog/health` se reescribe a `/health` del catálogo.
+- `/api/v1/operation` y `/api/v1/reports` conservan ruta, método y cuerpo hacia
+  operación y reportes. Sus excepciones exactas `.../health` se reescriben a
+  `/health` del servicio correspondiente.
 - Cualquier otra ruta devuelve 404, incluido `/api/v1/auth/register`.
 - Una DPoP con coma, incluidas cabeceras duplicadas concatenadas por NGINX,
   se rechaza antes del upstream con 401 `INVALID_DPOP_PROOF`.
@@ -21,12 +25,13 @@ Contrato vinculante: [`docs/contratos/identidad.md`](../docs/contratos/identidad
 - Authorization o X-Prometeo-Client con coma se rechazan con 401
   `INVALID_SESSION` y desafío DPoP; NGINX rechaza dos líneas Authorization
   durante parsing con 400, antes de cualquier upstream.
-- Preflight `OPTIONS` de las tres rutas auth responde antes de exigir pruebas.
+- Preflight `OPTIONS` de auth, catálogo, operación y reportes responde antes de
+  exigir pruebas.
   Los orígenes web deben estar explícitamente preparados; ninguno se permite
   por defecto. No se usa `*` ni cookies/CORS con credenciales.
   Se permiten `Content-Type`, `Authorization`, `DPoP`, `X-Prometeo-Client`;
   se expone `WWW-Authenticate`.
-  Catálogo tiene el mismo preflight; métodos permitidos:
+  Los servicios REST tienen el mismo preflight; métodos permitidos:
   GET, POST, PUT, PATCH, DELETE, OPTIONS.
 - `Cache-Control: no-store` en todas las respuestas del borde, incluidos errores.
 - Se sustituyen `Host`, `X-Forwarded-Host`, `X-Forwarded-Proto`, IP reenviada;
@@ -52,11 +57,13 @@ docker build --target config-test --tag prometeologin-gateway:config-test api_ga
 real. Para web, añadir cada `--cors-origin https://HOST_WEB:PUERTO`.
 Los clientes Flutter se ejecutan aparte; Compose no sirve sus builds web.
 
-El Compose de desarrollo reemplaza el stack cloud anterior: solo PostgreSQL,
-identidad, catálogo y gateway, proyecto `prometeologin`; no contiene el backend previo,
-MongoDB, RabbitMQ ni servicios futuros. **Único puerto al host: HTTPS 8443**
-(`--port` lo configura durante preparación). PostgreSQL e identidad no publican
-puertos; tampoco catálogo. Volumen nuevo `prometeologin_identity_cluster_data`; no se usan ni
+El Compose de desarrollo reemplaza el stack cloud anterior: PostgreSQL,
+identidad, catálogo, operación, reportes, RabbitMQ, MongoDB y gateway bajo el
+proyecto `prometeologin`; no contiene el backend previo. **Únicos puertos al
+host: HTTPS 8443 y realtime loopback 9443** (`--port` configura el primero).
+Los servicios REST, PostgreSQL, RabbitMQ y MongoDB no publican puertos.
+Volúmenes nuevos `prometeologin_identity_cluster_data`,
+`prometeologin_rabbitmq_data` y `prometeologin_reports_data`; no se usan ni
 eliminan `wrangler-state`, `mongo-data` ni recursos previos. No ejecutar
 `down --volumes`, `prune` ni `--remove-orphans` como parte de este recorrido.
 
@@ -77,6 +84,9 @@ No se ha ejecutado aquí.
 | `.local/tls/catalog/` | `/run/tls` | catálogo: SAN `catalog` |
 | `.local/jwt/public.pem` | `/run/secrets/jwt_public.pem` | solo pública RSA para catálogo |
 | `.local/tls/postgres/` | `/run/tls_source` | PostgreSQL: `postgres.crt`, `postgres.key`, `ca.crt` |
+| `.local/tls/operation/` | `/run/tls` | operación: SAN `operation` |
+| `.local/tls/reports/` | `/run/tls` | reportes: SAN `reports` |
+| `.local/ca/ca.crt` | `/run/tls-rabbitmq/ca.crt` | CA AMQP para operación/reportes |
 
 La CA **privada nunca se monta**. Cada servicio tiene una clave distinta.
 PostgreSQL copia TLS a su almacenamiento interno con permisos propios;

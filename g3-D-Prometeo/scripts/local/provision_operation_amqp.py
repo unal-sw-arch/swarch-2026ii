@@ -19,6 +19,8 @@ El archivo explícito, regular y 0600 contiene exactamente:
   PROMETEO_OPERATION_CATALOG_PUBLISHER_PASSWORD=<32 hex minúsculos distintos>
   PROMETEO_OPERATION_CATALOG_CONSUMER_USER=prometeo_operation_catalog
   PROMETEO_OPERATION_CATALOG_CONSUMER_PASSWORD=<32 hex minúsculos distintos>
+  PROMETEO_OPERATION_REPORTS_CONSUMER_USER=prometeo_reports_consumer
+  PROMETEO_OPERATION_REPORTS_CONSUMER_PASSWORD=<32 hex minúsculos distintos>
 
 No genera, muestra ni reutiliza secretos de P1/P2b. Los secretos llegan por
 stdin al contenedor usando el transporte de provision_rabbitmq.py. --dry-run
@@ -47,6 +49,7 @@ SERVICE = "prometeo_operation_service"
 REALTIME = "prometeo_operation_realtime"
 CATALOG_PUBLISHER = "prometeo_catalog_publisher"
 CATALOG_CONSUMER = "prometeo_operation_catalog"
+REPORTS_CONSUMER = "prometeo_reports_consumer"
 EXCHANGE = "prometeo.operation.events"
 REQUEST_EXCHANGE = "prometeo.operation.permissions.request"
 REPLY_EXCHANGE = "prometeo.operation.permissions.reply"
@@ -67,6 +70,8 @@ PERMISSIONS = {
     CATALOG_PUBLISHER: ("^$", r"^prometeo\.catalog\.events$", "^$"),
     # Consumidor de operación: lee solo su cola de catálogo, sin escribir ni configurar.
     CATALOG_CONSUMER: ("^$", "^$", r"^prometeo\.operation\.catalog\.q$"),
+    # Consumidor de reportes: solo lee su cola durable, sin escribir ni configurar.
+    REPORTS_CONSUMER: ("^$", "^$", r"^prometeo\.reports\.operation\.q$"),
 }
 # Un archivo temporal privado dentro del contenedor evita asumir que
 # rabbitmqctl import_definitions interpreta '-' como stdin.
@@ -92,7 +97,7 @@ def read_credentials(path):
     values = dict(pairs)
     keys = {f"PROMETEO_OPERATION_{role}_{field}"
             for role in ("PUBLISHER", "CONSUMER", "SERVICE", "REALTIME",
-                 "CATALOG_PUBLISHER", "CATALOG_CONSUMER")
+                 "CATALOG_PUBLISHER", "CATALOG_CONSUMER", "REPORTS_CONSUMER")
             for field in ("USER", "PASSWORD")}
     if len(values) != len(pairs) or set(values) != keys:
         raise ValueError("claves de credenciales de operación incompletas o inesperadas")
@@ -100,7 +105,8 @@ def read_credentials(path):
     for role, user in (("PUBLISHER", PUBLISHER), ("CONSUMER", CONSUMER),
                        ("SERVICE", SERVICE), ("REALTIME", REALTIME),
                        ("CATALOG_PUBLISHER", CATALOG_PUBLISHER),
-                       ("CATALOG_CONSUMER", CATALOG_CONSUMER)):
+                       ("CATALOG_CONSUMER", CATALOG_CONSUMER),
+                       ("REPORTS_CONSUMER", REPORTS_CONSUMER)):
         if values[f"PROMETEO_OPERATION_{role}_USER"] != user:
             raise ValueError("usuario de operación inesperado")
         secret = values[f"PROMETEO_OPERATION_{role}_PASSWORD"]

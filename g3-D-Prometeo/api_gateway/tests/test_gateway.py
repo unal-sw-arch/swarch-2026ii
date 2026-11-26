@@ -6,7 +6,7 @@ import subprocess
 import unittest
 
 
-def ensure_upstream_hosts(names=("identity", "catalog", "operation")):
+def ensure_upstream_hosts(names=("identity", "catalog", "operation", "reports")):
     """The config-test stage may predate an upstream; never touch runtime."""
     hosts = Path("/etc/hosts")
     try:
@@ -156,6 +156,24 @@ class GatewayTests(unittest.TestCase):
         self.assertIn("proxy_ssl_name operation;", config)
         self.assertIn("proxy_pass https://operation:8080/health;", config)
         self.assertIn("proxy_pass https://operation:8080;", config)
+
+    def test_reports_preflight_boundaries_and_upstream(self):
+        for path in ["/api/v1/reports", "/api/v1/reports/summary",
+                     "/api/v1/reports/sales", "/api/v1/reports/health"]:
+            status, headers, _ = self.request("OPTIONS", path, [
+                ("Origin", "https://web.test:9443"),
+            ])
+            self.assertEqual(status, 204, path)
+            self.assertEqual(headers["Access-Control-Allow-Methods"],
+                             "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+            status, _, _ = self.request("OPTIONS", path, [("Origin", "https://evil.test")])
+            self.assertEqual(status, 403)
+        status, _, _ = self.request("GET", "/api/v1/report")
+        self.assertEqual(status, 404)
+        config = Path("/etc/nginx/conf.d/default.conf").read_text()
+        self.assertIn("proxy_ssl_name reports;", config)
+        self.assertIn("proxy_pass https://reports:8080/health;", config)
+        self.assertIn("proxy_pass https://reports:8080;", config)
 
     def test_access_log_does_not_include_query_or_proof(self):
         self.request("GET", "/unknown?token=do-not-log-query",

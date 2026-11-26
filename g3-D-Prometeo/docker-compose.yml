@@ -41,6 +41,49 @@ services:
     networks:
       - database
 
+  # Proyección MongoDB de reportes. Sin puertos al host, volumen nombrado,
+  # autenticación con usuario de app separado y base prometeo_reports. La
+  # contraseña llega en tiempo de ejecución desde services.env (0600).
+  mongo:
+    image: mongo:8.0
+    hostname: mongo
+    entrypoint:
+      - /usr/local/bin/prometeo-mongo-entrypoint.sh
+    env_file:
+      - path: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/rabbitmq/services.env
+        required: false
+    environment:
+      MONGO_INITDB_DATABASE: prometeo_reports
+    volumes:
+      - reports_data:/data/db
+      - type: bind
+        source: ./infrastructure/mongo/init.js
+        target: /docker-entrypoint-initdb.d/10-prometeo.js
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./infrastructure/mongo/entrypoint.sh
+        target: /usr/local/bin/prometeo-mongo-entrypoint.sh
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --host 127.0.0.1 --port 27017
+          --username "$$REPORTS_MONGO_USER"
+          --password "$$REPORTS_MONGO_PASSWORD"
+          --authenticationDatabase "$$REPORTS_MONGO_DATABASE"
+          --eval 'quit(db.runCommand({ping:1}).ok ? 0 : 1)'
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks:
+      - analytics
+
   identity:
     build:
       context: ./services/identity
@@ -192,6 +235,54 @@ services:
       - database
       - messaging
 
+  reports:
+    build:
+      context: ./services/reports
+    user: "${PROMETEO_RUNTIME_UID:?Falta UID no root preparado}:${PROMETEO_RUNTIME_GID:?Falta GID preparado}"
+    environment:
+      PROMETEO_ENV: ${PROMETEO_ENV:?Se requiere entorno explícito}
+      REPORTS_TLS_CERT_FILE: /run/tls/reports.crt
+      REPORTS_TLS_KEY_FILE: /run/tls/reports.key
+      JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public.pem
+      JWT_KEY_ID: ${JWT_KEY_ID:?Falta kid}
+      JWT_ISSUER: ${JWT_ISSUER:?Falta emisor}
+      PUBLIC_API_ORIGIN: ${PUBLIC_API_ORIGIN:?Falta origen HTTPS externo}
+      DPOP_MAX_AGE_SECONDS: ${DPOP_MAX_AGE_SECONDS:-60}
+    # services.env (0600) aporta REPORTS_MONGO_* y REPORTS_RABBITMQ_*.
+    # Sin el archivo falta la URL de MongoDB y el arranque se rechaza; con
+    # MongoDB caído pero configurado, /health responde 503.
+    env_file:
+      - path: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/rabbitmq/services.env
+        required: false
+    volumes:
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/tls/reports
+        target: /run/tls
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/jwt/public.pem
+        target: /run/secrets/jwt_public.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/ca/ca.crt
+        target: /run/tls-rabbitmq/ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      mongo:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - api
+      - analytics
+      - messaging
+
   realtime:
     build:
       context: ./services/realtime
@@ -274,6 +365,8 @@ services:
         condition: service_started
       operation:
         condition: service_started
+      reports:
+        condition: service_started
     networks:
       - api
 
@@ -334,10 +427,13 @@ services:
 volumes:
   identity_cluster_data:
   rabbitmq_data:
+  reports_data:
 
 networks:
   api:
   database:
     internal: true
   messaging:
+    internal: true
+  analytics:
     internal: true

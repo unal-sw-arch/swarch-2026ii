@@ -15,9 +15,10 @@ import tempfile
 from urllib.parse import urlsplit
 import uuid
 
-from dev_tls import (extend_catalog_material, extend_operation_material,
-                     extend_rabbitmq_material, extend_realtime_material,
-                     generate_material, private_directory, write_private)
+from dev_tls import (add_service_material, extend_catalog_material,
+                     extend_operation_material, extend_rabbitmq_material,
+                     extend_realtime_material, generate_material,
+                     private_directory, write_private)
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -161,16 +162,23 @@ OPERATION_USERS = {
     "REALTIME": "prometeo_operation_realtime",
     "CATALOG_PUBLISHER": "prometeo_catalog_publisher",
     "CATALOG_CONSUMER": "prometeo_operation_catalog",
+    "REPORTS_CONSUMER": "prometeo_reports_consumer",
 }
 OPERATION_PREFIX = "PROMETEO_OPERATION"
 INTEGRATION_PREFIXES = ("IDENTITY", "OPERATION", "REALTIME",
                         "REALTIME_OPERATION", "OPERATION_PERMISSIONS",
-                        "CATALOG", "OPERATION_CATALOG")
+                        "CATALOG", "OPERATION_CATALOG", "REPORTS")
 P2B_URL = "amqps://rabbitmq:5671/prometeo-p2b-lab"
 OPERATION_URL = "amqps://rabbitmq:5671/prometeo-operation-lab"
 RABBITMQ_CA = "/run/tls-rabbitmq/ca.crt"
 CATALOG_CA = "/run/tls/ca.crt"
 FIELDS = ("USER", "PASSWORD")
+REPORTS_MONGO_ROOT_USER = "prometeo_reports_root"
+REPORTS_MONGO_USER = "prometeo_reports_service"
+REPORTS_MONGO_DATABASE = "prometeo_reports"
+REPORTS_MONGO_FIELDS = ("ROOT_USER", "ROOT_PASSWORD", "USER", "PASSWORD",
+                        "DATABASE", "URL")
+REPORTS_MONGO_KEYS = {f"REPORTS_MONGO_{field}" for field in REPORTS_MONGO_FIELDS}
 
 
 def account_keys(prefix, users):
@@ -244,14 +252,15 @@ def operation_credentials(preferred=None):
                                         preferred, "de operación")
 
 
-def integration_credentials(p2b, operation):
+def integration_credentials(p2b, operation, mongo):
     worker = p2b["PROMETEO_P2B_WORKER_PASSWORD"]
     publisher = operation["PROMETEO_OPERATION_PUBLISHER_PASSWORD"]
     service = operation["PROMETEO_OPERATION_SERVICE_PASSWORD"]
     realtime = operation["PROMETEO_OPERATION_REALTIME_PASSWORD"]
     catalog_publisher = operation["PROMETEO_OPERATION_CATALOG_PUBLISHER_PASSWORD"]
     catalog_consumer = operation["PROMETEO_OPERATION_CATALOG_CONSUMER_PASSWORD"]
-    return {
+    reports_consumer = operation["PROMETEO_OPERATION_REPORTS_CONSUMER_PASSWORD"]
+    values = {
         "IDENTITY_RABBITMQ_URL": P2B_URL,
         "IDENTITY_RABBITMQ_USER": P2B_USERS["WORKER"],
         "IDENTITY_RABBITMQ_PASSWORD": worker,
@@ -282,6 +291,48 @@ def integration_credentials(p2b, operation):
         "OPERATION_CATALOG_RABBITMQ_USER": OPERATION_USERS["CATALOG_CONSUMER"],
         "OPERATION_CATALOG_RABBITMQ_PASSWORD": catalog_consumer,
         "OPERATION_CATALOG_RABBITMQ_TLS_CA": RABBITMQ_CA,
+        "REPORTS_RABBITMQ_URL": OPERATION_URL,
+        "REPORTS_RABBITMQ_USER": OPERATION_USERS["REPORTS_CONSUMER"],
+        "REPORTS_RABBITMQ_PASSWORD": reports_consumer,
+        "REPORTS_RABBITMQ_TLS_CA": RABBITMQ_CA,
+    }
+    values.update(mongo)
+    return values
+
+
+def mongo_url(user, password, database):
+    return (f"mongodb://{user}:{password}@mongo:27017/{database}"
+            f"?authSource={database}")
+
+
+def reports_mongo_credentials(preferred=None):
+    """Preserve complete existing secrets; never print or rotate them."""
+    preferred = preferred or {}
+    used = set()
+    secrets_by_field = {}
+    for field, label in (("ROOT_PASSWORD", "root"), ("PASSWORD", "app")):
+        key = f"REPORTS_MONGO_{field}"
+        value = preferred.get(key)
+        if value is not None:
+            if not valid_secret(value) or value in used:
+                raise ValueError(f"credenciales MongoDB de reportes con secreto "
+                                 f"{label} inválido o repetido; no se sobrescriben")
+        else:
+            while True:
+                value = secrets.token_hex(16)
+                if value not in used:
+                    break
+        secrets_by_field[field] = value
+        used.add(value)
+    return {
+        "REPORTS_MONGO_ROOT_USER": REPORTS_MONGO_ROOT_USER,
+        "REPORTS_MONGO_ROOT_PASSWORD": secrets_by_field["ROOT_PASSWORD"],
+        "REPORTS_MONGO_USER": REPORTS_MONGO_USER,
+        "REPORTS_MONGO_PASSWORD": secrets_by_field["PASSWORD"],
+        "REPORTS_MONGO_DATABASE": REPORTS_MONGO_DATABASE,
+        "REPORTS_MONGO_URL": mongo_url(REPORTS_MONGO_USER,
+                                       secrets_by_field["PASSWORD"],
+                                       REPORTS_MONGO_DATABASE),
     }
 
 
@@ -360,6 +411,7 @@ def inspect_services(path):
     fields = ("URL", "USER", "PASSWORD", "TLS_CA")
     allowed = {f"{prefix}_RABBITMQ_{field}"
                for prefix in INTEGRATION_PREFIXES for field in fields}
+    allowed |= REPORTS_MONGO_KEYS
     if not set(values) <= allowed:
         raise ValueError("credenciales de integración inesperadas; no se sobrescriben")
     required = {f"{prefix}_RABBITMQ_{field}"
@@ -384,6 +436,8 @@ def inspect_services(path):
             ("REALTIME", "REALTIME_OPERATION", OPERATION_USERS["REALTIME"], RABBITMQ_CA),
             ("CATALOG_PUBLISHER", "CATALOG", OPERATION_USERS["CATALOG_PUBLISHER"], CATALOG_CA),
             ("CATALOG_CONSUMER", "OPERATION_CATALOG", OPERATION_USERS["CATALOG_CONSUMER"],
+             RABBITMQ_CA),
+            ("REPORTS_CONSUMER", "REPORTS", OPERATION_USERS["REPORTS_CONSUMER"],
              RABBITMQ_CA)):
         keys = {f"{prefix}_RABBITMQ_{field}" for field in fields}
         present = keys & set(values)
@@ -397,6 +451,28 @@ def inspect_services(path):
                 or not valid_secret(values[f"{prefix}_RABBITMQ_PASSWORD"])):
             raise ValueError("credenciales de integración inesperadas; no se sobrescriben")
         preferred[role] = values[f"{prefix}_RABBITMQ_PASSWORD"]
+    mongo_present = REPORTS_MONGO_KEYS & set(values)
+    if mongo_present and mongo_present != REPORTS_MONGO_KEYS:
+        raise ValueError("credenciales MongoDB de reportes incompletas; no se sobrescriben")
+    if mongo_present:
+        if (values["REPORTS_MONGO_ROOT_USER"] != REPORTS_MONGO_ROOT_USER
+                or values["REPORTS_MONGO_USER"] != REPORTS_MONGO_USER
+                or values["REPORTS_MONGO_DATABASE"] != REPORTS_MONGO_DATABASE):
+            raise ValueError("credenciales MongoDB de reportes inesperadas; no se sobrescriben")
+        for field in ("ROOT_PASSWORD", "PASSWORD"):
+            if not valid_secret(values[f"REPORTS_MONGO_{field}"]):
+                raise ValueError("credenciales MongoDB de reportes con secreto inválido; "
+                                 "no se sobrescriben")
+        if values["REPORTS_MONGO_ROOT_PASSWORD"] == values["REPORTS_MONGO_PASSWORD"]:
+            raise ValueError("credenciales MongoDB de reportes con secretos repetidos; "
+                             "no se sobrescriben")
+        expected_url = mongo_url(REPORTS_MONGO_USER,
+                                 values["REPORTS_MONGO_PASSWORD"],
+                                 REPORTS_MONGO_DATABASE)
+        if values["REPORTS_MONGO_URL"] != expected_url:
+            raise ValueError("credenciales MongoDB de reportes inesperadas; no se sobrescriben")
+        preferred["REPORTS_MONGO_ROOT_PASSWORD"] = values["REPORTS_MONGO_ROOT_PASSWORD"]
+        preferred["REPORTS_MONGO_PASSWORD"] = values["REPORTS_MONGO_PASSWORD"]
     return text, values, preferred
 
 
@@ -454,7 +530,8 @@ def extend_integration_credentials(output):
         p2b["PROMETEO_P2B_WORKER_PASSWORD"] = services["IDENTITY_RABBITMQ_PASSWORD"]
         p2b["PROMETEO_P2B_CLIENT_PASSWORD"] = services["REALTIME_RABBITMQ_PASSWORD"]
     operation, operation_text = operation_extension(operation_path, preferred)
-    expected = integration_credentials(p2b, operation)
+    mongo = reports_mongo_credentials(preferred)
+    expected = integration_credentials(p2b, operation, mongo)
     if services is not None:
         mismatches = [key for key, value in services.items() if expected.get(key) != value]
         if mismatches:
@@ -476,7 +553,8 @@ def expected_files():
     files = ["dev.env", "manifest.json", "ca/private.key", "ca/ca.crt",
              "jwt/private.pem", "nginx/cors_origins.conf",
              "rabbitmq/p2b.env", "rabbitmq/operation.env", "rabbitmq/services.env"]
-    for service in ("gateway", "identity", "postgres", "operation", "realtime"):
+    for service in ("gateway", "identity", "postgres", "operation", "realtime",
+                    "reports"):
         files.extend(f"tls/{service}/{name}" for name in
                      (f"{service}.crt", f"{service}.key", "ca.crt"))
     return files
@@ -488,6 +566,8 @@ def additive_files():
              ("operation.crt", "operation.key", "ca.crt")]
             + [f"tls/realtime/{name}" for name in
                ("realtime.crt", "realtime.key", "ca.crt")]
+            + [f"tls/reports/{name}" for name in
+               ("reports.crt", "reports.key", "ca.crt")]
             + ["rabbitmq/p2b.env", "rabbitmq/operation.env", "rabbitmq/services.env"])
 
 
@@ -551,6 +631,7 @@ def prepare(args):
             extend_catalog_material(output)
             extend_operation_material(output)
             extend_realtime_material(output)
+            add_service_material(output, "reports", ["reports"])
             extend_rabbitmq_material(output)
             extend_rabbitmq_credentials(output)
             extend_integration_credentials(output)
@@ -559,6 +640,7 @@ def prepare(args):
         with tempfile.TemporaryDirectory(prefix=".prepare-", dir=output) as temporary:
             staging = Path(temporary)
             generate_material(staging, config["hosts"])
+            add_service_material(staging, "reports", ["reports"])
             private_directory(staging / "nginx")
             private_directory(staging / "rabbitmq")
             cors = "".join(f'"{value}" "{value}";\n' for value in config["cors_origins"])
@@ -570,7 +652,8 @@ def prepare(args):
             write_private(staging / "rabbitmq/operation.env",
                           render_credentials(operation))
             write_private(staging / "rabbitmq/services.env",
-                          render_credentials(integration_credentials(p2b, operation)))
+                          render_credentials(integration_credentials(
+                              p2b, operation, reports_mongo_credentials())))
             write_private(staging / "dev.env", environment(output, config))
             write_private(staging / "manifest.json", json.dumps(config, indent=2) + "\n")
             install_material(staging, output, args.overwrite)
