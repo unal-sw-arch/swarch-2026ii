@@ -71,21 +71,18 @@ Requisitos: Linux nativo sin root, Docker Engine/Compose, Python 3 y OpenSSL.
 Desde esta carpeta, sustituye `DIRECCION_LAN` por la IP o nombre del servidor:
 
 ```bash
-python3 -B scripts/local/prepare_dev.py \
-  --host DIRECCION_LAN --enable-development-fixtures
-docker compose --env-file .local/dev.env up --detach postgres rabbitmq
-# Provisión P2b/eventos sobre el broker ya arrancado (idempotente, sin secretos en pantalla)
-python3 -B scripts/local/provision_identity_amqp.py \
-  --local-dir .local --project-name prometeologin \
-  --credentials-file .local/rabbitmq/p2b.env
-python3 -B scripts/local/provision_operation_amqp.py \
-  --local-dir .local --project-name prometeologin \
-  --credentials-file .local/rabbitmq/operation.env
-# Resto del stack y WSS opcional; se publica en loopback o en la LAN según el host
-docker compose --env-file .local/dev.env --profile realtime up --build --detach
+# Primera vez: prepara .local y arranca TODO (bases, broker, API, WSS, reportes)
+scripts/local/start_stack.sh --prepare \
+  --host prometeo --host DIRECCION_LAN --enable-development-fixtures
+
+# Siguientes veces
+scripts/local/start_stack.sh
 ```
 
-Después, con el servidor arrancado, el cliente se lanza así:
+El script espera a PostgreSQL/RabbitMQ, aplica migraciones pendientes, ejecuta
+la provisión AMQP idempotente y levanta identidad, catálogo, operación,
+reportes, MongoDB, realtime y gateway. `--no-build` reutiliza las imágenes ya
+construidas. Con el servidor arrancado, el cliente se lanza así:
 
 ```bash
 scripts/local/run_flutter.sh admin        # o operational

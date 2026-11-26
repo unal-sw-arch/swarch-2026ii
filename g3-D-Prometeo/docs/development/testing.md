@@ -504,12 +504,17 @@ probaron dispositivos físicos Android/iOS.
   `REALTIME_PUBLIC_ORIGIN` y `PROMETEO_CA_CERT_BASE64`. En Android/iOS el define
   de CA es la vía fiable porque el transporte de Dart no usa el almacén de CAs
   de usuario del sistema.
+- `scripts/local/start_stack.sh` arranca todo con un comando: espera
+  PostgreSQL/RabbitMQ, aplica migraciones pendientes con `initialize.py`,
+  provisiona AMQP y levanta el perfil `realtime` con `--wait`.
 
 | Verificación | Resultado |
 |---|---|
-| `test_prepare_dev` + `test_compose` + `test_run_flutter` | **78/78** |
+| `test_prepare_dev` + `test_compose` + `test_run_flutter` + `test_start_stack` | **86/86** |
 | Compose renderizado con host LAN | gateway `8443→443`; realtime `0.0.0.0:9443→8443` |
-| `.local` real migrado | secretos intactos, SAN realtime con `IP Address:192.168.0.41` |
+| `.local` real migrado | secretos intactos, SAN realtime con `prometeo` e IP LAN |
+| Arranque único real | 9/9 contenedores arriba; gateway `/health` 200; login/sesión/halls 200 |
+| APK release | operativo 57.7 MB y admin 60.2 MB; orígenes y CA embebidos |
 
 Evidencia: `/tmp/opencode/p16-lan/`. Límites: sin prueba con una segunda
 máquina/dispositivo físico; DNS y firewall los configura el operador; una CA

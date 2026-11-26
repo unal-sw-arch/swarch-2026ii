@@ -173,20 +173,39 @@ o secreto no coincide, o el modo no es `0600`, se detiene sin sobrescribir. El
 mismo secreto se reutiliza entre `operation.env` y `services.env`; una
 incoherencia entre ambos no se repara automáticamente.
 
-Orden de arranque y provisión, sobre un proyecto propio:
+## Arranque único
+
+Con `.local` ya preparado:
 
 ```sh
-python3 -B scripts/local/prepare_dev.py --host localhost \
-  --enable-development-fixtures
-docker compose --env-file .local/dev.env up -d postgres rabbitmq
-python3 -B scripts/local/provision_identity_amqp.py \
-  --local-dir .local --project-name <proyecto> \
-  --credentials-file .local/rabbitmq/p2b.env
-python3 -B scripts/local/provision_operation_amqp.py \
-  --local-dir .local --project-name <proyecto> \
-  --credentials-file .local/rabbitmq/operation.env
-docker compose --env-file .local/dev.env --profile realtime up -d --build
+scripts/local/start_stack.sh
 ```
+
+En una máquina nueva o para aplicar hosts/orígenes nuevos:
+
+```sh
+scripts/local/start_stack.sh --prepare \
+  --host prometeo --host 192.0.2.24 --enable-development-fixtures
+```
+
+El script:
+
+1. Ejecuta `prepare_dev.py` si falta `.local`, si se pasa `--prepare` o si se
+   pasan `--host` (cambio en sitio).
+2. Construye las imágenes y levanta/espera `postgres` y `rabbitmq` con la
+   imagen recién construida, para que las migraciones disponibles sean las
+   actuales.
+3. Ejecuta `initialize.py` dentro de PostgreSQL como usuario `postgres`, para
+   aplicar migraciones pendientes a un volumen ya existente. Es idempotente:
+   salta versiones ya aplicadas con el mismo checksum y se detiene si una
+   migración aplicada cambió.
+4. Provisiona las cuentas/colas AMQP de identidad y operación.
+5. Levanta todo el perfil `realtime` con `--wait`: identidad, catálogo,
+   operación, reportes, MongoDB, realtime y gateway.
+
+Opciones: `--no-build` reutiliza imágenes; `--realtime-port` cambia el WSS;
+`--dry-run` muestra las órdenes sin tocar Docker. No imprime secretos y no
+instala nada.
 
 La provisión es idempotente; no arranca servicios ni muestra secretos. Si
 `services.env` no existe, `docker compose config` sigue renderizando y los
@@ -251,13 +270,22 @@ el `htu` de DPoP contra el origen configurado) y reiniciar gateway y realtime.
 Ejemplo de build Android para la LAN (sin emulador; el define viaja en el APK):
 
 ```sh
-cd apps/operational_client
-CA_BASE64="$(base64 -w0 ../../.local/ca/ca.crt)"
-flutter build apk --release \
-  --dart-define=RESTAURANT_API_URL=https://prometeo.home.arpa:8443 \
-  --dart-define=REALTIME_PUBLIC_ORIGIN=wss://prometeo.home.arpa:9443 \
-  --dart-define=PROMETEO_CA_CERT_BASE64="$CA_BASE64"
+CA_BASE64="$(base64 -w0 .local/ca/ca.crt)"
+for client in operational admin; do
+  ( cd "apps/${client}_client" && \
+    flutter build apk --release \
+      --dart-define=RESTAURANT_API_URL=https://prometeo:8443 \
+      --dart-define=REALTIME_PUBLIC_ORIGIN=wss://prometeo:9443 \
+      --dart-define=PROMETEO_CA_CERT_BASE64="$CA_BASE64" )
+done
 ```
+
+Salida: `apps/<cliente>/build/app/outputs/flutter-apk/app-release.apk`. El APK
+se firma con la clave de depuración del proyecto; para distribución real hay que
+configurar una clave de release. No usar `--no-pub` en el build de release: el
+tool debe regenerar `GeneratedPluginRegistrant.java` sin el plugin de pruebas
+`integration_test`. Si se reutiliza uno de una prueba, `flutter clean` fuerza la
+regeneración.
 
 ## Variables y TLS entre componentes
 
@@ -322,6 +350,7 @@ CA_BASE64="$(python3 -c 'import base64; print(base64.b64encode(open(".local/ca/c
 cd apps/admin_client
 flutter run \
   --dart-define=RESTAURANT_API_URL=https://DIRECCION_LAN:8443 \
+  --dart-define=REALTIME_PUBLIC_ORIGIN=wss://DIRECCION_LAN:9443 \
   --dart-define=PROMETEO_CA_CERT_BASE64="$CA_BASE64"
 ```
 
@@ -347,10 +376,12 @@ credenciales, la ampliación aditiva de 4 a 12 claves y de 12 a 28 variables, su
 reutilización sin rotación, la coherencia entre `operation.env` y
 `services.env`, el `env_file` opcional, la red `messaging`, la dependencia de
 RabbitMQ, los grupos `REALTIME_OPERATION_*`/`OPERATION_PERMISSIONS_*`/
-`CATALOG_*`/`OPERATION_CATALOG_*` y la publicación exclusiva en loopback. `test_run_flutter.py` cubre la interfaz de
-`run_flutter.sh` con un `flutter` sustituto y material ficticio: no abre
-ventanas ni contacta servidores. Si no hay Docker se omiten explícitamente los
-de Compose. Las pruebas Docker del gateway se describen en su README.
+`CATALOG_*`/`OPERATION_CATALOG_*`, la publicación loopback por defecto y la
+LAN con un host no loopback. `test_run_flutter.py` cubre la interfaz de
+`run_flutter.sh`; `test_start_stack.py` cubre el arranque único con `docker` y
+`python3` sustitutos. Ninguna abre ventanas ni contacta servidores reales. Si no
+hay Docker se omiten explícitamente los de Compose. Las pruebas Docker del
+gateway se describen en su README.
 
 Estas pruebas locales no sustituyen un E2E de stack. La integración P5d ejecutó
 uno real y aislado (login admin/mesero, WSS, suscripciones, eventos AMQP,
