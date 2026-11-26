@@ -6,8 +6,14 @@ layout; P3-3a añade alta de salón, ocultación/desocultación y
 asignación/desasignación de meseros; P3-3b añade alta/borrado de mesas, paredes
 y grupos, y enlaces mesa-grupo; P4a añade comandos parciales de geometría de
 mesas y paredes con serialización por salón; P4-events publica eventos de
-operación por RabbitMQ después del COMMIT. Todas las escrituras son exclusivas
-de administrador. No hay pedidos, historial, WSS ni migración automática al
+operación por RabbitMQ después del COMMIT. El mesero asignado a un salón visible
+también edita geometría; el resto de escrituras son exclusivas de administrador.
+La recuperación añade `layoutVersion` y `permissionsVersion` al layout y
+`GET /api/v1/operation/halls/{id}/versions` con igual autorización. Ambas
+lecturas usan `REPEATABLE READ READ ONLY`; datos, permisos y versiones del
+layout pertenecen al mismo snapshot. No hay outbox (descartado definitivamente)
+ni replay; la reparación es HTTPS+versiones.
+No hay pedidos, historial, WSS ni migración automática al
 arrancar. Contrato:
 [`../../docs/contratos/operacion.md`](../../docs/contratos/operacion.md).
 
@@ -133,7 +139,7 @@ y [`infrastructure/rabbitmq/operation_definitions.json`](../../infrastructure/ra
 ## Permisos de operación por AMQP (P5b-contract)
 
 El servicio consume consultas puntuales de permiso por `(userId, hallId)` y
-responde por correlación; es el snapshot inicial de realtime, no el flujo de
+responde por correlación; es una RPC por suscripción, no un snapshot global ni el flujo de
 eventos. Contrato exacto y límites en
 [`features/permissions/README.md`](features/permissions/README.md).
 

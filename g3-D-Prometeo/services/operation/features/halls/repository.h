@@ -1,6 +1,7 @@
 #pragma once
 #include "domain.h"
 #include <optional>
+#include <functional>
 #include <string>
 #include <vector>
 namespace operation {
@@ -74,6 +75,7 @@ public:
     virtual bool consume(const ValidatedProof& proof, Timestamp now) = 0;
     virtual std::vector<Hall> halls(int user_id) = 0;
     virtual std::optional<Layout> layout(int user_id, int hall_id) = 0;
+    virtual std::optional<HallVersions> versions(int user_id, int hall_id) = 0;
     // Hall visibility for one user, evaluated just before a layout command.
     virtual std::optional<Hall> hall_for_user(int user_id, int hall_id) = 0;
     virtual HallChange create_hall(const std::string& name) = 0;
@@ -98,11 +100,15 @@ public:
 };
 class PostgresRepository final : public Repository {
 public:
-    explicit PostgresRepository(std::string conninfo);
+    // Optional observer after the hall/version read, for deterministic
+    // concurrent snapshot tests; production leaves it empty.
+    explicit PostgresRepository(std::string conninfo,
+        std::function<void()> snapshot_read = {});
     bool healthy() override;
     bool consume(const ValidatedProof&, Timestamp) override;
     std::vector<Hall> halls(int user_id) override;
     std::optional<Layout> layout(int user_id, int hall_id) override;
+    std::optional<HallVersions> versions(int user_id, int hall_id) override;
     std::optional<Hall> hall_for_user(int user_id, int hall_id) override;
     HallChange create_hall(const std::string& name) override;
     std::optional<HallChange> update_hall_hidden(int hall_id, bool hidden) override;
@@ -123,6 +129,7 @@ public:
         int hall_id, int wall_id, const GeometryPatch& patch) override;
 private:
     std::string conninfo_;
+    std::function<void()> snapshot_read_;
 };
 void require_verified_database(const std::string& conninfo);
 }  // namespace operation

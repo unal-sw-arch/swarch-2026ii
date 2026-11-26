@@ -3,6 +3,7 @@
 #include <libpq-fe.h>
 #include <memory>
 #include <optional>
+#include <functional>
 namespace operation {
 using Result = std::unique_ptr<PGresult, decltype(&PQclear)>;
 using Params = std::vector<std::optional<std::string>>;
@@ -24,5 +25,6 @@ int integer(const Result& result, int row, int column);
 std::string text(const Result& result, int row, int column);
 double decimal(const Result& result, int row, int column);
 bool boolean(const Result& result, int row, int column);
-std::optional<Layout> read_layout(Database& db, int user_id, int hall_id);
+std::optional<Layout> read_layout(Database& db, int user_id, int hall_id,
+    const std::function<void()>& snapshot_read = {});
 }  // namespace operation

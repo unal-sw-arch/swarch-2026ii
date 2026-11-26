@@ -40,6 +40,12 @@ public:
         if (!stored_layout || stored_layout->hall.id != hall_id) return std::nullopt;
         return stored_layout;
     }
+    std::optional<HallVersions> versions(int user_id, int hall_id) override {
+        auto snapshot = layout(user_id, hall_id);
+        if (!snapshot) return std::nullopt;
+        return HallVersions{snapshot->hall, snapshot->layout_version,
+            snapshot->permissions_version};
+    }
     std::optional<Hall> hall_for_user(int user_id, int hall_id) override {
         ++hall_lookups; last_user = user_id;
         for (auto hall : stored)
@@ -341,20 +347,41 @@ int main() {
         if (waiter_halls["halls"][0].isMember("hidden") == false) return 1;
 
         Layout visible{repo.stored[0], {{10, "T1", 0, 0, 80, 80, 0}}, {{11, 0, 0, 200, 100, 0}}, {{12, "G1", {10}}}};
+        visible.layout_version = 12;
+        visible.permissions_version = 4;
         repo.stored_layout = visible;
         response = controller.handle(authenticated(session, waiter_token, "/api/v1/operation/halls/1/layout"));
         if (status(response) != 200 || (*response->getJsonObject())["hall"]["id"].asInt() != 1) return 1;
         if ((*response->getJsonObject())["tables"].size() != 1) return 1;
+        if ((*response->getJsonObject())["layoutVersion"].asInt64() != 12 ||
+            (*response->getJsonObject())["permissionsVersion"].asInt64() != 4)
+            throw std::runtime_error("layout lacks consistent versions");
+        response = controller.handle(authenticated(session, waiter_token, "/api/v1/operation/halls/1/versions"));
+        if (status(response) != 200 || response->getJsonObject()->size() != 3 ||
+            (*response->getJsonObject())["hallId"] != 1 ||
+            (*response->getJsonObject())["layoutVersion"].asInt64() != 12 ||
+            (*response->getJsonObject())["permissionsVersion"].asInt64() != 4)
+            throw std::runtime_error("versions read contract");
         Layout hidden{repo.stored[1], {}, {}, {}};
         repo.stored_layout = hidden;
         response = controller.handle(authenticated(session, waiter_token, "/api/v1/operation/halls/2/layout"));
         expect_error(response, 403, "HALL_FORBIDDEN");
         response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/2/layout"));
         if (status(response) != 200 || !(*response->getJsonObject())["hall"]["hidden"].asBool()) return 1;
+        response = controller.handle(authenticated(session, waiter_token, "/api/v1/operation/halls/2/versions"));
+        expect_error(response, 403, "HALL_FORBIDDEN");
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/2/versions"));
+        if (status(response) != 200) throw std::runtime_error("admin versions hidden");
         Layout other{repo.stored[2], {}, {}, {}};
         repo.stored_layout = other;
         response = controller.handle(authenticated(session, waiter_token, "/api/v1/operation/halls/3/layout"));
         expect_error(response, 403, "HALL_FORBIDDEN");
+        response = controller.handle(authenticated(session, waiter_token, "/api/v1/operation/halls/3/versions"));
+        expect_error(response, 403, "HALL_FORBIDDEN");
+        response = controller.handle(authenticated(session, waiter_token, "/api/v1/operation/halls/9/versions"));
+        expect_error(response, 404, "HALL_NOT_FOUND");
+        response = controller.handle(authenticated(session, admin_token, "/api/v1/operation/halls/zero/versions"));
+        expect_error(response, 404, "HALL_NOT_FOUND");
         response = controller.handle(authenticated(session, waiter_token, "/api/v1/operation/halls/9/layout"));
         expect_error(response, 404, "HALL_NOT_FOUND");
         response = controller.handle(authenticated(session, waiter_token, "/api/v1/operation/halls/zero/layout"));

@@ -19,6 +19,16 @@ ocultos con `hidden=true`; el mesero solo ve asignados y no ocultos. El layout
 sigue la misma regla y distingue salón inexistente (404) de existente no
 autorizado (403).
 
+Recuperación: `GET /halls/{id}/layout` añade `layoutVersion` y
+`permissionsVersion` positivos; hall, autorización, colecciones y versiones se
+leen en la misma transacción `REPEATABLE READ READ ONLY`.
+`GET /halls/{id}/versions` devuelve solo `{hallId,layoutVersion,permissionsVersion}`
+con el mismo acceso y protección JWT/DPoP/replay. La comprobación no carga las
+colecciones. `tests/recovery_tests.cpp` usa un observador de lectura opcional y
+barreras para confirmar que un PATCH concurrente no mezcle snapshot/versiones;
+requiere PostgreSQL TLS nuevo mediante `OPERATION_TEST_DATABASE_URL` y no se
+ejecuta sobre servicios preexistentes. No hay replay ni outbox.
+
 Consulta P3-5: `GET /halls/{id}/employees` es exclusiva de administrador y
 devuelve `{"userIds":[...]}` ordenado, sin nombres ni otra identidad. Un mesero
 válido recibe 403 `ADMIN_REQUIRED`; un salón inexistente o id mal formado,

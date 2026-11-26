@@ -147,15 +147,19 @@ long long big_integer(const Result& result, int row, int column) {
 std::string hall_summary_sql() {
     return "SELECT h.id,h.name,(h.hidden_at IS NOT NULL),"
         "EXISTS(SELECT 1 FROM public.employee_halls e "
-        "WHERE e.hall_id=h.id AND e.user_id=$1) "
+        "WHERE e.hall_id=h.id AND e.user_id=$1),h.layout_version,h.permissions_version "
         "FROM public.hall h";
 }
 }  // namespace
-std::optional<Layout> read_layout(Database& db, int user_id, int hall_id) {
+std::optional<Layout> read_layout(Database& db, int user_id, int hall_id,
+    const std::function<void()>& snapshot_read) {
     auto hall = db.query(hall_summary_sql() + " WHERE h.id=$2", {number(user_id), number(hall_id)});
     if (PQntuples(hall.get()) == 0) return std::nullopt;
     Layout layout;
     layout.hall = read_hall(hall, 0);
+    layout.layout_version = big_integer(hall, 0, 4);
+    layout.permissions_version = big_integer(hall, 0, 5);
+    if (snapshot_read) snapshot_read();
     auto tables = db.query(
         "SELECT id,identifier,x,y,width,height,rotation FROM public.hall_tables "
         "WHERE hall_id=$1 ORDER BY id", {number(hall_id)});
@@ -185,7 +189,9 @@ std::optional<Layout> read_layout(Database& db, int user_id, int hall_id) {
     }
     return layout;
 }
-PostgresRepository::PostgresRepository(std::string conninfo) : conninfo_(std::move(conninfo)) {
+PostgresRepository::PostgresRepository(std::string conninfo,
+    std::function<void()> snapshot_read)
+    : conninfo_(std::move(conninfo)), snapshot_read_(std::move(snapshot_read)) {
     require_verified_database(conninfo_);
 }
 bool PostgresRepository::healthy() {
@@ -215,7 +221,7 @@ std::vector<Hall> PostgresRepository::halls(int user_id) {
 std::optional<Layout> PostgresRepository::layout(int user_id, int hall_id) {
     Database db(conninfo_);
     db.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
-    auto layout = read_layout(db, user_id, hall_id);
+    auto layout = read_layout(db, user_id, hall_id, snapshot_read_);
     db.query("COMMIT");
     return layout;
 }
@@ -225,6 +231,18 @@ std::optional<Hall> PostgresRepository::hall_for_user(int user_id, int hall_id) 
         {number(user_id), number(hall_id)});
     if (PQntuples(result.get()) == 0) return std::nullopt;
     return read_hall(result, 0);
+}
+std::optional<HallVersions> PostgresRepository::versions(int user_id, int hall_id) {
+    Database db(conninfo_);
+    db.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    auto result = db.query(hall_summary_sql() + " WHERE h.id=$2",
+        {number(user_id), number(hall_id)});
+    std::optional<HallVersions> versions;
+    if (PQntuples(result.get()) != 0)
+        versions = HallVersions{read_hall(result, 0),
+            big_integer(result, 0, 4), big_integer(result, 0, 5)};
+    db.query("COMMIT");
+    return versions;
 }
 HallChange PostgresRepository::create_hall(const std::string& name) {
     Database db(conninfo_);

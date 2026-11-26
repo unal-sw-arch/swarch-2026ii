@@ -38,7 +38,15 @@ struct Layout {
     std::vector<Table> tables;
     std::vector<Wall> walls;
     std::vector<Group> groups;
+    long long layout_version = 1;
+    long long permissions_version = 1;
 };
+struct HallVersions {
+    Hall hall;
+    long long layout_version;
+    long long permissions_version;
+};
+Json::Value versions_json(const HallVersions& versions);
 // Partial geometry command: only the sent fields change. The optional client
 // version is informational; the hall's own layout_version is authoritative.
 struct GeometryPatch {

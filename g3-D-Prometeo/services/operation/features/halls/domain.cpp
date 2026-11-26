@@ -114,6 +114,8 @@ Json::Value employee_ids_json(const std::vector<int>& user_ids) {
 }
 Json::Value layout_json(const Layout& layout) {
     Json::Value body;
+    body["layoutVersion"] = Json::Int64(layout.layout_version);
+    body["permissionsVersion"] = Json::Int64(layout.permissions_version);
     body["hall"] = hall_json(layout.hall);
     body["tables"] = Json::Value(Json::arrayValue);
     for (const auto& table : layout.tables) body["tables"].append(table_json(table));
@@ -121,6 +123,13 @@ Json::Value layout_json(const Layout& layout) {
     for (const auto& wall : layout.walls) body["walls"].append(wall_json(wall));
     body["groups"] = Json::Value(Json::arrayValue);
     for (const auto& group : layout.groups) body["groups"].append(group_json(group));
+    return body;
+}
+Json::Value versions_json(const HallVersions& versions) {
+    Json::Value body;
+    body["hallId"] = versions.hall.id;
+    body["layoutVersion"] = Json::Int64(versions.layout_version);
+    body["permissionsVersion"] = Json::Int64(versions.permissions_version);
     return body;
 }
 std::string parse_create_hall(const Json::Value& body) {

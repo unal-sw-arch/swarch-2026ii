@@ -133,6 +133,13 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             if (path == "/api/v1/operation/halls")
                 return response(200, listed_halls(repository_.halls(proof.user_id), proof));
             std::smatch match;
+            if (std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/versions)"))) {
+                int id = required_id(match[1].str());
+                auto versions = repository_.versions(proof.user_id, id);
+                if (!versions) throw AuthError(404, "HALL_NOT_FOUND");
+                if (!can_view_layout(proof, versions->hall)) throw AuthError(403, "HALL_FORBIDDEN");
+                return response(200, versions_json(*versions));
+            }
             if (std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/employees)"))) {
                 require_admin(proof);
                 int id = required_id(match[1].str());
