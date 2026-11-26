@@ -286,6 +286,20 @@ salón, cierre por logout ni integración de stack; no completa P5.
 El detalle consta en el
 [plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-p5a-handshake-wss-de-realtime).
 
+## Incremento P4-eventos: publicación de eventos de operación
+
+Operación publica eventos de layout y permisos después del COMMIT en un exchange
+topic aislado. No hay consumidor realtime todavía; no completa RF-018.
+
+| Requisito | Implementación / referencia portable | Evidencia y límite |
+|---|---|---|
+| RF-018 parcial | [`services/operation/features/events`](../../services/operation/features/events), [contrato](operacion.md#eventos-amqp-de-operación-p4) | 15 kinds con `hallId`, versiones de layout/permisos, entidad, campos cambiados y `occurredAt`. Sin consumidor, replay ni snapshot en cliente |
+| RNF-014 parcial | Publicación posterior al COMMIT y solo si la mutación fue efectiva | Best effort sin outbox ni reintento: un fallo no revierte ni cambia la respuesta; reparación por recarga HTTPS. Sin orden global ni exactly-once |
+| RNF-012 parcial | [`operation_definitions.json`](../../infrastructure/rabbitmq/operation_definitions.json), [provisión](../../scripts/local/provision_operation_amqp.py) | Vhost propio, exchange topic durable, TLS, publicador con write al exchange y consumidor limitado a colas realtime. Sin integración Compose todavía |
+
+El detalle consta en el
+[plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-p4-eventos-publicación).
+
 ## Decisiones futuras de tiempo real y operación
 
 Base histórica: catálogo `6e3115d`; P1 documentado en `25023b8`. Se conserva toda la

@@ -274,15 +274,50 @@ documentados y son idempotentes.
   **403 `HALL_FORBIDDEN`**. Un `id` mal formado se trata como inexistente.
 - La ocultación es lógica (`hidden_at`); no se borra contenido ni historial.
 
+## Eventos AMQP de operación (P4)
+
+Tras cada mutación efectiva y **después del COMMIT**, operación publica un
+evento de mejor esfuerzo en RabbitMQ. No es un outbox: si el broker falla, el
+cambio permanece, el cliente recibe su respuesta normal y no hay reintento
+automático; la reparación prevista es la recarga HTTPS.
+
+- Vhost `prometeo-operation-lab`; exchange `topic` durable
+  `prometeo.operation.events`, sin `auto_delete`. El servicio no declara
+  recursos.
+- Routing key `prometeo.operation.hall.<hallId>`.
+- Envelope:
+
+```json
+{"hallId":1,"layoutVersion":5,"permissionsVersion":2,"kind":"table.updated","entityId":3,"fields":{"x":12.5},"occurredAt":"2026-11-25T20:00:00Z"}
+```
+
+- `kind` es una lista cerrada: `hall.created`, `hall.hidden`, `hall.shown`,
+  `employee.assigned`, `employee.removed`, `table.created`, `table.updated`,
+  `table.deleted`, `wall.created`, `wall.updated`, `wall.deleted`,
+  `group.created`, `group.deleted`, `group.member_added`,
+  `group.member_removed`.
+- `fields` contiene lo creado (identificador/nombre y geometría) o solo las
+  propiedades realmente modificadas; es `null` en bajas y eventos de empleado.
+  `entityId` identifica mesa, pared, grupo o `userId` según el `kind`.
+- No se publica nada en no-op, conflicto o rechazo. `occurredAt` es RFC3339 UTC
+  con precisión de segundos.
+- Sin garantía de entrega, orden global, exactly-once ni replay. Dentro de un
+  salón el orden refleja el de los COMMIT; los eventos pueden perderse.
+- Provisión separada: [operation_definitions.json](../../infrastructure/rabbitmq/operation_definitions.json)
+  y [provision_operation_amqp.py](../../scripts/local/provision_operation_amqp.py).
+  El publicador solo puede escribir el exchange; el consumidor de realtime solo
+  puede declarar colas `prometeo.operation.realtime.*` y leer el exchange.
+
 ## Límites
 
 P3-3b implementa alta y borrado de mesas, paredes y grupos, más enlaces
 mesa-grupo; P4a añade comandos parciales de geometría con versión atómica por
-salón, y P4c permite al mesero asignado editar esa geometría. La UI
+salón, y P4c permite al mesero asignado editar esa geometría. Operación publica
+eventos tras commit, pero no hay consumidor realtime ni cierre de sockets. La UI
 administrativa permite crear/ocultar salones y gestionar asignaciones por id, y
 ambos clientes permiten editar geometría desde su vista de operación. Sin
-pedidos, eventos RabbitMQ, historial, snapshots, versiones de permisos en la
-respuesta, WSS ni revocación global. Sin verificación de existencia de usuarios
-de identidad. Un JWT local sigue válido hasta `exp`; logout/revocación no se
+pedidos, historial, snapshots, versiones de permisos en la respuesta, WSS
+integrado ni revocación global. Sin verificación de existencia de usuarios de
+identidad. Un JWT local sigue válido hasta `exp`; logout/revocación no se
 propagan a operación en este incremento. La consulta no sustituye la aceptación
 funcional completa de RF-015/RF-016/RF-017.

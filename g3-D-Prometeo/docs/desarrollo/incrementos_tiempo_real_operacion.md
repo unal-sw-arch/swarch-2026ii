@@ -172,8 +172,9 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
 - [x] P3-5: consulta de asignaciones y gestión administrativa de salones en UI.
 - [x] P6c: edición de geometría en ambos clientes (administrativo y operativo),
   con el backend como autoridad de permisos.
-- [ ] P4: eventos RabbitMQ, propagación de permisos y snapshot sin rollback
-  pendientes de propuesta y aprobación.
+- [x] P4 eventos: publicación tras commit de layout y permisos, topología y
+  provisión aisladas; consumidor realtime pendiente.
+- [ ] P4: consumidor realtime, snapshot sin rollback e historial pendientes.
 - [x] P5a: contrato realtime y handshake WSS con DPoP, anti-replay local y
   consulta AMQP de sesión; suscripciones, eventos y permisos por salón
   pendientes.
@@ -181,13 +182,12 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
   integración de stack pendientes.
 - [ ] P6a–d: planes aprobados / implementación / pruebas / revisión / hashes.
 
-**Siguiente acción vigente:** P3-1, P3-2a, P3-3a, P3-3b y P4a tienen commits
-locales; P6a/P6b añaden transporte y UI de solo lectura. Quedan pendientes los
-eventos RabbitMQ y la sincronización de permisos (resto de P4), la UI de
-escrituras, WSS/P5 y la aceptación funcional completa. No repetir aceptación
-P1/P2a/P2b, crear servicios, limpiar recursos conservados ni marcar P3/P2
-completos. La posesión WSS y propagación/logout socket requieren su propio
-contrato y aprobación.
+**Siguiente acción vigente:** P3 y P6a‑c tienen commits locales; P4 publica
+eventos y P5a tiene handshake WSS verificado de forma aislada. Quedan la
+integración de stack (Compose/TLS/puertos), el consumidor realtime con
+suscripciones y permisos por salón, snapshot, cierre por logout, historial y
+WSS real. No repetir aceptación P1/P2a/P2b, crear servicios no aprobados,
+limpiar recursos conservados ni marcar P2/P3/P5 completos.
 Las bitácoras inferiores conservan los estados históricos, no instrucciones vigentes.
 
 ### Propuesta histórica anterior a P2a (no es la siguiente acción vigente)
@@ -1220,3 +1220,33 @@ permisos por salón, cierre por logout ni multi-instancia. La integración de
 stack (Compose, certificados, publicación de puerto) queda para el siguiente
 incremento. Evidencia en `/tmp/opencode/p5a/`. Sin commits del worker; el commit
 es del coordinador.
+
+## Evidencia P4-eventos: publicación
+
+Task P4-eventos, 2026-11-25, worker OpenCode/Orca sin subagentes; base
+`e67c552`. Alcance: publicador AMQP de operación, topología/provisión y pruebas;
+sin consumidor realtime, Compose/TLS de servicio ni clientes.
+
+Contrato: vhost `prometeo-operation-lab`, exchange topic durable
+`prometeo.operation.events`, routing `prometeo.operation.hall.<hallId>`, envelope
+de siete campos y 15 `kind` cerrados. Publicación tras COMMIT y solo con cambio
+efectivo; sin outbox, reintento ni exactly-once. Un fallo del broker no altera
+la respuesta HTTPS ni el dato persistido.
+
+| Comando / evidencia | Resultado |
+|---|---|
+| Rojo de serialización/publicador | exit 2 por símbolos ausentes |
+| Build offline `--network none` | exit 0 |
+| CTest | 8/8 (`operation_postgres` omitido sin variable) |
+| PostgreSQL real aislado | exit 0; versiones/entidad/effective y campos cambiados |
+| Provisión | 19/19 sin broker; dos aplicaciones reales idempotentes con ACL exactas |
+| E2E por gateway con consumidor temporal | exit 0; 35 escenarios HTTP y **24 eventos** exactos |
+| Broker detenido | escritura 201 en 0,05 s, health 200, sin reintento posterior |
+
+E2E verificó los 15 kinds, versiones independientes, orden por salón, ausencia
+de eventos en no-op/conflictos, separación entre salones y envelope exacto.
+Regresiones del coordinador: typecheck 0; npm 13/13; Flutter 87/87 y 65/65.
+
+Límites: sin consumidor realtime, replay, snapshot, historial ni exactly-once.
+Evidencia en `/tmp/opencode/p4-events/`. Sin commits del worker; los commits son
+del coordinador.
