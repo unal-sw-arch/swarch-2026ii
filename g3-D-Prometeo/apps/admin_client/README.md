@@ -11,6 +11,25 @@ Aplicación Flutter para administrar catálogo, ingredientes, salones, empleados
 
 Los directorios nativos son integración de Flutter y no deben recibir lógica de negocio. El identificador nativo anterior se conserva para no romper actualizaciones instaladas; el paquete Dart se llama `restaurante_admin`.
 
+## Prueba de integración Linux renderizada
+
+`integration_test/orders_ui_test.dart` siembra un salón, una mesa, un producto,
+un pedido abierto y un pedido cerrado con `OperationApi` y una sesión en memoria;
+después arranca `main()`, inicia sesión real y recorre Operación, el panel
+“Pedidos”, el diálogo de cobro y el historial en una ventana Linux real.
+
+```sh
+flutter test integration_test -d linux --no-pub \
+  --dart-define=UI_E2E=true \
+  --dart-define=RESTAURANT_API_URL=https://localhost:8443 \
+  --dart-define=REALTIME_PUBLIC_ORIGIN=wss://localhost:9443 \
+  --dart-define=PROMETEO_CA_CERT_BASE64=<base64-del-PEM-CA>
+```
+
+Sin `UI_E2E=true` la prueba se omite. Requiere un stack real aislado
+(identidad, catálogo, operación y realtime) y un display Linux; no sustituye la
+aceptación formal ni cubre Android.
+
 ## Incremento de identidad local
 
 Login/restauración/logout implementan `docs/contratos/identidad.md` con cliente

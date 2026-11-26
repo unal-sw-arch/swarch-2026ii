@@ -279,6 +279,12 @@ void main() {
           ),
           'waiter sees the external order',
         );
+        await adminOrders.addItem(external.id, productId, 1);
+        await _waitFor(
+          () async =>
+              _waiterOrder(waiterOrders.orders, external.id).total == 3500,
+          'external order line reaches both totals',
+        );
         await waiterApi.closeOrder(external.id, paymentMethod: 'cash');
         await _waitFor(
           () async =>
@@ -339,6 +345,32 @@ void main() {
                 order.payments.length == 2,
           ),
           'history exposes the fully paid order and both payments',
+        );
+
+        final now = DateTime.now().toUtc();
+        final date =
+            '${now.year.toString().padLeft(4, '0')}-'
+            '${now.month.toString().padLeft(2, '0')}-'
+            '${now.day.toString().padLeft(2, '0')}';
+        await _waitFor(
+          () async {
+            final response = await adminIdentity.authenticatedRequest(
+              token: adminSession.token,
+              method: 'GET',
+              path: '/api/v1/reports/summary?hallId=${hall!.id}&date=$date',
+            );
+            if (response.statusCode != 200) return false;
+            final body = jsonDecode(response.body) as Map<String, dynamic>;
+            final products = body['topProducts'] as List<dynamic>;
+            return (body['orders'] as int) >= 3 &&
+                (body['total'] as int) >= 21000 &&
+                products.any(
+                  (value) =>
+                      (value as Map<String, dynamic>)['productId'] == productId,
+                );
+          },
+          'reports ingested the closed orders and exposes a summary',
+          timeout: const Duration(seconds: 30),
         );
 
         final waiterClosed = waiterRealtime.closes
