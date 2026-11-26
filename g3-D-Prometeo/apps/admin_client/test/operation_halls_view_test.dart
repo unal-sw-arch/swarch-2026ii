@@ -80,6 +80,8 @@ class _FakeOperationApi extends OperationApi {
   int? removedUserId;
   int createTableCalls = 0;
   double? lastCreatedWidth;
+  double? lastCreatedX;
+  double? lastCreatedY;
   double? lastCreatedHeight;
   int createWallCalls = 0;
   int createGroupCalls = 0;
@@ -383,6 +385,8 @@ class _FakeOperationApi extends OperationApi {
     lastIdentifier = identifier;
     lastCreatedWidth = width;
     lastCreatedHeight = height;
+    lastCreatedX = x;
+    lastCreatedY = y;
     _maybeFailStructure();
     final layout = layouts[hallId]!;
     final table = HallTable(
@@ -428,6 +432,10 @@ class _FakeOperationApi extends OperationApi {
     double? rotation,
   }) async {
     createWallCalls++;
+    lastCreatedX = x;
+    lastCreatedY = y;
+    lastCreatedWidth = width;
+    lastCreatedHeight = height;
     _maybeFailStructure();
     final layout = layouts[hallId]!;
     final wall = HallWall(
@@ -1258,17 +1266,23 @@ void main() {
       find.byKey(const ValueKey('structure-table-dialog')),
       findsOneWidget,
     );
+    // Solo se pide el identificador: la posición y el tamaño son automáticos.
+    expect(find.byKey(const ValueKey('structure-table-x')), findsNothing);
+    expect(find.byKey(const ValueKey('structure-table-width')), findsNothing);
     await _enterKey(tester, 'structure-table-identifier', 'M2');
     await _tap(tester, 'structure-table-submit');
 
     expect(api.createTableCalls, 1);
     expect(api.lastIdentifier, 'M2');
+    // Centrada respecto al contenido existente (unión 0..200 × 0..100.5).
+    expect(api.lastCreatedX, closeTo(60, 0.01));
+    expect(api.lastCreatedY, closeTo(10.25, 0.01));
     expect(find.byKey(const ValueKey('structure-table-dialog')), findsNothing);
     expect(find.byKey(const ValueKey('layout-table-101')), findsOneWidget);
     expect(api.layoutCalls, greaterThanOrEqualTo(2));
   });
 
-  testWidgets('validates table creation locally before sending', (
+  testWidgets('table creation only asks for a non-empty identifier', (
     tester,
   ) async {
     final api = _FakeOperationApi(
@@ -1281,11 +1295,6 @@ void main() {
     await _tap(tester, 'operation-create-table');
     await _tap(tester, 'structure-table-submit');
     expect(find.text('Escribe un identificador para la mesa.'), findsOneWidget);
-
-    await _enterKey(tester, 'structure-table-identifier', 'M2');
-    await _enterKey(tester, 'structure-table-width', '0');
-    await _tap(tester, 'structure-table-submit');
-    expect(find.text('El ancho debe ser mayor que 0.'), findsOneWidget);
     expect(api.createTableCalls, 0);
 
     await _tap(tester, 'structure-table-cancel');
@@ -1302,10 +1311,14 @@ void main() {
     await _pump(tester, api);
     await _selectHall(tester, 7);
 
-    // Alta de pared desde la barra flotante del lienzo.
+    // Alta de pared desde la barra flotante del lienzo: sin diálogo.
     await _tap(tester, 'operation-create-wall');
-    await _tap(tester, 'structure-wall-submit');
+    expect(find.byKey(const ValueKey('structure-wall-dialog')), findsNothing);
     expect(api.createWallCalls, 1);
+    expect(api.lastCreatedWidth, 200);
+    expect(api.lastCreatedHeight, 10);
+    expect(api.lastCreatedX, closeTo(0, 0.01));
+    expect(api.lastCreatedY, closeTo(45.25, 0.01));
     expect(find.byKey(const ValueKey('layout-wall-201')), findsOneWidget);
   });
 

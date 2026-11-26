@@ -139,8 +139,11 @@ exclusivamente `OperationApi`:
   paquete ya aplicó el cambio de forma optimista; si la llamada falla se revierte
   al documento base del padre y `onError` muestra el mensaje. Tras el éxito y
   tras el fallo se recargan layout y versiones por HTTPS para reconciliar.
-- Altas: la barra inferior del lienzo (`operation-create-table`,
-  `operation-create-wall`) abre `StructureEntityDialog`.
+- Altas: la barra inferior del lienzo no pide coordenadas.
+  `operation-create-table` abre `StructureEntityDialog` solo con el
+  identificador (80×80 centrada en el contenido actual); `operation-create-wall`
+  crea directamente una pared 200×10 centrada. Ambas se recolocan después con
+  arrastre.
   Pegar una mesa reutiliza el diálogo de alta con un identificador vacío,
   geometría copiada y posición nueva; el backend exige un identificador único y
   no existe clonado.

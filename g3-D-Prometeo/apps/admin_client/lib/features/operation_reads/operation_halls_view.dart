@@ -1082,10 +1082,50 @@ class _OperationHallsViewState extends State<OperationHallsView> {
             : 'The geometry could not be saved.');
   }
 
-  Future<void> _openCreateTable({Offset? position}) async {
+  /// Centro del contenido actual del salón en coordenadas lógicas.
+  ///
+  /// El lienzo usa 30000×30000 con origen en (12000, 12000); al abrir un salón
+  /// la cámara encuadra su contenido, así que colocar aquí lo nuevo lo deja
+  /// visible sin pedir coordenadas. Sin contenido se usa el origen.
+  Offset _contentCenter() {
+    final layout = _layout;
+    if (layout == null) return const Offset(12000, 12000);
+    double? left, top, right, bottom;
+    for (final table in layout.tables) {
+      left = left == null ? table.x : (table.x < left ? table.x : left);
+      top = top == null ? table.y : (table.y < top ? table.y : top);
+      final tableRight = table.x + table.width;
+      final tableBottom = table.y + table.height;
+      right = right == null
+          ? tableRight
+          : (tableRight > right ? tableRight : right);
+      bottom = bottom == null
+          ? tableBottom
+          : (tableBottom > bottom ? tableBottom : bottom);
+    }
+    for (final wall in layout.walls) {
+      left = left == null ? wall.x : (wall.x < left ? wall.x : left);
+      top = top == null ? wall.y : (wall.y < top ? wall.y : top);
+      final wallRight = wall.x + wall.width;
+      final wallBottom = wall.y + wall.height;
+      right = right == null ? wallRight : (wallRight > right ? wallRight : right);
+      bottom = bottom == null
+          ? wallBottom
+          : (wallBottom > bottom ? wallBottom : bottom);
+    }
+    if (left == null || top == null || right == null || bottom == null) {
+      return const Offset(12000, 12000);
+    }
+    return Offset((left + right) / 2, (top + bottom) / 2);
+  }
+
+  Future<void> _openCreateTable() async {
     final layout = _layout;
     if (layout == null || _structureBusy) return;
     final hallId = layout.hall.id;
+    const width = 80.0;
+    const height = 80.0;
+    final center = _contentCenter();
     await showDialog<void>(
       context: context,
       builder: (_) => StructureEntityDialog(
@@ -1093,11 +1133,12 @@ class _OperationHallsViewState extends State<OperationHallsView> {
         title: _es ? 'Nueva mesa' : 'New table',
         spanish: _es,
         withIdentifier: true,
+        showGeometry: false,
         initial: StructureCreateValues(
-          x: position == null ? 0 : position.dx - 40,
-          y: position == null ? 0 : position.dy - 40,
-          width: 80,
-          height: 80,
+          x: center.dx - width / 2,
+          y: center.dy - height / 2,
+          width: width,
+          height: height,
           rotation: 0,
         ),
         onSubmit: (values) async {
@@ -1122,45 +1163,31 @@ class _OperationHallsViewState extends State<OperationHallsView> {
     );
   }
 
-  Future<void> _openCreateWall({Offset? position}) async {
+  /// Alta directa de pared centrada: no tiene identificador ni coordenadas que
+  /// pedir; el tamaño y la posición se ajustan arrastrando después.
+  Future<void> _openCreateWall() async {
     final layout = _layout;
     if (layout == null || _structureBusy) return;
     final hallId = layout.hall.id;
-    await showDialog<void>(
-      context: context,
-      builder: (_) => StructureEntityDialog(
-        prefix: 'structure-wall',
-        title: _es ? 'Nueva pared' : 'New wall',
-        spanish: _es,
-        withIdentifier: false,
-        initial: StructureCreateValues(
-          x: position == null ? 0 : position.dx - 100,
-          y: position == null ? 0 : position.dy - 5,
-          width: 200,
-          height: 10,
-          rotation: 0,
-        ),
-        onSubmit: (values) async {
-          try {
-            await _api.createWall(
-              hallId,
-              x: values.x,
-              y: values.y,
-              width: values.width,
-              height: values.height,
-              rotation: values.rotation,
-            );
-            if (!mounted || _selected?.id != hallId) return null;
-            await _reloadAfterStructure(hallId);
-            return null;
-          } on Object catch (error) {
-            return _structureWriteMessage(error);
-          }
-        },
-      ),
-    );
+    const width = 200.0;
+    const height = 10.0;
+    final center = _contentCenter();
+    try {
+      await _api.createWall(
+        hallId,
+        x: center.dx - width / 2,
+        y: center.dy - height / 2,
+        width: width,
+        height: height,
+        rotation: 0,
+      );
+      if (!mounted || _selected?.id != hallId) return;
+      await _reloadAfterStructure(hallId);
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() => _structureError = _structureWriteMessage(error));
+    }
   }
-
   Future<void> _runStructureMutation(
     Future<void> Function(int hallId) action,
   ) async {

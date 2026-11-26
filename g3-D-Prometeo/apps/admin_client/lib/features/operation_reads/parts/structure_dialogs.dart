@@ -44,6 +44,7 @@ class StructureEntityDialog extends StatefulWidget {
     required this.withIdentifier,
     required this.initial,
     required this.onSubmit,
+    this.showGeometry = true,
   });
 
   final String prefix;
@@ -52,6 +53,10 @@ class StructureEntityDialog extends StatefulWidget {
   final bool withIdentifier;
   final StructureCreateValues initial;
   final Future<String?> Function(StructureCreateValues values) onSubmit;
+
+  /// Cuando es `false` solo se pide el identificador: la posición y el tamaño
+  /// llegan ya calculados (alta centrada) y se ajustan después arrastrando.
+  final bool showGeometry;
 
   @override
   State<StructureEntityDialog> createState() => _StructureEntityDialogState();
@@ -102,6 +107,16 @@ class _StructureEntityDialogState extends State<StructureEntityDialog> {
         widget.spanish
             ? 'Escribe un identificador para la mesa.'
             : 'Enter a table identifier.',
+      );
+    }
+    if (!widget.showGeometry) {
+      return StructureCreateValues(
+        identifier: identifier,
+        x: widget.initial.x,
+        y: widget.initial.y,
+        width: widget.initial.width,
+        height: widget.initial.height,
+        rotation: widget.initial.rotation,
       );
     }
     final x = _number(_x, 'x');
@@ -185,23 +200,25 @@ class _StructureEntityDialogState extends State<StructureEntityDialog> {
                   widget.spanish ? 'Identificador' : 'Identifier',
                   _identifier,
                 ),
-              _field('${widget.prefix}-x', 'x', _x),
-              _field('${widget.prefix}-y', 'y', _y),
-              _field(
-                '${widget.prefix}-width',
-                widget.spanish ? 'Ancho' : 'Width',
-                _width,
-              ),
-              _field(
-                '${widget.prefix}-height',
-                widget.spanish ? 'Alto' : 'Height',
-                _height,
-              ),
-              _field(
-                '${widget.prefix}-rotation',
-                widget.spanish ? 'Rotación (°)' : 'Rotation (°)',
-                _rotation,
-              ),
+              if (widget.showGeometry) ...[
+                _field('${widget.prefix}-x', 'x', _x),
+                _field('${widget.prefix}-y', 'y', _y),
+                _field(
+                  '${widget.prefix}-width',
+                  widget.spanish ? 'Ancho' : 'Width',
+                  _width,
+                ),
+                _field(
+                  '${widget.prefix}-height',
+                  widget.spanish ? 'Alto' : 'Height',
+                  _height,
+                ),
+                _field(
+                  '${widget.prefix}-rotation',
+                  widget.spanish ? 'Rotación (°)' : 'Rotation (°)',
+                  _rotation,
+                ),
+              ],
               if (_error != null) ...[
                 const SizedBox(height: 12),
                 Container(
