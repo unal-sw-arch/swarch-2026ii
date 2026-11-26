@@ -456,3 +456,31 @@ Evidencia: `/tmp/opencode/p10-admin-halls/`,
 `/tmp/opencode/p10-operational-legacy/`, `/tmp/opencode/p11-admin-realtime/` y
 `/tmp/opencode/p12-cloud-cleanup/`. Límites: sin E2E UI Linux de las nuevas
 pantallas, sin Android, sin respaldo horario y sin multi-instancia.
+
+## Resultado de personalización de pedidos P13/P14
+
+2026-11-26. Se recuperaron las capacidades legacy del editor en la arquitectura
+nueva: notas, ingredientes removibles, categorías especiales, padre/hijo, undo
+de entrega, historial filtrable y factura agrupada.
+
+| Verificación | Resultado |
+|---|---|
+| CTest catálogo | **8/8**; PostgreSQL aislado con migración 0007 |
+| CTest operación | **13/13**; PostgreSQL aislado con migración 0007 |
+| Realtime CTest | **7/7**; `order.delivery_undone`/`order.updated` |
+| `flutter analyze --no-pub`, admin | Sin incidencias |
+| `flutter test --no-pub`, admin | **276 aprobadas**, 3 opt-in omitidas |
+| `flutter analyze --no-pub`, operativo | Sin incidencias |
+| `flutter test --no-pub`, operativo | **170 aprobadas** |
+| `git diff --check` | Sin errores |
+
+Catálogo publica descripción, ruta de categoría, `categorySpecial` e
+ingredientes; operación los proyecta y conserva en cada línea. La nota general
+(`PATCH /orders/{id}`), línea, lote atómico, padre/hijo, ingredientes, undo de
+entrega e historial `[from,to)`/método están implementados y probados con
+mocks/widgets. La migración 0007 añade las columnas/tablas.
+
+Evidencia: `/tmp/opencode/p13-order-customization/`,
+`/tmp/opencode/p14-order-ui/`. Límites: sin integration test Linux de las
+pantallas nuevas todavía; sin histórico por unidad entregada; el lote solo
+enlaza padres del mismo lote.

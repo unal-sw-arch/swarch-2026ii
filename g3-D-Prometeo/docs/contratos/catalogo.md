@@ -110,7 +110,10 @@ descrita en [pedidos](pedidos.md#proyección-de-catálogo-en-operación):
 
 - Exchange `prometeo.catalog.events` (topic, durable), vhost
   `prometeo-operation-lab`, routing key `prometeo.catalog.product`.
-- Cuerpo `product.upserted` con el producto y sus `hallIds` efectivos.
+- Cuerpo `product.upserted` con el producto y sus `hallIds` efectivos. Incluye
+  `description` (máx. 500 bytes en el evento), `categoryName` (ruta con ` › `),
+  `categorySpecial` e `ingredients:[{id,name}]` ordenados por id. Los eventos
+  antiguos sin estos campos se aceptan con `null`, `''`, `false` y `[]`.
 - Publicación best-effort después del COMMIT en alta, actualización, baja
   lógica y reasignación de menús a salones. Un fallo del broker no altera la
   respuesta HTTP.

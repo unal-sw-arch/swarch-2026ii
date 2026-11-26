@@ -23,10 +23,12 @@ operación, la UI administrativa de reportes, las lecturas administrativas
 (historial, actividades, overview en Bogota) y los empleados con baja lógica
 también están implementados y verificados; el backend de pagos v1.2 (cuentas,
 propina separada y cambio), la propina en reportes y la UI de pagos están
-implementados. La UI legacy de salones/layout y rooms se retiró, el realtime
-admin usa DPoP y el backend Cloudflare/D1 anterior ya no existe en el árbol.
-Quedan la aceptación formal completa, respaldo horario, Android y
-multi-instancia. **Outbox está descartado definitivamente y la revocación global
+implementados. La personalización de pedidos (notas, ingredientes, especiales,
+padre/hijo, undo, historial filtrable y factura agrupada) está implementada en
+backend y ambas UI. La UI legacy de salones/layout y rooms se retiró, el
+realtime admin usa DPoP y el backend Cloudflare/D1 anterior ya no existe en el
+árbol. Quedan la aceptación Linux renderizada de las pantallas nuevas, la
+aceptación formal completa, respaldo horario, Android y multi-instancia. **Outbox está descartado definitivamente y la revocación global
 de JWT queda fuera de alcance.** Consultar hashes vigentes con `git log` sobre
 las rutas afectadas.**
 Leer primero `AGENTS.md`, `CONTRIBUTING.md`, cargar `ub-mode` y revisar
@@ -250,6 +252,9 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
   Bearer ni `subscribe-admin`.
 - [x] Retirada Cloudflare/D1: `apps/cloud_api`, `metrics_gateway`, D1, Wrangler,
   importadores y tooling npm eliminados; datos D1 no se conservan.
+- [x] Personalización P13/P14: notas, ingredientes, especiales, padre/hijo,
+  lote atómico, undo delivery, historial filtrable y factura agrupada.
+- [ ] Integration tests Linux de las pantallas nuevas.
 - [ ] P6: Android, aceptación formal completa y multi-instancia pendientes.
 - [ ] Respaldo horario PostgreSQL→D1/KV (destino futuro, sin código actual).
 
@@ -1820,3 +1825,27 @@ Pruebas: admin **262 aprobadas + 3 opt-in omitidas**; operativo **149**;
 Límites: no hay E2E UI Linux de las nuevas pantallas, Android ni aceptación
 formal. El realtime admin no recibe eventos de catálogo ni descubre salones
 nuevos hasta refrescar/reconectar. El respaldo horario sigue sin implementar.
+
+## Evidencia personalización de pedidos P13/P14
+
+2026-11-26. Catálogo, operación, realtime y ambos clientes incorporan las
+capacidades del editor legacy con el contrato v1.3.
+
+- Catálogo: `product.upserted` incluye descripción, ruta de categoría,
+  `categorySpecial` e ingredientes; operación los proyecta y los copia a la
+  línea.
+- Operación: migración 0007; nota general/línea, ingredientes removidos,
+  padre/hijo especial, alta por lote atómica, PATCH de línea, undo de una
+  entrega e historial `[from,to)` con método de pago. Eventos
+  `order.updated`/`order.delivery_undone`.
+- Clientes: notas, ingredientes, padres/hijos, editor por lote con Deshacer,
+  deshacer entrega, factura agrupada e historial filtrable en operativo y admin.
+
+Pruebas: catálogo CTest **8/8**, operación **13/13**, realtime **7/7**;
+PostgreSQL aislado con 0007 en catálogo/operación; admin **276** pruebas y
+operativo **170**, analyze limpio. Evidencia: `/tmp/opencode/p13-order-customization/`
+y `/tmp/opencode/p14-order-ui/`.
+
+Límites: falta integration test Linux de las pantallas nuevas; no hay histórico
+por unidad entregada (undo descuenta una unidad); el lote solo enlaza padres del
+mismo lote; sin devoluciones.

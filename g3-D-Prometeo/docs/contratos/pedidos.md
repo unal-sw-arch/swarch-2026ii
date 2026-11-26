@@ -286,6 +286,35 @@ propinas y el cambio no es venta ni propina.
 La migración `0006` añade cuentas, asignaciones y metadatos de pago; los pagos
 anteriores quedan con `tip=0`, `account_id=NULL` y `tendered/change=NULL`.
 
+## Personalización de líneas (v1.3)
+
+El pedido acepta una nota general `description` (nulo o <=1000). Cada línea
+acepta `specifications` (nulo o <=1000), `removedIngredientIds`,
+`parentOrderItemId`, `categoryName` y `categorySpecial`. Los ingredientes
+removidos deben pertenecer al producto; el hijo debe ser de categoría especial
+y el padre del mismo pedido debe ser no especial. El total sigue siendo la suma
+de todas las líneas, incluidas las hijas.
+
+- `POST /orders/{id}/items` acepta
+  `{productId,quantity,specifications?,removedIngredientIds?,parentItemId?}`.
+- `POST /orders/{id}/items/batch` acepta
+  `{description?,items:[{productId,quantity,specifications?,
+  removedIngredientIds?,parentIndex?}]}`. Inserta todo o nada, no reemplaza
+  líneas y publica un único `order.item_added` con el snapshot completo.
+- `PATCH /orders/{id}` solo cambia `description`; sin cambio no publica.
+- `PATCH /orders/{id}/items/{itemId}` acepta al menos uno de `quantity`,
+  `specifications`, `removedIngredientIds`, `parentItemId`; la cantidad no baja
+  de lo entregado y un padre con hijos no se elimina (409 `ITEM_HAS_CHILDREN`).
+- `POST /orders/{id}/items/{itemId}/undo-delivery` resta una unidad entregada;
+  sin entregas responde 409 `ITEM_NOT_DELIVERED`. No hay histórico por unidad.
+- Errores nuevos: `ITEM_HAS_CHILDREN`, `ITEM_NOT_DELIVERED`,
+  `PARENT_NOT_FOUND`/`PARENT_NOT_ELIGIBLE`, `INGREDIENT_NOT_IN_PRODUCT`.
+
+`GET /api/v1/operation/halls/{hallId}/orders/history` acepta `from` y `to`
+RFC3339 UTC (`from <= closed_at < to`) y `paymentMethod` 1..40; el método
+coincide con `payment_method` o con cualquier pago de la venta. Mantiene
+`status`, `limit`, autorización y orden. El resumen no cambia.
+
 ## Eventos de operación
 
 Se amplía la lista cerrada con:
@@ -299,6 +328,8 @@ Se amplía la lista cerrada con:
 - `order.payment_added`
 - `order.accounts_changed`
 - `order.account_paid`
+- `order.delivery_undone`
+- `order.updated`
 - `order.closed`
 
 El envelope mantiene `hallId`, `layoutVersion`, `permissionsVersion`, `kind`,
@@ -323,10 +354,12 @@ respuesta se conservan y el cliente repara por HTTPS. Sin outbox ni replay.
 
 ## Límites de esta v1
 
-- Pagos parciales, cuentas separadas, propina y cambio en efectivo
-  implementados; sin devoluciones, borrado de historial, medias unidades ni
-  pedidos externos con reparto.
-- Sin edición de `productId` de una línea; se quita y se añade otra.
+- Pagos parciales, cuentas separadas, propina, cambio en efectivo,
+  personalización de líneas e historial filtrable implementados; sin
+  devoluciones, borrado de historial, medias unidades ni pedidos externos con
+  reparto.
+- Sin edición de `productId` de una línea; se quita y se añade otra. Sin
+  histórico por unidad entregada: deshacer entrega descuenta una unidad.
 - Sin fusión de pedidos entre mesas; trasladar exige mesa libre.
 - Sin estado de cocina distinto de entregado/pendiente.
 - Sin multi-instancia ni garantías de entrega; la reparación es HTTPS.
