@@ -281,8 +281,8 @@ void main() {
       harness.socket!.receive(
         jsonEncode({'type': 'error', 'error': 'PERMISSIONS_UNAVAILABLE'}),
       );
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('operation-layout')), findsNothing);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const ValueKey('operation-hall-canvas')), findsNothing);
       expect(find.text('En vivo'), findsNothing);
       expect(api.layoutCalls, greaterThan(1));
       expect(harness.socket!.sent.last, '{"type":"subscribe","hallId":7}');
@@ -294,8 +294,9 @@ void main() {
           'permissionsVersion': 2,
         }),
       );
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('operation-layout')), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const ValueKey('operation-hall-canvas')), findsOneWidget);
       expect(find.text('En vivo'), findsOneWidget);
     },
   );
@@ -315,9 +316,9 @@ void main() {
         );
         await tester.pump(const Duration(seconds: 30));
         await tester.pumpAndSettle();
-        expect(find.byKey(const ValueKey('operation-layout')), findsNothing);
+        expect(find.byKey(const ValueKey('operation-hall-canvas')), findsNothing);
         expect(
-          find.text('Selecciona un salón para ver su distribución.'),
+          find.byKey(const ValueKey('operation-halls-grid')),
           findsOneWidget,
         );
         expect(api.hallsCalls, 2);
@@ -342,7 +343,10 @@ void main() {
       api.layouts[7] = _layout(7).atVersion(12);
       await tester.pump(const Duration(seconds: 30));
       await tester.pumpAndSettle();
-      expect(find.text('Versión: 12'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('operation-hall-canvas')),
+        findsOneWidget,
+      );
       expect(api.versionsCalls, 2);
       expect(harness.attempts, 1);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -377,7 +381,10 @@ void main() {
         }),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Versión: 12'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('operation-hall-canvas')),
+        findsOneWidget,
+      );
       expect(find.text('En vivo'), findsOneWidget);
     },
   );
@@ -541,7 +548,7 @@ void main() {
 
     expect(harness.attempts, 1);
     expect(harness.socket!.sent, ['{"type":"subscribe","hallId":7}']);
-    expect(find.byKey(const ValueKey('operation-layout')), findsOneWidget);
+    expect(find.byKey(const ValueKey('operation-hall-canvas')), findsOneWidget);
     expect(
       find.byKey(const ValueKey('operation-realtime-banner')),
       findsNothing,
@@ -557,6 +564,8 @@ void main() {
     await _pump(tester, api, harness);
 
     await _selectHall(tester, 7);
+    await tester.tap(find.byKey(const ValueKey('operation-hall-back')));
+    await tester.pumpAndSettle();
     await _selectHall(tester, 8);
 
     expect(harness.socket!.sent, [
@@ -565,7 +574,7 @@ void main() {
       '{"type":"subscribe","hallId":8}',
     ]);
     expect(api.layoutCalls, 2);
-    expect(find.text('ID: 8'), findsOneWidget);
+    expect(find.byKey(const ValueKey('operation-hall-canvas')), findsOneWidget);
   });
 
   testWidgets('applies table.updated geometry and the event layout version', (
@@ -587,10 +596,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('x 12.5'), findsOneWidget);
-    expect(find.textContaining('45°'), findsOneWidget);
-    expect(find.textContaining('M1'), findsWidgets);
-    expect(find.text('Versión: 8'), findsOneWidget);
+    expect(find.byKey(const ValueKey('layout-table-11')), findsOneWidget);
+    expect(find.text('M1'), findsWidgets);
     expect(api.layoutCalls, 1);
   });
 
@@ -608,8 +615,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('250×10'), findsOneWidget);
-    expect(find.text('Versión: 8'), findsOneWidget);
+    expect(find.byKey(const ValueKey('layout-wall-5')), findsOneWidget);
     expect(api.layoutCalls, 1);
   });
 
@@ -629,13 +635,19 @@ void main() {
     api.layouts[7] = _layout(7).atVersion(8);
     await tester.pumpAndSettle();
     expect(api.layoutCalls, 2);
-    expect(find.text('Versión: 8'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('operation-hall-canvas')),
+      findsOneWidget,
+    );
 
     harness.socket!.receive(_event('table.deleted', version: 9, entityId: 12));
     api.layouts[7] = _layout(7).atVersion(9);
     await tester.pumpAndSettle();
     expect(api.layoutCalls, 3);
-    expect(find.text('Versión: 9'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('operation-hall-canvas')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('hall.hidden remains accessible to an admin after snapshot', (
@@ -651,8 +663,7 @@ void main() {
     api.layouts[7] = _layout(7).atVersion(9);
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('operation-layout')), findsOneWidget);
-    expect(find.text('ID: 7'), findsOneWidget);
+    expect(find.byKey(const ValueKey('operation-hall-canvas')), findsOneWidget);
   });
 
   testWidgets(
@@ -671,7 +682,7 @@ void main() {
         find.text('La sesión no es válida. Vuelve a iniciar sesión.'),
         findsOneWidget,
       );
-      expect(find.byKey(const ValueKey('operation-layout')), findsOneWidget);
+      expect(find.byKey(const ValueKey('operation-hall-canvas')), findsOneWidget);
       expect(
         find.byKey(const ValueKey('operation-realtime-retry')),
         findsNothing,
@@ -690,7 +701,7 @@ void main() {
     await _selectHall(tester, 7);
 
     expect(api.layoutCalls, 1);
-    expect(find.byKey(const ValueKey('operation-layout')), findsOneWidget);
+    expect(find.byKey(const ValueKey('operation-hall-canvas')), findsOneWidget);
     expect(
       find.text(
         'Sin actualizaciones en vivo; los datos siguen disponibles por HTTPS.',
@@ -711,6 +722,6 @@ void main() {
       find.byKey(const ValueKey('operation-realtime-banner')),
       findsNothing,
     );
-    expect(find.byKey(const ValueKey('operation-layout')), findsOneWidget);
+    expect(find.byKey(const ValueKey('operation-hall-canvas')), findsOneWidget);
   });
 }

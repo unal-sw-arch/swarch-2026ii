@@ -5,7 +5,6 @@ import 'package:hall_layout_editor/hall_layout_editor.dart';
 
 import '../../../services/operation_api/operation_api.dart';
 
-const _canvasMuted = Color(0xFF7A7D82);
 const _canvasLine = Color(0xFFE3E4E4);
 const _canvasErrorInk = Color(0xFFB64A4A);
 const _canvasErrorSurface = Color(0xFFFBE8E8);
@@ -35,6 +34,8 @@ class HallCanvasPanel extends StatefulWidget {
     required this.onError,
     this.error,
     this.capabilities = const LayoutEditorCapabilities(),
+    this.cameraLeading = const [],
+    this.fullScreen = false,
   });
 
   final HallLayout layout;
@@ -53,6 +54,13 @@ class HallCanvasPanel extends StatefulWidget {
   final void Function(HallWall wall) onEditWall;
   final void Function(Object error) onError;
   final String? error;
+
+  /// Botones extra a la izquierda de la barra inferior del lienzo (alta de
+  /// mesas y paredes en pantalla completa).
+  final List<Widget> cameraLeading;
+
+  /// Ocupa el espacio disponible sin altura fija ni texto inferior.
+  final bool fullScreen;
 
   @override
   State<HallCanvasPanel> createState() => _HallCanvasPanelState();
@@ -88,6 +96,68 @@ class _HallCanvasPanelState extends State<HallCanvasPanel> {
   @override
   Widget build(BuildContext context) {
     final error = widget.error;
+    final canvas = ClipRRect(
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        key: const ValueKey('operation-hall-canvas'),
+        decoration: BoxDecoration(
+          border: Border.all(color: _canvasLine),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: HallLayoutCanvas(
+          document: _currentDocument,
+          capabilities: widget.capabilities,
+          statusOf: widget.statusOf,
+          cameraLeading: widget.cameraLeading.isEmpty
+              ? null
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final action in widget.cameraLeading) ...[
+                      action,
+                      const SizedBox(width: 8),
+                    ],
+                  ],
+                ),
+          onTableGeometryChanged: _saveTable,
+          onWallGeometryChanged: _saveWall,
+          onDeleteTables: widget.onDeleteTables,
+          onDeleteWalls: widget.onDeleteWalls,
+          onGroupTables: widget.onGroupTables,
+          onUngroupTables: widget.onUngroupTables,
+          onPasteTable: (table, position) =>
+              widget.onPasteTable(_toTable(table), position),
+          onPasteWall: (wall, position) =>
+              widget.onPasteWall(_toWall(wall), position),
+          onEditTable: (table) => widget.onEditTable(_toTable(table)),
+          onEditWall: (wall) => widget.onEditWall(_toWall(wall)),
+          onError: widget.onError,
+        ),
+      ),
+    );
+    if (widget.fullScreen) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (error != null) ...[
+            Container(
+              key: const ValueKey('operation-canvas-error'),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: _canvasErrorSurface,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                error,
+                style: const TextStyle(color: _canvasErrorInk, fontSize: 13),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+          Expanded(child: canvas),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -106,42 +176,7 @@ class _HallCanvasPanelState extends State<HallCanvasPanel> {
           ),
           const SizedBox(height: 8),
         ],
-        ClipRRect(
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            key: const ValueKey('operation-hall-canvas'),
-            height: 520,
-            decoration: BoxDecoration(
-              border: Border.all(color: _canvasLine),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: HallLayoutCanvas(
-              document: _currentDocument,
-              capabilities: widget.capabilities,
-              statusOf: widget.statusOf,
-              onTableGeometryChanged: _saveTable,
-              onWallGeometryChanged: _saveWall,
-              onDeleteTables: widget.onDeleteTables,
-              onDeleteWalls: widget.onDeleteWalls,
-              onGroupTables: widget.onGroupTables,
-              onUngroupTables: widget.onUngroupTables,
-              onPasteTable: (table, position) =>
-                  widget.onPasteTable(_toTable(table), position),
-              onPasteWall: (wall, position) =>
-                  widget.onPasteWall(_toWall(wall), position),
-              onEditTable: (table) => widget.onEditTable(_toTable(table)),
-              onEditWall: (wall) => widget.onEditWall(_toWall(wall)),
-              onError: widget.onError,
-            ),
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          widget.spanish
-              ? 'Arrastra, redimensiona y rota; cada cambio se guarda al soltar.'
-              : 'Drag, resize and rotate; each change is saved on release.',
-          style: const TextStyle(color: _canvasMuted, fontSize: 12),
-        ),
+        SizedBox(height: 520, child: canvas),
       ],
     );
   }

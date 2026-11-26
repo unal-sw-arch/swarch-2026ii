@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:restaurante_admin/features/operation_reads/operation_halls_view.dart';
+import 'package:restaurante_admin/features/operation_reads/parts/orders_controller.dart';
+import 'package:restaurante_admin/features/operation_reads/parts/orders_panel.dart';
 import 'package:restaurante_admin/services/operation_api/operation_api.dart';
 
 HallSummary _hall(int id) =>
@@ -500,14 +501,71 @@ class _FakeOperationApi extends OperationApi {
 }
 
 Future<void> _pump(WidgetTester tester, _FakeOperationApi api) async {
-  await tester.pumpWidget(
-    MaterialApp(
-      home: Scaffold(
-        body: OperationHallsView(token: 'test-token', spanish: true, api: api),
-      ),
-    ),
-  );
+  await tester.pumpWidget(_OrdersHarness(api: api));
   await tester.pumpAndSettle();
+}
+
+/// Monta el panel de pedidos del salón 7 como lo hacía el editor antes de
+/// separar el lienzo a pantalla completa.
+class _OrdersHarness extends StatefulWidget {
+  const _OrdersHarness({required this.api, super.key});
+
+  final _FakeOperationApi api;
+
+  @override
+  State<_OrdersHarness> createState() => _OrdersHarnessState();
+}
+
+class _OrdersHarnessState extends State<_OrdersHarness> {
+  late final OrdersController _controller = OrdersController(
+    api: widget.api,
+    onState: () {
+      if (mounted) setState(() {});
+    },
+    onSelectionLost: () {
+      if (!mounted) return;
+      setState(() {
+        _lost = true;
+        _controller.clear();
+      });
+    },
+  );
+
+  bool _lost = false;
+
+  OrdersController get controller => _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.select(7);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Scaffold(
+        body: _lost
+            ? const Text(
+                'El salón ya no está disponible. Se ha cerrado la selección.',
+              )
+            : SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: OrdersPanel(
+                  spanish: true,
+                  controller: _controller,
+                  tables: _layout().tables,
+                ),
+              ),
+      ),
+    );
+  }
 }
 
 Future<void> _reveal(WidgetTester tester, String key) async {
@@ -528,14 +586,6 @@ Future<void> _tap(WidgetTester tester, String key) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _selectHall(WidgetTester tester) async {
-  final finder = find.byKey(const ValueKey('operation-hall-7'));
-  await tester.ensureVisible(finder);
-  await tester.pumpAndSettle();
-  await tester.tap(finder);
-  await tester.pumpAndSettle();
-}
-
 void main() {
   testWidgets('creates a table order and shows it on the panel', (
     tester,
@@ -544,14 +594,16 @@ void main() {
       hallsResult: [_hall(7)],
       layouts: {7: _layout()},
     );
-    await _pump(tester, api);
-    await _selectHall(tester);
+    final harness = GlobalKey<_OrdersHarnessState>();
+    await tester.pumpWidget(_OrdersHarness(key: harness, api: api));
+    await tester.pumpAndSettle();
 
     await _reveal(tester, 'orders-panel');
     expect(find.byKey(const ValueKey('orders-panel')), findsOneWidget);
     expect(find.text('No hay pedidos abiertos.'), findsOneWidget);
 
-    await _tap(tester, 'operation-table-order-11');
+    await harness.currentState!.controller.createTableOrder(11);
+    await tester.pumpAndSettle();
 
     expect(api.lastMutation, 'createTableOrder');
     expect(api.lastArgs, [7, 11]);
@@ -572,7 +624,6 @@ void main() {
       orders: [_order()],
     );
     await _pump(tester, api);
-    await _selectHall(tester);
 
     await _tap(tester, 'orders-add-item-7');
     expect(find.byKey(const ValueKey('orders-product-dialog')), findsOneWidget);
@@ -611,7 +662,6 @@ void main() {
       orders: [_order()],
     );
     await _pump(tester, api);
-    await _selectHall(tester);
 
     await _reveal(tester, 'orders-order-7');
     await _tap(tester, 'orders-deliver-all-7');
@@ -638,7 +688,6 @@ void main() {
       layouts: {7: _layout()},
     );
     await _pump(tester, api);
-    await _selectHall(tester);
 
     await _reveal(tester, 'orders-external-button');
     await _tap(tester, 'orders-external-button');
@@ -667,7 +716,6 @@ void main() {
       orders: [_order()],
     );
     await _pump(tester, api);
-    await _selectHall(tester);
     await _reveal(tester, 'orders-order-7');
     expect(find.byKey(const ValueKey('orders-order-7')), findsOneWidget);
 
@@ -712,7 +760,6 @@ void main() {
       ],
     );
     await _pump(tester, api);
-    await _selectHall(tester);
     await _reveal(tester, 'orders-edit-item-7-11');
     await _tap(tester, 'orders-edit-item-7-11');
 
@@ -805,7 +852,6 @@ void main() {
       ],
     );
     await _pump(tester, api);
-    await _selectHall(tester);
     await _reveal(tester, 'orders-remove-item-7-12');
     await _tap(tester, 'orders-remove-item-7-12');
 
@@ -845,7 +891,6 @@ void main() {
       orders: [_order()],
     );
     await _pump(tester, api);
-    await _selectHall(tester);
     await _reveal(tester, 'orders-order-7');
 
     expect(find.textContaining('Restante: \$7 000'), findsOneWidget);
@@ -889,7 +934,6 @@ void main() {
       orders: [_order()],
     );
     await _pump(tester, api);
-    await _selectHall(tester);
     await _reveal(tester, 'orders-order-7');
 
     api.paymentError = const OperationApiException(
@@ -940,7 +984,6 @@ void main() {
       orders: [_order()],
     );
     await _pump(tester, api);
-    await _selectHall(tester);
     await _reveal(tester, 'orders-order-7');
     await _tap(tester, 'orders-pay-7');
 
@@ -1013,7 +1056,6 @@ void main() {
       ],
     });
     await _pump(tester, api);
-    await _selectHall(tester);
 
     await _tap(tester, 'orders-history-button');
 
@@ -1044,7 +1086,6 @@ void main() {
       statusCode: 403,
     );
     await _pump(tester, api);
-    await _selectHall(tester);
 
     await _tap(tester, 'orders-history-button');
     expect(find.byKey(const ValueKey('orders-history-error')), findsOneWidget);
@@ -1086,7 +1127,6 @@ void main() {
       ],
     });
     await _pump(tester, api);
-    await _selectHall(tester);
 
     await _tap(tester, 'order-add-batch');
     expect(find.byKey(const ValueKey('order-composer')), findsOneWidget);
@@ -1138,7 +1178,6 @@ void main() {
       orders: [_order(items: _items(quantity: 2, delivered: 1))],
     );
     await _pump(tester, api);
-    await _selectHall(tester);
     await _reveal(tester, 'order-note');
 
     await tester.enterText(
@@ -1203,7 +1242,6 @@ void main() {
       ],
     );
     await _pump(tester, api);
-    await _selectHall(tester);
     await _reveal(tester, 'orders-order-7');
 
     expect(find.byKey(const ValueKey('order-invoice-7')), findsOneWidget);
@@ -1260,7 +1298,6 @@ void main() {
       ],
     );
     await _pump(tester, api);
-    await _selectHall(tester);
 
     await _tap(tester, 'orders-history-button');
     expect(find.byKey(const ValueKey('history-from')), findsOneWidget);
@@ -1349,7 +1386,6 @@ void main() {
       ],
     );
     await _pump(tester, api);
-    await _selectHall(tester);
     await _reveal(tester, 'orders-edit-item-7-12');
     await _tap(tester, 'orders-edit-item-7-12');
 

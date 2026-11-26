@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../../../services/admin_api.dart';
 import '../../../services/operation_api/operation_api.dart';
 
 const _ink = Color(0xFF222326);
@@ -88,18 +88,23 @@ class HallCreatePanel extends StatelessWidget {
   }
 }
 
-/// Asignaciones de un salón: ids ascendentes, alta por id positivo y baja.
+/// Asignaciones de un salón por nombre de usuario.
+///
+/// Los ids solo se usan en la petición; la persona que opera el panel elige y
+/// ve meseros por su nombre de usuario.
 class AssignmentsPanel extends StatelessWidget {
   const AssignmentsPanel({
     super.key,
     required this.hall,
     required this.spanish,
+    required this.employees,
     required this.userIds,
-    required this.controller,
+    required this.selectedUserId,
     required this.loading,
     required this.busy,
     required this.error,
     required this.writeError,
+    required this.onSelected,
     required this.onRetry,
     required this.onAdd,
     required this.onRemove,
@@ -107,18 +112,39 @@ class AssignmentsPanel extends StatelessWidget {
 
   final HallSummary hall;
   final bool spanish;
+
+  /// Directorio de identidad con `id`, `fullName` y `username`.
+  final List<EmployeeAccount> employees;
   final List<int> userIds;
-  final TextEditingController controller;
+  final int? selectedUserId;
   final bool loading;
   final bool busy;
   final String? error;
   final String? writeError;
+  final ValueChanged<int?> onSelected;
   final VoidCallback onRetry;
   final VoidCallback onAdd;
   final ValueChanged<int> onRemove;
 
+  EmployeeAccount? _employee(int id) {
+    for (final employee in employees) {
+      if (employee.id == id) return employee;
+    }
+    return null;
+  }
+
+  String _label(EmployeeAccount employee) {
+    final name = employee.fullName.trim();
+    return name.isEmpty ? employee.username : '$name (${employee.username})';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final assigned = userIds.toSet();
+    final available = [
+      for (final employee in employees)
+        if (!assigned.contains(employee.id)) employee,
+    ];
     return Container(
       key: const ValueKey('operation-assignments-panel'),
       padding: const EdgeInsets.all(20),
@@ -139,13 +165,6 @@ class AssignmentsPanel extends StatelessWidget {
               fontWeight: FontWeight.w700,
               color: _ink,
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            spanish
-                ? 'Solo se muestran ids; la identidad vive en otro servicio.'
-                : 'Only ids are shown; identity lives in another service.',
-            style: const TextStyle(color: _muted, fontSize: 12),
           ),
           const SizedBox(height: 14),
           if (loading)
@@ -186,54 +205,88 @@ class AssignmentsPanel extends StatelessWidget {
               )
             else
               for (final userId in userIds)
-                Row(
+                Padding(
                   key: ValueKey('operation-assignment-$userId'),
-                  children: [
-                    const Icon(Icons.person_outline, size: 18, color: _accent),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        '${spanish ? 'Mesero' : 'Employee'} #$userId',
-                        style: const TextStyle(color: _ink),
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.person_outline,
+                        size: 18,
+                        color: _accent,
                       ),
-                    ),
-                    IconButton(
-                      key: ValueKey('operation-assignment-remove-$userId'),
-                      tooltip: spanish ? 'Quitar asignación' : 'Remove',
-                      icon: const Icon(Icons.person_remove_outlined, size: 18),
-                      onPressed: busy ? null : () => onRemove(userId),
-                    ),
-                  ],
-                ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                SizedBox(
-                  width: 180,
-                  child: TextField(
-                    key: const ValueKey('operation-assignment-input'),
-                    controller: controller,
-                    enabled: !busy,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: (_) => onAdd(),
-                    decoration: InputDecoration(
-                      labelText: spanish ? 'Id de mesero' : 'Employee id',
-                      isDense: true,
-                      border: const OutlineInputBorder(),
-                    ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _employee(userId) == null
+                              ? (spanish
+                                    ? 'Usuario no disponible'
+                                    : 'Unavailable user')
+                              : _employee(userId)!.username,
+                          style: const TextStyle(
+                            color: _ink,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        key: ValueKey('operation-assignment-remove-$userId'),
+                        tooltip: spanish ? 'Quitar asignación' : 'Remove',
+                        icon: const Icon(
+                          Icons.person_remove_outlined,
+                          size: 18,
+                        ),
+                        onPressed: busy ? null : () => onRemove(userId),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 12),
-                FilledButton.icon(
-                  key: const ValueKey('operation-assignment-add'),
-                  onPressed: busy ? null : onAdd,
-                  icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
-                  label: Text(spanish ? 'Añadir' : 'Add'),
-                ),
-              ],
-            ),
+            const SizedBox(height: 10),
+            if (available.isEmpty)
+              Text(
+                spanish
+                    ? 'Todos los usuarios disponibles ya están asignados.'
+                    : 'Every available user is already assigned.',
+                style: const TextStyle(color: _muted, fontSize: 13),
+              )
+            else
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<int>(
+                      key: const ValueKey('operation-assignment-select'),
+                      initialValue: selectedUserId,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: spanish ? 'Usuario' : 'User',
+                        isDense: true,
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: [
+                        for (final employee in available)
+                          DropdownMenuItem(
+                            key: ValueKey(
+                              'operation-assignment-option-${employee.username}',
+                            ),
+                            value: employee.id,
+                            child: Text(
+                              _label(employee),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: busy ? null : onSelected,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  FilledButton.icon(
+                    key: const ValueKey('operation-assignment-add'),
+                    onPressed: busy || selectedUserId == null ? null : onAdd,
+                    icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
+                    label: Text(spanish ? 'Añadir' : 'Add'),
+                  ),
+                ],
+              ),
             if (writeError != null) ...[
               const SizedBox(height: 8),
               Text(

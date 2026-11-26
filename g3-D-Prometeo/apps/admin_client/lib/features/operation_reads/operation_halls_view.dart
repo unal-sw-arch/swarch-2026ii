@@ -4,20 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:hall_layout_editor/hall_layout_editor.dart'
     show LayoutTableStatus;
 
+import '../../services/admin_api.dart';
 import '../../services/operation_api/operation_api.dart';
 import '../../services/realtime_api/realtime_api.dart';
 import 'parts/geometry_edit_dialog.dart';
 import 'parts/hall_canvas_panel.dart';
 import 'parts/hall_management.dart';
 import 'parts/orders_controller.dart';
-import 'parts/orders_messages.dart';
-import 'parts/orders_panel.dart';
 import 'parts/realtime_banner.dart';
 import 'parts/realtime_controller.dart';
 import 'parts/realtime_events.dart';
 import 'parts/recovery_controller.dart';
 import 'parts/structure_dialogs.dart';
-import 'parts/structure_management.dart';
 
 const _ink = Color(0xFF222326);
 const _muted = Color(0xFF7A7D82);
@@ -39,6 +37,8 @@ class OperationHallsView extends StatefulWidget {
     required this.spanish,
     this.api,
     this.realtime,
+    this.onFullscreenChanged,
+    this.loadEmployees = getEmployeeDirectory,
   });
 
   final String token;
@@ -49,6 +49,13 @@ class OperationHallsView extends StatefulWidget {
 
   /// Solo para pruebas; por defecto el cliente crea su `RealtimeClient`.
   final RealtimeClient? realtime;
+
+  /// Avisa al anfitrión cuando el editor de un salón se abre o se cierra,
+  /// para ocultar la navegación lateral mientras está en pantalla completa.
+  final ValueChanged<bool>? onFullscreenChanged;
+
+  /// Directorio de identidad (id y nombre de usuario) para las asignaciones.
+  final Future<List<EmployeeAccount>> Function(String token) loadEmployees;
 
   @override
   State<OperationHallsView> createState() => _OperationHallsViewState();
@@ -69,15 +76,18 @@ class _OperationHallsViewState extends State<OperationHallsView> {
   late final OperationRealtimeController _realtime;
   late final OrdersController _orders;
   String? _selectionNotice;
-  String? _ordersTableError;
   final TextEditingController _newHallName = TextEditingController();
-  final TextEditingController _employeeId = TextEditingController();
   bool _creatingHall = false;
   String? _createHallError;
   bool _togglingVisibility = false;
   String? _visibilityError;
   int? _assignmentsHallId;
   List<int> _assignments = const [];
+  List<EmployeeAccount> _directory = const [];
+  bool _directoryLoaded = false;
+  bool _loadingDirectory = false;
+  String? _directoryError;
+  int? _pendingEmployeeId;
   bool _loadingAssignments = false;
   bool _writingAssignment = false;
   String? _assignmentsError;
@@ -91,7 +101,6 @@ class _OperationHallsViewState extends State<OperationHallsView> {
   @override
   void dispose() {
     _newHallName.dispose();
-    _employeeId.dispose();
     _recovery.dispose();
     _orders.dispose();
     unawaited(_realtime.dispose());
@@ -214,31 +223,42 @@ class _OperationHallsViewState extends State<OperationHallsView> {
       _structureBusy = false;
       _structureError = null;
       _canvasError = null;
-      _employeeId.clear();
       _selectionNotice = null;
-      _ordersTableError = null;
     });
+    widget.onFullscreenChanged?.call(true);
     _recovery.select(hall.id);
     _orders.select(hall.id);
     _realtime.select(hall.id);
+  }
+
+  /// Vuelve de la pantalla completa del salón a la lista de salones.
+  void _leaveHall() {
+    setState(() {
+      _selected = null;
+      _layout = null;
+      _layoutError = null;
+      _layoutVersion = null;
+      _loadingLayout = false;
+      _assignmentsHallId = null;
+      _assignments = const [];
+      _loadingAssignments = false;
+      _assignmentsError = null;
+      _assignmentWriteError = null;
+      _structureBusy = false;
+      _structureError = null;
+      _canvasError = null;
+      _selectionNotice = null;
+    });
+    widget.onFullscreenChanged?.call(false);
+    _recovery.clear();
+    _orders.clear();
+    _realtime.clearSelection();
   }
 
   void _retryLayout() {
     unawaited(_recovery.recover());
     unawaited(_orders.reload());
     _realtime.resubscribe();
-  }
-
-  Future<void> _openTableOrder(HallTable table) async {
-    if (_ordersTableError != null) {
-      setState(() => _ordersTableError = null);
-    }
-    try {
-      await _orders.createTableOrder(table.id);
-    } on Object catch (error) {
-      if (!mounted) return;
-      setState(() => _ordersTableError = ordersErrorMessage(error, _es));
-    }
   }
 
   void _onRecoveryState() {
@@ -284,9 +304,9 @@ class _OperationHallsViewState extends State<OperationHallsView> {
       _structureBusy = false;
       _structureError = null;
       _canvasError = null;
-      _ordersTableError = null;
       _selectionNotice = notice;
     });
+    widget.onFullscreenChanged?.call(false);
     _realtime.clearSelection();
   }
 
@@ -423,9 +443,39 @@ class _OperationHallsViewState extends State<OperationHallsView> {
       _assignments = const [];
       _assignmentsError = null;
       _assignmentWriteError = null;
-      _employeeId.clear();
+      _pendingEmployeeId = null;
     });
-    await _loadAssignments();
+    await Future.wait([_loadDirectory(), _loadAssignments()]);
+  }
+
+  /// Directorio de identidad para mostrar y elegir meseros por nombre de
+  /// usuario. Se carga una vez por vista.
+  Future<void> _loadDirectory() async {
+    if (_directoryLoaded || _loadingDirectory) return;
+    setState(() {
+      _loadingDirectory = true;
+      _directoryError = null;
+    });
+    try {
+      final employees = await widget.loadEmployees(widget.token);
+      if (!mounted) return;
+      setState(() {
+        _directory = employees;
+        _directoryLoaded = true;
+        _loadingDirectory = false;
+      });
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadingDirectory = false;
+        _directoryError = _managementMessage(
+          error,
+          _es
+              ? 'No se pudo cargar el directorio de usuarios.'
+              : 'The user directory could not be loaded.',
+        );
+      });
+    }
   }
 
   Future<void> _loadAssignments() async {
@@ -458,16 +508,8 @@ class _OperationHallsViewState extends State<OperationHallsView> {
 
   Future<void> _addEmployee() async {
     final hallId = _assignmentsHallId;
-    if (hallId == null || _writingAssignment) return;
-    final userId = int.tryParse(_employeeId.text.trim());
-    if (userId == null || userId <= 0) {
-      setState(() {
-        _assignmentWriteError = _es
-            ? 'Introduce un id de mesero positivo.'
-            : 'Enter a positive employee id.';
-      });
-      return;
-    }
+    final userId = _pendingEmployeeId;
+    if (hallId == null || userId == null || _writingAssignment) return;
     setState(() {
       _writingAssignment = true;
       _assignmentWriteError = null;
@@ -475,8 +517,10 @@ class _OperationHallsViewState extends State<OperationHallsView> {
     try {
       await _api.assignEmployee(hallId, userId);
       if (!mounted) return;
-      _employeeId.clear();
-      setState(() => _writingAssignment = false);
+      setState(() {
+        _writingAssignment = false;
+        _pendingEmployeeId = null;
+      });
       await _loadAssignments();
     } on Object catch (error) {
       if (!mounted) return;
@@ -1117,80 +1161,6 @@ class _OperationHallsViewState extends State<OperationHallsView> {
     );
   }
 
-  Future<void> _openCreateGroup() async {
-    final layout = _layout;
-    if (layout == null || _structureBusy) return;
-    final hallId = layout.hall.id;
-    await showDialog<void>(
-      context: context,
-      builder: (_) => GroupCreateDialog(
-        spanish: _es,
-        onSubmit: (visibleIdentifier) async {
-          try {
-            await _api.createGroup(hallId, visibleIdentifier);
-            if (!mounted || _selected?.id != hallId) return null;
-            await _reloadAfterStructure(hallId);
-            return null;
-          } on Object catch (error) {
-            return _structureWriteMessage(error);
-          }
-        },
-      ),
-    );
-  }
-
-  Future<void> _deleteTable(HallTable table) async {
-    final layout = _layout;
-    if (layout == null || _structureBusy) return;
-    final confirmed = await _confirmStructureDelete(
-      title: _es ? 'Borrar mesa' : 'Delete table',
-      message: _es
-          ? 'Se borrará la mesa ${table.identifier} (#${table.id}) del salón.'
-          : 'Table ${table.identifier} (#${table.id}) will be deleted from the hall.',
-      confirmKey: ValueKey('operation-table-delete-confirm-${table.id}'),
-    );
-    if (confirmed != true || !mounted) return;
-    await _runStructureMutation((hallId) => _api.deleteTable(hallId, table.id));
-  }
-
-  Future<void> _deleteWall(HallWall wall) async {
-    final layout = _layout;
-    if (layout == null || _structureBusy) return;
-    final confirmed = await _confirmStructureDelete(
-      title: _es ? 'Borrar pared' : 'Delete wall',
-      message: _es
-          ? 'Se borrará la pared #${wall.id} del salón.'
-          : 'Wall #${wall.id} will be deleted from the hall.',
-      confirmKey: ValueKey('operation-wall-delete-confirm-${wall.id}'),
-    );
-    if (confirmed != true || !mounted) return;
-    await _runStructureMutation((hallId) => _api.deleteWall(hallId, wall.id));
-  }
-
-  Future<void> _deleteGroup(HallGroup group) async {
-    final layout = _layout;
-    if (layout == null || _structureBusy) return;
-    final confirmed = await _confirmStructureDelete(
-      title: _es ? 'Borrar grupo' : 'Delete group',
-      message: _es
-          ? 'Se borrará el grupo ${group.visibleIdentifier} (#${group.id}) y sus enlaces.'
-          : 'Group ${group.visibleIdentifier} (#${group.id}) and its links will be deleted.',
-      confirmKey: ValueKey('operation-group-delete-confirm-${group.id}'),
-    );
-    if (confirmed != true || !mounted) return;
-    await _runStructureMutation((hallId) => _api.deleteGroup(hallId, group.id));
-  }
-
-  Future<void> _addTableToGroup(HallGroup group, int tableId) =>
-      _runStructureMutation(
-        (hallId) => _api.addTableToGroup(hallId, group.id, tableId),
-      );
-
-  Future<void> _removeTableFromGroup(HallGroup group, int tableId) =>
-      _runStructureMutation(
-        (hallId) => _api.removeTableFromGroup(hallId, group.id, tableId),
-      );
-
   Future<void> _runStructureMutation(
     Future<void> Function(int hallId) action,
   ) async {
@@ -1277,6 +1247,7 @@ class _OperationHallsViewState extends State<OperationHallsView> {
 
   @override
   Widget build(BuildContext context) {
+    if (_selected != null) return _editorContent();
     return ListView(
       padding: const EdgeInsets.fromLTRB(28, 28, 28, 32),
       children: [
@@ -1290,18 +1261,6 @@ class _OperationHallsViewState extends State<OperationHallsView> {
           ),
           const SizedBox(height: 12),
         ],
-        if (_selected != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              _recovery.syncing
-                  ? (_es ? 'Sincronizando…' : 'Synchronizing…')
-                  : _recovery.live
-                  ? (_es ? 'En vivo' : 'Live')
-                  : (_es ? 'Sin sincronización en vivo' : 'Not live'),
-              key: const ValueKey('operation-sync-state'),
-            ),
-          ),
         HallCreatePanel(
           spanish: _es,
           controller: _newHallName,
@@ -1311,27 +1270,267 @@ class _OperationHallsViewState extends State<OperationHallsView> {
         ),
         const SizedBox(height: 20),
         ..._hallsContent(),
-        const SizedBox(height: 24),
-        _layoutContent(),
-        if (_selected != null &&
-            !_orders.permissionsBlocked &&
-            _realtime.connection !=
-                OperationRealtimeConnection.authenticationRequired) ...[
-          const SizedBox(height: 20),
-          if (_ordersTableError != null) ...[
-            Text(
-              _ordersTableError!,
-              key: const ValueKey('orders-table-error'),
-              style: const TextStyle(color: _hiddenInk),
-            ),
-            const SizedBox(height: 8),
-          ],
-          OrdersPanel(
-            spanish: _es,
-            controller: _orders,
-            tables: _layout?.tables ?? const [],
+      ],
+    );
+  }
+
+  /// Editor del salón seleccionado a pantalla completa: barra superior
+  /// compacta y lienzo ocupando todo el espacio disponible.
+  Widget _editorContent() {
+    final layout = _layout;
+    final hall = _selected!;
+    if (_layoutError != null) {
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: _ErrorPanel(
+          message: _layoutError!,
+          retryKey: const ValueKey('operation-layout-retry'),
+          retryLabel: _es ? 'Reintentar' : 'Retry',
+          onRetry: _retryLayout,
+        ),
+      );
+    }
+    if (_loadingLayout || layout == null) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: CircularProgressIndicator(
+            key: ValueKey('operation-layout-loading'),
           ),
-        ],
+        ),
+      );
+    }
+    final hidden = hall.hidden;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_realtimeNotice != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: OperationRealtimeBanner(
+              message: _realtimeNotice!,
+              retryLabel: _es ? 'Reintentar' : 'Retry',
+              onRetry: _realtime.canRetry ? _realtime.retry : null,
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Row(
+            children: [
+              IconButton(
+                key: const ValueKey('operation-hall-back'),
+                tooltip: _es ? 'Volver a los salones' : 'Back to halls',
+                icon: const Icon(Icons.arrow_back_outlined),
+                onPressed: _leaveHall,
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Wrap(
+                  spacing: 10,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      hall.name,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: _ink,
+                      ),
+                    ),
+                    if (hidden)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _hiddenSurface,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          _es ? 'Oculto' : 'Hidden',
+                          style: const TextStyle(
+                            color: _hiddenInk,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    Text(
+                      _recovery.syncing
+                          ? (_es ? 'Sincronizando…' : 'Synchronizing…')
+                          : _recovery.live
+                          ? (_es ? 'En vivo' : 'Live')
+                          : (_es
+                                ? 'Sin sincronización en vivo'
+                                : 'Not live'),
+                      key: const ValueKey('operation-sync-state'),
+                      style: const TextStyle(color: _muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              OutlinedButton.icon(
+                key: const ValueKey('operation-hall-visibility-toggle'),
+                onPressed: _togglingVisibility ? null : () => unawaited(_confirmToggleHidden(hall)),
+                icon: Icon(
+                  hidden
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  size: 18,
+                ),
+                label: Text(
+                  hidden
+                      ? (_es ? 'Mostrar salón' : 'Show hall')
+                      : (_es ? 'Ocultar salón' : 'Hide hall'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                key: const ValueKey('operation-assignments-open'),
+                onPressed: () => _toggleAssignments(hall),
+                icon: const Icon(Icons.group_outlined, size: 18),
+                label: Text(
+                  _assignmentsHallId == hall.id
+                      ? (_es ? 'Cerrar asignaciones' : 'Close assignments')
+                      : (_es ? 'Asignaciones' : 'Assignments'),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (_visibilityError != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Text(
+              _visibilityError!,
+              key: const ValueKey('operation-hall-visibility-error'),
+              style: const TextStyle(color: _hiddenInk, fontSize: 13),
+            ),
+          ),
+        if (_structureError != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Text(
+              _structureError!,
+              key: const ValueKey('operation-structure-error'),
+              style: const TextStyle(color: _hiddenInk, fontSize: 13),
+            ),
+          ),
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      // Con el panel de asignaciones abierto el lienzo se
+                      // estrecha: los accesos pasan a iconos con tooltip.
+                      final compact = constraints.maxWidth < 760;
+                      final createTable = compact
+                          ? IconButton(
+                              key: const ValueKey('operation-create-table'),
+                              tooltip: _es ? 'Nueva mesa' : 'New table',
+                              onPressed: _structureBusy
+                                  ? null
+                                  : () => unawaited(_openCreateTable()),
+                              icon: const Icon(
+                                Icons.table_restaurant_outlined,
+                              ),
+                            )
+                          : OutlinedButton.icon(
+                              key: const ValueKey('operation-create-table'),
+                              onPressed: _structureBusy
+                                  ? null
+                                  : () => unawaited(_openCreateTable()),
+                              icon: const Icon(
+                                Icons.table_restaurant_outlined,
+                                size: 18,
+                              ),
+                              label: Text(_es ? 'Nueva mesa' : 'New table'),
+                            );
+                      final createWall = compact
+                          ? IconButton(
+                              key: const ValueKey('operation-create-wall'),
+                              tooltip: _es ? 'Nueva pared' : 'New wall',
+                              onPressed: _structureBusy
+                                  ? null
+                                  : () => unawaited(_openCreateWall()),
+                              icon: const Icon(Icons.linear_scale_outlined),
+                            )
+                          : OutlinedButton.icon(
+                              key: const ValueKey('operation-create-wall'),
+                              onPressed: _structureBusy
+                                  ? null
+                                  : () => unawaited(_openCreateWall()),
+                              icon: const Icon(
+                                Icons.linear_scale_outlined,
+                                size: 18,
+                              ),
+                              label: Text(_es ? 'Nueva pared' : 'New wall'),
+                            );
+                      return HallCanvasPanel(
+                        layout: layout,
+                        spanish: _es,
+                        statusOf: _canvasStatusOf,
+                        error: _canvasError,
+                        onTableGeometryChanged: _saveCanvasTable,
+                        onWallGeometryChanged: _saveCanvasWall,
+                        onDeleteTables: (ids) =>
+                            unawaited(_deleteCanvasTables(ids)),
+                        onDeleteWalls: (ids) =>
+                            unawaited(_deleteCanvasWalls(ids)),
+                        onGroupTables: (ids) =>
+                            unawaited(_groupCanvasTables(ids)),
+                        onUngroupTables: (ids) =>
+                            unawaited(_ungroupCanvasTables(ids)),
+                        onPasteTable: (source, position) =>
+                            unawaited(_pasteCanvasTable(source, position)),
+                        onPasteWall: (source, position) =>
+                            unawaited(_pasteCanvasWall(source, position)),
+                        onEditTable: (table) => unawaited(_editTable(table)),
+                        onEditWall: (wall) => unawaited(_editWall(wall)),
+                        onError: _onCanvasError,
+                        fullScreen: true,
+                        cameraLeading: [
+                          createTable,
+                          const SizedBox(width: 8),
+                          createWall,
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
+              if (_assignmentsHallId == layout.hall.id) ...[
+                const SizedBox(width: 12),
+                SizedBox(
+                  width: 340,
+                  child: AssignmentsPanel(
+                    hall: hall,
+                    spanish: _es,
+                    employees: _directory,
+                    userIds: _assignments,
+                    selectedUserId: _pendingEmployeeId,
+                    loading: _loadingAssignments || _loadingDirectory,
+                    busy: _writingAssignment,
+                    error: _assignmentsError ?? _directoryError,
+                    writeError: _assignmentWriteError,
+                    onSelected: (value) =>
+                        setState(() => _pendingEmployeeId = value),
+                    onRetry: () => unawaited(_loadAssignments()),
+                    onAdd: _addEmployee,
+                    onRemove: _removeEmployee,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -1421,100 +1620,6 @@ class _OperationHallsViewState extends State<OperationHallsView> {
     ];
   }
 
-  Widget _layoutContent() {
-    if (_selected == null) {
-      return Text(
-        _es
-            ? 'Selecciona un salón para ver su distribución.'
-            : 'Select a hall to view its layout.',
-        style: const TextStyle(color: _muted),
-      );
-    }
-    if (_loadingLayout) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: CircularProgressIndicator(
-            key: ValueKey('operation-layout-loading'),
-          ),
-        ),
-      );
-    }
-    final error = _layoutError;
-    if (error != null) {
-      return _ErrorPanel(
-        message: error,
-        retryKey: const ValueKey('operation-layout-retry'),
-        retryLabel: _es ? 'Reintentar' : 'Retry',
-        onRetry: _retryLayout,
-      );
-    }
-    final layout = _layout;
-    if (layout == null) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _LayoutPanel(
-          layout: layout,
-          spanish: _es,
-          layoutVersion: _layoutVersion,
-          onEditTable: _editTable,
-          onEditWall: _editWall,
-          onOrderTable: _openTableOrder,
-          occupiedTableIds: {
-            for (final order in _orders.orders)
-              if (order.tableId != null) order.tableId!,
-          },
-          onToggleHidden: () => _confirmToggleHidden(layout.hall),
-          onToggleAssignments: () => _toggleAssignments(layout.hall),
-          assignmentsOpen: _assignmentsHallId == layout.hall.id,
-          busy: _togglingVisibility,
-          actionError: _visibilityError,
-          structureBusy: _structureBusy,
-          structureError: _structureError,
-          onCreateTable: () => unawaited(_openCreateTable()),
-          onCreateWall: () => unawaited(_openCreateWall()),
-          onCreateGroup: _openCreateGroup,
-          onDeleteTable: _deleteTable,
-          onDeleteWall: _deleteWall,
-          onDeleteGroup: _deleteGroup,
-          onAddTableToGroup: _addTableToGroup,
-          onRemoveTableFromGroup: _removeTableFromGroup,
-          canvasError: _canvasError,
-          canvasStatusOf: _canvasStatusOf,
-          onCanvasTableGeometryChanged: _saveCanvasTable,
-          onCanvasWallGeometryChanged: _saveCanvasWall,
-          onCanvasDeleteTables: (ids) => unawaited(_deleteCanvasTables(ids)),
-          onCanvasDeleteWalls: (ids) => unawaited(_deleteCanvasWalls(ids)),
-          onCanvasGroupTables: (ids) => unawaited(_groupCanvasTables(ids)),
-          onCanvasUngroupTables: (ids) => unawaited(_ungroupCanvasTables(ids)),
-          onCanvasPasteTable: (source, position) =>
-              unawaited(_pasteCanvasTable(source, position)),
-          onCanvasPasteWall: (source, position) =>
-              unawaited(_pasteCanvasWall(source, position)),
-          onCanvasEditTable: (table) => unawaited(_editTable(table)),
-          onCanvasEditWall: (wall) => unawaited(_editWall(wall)),
-          onCanvasError: _onCanvasError,
-        ),
-        if (_assignmentsHallId == layout.hall.id) ...[
-          const SizedBox(height: 16),
-          AssignmentsPanel(
-            hall: layout.hall,
-            spanish: _es,
-            userIds: _assignments,
-            controller: _employeeId,
-            loading: _loadingAssignments,
-            busy: _writingAssignment,
-            error: _assignmentsError,
-            writeError: _assignmentWriteError,
-            onRetry: _loadAssignments,
-            onAdd: _addEmployee,
-            onRemove: _removeEmployee,
-          ),
-        ],
-      ],
-    );
-  }
 }
 
 class _HallTile extends StatelessWidget {
@@ -1628,386 +1733,6 @@ class _HallTile extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _LayoutPanel extends StatelessWidget {
-  const _LayoutPanel({
-    required this.layout,
-    required this.spanish,
-    required this.layoutVersion,
-    required this.onEditTable,
-    required this.onEditWall,
-    required this.onOrderTable,
-    required this.occupiedTableIds,
-    required this.onToggleHidden,
-    required this.onToggleAssignments,
-    required this.assignmentsOpen,
-    required this.busy,
-    required this.actionError,
-    required this.structureBusy,
-    required this.structureError,
-    required this.onCreateTable,
-    required this.onCreateWall,
-    required this.onCreateGroup,
-    required this.onDeleteTable,
-    required this.onDeleteWall,
-    required this.onDeleteGroup,
-    required this.onAddTableToGroup,
-    required this.onRemoveTableFromGroup,
-    required this.canvasError,
-    required this.canvasStatusOf,
-    required this.onCanvasTableGeometryChanged,
-    required this.onCanvasWallGeometryChanged,
-    required this.onCanvasDeleteTables,
-    required this.onCanvasDeleteWalls,
-    required this.onCanvasGroupTables,
-    required this.onCanvasUngroupTables,
-    required this.onCanvasPasteTable,
-    required this.onCanvasPasteWall,
-    required this.onCanvasEditTable,
-    required this.onCanvasEditWall,
-    required this.onCanvasError,
-  });
-
-  final HallLayout layout;
-  final bool spanish;
-  final int? layoutVersion;
-  final ValueChanged<HallTable> onEditTable;
-  final ValueChanged<HallWall> onEditWall;
-  final ValueChanged<HallTable> onOrderTable;
-  final Set<int> occupiedTableIds;
-  final VoidCallback onToggleHidden;
-  final VoidCallback onToggleAssignments;
-  final bool assignmentsOpen;
-  final bool busy;
-  final String? actionError;
-  final bool structureBusy;
-  final String? structureError;
-  final VoidCallback onCreateTable;
-  final VoidCallback onCreateWall;
-  final VoidCallback onCreateGroup;
-  final ValueChanged<HallTable> onDeleteTable;
-  final ValueChanged<HallWall> onDeleteWall;
-  final ValueChanged<HallGroup> onDeleteGroup;
-  final void Function(HallGroup group, int tableId) onAddTableToGroup;
-  final void Function(HallGroup group, int tableId) onRemoveTableFromGroup;
-  final String? canvasError;
-  final LayoutTableStatus Function(int tableId) canvasStatusOf;
-  final Future<void> Function(HallTable table) onCanvasTableGeometryChanged;
-  final Future<void> Function(HallWall wall) onCanvasWallGeometryChanged;
-  final void Function(Set<int> tableIds) onCanvasDeleteTables;
-  final void Function(Set<int> wallIds) onCanvasDeleteWalls;
-  final void Function(List<int> tableIds) onCanvasGroupTables;
-  final void Function(Set<int> tableIds) onCanvasUngroupTables;
-  final void Function(HallTable source, Offset position) onCanvasPasteTable;
-  final void Function(HallWall source, Offset position) onCanvasPasteWall;
-  final void Function(HallTable table) onCanvasEditTable;
-  final void Function(HallWall wall) onCanvasEditWall;
-  final void Function(Object error) onCanvasError;
-
-  @override
-  Widget build(BuildContext context) {
-    final hidden = layout.hall.hidden;
-    return Container(
-      key: const ValueKey('operation-layout'),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                layout.hall.name,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: _ink,
-                ),
-              ),
-              if (hidden)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _hiddenSurface,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    spanish ? 'Oculto' : 'Hidden',
-                    style: const TextStyle(
-                      color: _hiddenInk,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              OutlinedButton.icon(
-                key: const ValueKey('operation-hall-visibility-toggle'),
-                onPressed: busy ? null : onToggleHidden,
-                icon: Icon(
-                  hidden
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                  size: 18,
-                ),
-                label: Text(
-                  hidden
-                      ? (spanish ? 'Mostrar salón' : 'Show hall')
-                      : (spanish ? 'Ocultar salón' : 'Hide hall'),
-                ),
-              ),
-              OutlinedButton.icon(
-                key: const ValueKey('operation-assignments-open'),
-                onPressed: onToggleAssignments,
-                icon: const Icon(Icons.group_outlined, size: 18),
-                label: Text(
-                  assignmentsOpen
-                      ? (spanish ? 'Cerrar asignaciones' : 'Close assignments')
-                      : (spanish ? 'Asignaciones' : 'Assignments'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          StructureActions(
-            spanish: spanish,
-            busy: structureBusy,
-            onCreateTable: onCreateTable,
-            onCreateWall: onCreateWall,
-            onCreateGroup: onCreateGroup,
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 18,
-            runSpacing: 6,
-            children: [
-              Text(
-                'ID: ${layout.hall.id}',
-                style: const TextStyle(color: _muted),
-              ),
-              Text(
-                '${spanish ? 'Estado' : 'Status'}: '
-                '${hidden ? (spanish ? 'Oculto' : 'Hidden') : 'Visible'}',
-                style: const TextStyle(color: _muted),
-              ),
-              if (layoutVersion != null)
-                Text(
-                  '${spanish ? 'Versión' : 'Version'}: $layoutVersion',
-                  key: const ValueKey('operation-layout-version'),
-                  style: const TextStyle(color: _muted),
-                ),
-            ],
-          ),
-          if (actionError != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              actionError!,
-              key: const ValueKey('operation-hall-visibility-error'),
-              style: const TextStyle(color: _hiddenInk, fontSize: 13),
-            ),
-          ],
-          if (structureError != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              structureError!,
-              key: const ValueKey('operation-structure-error'),
-              style: const TextStyle(color: _hiddenInk, fontSize: 13),
-            ),
-          ],
-          const SizedBox(height: 16),
-          HallCanvasPanel(
-            layout: layout,
-            spanish: spanish,
-            statusOf: canvasStatusOf,
-            error: canvasError,
-            onTableGeometryChanged: onCanvasTableGeometryChanged,
-            onWallGeometryChanged: onCanvasWallGeometryChanged,
-            onDeleteTables: onCanvasDeleteTables,
-            onDeleteWalls: onCanvasDeleteWalls,
-            onGroupTables: onCanvasGroupTables,
-            onUngroupTables: onCanvasUngroupTables,
-            onPasteTable: onCanvasPasteTable,
-            onPasteWall: onCanvasPasteWall,
-            onEditTable: onCanvasEditTable,
-            onEditWall: onCanvasEditWall,
-            onError: onCanvasError,
-          ),
-          const SizedBox(height: 20),
-          _EntitySection(
-            title: spanish ? 'Mesas' : 'Tables',
-            empty: spanish ? 'Sin mesas.' : 'No tables.',
-            children: [
-              for (final table in layout.tables)
-                Row(
-                  key: ValueKey('operation-table-${table.id}'),
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${table.identifier} · #${table.id} · '
-                        'x ${_number(table.x)}, y ${_number(table.y)} · '
-                        '${_number(table.width)}×${_number(table.height)} · '
-                        '${_number(table.rotation)}°',
-                        style: const TextStyle(color: _ink),
-                      ),
-                    ),
-                    IconButton(
-                      key: ValueKey('operation-table-edit-${table.id}'),
-                      tooltip: spanish ? 'Editar mesa' : 'Edit table',
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      onPressed: () => onEditTable(table),
-                    ),
-                    IconButton(
-                      key: ValueKey('operation-table-order-${table.id}'),
-                      tooltip: occupiedTableIds.contains(table.id)
-                          ? (spanish ? 'Abrir pedido' : 'Open order')
-                          : (spanish ? 'Crear pedido' : 'Create order'),
-                      icon: const Icon(Icons.receipt_long_outlined, size: 18),
-                      onPressed: () => onOrderTable(table),
-                    ),
-                    IconButton(
-                      key: ValueKey('operation-table-delete-${table.id}'),
-                      tooltip: spanish ? 'Borrar mesa' : 'Delete table',
-                      icon: const Icon(
-                        Icons.delete_outline,
-                        size: 18,
-                        color: _hiddenInk,
-                      ),
-                      onPressed: structureBusy
-                          ? null
-                          : () => onDeleteTable(table),
-                    ),
-                  ],
-                ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          _EntitySection(
-            title: spanish ? 'Paredes' : 'Walls',
-            empty: spanish ? 'Sin paredes.' : 'No walls.',
-            children: [
-              for (final wall in layout.walls)
-                Row(
-                  key: ValueKey('operation-wall-${wall.id}'),
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '#${wall.id} · '
-                        'x ${_number(wall.x)}, y ${_number(wall.y)} · '
-                        '${_number(wall.width)}×${_number(wall.height)} · '
-                        '${_number(wall.rotation)}°',
-                        style: const TextStyle(color: _ink),
-                      ),
-                    ),
-                    IconButton(
-                      key: ValueKey('operation-wall-edit-${wall.id}'),
-                      tooltip: spanish ? 'Editar pared' : 'Edit wall',
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      onPressed: () => onEditWall(wall),
-                    ),
-                    IconButton(
-                      key: ValueKey('operation-wall-delete-${wall.id}'),
-                      tooltip: spanish ? 'Borrar pared' : 'Delete wall',
-                      icon: const Icon(
-                        Icons.delete_outline,
-                        size: 18,
-                        color: _hiddenInk,
-                      ),
-                      onPressed: structureBusy
-                          ? null
-                          : () => onDeleteWall(wall),
-                    ),
-                  ],
-                ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          _EntitySection(
-            title: spanish ? 'Grupos' : 'Groups',
-            empty: spanish ? 'Sin grupos.' : 'No groups.',
-            children: [
-              for (final group in layout.groups)
-                GroupTablesEditor(
-                  group: group,
-                  members: _groupMembers(group),
-                  available: _availableGroupTables(group),
-                  spanish: spanish,
-                  busy: structureBusy,
-                  onDelete: () => onDeleteGroup(group),
-                  onAddTable: (tableId) => onAddTableToGroup(group, tableId),
-                  onRemoveTable: (tableId) =>
-                      onRemoveTableFromGroup(group, tableId),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  List<HallTable> _groupMembers(HallGroup group) => [
-    for (final table in layout.tables)
-      if (group.tableIds.contains(table.id)) table,
-  ];
-
-  List<HallTable> _availableGroupTables(HallGroup group) {
-    final linkedElsewhere = <int>{
-      for (final other in layout.groups)
-        if (other.id != group.id) ...other.tableIds,
-    };
-    return [
-      for (final table in layout.tables)
-        if (!group.tableIds.contains(table.id) &&
-            !linkedElsewhere.contains(table.id))
-          table,
-    ];
-  }
-
-  static String _number(double value) =>
-      value == value.roundToDouble() ? value.toStringAsFixed(0) : '$value';
-}
-
-class _EntitySection extends StatelessWidget {
-  const _EntitySection({
-    required this.title,
-    required this.empty,
-    required this.children,
-  });
-
-  final String title;
-  final String empty;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          '$title (${children.length})',
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: _ink,
-          ),
-        ),
-        const SizedBox(height: 6),
-        if (children.isEmpty)
-          Text(empty, style: const TextStyle(color: _muted))
-        else
-          ...children,
-      ],
     );
   }
 }

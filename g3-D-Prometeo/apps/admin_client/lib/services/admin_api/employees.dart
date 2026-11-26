@@ -24,6 +24,16 @@ Future<List<EmployeeAccount>> getEmployees(
   );
 }
 
+/// Directorio de identidad (id, nombre completo y nombre de usuario) sin
+/// consultar las asignaciones de operación.
+///
+/// La vista de salones lo usa para mostrar y elegir meseros por nombre de
+/// usuario en lugar de ids.
+Future<List<EmployeeAccount>> getEmployeeDirectory(
+  String token, {
+  IdentityClient? identity,
+}) => _identityEmployees(token, identity ?? adminIdentity);
+
 /// Salones para asignar en el diálogo, vía `OperationApi.halls`.
 Future<List<RoomSummary>> getEmployeeRooms(
   String token, {

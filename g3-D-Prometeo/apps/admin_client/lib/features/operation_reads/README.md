@@ -1,25 +1,34 @@
 # Lecturas y gestión de operación
 
-Vista única de salones y layout operativos. Lista `halls()` y muestra
-metadatos, mesas, paredes y grupos de `layout(id)`; añade un lienzo visual
-editable, la edición de geometría de una mesa o pared seleccionada y la gestión
-estructural completa (alta y baja de mesa, pared y grupo, y enlace/desenlace de
-mesas a grupos), además de la gestión administrativa del salón: crear,
-ocultar/mostrar y asignar meseros por id.
+Dos vistas internas: la lista de salones `halls()` y el editor de un salón a
+pantalla completa. El editor muestra solo la cabecera del salón y el lienzo
+visual editable: no hay listas de mesas, paredes o grupos ni paneles debajo.
+La gestión estructural se hace sobre el lienzo y desde su barra flotante (alta
+de mesa y pared); la baja, agrupación, copia y pegado viven en el menú
+contextual y el toolbar del paquete. La cabecera permite volver a la lista,
+ocultar/mostrar el salón y abrir las asignaciones de meseros por nombre de
+usuario.
 
 ## Puntos de entrada
 
 - `OperationHallsView`: cuerpo de la vista. Recibe el token vigente y usa
   `OperationApi`, que reutiliza la identidad única del cliente administrativo.
-  `api` solo se inyecta en pruebas.
+  `api`, `realtime` y `loadEmployees` solo se inyectan en pruebas.
+  `onFullscreenChanged` avisa al dashboard para colapsar la barra lateral
+  mientras el editor está abierto, sin desmontar la vista (el estado del salón
+  y del lienzo se conserva). Claves: `operation-hall-<id>`,
+  `operation-hall-back`, `operation-hall-visibility-toggle`,
+  `operation-assignments-open`, `operation-halls-grid`.
 - `parts/hall_canvas_panel.dart`: `HallCanvasPanel` integra el paquete
   `hall_layout_editor` sobre `HallLayout`. Traduce grados del backend a radianes
   del paquete y viceversa, memoiza el `LayoutDocument` para no pisar gestos y
   delega los callbacks. El lienzo va encima de las listas actuales, conserva el
   toolbar del paquete para agrupar, desagrupar, copiar, pegar, borrar, zoom,
   centrar y rotar lienzo, y usa las capabilities de admin (`canEditGeometry` y
-  `canManageStructure` completas). Crear mesa/pared/grupo se hace desde
-  `StructureActions` (sidebar/panel de estructura), no desde el canvas. Claves:
+  `canManageStructure` completas). En el editor ocupa todo el alto disponible
+  (`fullScreen`) y crea mesas y paredes desde su barra inferior
+  (`cameraLeading`, iconos con tooltip si el lienzo se estrecha), no desde una
+  sidebar. Claves:
   `hall-layout-canvas`, `operation-hall-canvas`, `operation-canvas-error`,
   `layout-table-<id>`, `layout-wall-<id>`, `layout-group`, `layout-ungroup`,
   `layout-copy`, `layout-paste`, `layout-delete`, `layout-resize-<id>`,
@@ -28,21 +37,18 @@ ocultar/mostrar y asignar meseros por id.
   (`width`/`height` > 0, rotación en `[0,360)`, números finitos) y envía solo
   los campos modificados. Un error mantiene el diálogo abierto para reintentar.
 - `parts/hall_management.dart`: `HallCreatePanel` (nombre no vacío) y
-  `AssignmentsPanel` (ids ascendentes, alta por id positivo, baja y
-  reintento). Un 403/404/409/400 del servidor se muestra sin replicar reglas de
+  `AssignmentsPanel` (lista y alta por nombre de usuario mediante un desplegable
+  del directorio de identidad, baja y reintento). El id solo viaja en la
+  petición. Un 403/404/409/400 del servidor se muestra sin replicar reglas de
   permisos en el cliente.
 - `parts/structure_dialogs.dart`: `StructureEntityDialog` da de alta mesas y
   paredes con validación local (identificador de mesa no vacío, números finitos,
   dimensiones > 0 y rotación `[0,360)`); `GroupCreateDialog` valida el
   identificador visible. Un error del servidor mantiene el diálogo abierto.
-- `parts/structure_management.dart`: `StructureActions` abre las altas y
-  `GroupTablesEditor` muestra las mesas enlazadas (con desenlace) y las mesas
-  libres (con enlace directo). Las bajas de mesa, pared y grupo piden
-  confirmación. Claves estables: `operation-create-table`,
-  `operation-create-wall`, `operation-create-group`, `structure-<entidad>-*`,
-  `operation-table-delete-<id>`, `operation-wall-delete-<id>`,
-  `operation-group-delete-<id>`, `operation-group-<groupId>-add-<tableId>` y
-  `operation-group-<groupId>-remove-<tableId>`.
+- `parts/structure_dialogs.dart` cubre además las bajas y agrupaciones que
+  abre el lienzo; las bajas piden confirmación
+  (`operation-canvas-delete-confirm`). Claves estables:
+  `operation-create-table`, `operation-create-wall`, `structure-<entidad>-*`.
 - Tras cualquier alta, baja o cambio de enlace se descarta la respuesta de la
   mutación (no siempre trae versión) y se recarga `layout`/`versions` por HTTPS
   mediante el controlador de recuperación. Los errores `TABLE_EXISTS`,
@@ -133,15 +139,17 @@ exclusivamente `OperationApi`:
   paquete ya aplicó el cambio de forma optimista; si la llamada falla se revierte
   al documento base del padre y `onError` muestra el mensaje. Tras el éxito y
   tras el fallo se recargan layout y versiones por HTTPS para reconciliar.
-- Altas: la sidebar/`StructureActions` (`operation-create-table`,
-  `operation-create-wall`, `operation-create-group`) abre `StructureEntityDialog`.
+- Altas: la barra inferior del lienzo (`operation-create-table`,
+  `operation-create-wall`) abre `StructureEntityDialog`.
   Pegar una mesa reutiliza el diálogo de alta con un identificador vacío,
   geometría copiada y posición nueva; el backend exige un identificador único y
   no existe clonado.
 - Agrupar pide el identificador visible en `GroupCreateDialog`, crea el grupo y
   enlaza las mesas seleccionadas (las desenlaza antes de su grupo anterior).
   Desagrupar desenlaza sin borrar el grupo. Borrar pide confirmación y puede
-  fallar con 409 `RESOURCE_IN_USE` si la mesa tiene pedidos o grupo.
+  fallar con 409 `RESOURCE_IN_USE` si la mesa tiene pedidos o grupo. No hay
+  listas de mesas, paredes ni grupos: estas acciones viven en el menú
+  contextual del lienzo y en su toolbar.
 - El contexto de mesa/pared conserva la edición precisa con el
   `GeometryEditDialog` existente (grados). La lista inferior sigue siendo la
   fuente para detalle, accesibilidad y pruebas.

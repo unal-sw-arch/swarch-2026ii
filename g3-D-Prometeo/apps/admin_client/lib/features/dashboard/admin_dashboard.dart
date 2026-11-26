@@ -87,6 +87,7 @@ class AdminDashboard extends StatefulWidget {
 
 class _AdminDashboardState extends State<AdminDashboard> {
   _AdminSection _section = _AdminSection.overview;
+  bool _hallEditorFullscreen = false;
   late final AdminRealtimeService _realtime;
   StreamSubscription<AdminRealtimeMessage>? _realtimeSubscription;
   int _sectionRevision = 0;
@@ -96,6 +97,16 @@ class _AdminDashboardState extends State<AdminDashboard> {
   Future<void>? _activityReload;
 
   bool get _es => widget.strings.isSpanish;
+
+  /// Cambia de sección y reinicia la pantalla completa del editor de salones,
+  /// que se destruye junto con su sección al salir de ella.
+  void _selectSection(_AdminSection section) {
+    if (section == _section) return;
+    setState(() {
+      _section = section;
+      _hallEditorFullscreen = false;
+    });
+  }
 
   @override
   void initState() {
@@ -190,21 +201,35 @@ class _AdminDashboardState extends State<AdminDashboard> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final desktop = constraints.maxWidth >= 840;
+        // El editor del salón ocupa la ventana completa: se colapsa la barra
+        // lateral sin sacar la vista de su posición en el árbol, para no
+        // perder su estado (salón y lienzo) al alternar.
+        final editor = _hallEditorFullscreen;
         if (desktop) {
           return Scaffold(
             body: Row(
               children: [
                 SizedBox(
-                  width: 244,
-                  child: _NavigationPanel(
-                    adminName: widget.adminName,
-                    spanish: _es,
-                    onLogout: widget.onLogout,
-                    selected: _section,
-                    onSelected: (value) => setState(() => _section = value),
+                  width: editor ? 0 : 244,
+                  child: Visibility(
+                    visible: !editor,
+                    maintainState: true,
+                    child: _NavigationPanel(
+                      adminName: widget.adminName,
+                      spanish: _es,
+                      onLogout: widget.onLogout,
+                      selected: _section,
+                      onSelected: _selectSection,
+                    ),
                   ),
                 ),
-                const VerticalDivider(width: 1, color: Color(0xFFE3E4E4)),
+                Visibility(
+                  visible: !editor,
+                  child: const VerticalDivider(
+                    width: 1,
+                    color: Color(0xFFE3E4E4),
+                  ),
+                ),
                 Expanded(child: _content()),
               ],
             ),
@@ -212,25 +237,29 @@ class _AdminDashboardState extends State<AdminDashboard> {
         }
 
         return Scaffold(
-          appBar: AppBar(
-            backgroundColor: _surface,
-            surfaceTintColor: Colors.transparent,
-            titleSpacing: 4,
-            title: _AdminIdentity(name: widget.adminName, compact: true),
-          ),
-          drawer: Drawer(
-            child: SafeArea(
-              child: _NavigationPanel(
-                adminName: widget.adminName,
-                spanish: _es,
-                onLogout: widget.onLogout,
-                hideIdentity: true,
-                selected: _section,
-                closeOnSelect: true,
-                onSelected: (value) => setState(() => _section = value),
-              ),
-            ),
-          ),
+          appBar: editor
+              ? null
+              : AppBar(
+                  backgroundColor: _surface,
+                  surfaceTintColor: Colors.transparent,
+                  titleSpacing: 4,
+                  title: _AdminIdentity(name: widget.adminName, compact: true),
+                ),
+          drawer: editor
+              ? null
+              : Drawer(
+                  child: SafeArea(
+                    child: _NavigationPanel(
+                      adminName: widget.adminName,
+                      spanish: _es,
+                      onLogout: widget.onLogout,
+                      hideIdentity: true,
+                      selected: _section,
+                      closeOnSelect: true,
+                      onSelected: _selectSection,
+                    ),
+                  ),
+                ),
           body: _content(),
         );
       },
@@ -255,6 +284,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
       _AdminSection.operationReads => OperationHallsView(
         spanish: _es,
         token: widget.sessionToken,
+        onFullscreenChanged: (fullscreen) =>
+            setState(() => _hallEditorFullscreen = fullscreen),
       ),
       _AdminSection.menus => MenusPage(
         spanish: _es,
