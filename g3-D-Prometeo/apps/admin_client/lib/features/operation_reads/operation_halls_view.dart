@@ -1390,18 +1390,33 @@ class _OperationHallsViewState extends State<OperationHallsView> {
       ];
     }
     return [
-      Wrap(
-        spacing: 10,
-        runSpacing: 10,
-        children: [
-          for (final hall in _halls)
-            _HallTile(
-              hall: hall,
-              spanish: _es,
-              selected: _selected?.id == hall.id,
-              onTap: () => _select(hall),
-            ),
-        ],
+      LayoutBuilder(
+        builder: (context, constraints) {
+          // 3 columnas en escritorio, 2 en pantallas estrechas (móvil).
+          final columns = constraints.maxWidth >= 960 ? 3 : 2;
+          const spacing = 14.0;
+          const cardHeight = 150.0;
+          final columnWidth =
+              (constraints.maxWidth - spacing * (columns - 1)) / columns;
+          return GridView.count(
+            key: const ValueKey('operation-halls-grid'),
+            crossAxisCount: columns,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: spacing,
+            crossAxisSpacing: spacing,
+            childAspectRatio: columnWidth / cardHeight,
+            children: [
+              for (final hall in _halls)
+                _HallTile(
+                  hall: hall,
+                  spanish: _es,
+                  selected: _selected?.id == hall.id,
+                  onTap: () => _select(hall),
+                ),
+            ],
+          );
+        },
       ),
     ];
   }
@@ -1517,59 +1532,97 @@ class _HallTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 250,
-      child: Material(
-        color: selected ? const Color(0xFFF0F3F6) : Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          key: ValueKey('operation-hall-${hall.id}'),
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: ValueKey('operation-hall-${hall.id}'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Ink(
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFFEEF4FA) : Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: selected ? const Color(0xFF3D6B99) : _line,
+              width: selected ? 2 : 1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
+            padding: const EdgeInsets.all(20),
+            child: Stack(
               children: [
-                const Icon(
-                  Icons.meeting_room_outlined,
-                  size: 20,
-                  color: _accent,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEEF2F7),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.meeting_room_outlined,
+                        size: 28,
+                        color: _accent,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      hall.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: _ink,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        height: 1.2,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    hall.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: _ink,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
+                if (selected)
+                  const Positioned(
+                    top: 0,
+                    right: 0,
+                    child: Icon(
+                      Icons.check_circle,
+                      size: 22,
+                      color: Color(0xFF3D6B99),
                     ),
                   ),
-                ),
-                if (hall.hidden) ...[
-                  const SizedBox(width: 8),
-                  Container(
-                    key: ValueKey('operation-hall-hidden-${hall.id}'),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _hiddenSurface,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      spanish ? 'Oculto' : 'Hidden',
-                      style: const TextStyle(
-                        color: _hiddenInk,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
+                if (hall.hidden)
+                  Positioned(
+                    top: 0,
+                    right: selected ? 30 : 0,
+                    child: Container(
+                      key: ValueKey('operation-hall-hidden-${hall.id}'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _hiddenSurface,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        spanish ? 'Oculto' : 'Hidden',
+                        style: const TextStyle(
+                          color: _hiddenInk,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),
-                ],
               ],
             ),
           ),

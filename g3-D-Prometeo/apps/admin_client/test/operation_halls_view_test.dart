@@ -679,6 +679,57 @@ void main() {
     expect(api.layoutCalls, 0);
   });
 
+  testWidgets('hall cards use 2 columns on narrow and 3 on desktop', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [
+        _hall(1, 'Terraza'),
+        _hall(2, 'Salón principal'),
+        _hall(3, 'Almacén'),
+        _hall(4, 'Terraza norte'),
+      ],
+    );
+    await _pump(tester, api);
+
+    SliverGridDelegateWithFixedCrossAxisCount delegateOf(GridView grid) =>
+        grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+
+    final narrow = tester.widget<GridView>(
+      find.byKey(const ValueKey('operation-halls-grid')),
+    );
+    expect(delegateOf(narrow).crossAxisCount, 2);
+
+    await _pumpWide(tester, api);
+    final wide = tester.widget<GridView>(
+      find.byKey(const ValueKey('operation-halls-grid')),
+    );
+    expect(delegateOf(wide).crossAxisCount, 3);
+  });
+
+  testWidgets('long hall names wrap inside cards without overflow', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final api = _FakeOperationApi(
+      hallsResult: [
+        _hall(
+          1,
+          'UI operación 1795718924521 con un nombre realmente largo de prueba',
+        ),
+        _hall(2, 'Terraza'),
+      ],
+    );
+    await _pump(tester, api);
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Terraza'), findsOneWidget);
+  });
+
   testWidgets('shows the selected hall layout with tables, walls and groups', (
     tester,
   ) async {
