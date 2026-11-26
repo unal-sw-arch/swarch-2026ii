@@ -523,9 +523,13 @@ archivo está presente. Sin él, arranca degradado y rechaza handshakes.
   HTTPS con `OperationApi` que produjo `table.updated`, `HALL_FORBIDDEN` para un
   salón no asignado sin cerrar el socket y logout real con cierre `4401`. No
   usó UI, keystore físico ni red externa; la evidencia está en
-  `/tmp/opencode/p6d/`. La convergencia conjunta de dos clientes con pérdida de
-  eventos se registra en el plan cuando se ejecute; este contrato no la acredita
-  por sí solo.
+  `/tmp/opencode/p6d/`.
+- El E2E conjunto de recuperación ejecutó dos clientes reales contra un stack
+  nuevo aislado: ambos editaron, uno perdió eventos durante una caída, reconectó
+  y convergió por HTTPS+versiones; el admin conservó el salón oculto y siguió
+  recibiendo eventos; el mesero se retiró por ocultación y desasignación; logout
+  cerró ambos WSS con 4401. Resultado 1/1 y stack retirado sin residuos;
+  evidencia en `/tmp/opencode/recovery-e2e/run-828a19682025/`.
 
 ## Integración local
 

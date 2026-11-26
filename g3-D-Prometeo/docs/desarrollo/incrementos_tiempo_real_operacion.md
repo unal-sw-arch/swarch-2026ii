@@ -8,12 +8,12 @@ en `25023b8` (infraestructura `3d292ed`, pruebas `38d820f`/`6af4e14`).
 P2a tiene implementación, aceptación real y revisión final independiente
 aprobadas y commits `08e4bb6`, `70f95a0`, `4c1b2a6`, `c7809fc`.
 P2b tiene topología/provisión, adaptador y E2E real de consulta de estado
-implementados, revisados y commiteados. P3–P6 están implementados por partes y
-la recuperación por snapshot versionado ya está commiteada; quedan la aceptación
-funcional completa, el E2E conjunto de dos clientes, UI Linux renderizada,
-Android, multi-instancia y la reply privada. **Outbox está descartado
-definitivamente y la revocación global de JWT queda fuera de alcance.**
-Consultar hashes vigentes con `git log` sobre las rutas afectadas.**
+implementados, revisados y commiteados. P3–P6 están implementados por partes; la
+recuperación por snapshot versionado y su E2E conjunto de dos clientes están
+commiteados y verificados. Quedan la aceptación funcional completa, UI Linux
+renderizada, Android, multi-instancia y la reply privada. **Outbox está
+descartado definitivamente y la revocación global de JWT queda fuera de
+alcance.** Consultar hashes vigentes con `git log` sobre las rutas afectadas.**
 Leer primero `AGENTS.md`, `CONTRIBUTING.md`, cargar `ub-mode` y revisar
 `git status` sin revertir cambios ajenos. La
 [decisión 0004](../arquitectura/decisiones/0004_eventos_sesiones_y_operacion_minima.md)
@@ -206,17 +206,20 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
 - [x] P6e: eventos en vivo aplicados en la UI de ambos clientes (con fakes).
 - [x] P6 recuperación: controladores de snapshot/versiones en ambos clientes,
   backoff, reparación a 30 s, barrera de permisos y regresiones unitarias.
-- [ ] P6: E2E conjunto real de dos clientes con pérdida de eventos, UI Linux
-  renderizada, Android y aceptación funcional completa pendientes.
+- [x] P6 E2E conjunto: dos clientes reales editan, uno pierde eventos y
+  reconverge por HTTPS; admin conserva oculto; mesero se retira por
+  ocultación/desasignación; logout cierra 4401. Stack nuevo retirado con
+  inventario sin residuos.
+- [ ] P6: UI Linux renderizada, Android y aceptación funcional completa
+  pendientes.
 
 **Siguiente acción vigente:** el bloque de recuperación backend/admin/operativo
-está commiteado. Falta ejecutar las regresiones completas y el E2E real de dos
-clientes (editar, desconectar, perder eventos, reconectar y converger, más
-ocultación/desasignación y logout) con stack nuevo aislado, y retirar solo esos
-recursos conservando evidencia. No repetir aceptación P1/P2a/P2b, crear
-servicios no aprobados, limpiar recursos conservados ni marcar P2/P3/P5
-completos. Las bitácoras inferiores conservan los estados históricos, no
-instrucciones vigentes.
+y su E2E conjunto están commiteados y verificados. No repetir aceptación
+P1/P2a/P2b, crear servicios no aprobados, limpiar recursos conservados ni marcar
+P2/P3/P5 completos. Lo siguiente autorizable es UI Linux renderizada, Android,
+multi-instancia/reply privada y aceptación funcional completa; nada de ello se
+infiere de este cierre. Las bitácoras inferiores conservan los estados
+históricos, no instrucciones vigentes.
 
 ### Propuesta histórica anterior a P2a (no es la siguiente acción vigente)
 
@@ -1463,7 +1466,48 @@ revocación global de JWT como **fuera de alcance**. La retirada por
 AMQP suspende envíos y no se reanuda solo por reconectar: exige auditoría por
 RPC fresca por suscripción.
 
-**Pendiente en este punto:** regresiones completas del coordinador y E2E real de
-dos clientes con pérdida de eventos, ocultación/desasignación y logout. Los
-recursos de laboratorio de los workers se retiraron conservando sus evidencias;
-no se reutilizan recursos conservados de incrementos anteriores.
+Regresiones del coordinador sobre `a792be7`:
+
+| Comando | Resultado | Evidencia |
+|---|---|---|
+| `npm run cloud:typecheck` | exit 0 | `/tmp/opencode/regressions-20261126/typecheck.log` |
+| `npm test` | exit 0 | `/tmp/opencode/regressions-20261126/npm-test.log` |
+| `flutter analyze --no-pub` admin/operativo/device_auth | exit 0 | mismos nombres en el directorio anterior |
+| `flutter test --no-pub` admin | **143 aprobadas, 2 omitidas** (una nueva E2E) | `admin-test-post-e2e.log` |
+| `flutter test --no-pub` operativo | **112 aprobadas** | `operational-test.log` |
+| `flutter test --no-pub` device_auth | **32 aprobadas, 4 omitidas** | `device-auth-test.log` |
+| CTest operation (contenedor local) | 8/8 unitarias; PostgreSQL/recovery 77 (omitidas sin DB) | `operation-container.log` |
+| CTest realtime | **7/7** | `realtime-container.log` |
+| CTest identidad | 7/7 unitarias; PostgreSQL 77 (omitida sin DB) | `identity-container.log` |
+
+El worker de backend ya había ejecutado operación **10/10 sin skips** con
+PostgreSQL nuevo, incluida la prueba de snapshot concurrente
+(`/tmp/opencode/recovery-backend/postgres-final-test.log`).
+
+### E2E real de dos clientes
+
+Prueba opt-in `apps/admin_client/test/operation_recovery_e2e_test.dart`
+(`RECOVERY_E2E=true`), ejecutada contra un stack Compose nuevo y aislado, solo
+loopback y sin descargas:
+
+- Dos sesiones reales (admin y mesero) crean salón/mesa, asignan al mesero y
+  convergen con snapshot versionado y WSS.
+- Ambos editan geometría; las ediciones llegan a ambos clientes.
+- Se cierra el transporte del admin, el mesero produce dos ediciones que el
+  admin no recibe, y al reconectar el admin repara por HTTPS+versiones y
+  converge a la última versión (sin replay).
+- Ocultar el salón retira al mesero y **no** al admin, que sigue recibiendo
+  eventos posteriores; tras desocultar, el mesero vuelve a suscribirse.
+- Desasignar retira al mesero; logout de ambas sesiones cierra sus WSS con
+  `4401`.
+
+| Evidencia | Resultado |
+|---|---|
+| `flutter test --no-pub test/operation_recovery_e2e_test.dart --dart-define=RECOVERY_E2E=true ...` | exit 0, **1/1 pasada** |
+| Stack | proyecto `recoverye2e828a19682025`, gateway y realtime solo `127.0.0.1` |
+| Inventario final | sin contenedores, redes, volúmenes ni imágenes propios; recursos conservados presentes e inmutables |
+| Evidencia | `/tmp/opencode/recovery-e2e/run-828a19682025/` (`results.json`, logs, inventarios) |
+
+No se usó UI renderizada, keystore físico, red externa ni `pub get`; las
+imágenes de servicio se construyeron desde bases locales y se retiraron. No se
+tocaron recursos conservados de P1/P2a/P2b/P5/P6 ni de los workers.

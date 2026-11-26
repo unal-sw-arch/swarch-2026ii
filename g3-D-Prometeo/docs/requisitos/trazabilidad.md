@@ -376,14 +376,22 @@ auditoría fresca por suscripción antes de reanudar. No hay replay ni outbox.
 | Requisito | Implementación / referencia portable | Evidencia y límite |
 |---|---|---|
 | RF-017 parcial | [`services/operation/features/halls`](../../services/operation/features/halls), [contrato operación](operacion.md) | `layoutVersion`/`permissionsVersion` en `/layout` y `/versions`, snapshot consistente y reparación por versión. 10/10 CTest con PostgreSQL nuevo y PATCH concurrente; sin replay |
-| RF-018 parcial | `parts/recovery_controller.dart` (admin), `parts/hall_recovery.dart` (operativo), [contrato realtime](realtime.md) | Huecos, duplicados, carreras, polling 30 s, reconexión 1–30 s, DPoP nuevo y 4401/exp sin refresh. 143+112 pruebas; E2E conjunto pendiente de ejecución |
+| RF-018 parcial | `parts/recovery_controller.dart` (admin), `parts/hall_recovery.dart` (operativo), [contrato realtime](realtime.md) | Huecos, duplicados, carreras, polling 30 s, reconexión 1–30 s, DPoP nuevo y 4401/exp sin refresh. 143+112 pruebas; E2E conjunto real **1/1**: dos clientes editan, uno pierde eventos y reconverge, ocultación/desasignación y logout 4401 |
 | RNF-013 parcial | [`subscriptions/hub`](../../services/realtime/features/subscriptions/hub.cpp) | Pérdida del consumidor suspende todas las suscripciones con aviso único; reconectar no reanuda sin auditoría fresca; admin conserva ocultos |
-| RNF-014 / RNF-004 | Operación → RabbitMQ → realtime → clientes Flutter | Snapshot HTTPS+versiones como reparación; **outbox descartado definitivamente** y revocación global JWT fuera de alcance; revocación individual y cierres WSS conservados |
+| RNF-014 / RNF-004 | Operación → RabbitMQ → realtime → clientes Flutter | Snapshot HTTPS+versiones como reparación verificada en E2E con pérdida de eventos; **outbox descartado definitivamente** y revocación global JWT fuera de alcance; revocación individual y cierres WSS conservados |
+
+El coordinador ejecutó las regresiones completas (typecheck, npm, Flutter de
+ambos clientes y `device_auth`, CTest de operación/realtime/identidad) y un E2E
+real de dos clientes con stack nuevo aislado: edición desde ambos, caída del
+transporte de uno, pérdida de eventos, reconexión y convergencia por HTTPS,
+ocultación conservada por el admin, retirada del mesero por
+ocultación/desasignación y cierres `4401` por logout. Inventario final sin
+recursos propios y recursos conservados intactos.
 
 El detalle consta en el
 [plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-recuperación-por-snapshot-versionado)
-y en los informes de `/tmp/opencode/recovery-backend/`,
-`/tmp/opencode/recovery-admin/` y `/tmp/opencode/recovery-operational/`.
+y en `/tmp/opencode/regressions-20261126/` y
+`/tmp/opencode/recovery-e2e/run-828a19682025/`.
 
 ## Decisiones futuras de tiempo real y operación
 
@@ -409,7 +417,7 @@ futuras, no archivos de pruebas creados ni resultados obtenidos.
 | RNF-012 | Todos los servicios, RabbitMQ TLS, NGINX, realtime | AMQP 0-9-1/TLS sin mTLS entre servicios; HTTPS por gateway y WSS directo, datos de negocio solo hacia Flutter. Canales P1/P2b/operación/realtime implementados con E2E de transporte; multi-instancia y reply privada pendientes |
 | RNF-013 | Operación → RabbitMQ → realtime | Permisos por suscripción con versión aparte; auditoría al abrir/restablecer consumo y cada 30 s; suspensión ante incoherencia o caída del consumidor, con auditoría fresca antes de reanudar. No retirada instantánea ni máximo de 30 s ante fallos |
 | RNF-014 | Operación, realtime y ambos Flutter | Publicación después de guardar puede perderse; la reparación es snapshot HTTPS+versiones y suscripción, sin replay. **Outbox descartado definitivamente**; sin exactly-once |
-| RNF-015 / RNF-004 | Ambos clientes Flutter Linux | Transporte WSS, reconexión y recuperación implementados con pruebas deterministas; E2E conjunto real de convergencia pendiente de ejecución. Android operativo futuro pendiente, sin emulador |
+| RNF-015 / RNF-004 | Ambos clientes Flutter Linux | Transporte WSS, reconexión y recuperación implementados y ejecutados en E2E conjunto real de convergencia (1/1). Sin UI Linux renderizada; Android operativo futuro pendiente, sin emulador |
 | RNF-003 | Catálogo → RabbitMQ → operación | Sigue pendiente, no satisfecha por instalar/probar broker. Productores de catálogo excluidos del mínimo |
 
 ### Validación del incremento documental anterior
