@@ -267,7 +267,8 @@ void operation_events() {
     // the same ordersVersion.
     for (const auto* kind : {"order.created", "order.item_added", "order.item_updated",
              "order.item_removed", "order.delivered", "order.transferred",
-             "order.payment_added", "order.closed"}) {
+             "order.payment_added", "order.closed",
+             "order.accounts_changed", "order.account_paid"}) {
         auto order_event = parse_operation_event(
             std::string(R"({"hallId":2,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":21,"kind":")") +
             kind +
@@ -299,6 +300,25 @@ void operation_events() {
           payment_message["event"]["fields"]["order"]["payments"][0]["method"] == "cash",
         "payment event forwarded unchanged");
 
+    // Split account events keep the whole snapshot, including accounts and tip.
+    auto accounts_event = parse_operation_event(
+        R"({"hallId":2,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":23,"kind":"order.accounts_changed","entityId":41,"fields":{"order":{"id":41,"hallId":2,"tableId":3,"external":false,"customerName":null,"status":"waiting","openedBy":9,"openedAt":"2026-11-26T12:00:00Z","closedAt":null,"items":[],"accounts":[{"id":1,"kind":"amount","amount":3000,"subtotal":3000,"status":"open","paidAt":null}],"accountsTotal":3000,"unassigned":0,"total":3000,"totalPaid":0,"remaining":3000,"totalTip":0,"payments":[]}},"occurredAt":"2026-11-26T12:10:00Z"})");
+    check(accounts_event.kind == "order.accounts_changed" &&
+          accounts_event.entity_id == 41 &&
+          accounts_event.orders_version == 23,
+        "accounts event parsed");
+    auto accounts_message = strict_json(event_message(accounts_event));
+    check(accounts_message["event"]["kind"] == "order.accounts_changed" &&
+          accounts_message["event"]["fields"]["order"]["accounts"].size() == 1 &&
+          accounts_message["event"]["fields"]["order"]["accounts"][0]["kind"] == "amount",
+        "accounts event forwarded unchanged");
+    auto account_paid_event = parse_operation_event(
+        R"({"hallId":2,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":24,"kind":"order.account_paid","entityId":41,"fields":{"order":{"id":41,"accountsTotal":3000,"totalTip":500}},"occurredAt":"2026-11-26T12:11:00Z"})");
+    check(account_paid_event.kind == "order.account_paid" &&
+          strict_json(event_message(account_paid_event))["event"]["fields"]["order"]
+              ["totalTip"] == 500,
+        "account paid event forwarded unchanged");
+
     auto reject = [](const std::string& body) {
         try {
             (void)parse_operation_event(body);
@@ -308,6 +328,7 @@ void operation_events() {
         throw std::runtime_error("malformed operation event must be rejected");
     };
     reject(R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":4,"kind":"unknown","entityId":3,"fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
+    reject(R"({"hallId":2,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":24,"kind":"order.account_reopened","entityId":41,"fields":null,"occurredAt":"2026-11-26T12:00:00Z"})");
     reject(R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":4,"kind":"table.updated","entityId":3,"fields":null})");
     reject(R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":4,"kind":"table.updated","entityId":3,"fields":null,"occurredAt":"2026-11-25T20:00:00Z","extra":1})");
     reject(R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":4,"kind":"table.updated","entityId":0,"fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
@@ -337,7 +358,8 @@ void operation_events() {
         "employee.assigned never authorizes");
     for (const auto* kind : {"order.created", "order.item_added", "order.item_updated",
              "order.item_removed", "order.delivered", "order.transferred",
-             "order.payment_added", "order.closed"})
+             "order.payment_added", "order.closed",
+             "order.accounts_changed", "order.account_paid"})
         check(!event_forbids_subscription(event(1, kind, 41), 7),
             "order events never change removal rules");
 }
