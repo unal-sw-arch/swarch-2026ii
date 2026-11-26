@@ -12,9 +12,13 @@ Las pruebas restantes del dashboard se conservan; no acreditan integración de
 sus dominios con el backend nuevo.
 `operation_api_test.dart` cubre además los PATCH parciales de geometría (cuerpo
 exacto, ruta, DPoP, `layoutVersion` y errores 400/401/403/404/409/503) sin red
-real. `operation_halls_view_test.dart` cubre el diálogo de geometría: apertura,
-validación local, envío de solo campos cambiados, actualización inmediata del
-layout y reintento tras error visible.
+real, y las rutas estructurales: alta de mesa/pared/grupo (201 y modelo
+estricto), bajas y enlaces de grupo (204), validación local de identificadores,
+geometría e ids, y conservación de códigos `TABLE_EXISTS`, `GROUP_EXISTS`,
+`RESOURCE_IN_USE` y `*_NOT_FOUND`. `operation_halls_view_test.dart` cubre el
+diálogo de geometría y la gestión estructural: alta de mesa, pared y grupo,
+validación local, borrado con confirmación, enlace/desenlace de mesas, recarga
+HTTPS del layout tras cada mutación y error de conflicto sin perder la vista.
 
 `operation_recovery_test.dart` usa snapshots/versions falsos y reloj controlado
 (`support/recovery_clock.dart`) para carreras, generaciones, huecos,
@@ -32,15 +36,19 @@ Los fixtures `orderJson` incluyen los campos nuevos para no aceptar pedidos sin
 `payments`/`totalPaid`/`remaining`.
 `reports_api_test.dart` cubre el transporte `/api/v1/reports/summary`,
 `/sales` y `/overview` con DPoP, validación local de `period`/`range`, errores
-y respuestas 200 mal formadas (incluido `topProduct` nulo).
+y respuestas 200 mal formadas (incluido `topProduct` nulo). También verifica
+`tip`/`tipToday` y que los snapshots antiguos sin esos campos se lean como 0.
 `reports_page_test.dart` cubre la pantalla de reportes: salón y día UTC,
-resumen, ventas, estados vacío/error, descarte de respuestas antiguas,
-navegación del dashboard y renderizado sin overflow en viewports estrechos.
+resumen, propina del día y por venta separadas del total, ventas, estados
+vacío/error, descarte de respuestas antiguas, la tarjeta de propina del
+dashboard, navegación del dashboard y renderizado sin overflow en viewports
+estrechos.
 `operation_api_test.dart` cubre además `activities`, `historySummary` y
 `history(status)` (ruta, query exacta, parseo estricto y validación local).
 `admin_api_transport_test.dart` comprueba que `getAdminOverview`,
 `getAdminActivities`, `getOrderHistorySummary`, `getOrderHistoryEntries` y
-`getHistoryRooms` usan los transportes nuevos y adaptan los modelos de la UI.
+`getOperationRooms` usan los transportes nuevos y adaptan los modelos de la UI,
+incluido `tipToday` (con valor 0 si el snapshot antiguo lo omite).
 También cubre empleados: `getEmployees` combina identidad y asignaciones,
 `createEmployee` crea y asigna, `updateEmployee` aplica solo la diferencia,
 `deleteEmployee` desactiva y limpia, y los errores `USERNAME_EXISTS`,
@@ -51,7 +59,16 @@ errores) además de `employees`, `assignEmployee` y `removeEmployee`.
 Activo/Inactivo, bloqueo de edición de inactivos, roles solo `waiter`/`admin`,
 textos de baja lógica y ausencia de borrado físico.
 `widget_test.dart` incluye el historial de solo lectura: carga, filtros por
-estado y ausencia de botones o diálogos de borrado.
+estado y ausencia de botones o diálogos de borrado, y comprueba que «Operación»
+es la única entrada de salones/layout en la navegación.
+
+Se eliminó `room_layout_controller_test.dart` junto con el editor legacy: cubría
+un controlador de lienzo con estado propio, portapapeles, grupos y guardado
+completo del layout. Su comportamiento ya no existe; la gestión estructural
+equivalente queda cubierta por `operation_halls_view_test.dart` (alta, baja,
+enlaces y recarga) y `operation_api_test.dart` (rutas y validación). También se
+retiraron de `widget_test.dart` las pruebas del editor y del listado legacy de
+salones; la navegación y los flujos restantes siguen cubiertos.
 
 Ejecutar `flutter analyze --no-pub` y `flutter test --no-pub` en esta carpeta.
 El E2E con servicios reales es opt-in (`REALTIME_E2E=true`); la suite normal lo

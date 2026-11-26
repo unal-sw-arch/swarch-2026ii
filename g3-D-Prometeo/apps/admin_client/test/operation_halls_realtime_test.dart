@@ -589,7 +589,7 @@ void main() {
 
     expect(find.textContaining('x 12.5'), findsOneWidget);
     expect(find.textContaining('45°'), findsOneWidget);
-    expect(find.textContaining('M1'), findsOneWidget);
+    expect(find.textContaining('M1'), findsWidgets);
     expect(find.text('Versión: 8'), findsOneWidget);
     expect(api.layoutCalls, 1);
   });

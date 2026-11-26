@@ -88,7 +88,7 @@ class MenusPage extends StatefulWidget {
     required this.spanish,
     required this.token,
     this.loadCatalog = getCatalog,
-    this.loadRooms = getRooms,
+    this.loadRooms = getOperationRooms,
     this.addMenu = createMenu,
     this.addIngredient = createIngredient,
     this.addCategory = createMenuCategory,

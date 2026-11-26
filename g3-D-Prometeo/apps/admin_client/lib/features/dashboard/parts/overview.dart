@@ -210,6 +210,12 @@ class _MetricsGrid extends StatelessWidget {
         spanish ? 'Órdenes creadas hoy' : 'Orders created today',
       ),
       _MetricData(
+        spanish ? 'Propina de hoy' : 'Tips today',
+        formatPesos(metrics?.tipToday ?? 0),
+        Icons.volunteer_activism_outlined,
+        spanish ? 'Separada de las ventas' : 'Separate from sales',
+      ),
+      _MetricData(
         spanish ? 'Ticket promedio' : 'Average ticket',
         formatPesos(metrics?.averageTicket ?? 0),
         Icons.local_activity_outlined,

@@ -22,7 +22,7 @@ class OrderHistoryPage extends StatefulWidget {
     super.key,
     required this.spanish,
     required this.token,
-    this.loadRooms = getHistoryRooms,
+    this.loadRooms = getOperationRooms,
     this.loadSummary = getOrderHistorySummary,
     this.loadEntries = getOrderHistoryEntries,
   });

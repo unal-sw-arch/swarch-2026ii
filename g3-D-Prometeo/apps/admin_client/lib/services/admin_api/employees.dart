@@ -28,25 +28,7 @@ Future<List<EmployeeAccount>> getEmployees(
 Future<List<RoomSummary>> getEmployeeRooms(
   String token, {
   IdentityClient? identity,
-}) async {
-  try {
-    final halls = await OperationApi(token: token, identity: identity).halls();
-    return List.unmodifiable(
-      halls.map(
-        (hall) => RoomSummary(
-          id: hall.id,
-          name: hall.name,
-          tableCount: 0,
-          orderCount: 0,
-          totalSales: 0,
-          averageSale: 0,
-        ),
-      ),
-    );
-  } on OperationApiException catch (error) {
-    throw AdminRegistrationException(error.code, statusCode: error.statusCode);
-  }
-}
+}) => getOperationRooms(token, identity: identity);
 
 /// Crea la cuenta en identidad y después asigna los salones indicados.
 ///

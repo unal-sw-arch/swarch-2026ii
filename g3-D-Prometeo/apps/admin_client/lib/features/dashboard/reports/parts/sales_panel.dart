@@ -104,6 +104,10 @@ class _SaleTile extends StatelessWidget {
                 '${spanish ? 'Cobrado' : 'Paid'}: '
                 '${formatPesos(sale.totalPaid)}',
               ),
+              if (sale.tip > 0)
+                Text(
+                  '${spanish ? 'Propina' : 'Tip'}: ${formatPesos(sale.tip)}',
+                ),
             ],
           ),
           const SizedBox(height: 7),

@@ -15,7 +15,8 @@ TLS verificado y sin redirecciones. Prueba: `flutter test test/catalog_transport
 
 - `getAdminOverview(token, {period = 'day', range = 7})` delega en
   `ReportsApi.overview` y adapta `ReportOverview` al `AdminOverviewMetrics` que
-  consume dashboard, incluidos `points`, `topProduct` y `categories`.
+  consume dashboard, incluidos `salesToday`, `tipToday` (separado de ventas),
+  `points`, `topProduct` y `categories`.
 - `getAdminActivities(token)` delega en `OperationApi.activities` y adapta cada
   `ActivityEntry` a `AdminActivity` (`roomId` es el `hallId`, fecha en UTC).
 - `getOrderHistorySummary({token, roomId})` usa
@@ -24,10 +25,13 @@ TLS verificado y sin redirecciones. Prueba: `flutter test test/catalog_transport
   `OperationApi.history(roomId, status: 'all')` y adapta los snapshots a
   `AdminOrderHistoryEntry`: etiqueta de mesa externa o `Mesa <tableId>`, estado,
   total, último medio de pago y `closedAt` (u `openedAt` si sigue abierto).
-- `getHistoryRooms(token)` usa `OperationApi.halls()` y adapta los salones a
-  `RoomSummary` con estadísticas en cero; la pantalla de historial solo usa id
-  y nombre. `getRooms` sigue intacto para salones; empleados ya usa
-  `OperationApi.halls()` mediante `getEmployeeRooms`.
+- `getOperationRooms(token)` usa `OperationApi.halls()` y adapta los salones a
+  `RoomSummary` con estadísticas en cero; lo comparten menús e historial, que
+  solo usan id y nombre. Empleados usa el mismo adaptador mediante
+  `getEmployeeRooms`. Las funciones heredadas `getRooms`, `getRoomLayout`,
+  `createRoom` y `saveRoomLayout` se eliminaron: llamaban a rutas
+  `/api/v1/halls`, `/api/v1/admin/halls` y `/api/v1/admin/halls/{id}/layout`
+  que no existen en el gateway nuevo.
 - Las funciones aceptan un `IdentityClient` opcional solo para pruebas; por
   defecto usan `adminIdentity` (DPoP). Los errores tipados de reportes y
   operación se convierten en `AdminRegistrationException` conservando código y
@@ -65,10 +69,10 @@ endpoints de borrado de pedidos. La consulta usa únicamente GET.
 
 ## Límites de la pantalla actual (sin rediseño)
 
-- `getRooms` aún llama `/api/v1/halls` con transporte anterior y esa ruta no existe
-  en el gateway objetivo. El incremento aprobado de carga parcial separa su
-  error/reintento del catálogo: ahora solo deshabilita asignaciones a salones,
-  sin borrar las existentes ni inventar una lista vacía. Ver README de menús.
+- Las pantallas de menús, historial y empleados cargan salones con
+  `OperationApi.halls()`; el error de esa lectura deshabilita solo las
+  asignaciones, sin borrar las existentes ni inventar una lista vacía. Ver
+  README de menús.
 - No se encontró llamada a un endpoint `/bootstrap` en los clientes actuales.
   El arranque `runInitialChecks` no hace un chequeo de salud previo: el login real
   valida el servidor y la sesión al entrar. Dashboard ya usa overview y

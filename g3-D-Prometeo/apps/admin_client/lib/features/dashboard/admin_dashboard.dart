@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 
 import '../auth/login_page.dart';
 import 'employees/employees_page.dart';
-import 'halls/halls_page.dart';
 import 'history/order_history_page.dart';
 import 'menus/menus_page.dart';
 import 'ingredients/ingredients_page.dart';
@@ -29,6 +28,7 @@ const _surface = Colors.white;
 
 const _emptyOverview = AdminOverviewMetrics(
   salesToday: 0,
+  tipToday: 0,
   ordersToday: 0,
   averageTicket: 0,
   points: [],
@@ -48,7 +48,6 @@ enum _AdminSection {
   overview,
   menus,
   ingredients,
-  halls,
   operationReads,
   employees,
   history,
@@ -114,10 +113,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
       if (message.changesDashboard) {
         setState(() => _dashboardRevision++);
       }
-      if (_section == _AdminSection.overview ||
-          isLocalAdminMutation(message.mutationId)) {
-        return;
-      }
+      if (_section == _AdminSection.overview) return;
       if (catalogSection && !message.changesCatalog) {
         return;
       }
@@ -129,7 +125,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
           message.type == 'hall.catalog.changed' ||
           message.type == 'hall.orders.changed' ||
           (message.type == 'dashboard.changed' &&
-              _section == _AdminSection.halls) ||
+              _section == _AdminSection.operationReads) ||
           message.type.startsWith('halls.') ||
           message.type.startsWith('employee.')) {
         setState(() => _sectionRevision++);
@@ -251,10 +247,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
         activities: _activities,
       ),
       _AdminSection.employees => EmployeesPage(
-        spanish: _es,
-        token: widget.sessionToken,
-      ),
-      _AdminSection.halls => HallsPage(
         spanish: _es,
         token: widget.sessionToken,
       ),

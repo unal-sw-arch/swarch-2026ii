@@ -1250,4 +1250,330 @@ void main() {
       );
     }
   });
+
+  test('createTable POSTs strict geometry and parses 201', () async {
+    status = 201;
+    responseBody = {
+      'id': 11,
+      'identifier': 'M1',
+      'x': 1.5,
+      'y': 2,
+      'width': 80,
+      'height': 40,
+      'rotation': 90,
+    };
+
+    final table = await OperationApi(token: token, identity: identity)
+        .createTable(
+          7,
+          identifier: ' M1 ',
+          x: 1.5,
+          y: 2,
+          width: 80,
+          height: 40,
+          rotation: 90,
+        );
+
+    expect(table.id, 11);
+    expect(table.identifier, 'M1');
+    expect(table.rotation, 90);
+    final request = requests.last;
+    expect(request.method, 'POST');
+    expect(
+      request.url.toString(),
+      'https://localhost:8443/api/v1/operation/halls/7/tables',
+    );
+    expect(jsonDecode(request.body), {
+      'identifier': 'M1',
+      'x': 1.5,
+      'y': 2,
+      'width': 80,
+      'height': 40,
+      'rotation': 90,
+    });
+    expect(request.headers['Authorization'], 'DPoP $token');
+    expect(dpopClaims(request)['htm'], 'POST');
+    expect(
+      dpopClaims(request)['htu'],
+      'https://localhost:8443/api/v1/operation/halls/7/tables',
+    );
+  });
+
+  test('createTable validates identifiers and geometry locally', () async {
+    requests.clear();
+    final api = OperationApi(token: token, identity: identity);
+    await expectLater(
+      api.createTable(0, identifier: 'M1', x: 0, y: 0, width: 1, height: 1),
+      throwsArgumentError,
+    );
+    await expectLater(
+      api.createTable(7, identifier: '   ', x: 0, y: 0, width: 1, height: 1),
+      throwsArgumentError,
+    );
+    await expectLater(
+      api.createTable(
+        7,
+        identifier: 'M\u00001',
+        x: 0,
+        y: 0,
+        width: 1,
+        height: 1,
+      ),
+      throwsArgumentError,
+    );
+    await expectLater(
+      api.createTable(7, identifier: 'M1', x: 0, y: 0, width: 0, height: 1),
+      throwsArgumentError,
+    );
+    await expectLater(
+      api.createTable(7, identifier: 'M1', x: 0, y: 0, width: 1, height: -1),
+      throwsArgumentError,
+    );
+    await expectLater(
+      api.createTable(
+        7,
+        identifier: 'M1',
+        x: double.nan,
+        y: 0,
+        width: 1,
+        height: 1,
+      ),
+      throwsArgumentError,
+    );
+    await expectLater(
+      api.createTable(
+        7,
+        identifier: 'M1',
+        x: 0,
+        y: 0,
+        width: 1,
+        height: 1,
+        rotation: 360,
+      ),
+      throwsArgumentError,
+    );
+    expect(requests, isEmpty);
+  });
+
+  test('createWall POSTs geometry without identifier and parses 201', () async {
+    status = 201;
+    responseBody = {
+      'id': 5,
+      'x': 0,
+      'y': 0,
+      'width': 200,
+      'height': 10,
+      'rotation': 0,
+    };
+
+    final wall = await OperationApi(
+      token: token,
+      identity: identity,
+    ).createWall(7, x: 0, y: 0, width: 200, height: 10);
+
+    expect(wall.id, 5);
+    final request = requests.last;
+    expect(request.method, 'POST');
+    expect(request.url.path, '/api/v1/operation/halls/7/walls');
+    expect(jsonDecode(request.body), {
+      'x': 0.0,
+      'y': 0.0,
+      'width': 200.0,
+      'height': 10.0,
+    });
+    expect(dpopClaims(request)['htm'], 'POST');
+  });
+
+  test('createGroup POSTs the visible identifier and parses 201', () async {
+    status = 201;
+    responseBody = {'id': 3, 'visibleIdentifier': 'G1', 'tableIds': <Object>[]};
+
+    final group = await OperationApi(
+      token: token,
+      identity: identity,
+    ).createGroup(7, ' G1 ');
+
+    expect(group.id, 3);
+    expect(group.visibleIdentifier, 'G1');
+    expect(group.tableIds, isEmpty);
+    final request = requests.last;
+    expect(request.method, 'POST');
+    expect(request.url.path, '/api/v1/operation/halls/7/groups');
+    expect(jsonDecode(request.body), {'visibleIdentifier': 'G1'});
+    expect(dpopClaims(request)['htm'], 'POST');
+  });
+
+  test('createGroup rejects an empty visible identifier locally', () async {
+    requests.clear();
+    await expectLater(
+      OperationApi(token: token, identity: identity).createGroup(7, '  '),
+      throwsArgumentError,
+    );
+    expect(requests, isEmpty);
+  });
+
+  test(
+    'structural deletes and group links accept 204 on exact routes',
+    () async {
+      status = 204;
+      responseBody = '';
+      final api = OperationApi(token: token, identity: identity);
+
+      await api.deleteTable(7, 11);
+      expect(requests.last.method, 'DELETE');
+      expect(
+        requests.last.url.toString(),
+        'https://localhost:8443/api/v1/operation/halls/7/tables/11',
+      );
+
+      await api.deleteWall(7, 5);
+      expect(requests.last.method, 'DELETE');
+      expect(
+        requests.last.url.toString(),
+        'https://localhost:8443/api/v1/operation/halls/7/walls/5',
+      );
+
+      await api.deleteGroup(7, 3);
+      expect(requests.last.method, 'DELETE');
+      expect(
+        requests.last.url.toString(),
+        'https://localhost:8443/api/v1/operation/halls/7/groups/3',
+      );
+
+      await api.addTableToGroup(7, 3, 11);
+      expect(requests.last.method, 'POST');
+      expect(
+        requests.last.url.toString(),
+        'https://localhost:8443/api/v1/operation/halls/7/groups/3/tables',
+      );
+      expect(jsonDecode(requests.last.body), {'tableId': 11});
+
+      await api.removeTableFromGroup(7, 3, 11);
+      expect(requests.last.method, 'DELETE');
+      expect(
+        requests.last.url.toString(),
+        'https://localhost:8443/api/v1/operation/halls/7/groups/3/tables/11',
+      );
+    },
+  );
+
+  test('structural calls validate positive ids before sending', () async {
+    requests.clear();
+    final api = OperationApi(token: token, identity: identity);
+    final calls = <Future<void> Function()>[
+      () => api.deleteTable(0, 11),
+      () => api.deleteWall(7, 0),
+      () => api.deleteGroup(7, 0),
+      () => api.addTableToGroup(7, 0, 11),
+      () => api.addTableToGroup(7, 3, 0),
+      () => api.removeTableFromGroup(7, 0, 11),
+    ];
+    for (final call in calls) {
+      await expectLater(Future.sync(call), throwsArgumentError);
+    }
+    expect(requests, isEmpty);
+  });
+
+  test('malformed structural create payloads are rejected', () async {
+    final validTable = {
+      'id': 11,
+      'identifier': 'M1',
+      'x': 1,
+      'y': 2,
+      'width': 3,
+      'height': 4,
+      'rotation': 0,
+    };
+    final cases = <Object?>[
+      <Object>[],
+      {...validTable, 'x': '1'},
+      {...validTable, 'rotation': null},
+    ];
+    for (final payload in cases) {
+      status = 201;
+      responseBody = payload;
+      await expectLater(
+        OperationApi(
+          token: token,
+          identity: identity,
+        ).createTable(7, identifier: 'M1', x: 1, y: 2, width: 3, height: 4),
+        throwsA(
+          isA<OperationApiException>().having(
+            (error) => error.code,
+            'code',
+            'INVALID_RESPONSE',
+          ),
+        ),
+      );
+    }
+
+    status = 201;
+    responseBody = {'id': 3, 'visibleIdentifier': 'G1', 'tableIds': 'none'};
+    await expectLater(
+      OperationApi(token: token, identity: identity).createGroup(7, 'G1'),
+      throwsA(
+        isA<OperationApiException>().having(
+          (error) => error.code,
+          'code',
+          'INVALID_RESPONSE',
+        ),
+      ),
+    );
+  });
+
+  test('structural calls keep server error codes and statuses', () async {
+    final calls = <(int, String, Future<void> Function(OperationApi))>[
+      (
+        400,
+        'VALIDATION_ERROR',
+        (api) async {
+          await api.createWall(7, x: 0, y: 0, width: 1, height: 1);
+        },
+      ),
+      (403, 'ADMIN_REQUIRED', (api) => api.deleteTable(7, 11)),
+      (404, 'TABLE_NOT_FOUND', (api) => api.deleteTable(7, 11)),
+      (404, 'WALL_NOT_FOUND', (api) => api.deleteWall(7, 5)),
+      (404, 'GROUP_NOT_FOUND', (api) => api.deleteGroup(7, 3)),
+      (
+        409,
+        'TABLE_EXISTS',
+        (api) async {
+          await api.createTable(
+            7,
+            identifier: 'M1',
+            x: 0,
+            y: 0,
+            width: 1,
+            height: 1,
+          );
+        },
+      ),
+      (
+        409,
+        'GROUP_EXISTS',
+        (api) async {
+          await api.createGroup(7, 'G1');
+        },
+      ),
+      (409, 'RESOURCE_IN_USE', (api) => api.addTableToGroup(7, 3, 11)),
+      (
+        503,
+        'DATABASE_UNAVAILABLE',
+        (api) => api.removeTableFromGroup(7, 3, 11),
+      ),
+    ];
+
+    for (final (statusCode, code, call) in calls) {
+      status = statusCode;
+      responseBody = {'error': code};
+      await expectLater(
+        call(OperationApi(token: token, identity: identity)),
+        throwsA(
+          isA<OperationApiException>()
+              .having((error) => error.code, 'code', code)
+              .having((error) => error.statusCode, 'status', statusCode),
+        ),
+      );
+    }
+  });
 }

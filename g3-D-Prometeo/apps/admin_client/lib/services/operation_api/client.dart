@@ -157,6 +157,144 @@ class OperationApi {
     return WallGeometryUpdate.fromJson(body);
   }
 
+  /// Crea una mesa (201). La respuesta no incluye versiones del salón.
+  Future<HallTable> createTable(
+    int hallId, {
+    required String identifier,
+    required double x,
+    required double y,
+    required double width,
+    required double height,
+    double? rotation,
+  }) async {
+    _requirePositive(hallId, 'hallId');
+    _validateGeometry(
+      x: x,
+      y: y,
+      width: width,
+      height: height,
+      rotation: rotation,
+    );
+    final body = await _request(
+      'POST',
+      '/api/v1/operation/halls/$hallId/tables',
+      body: {
+        'identifier': _requireIdentifier(identifier, 'identifier'),
+        ..._geometryBody(
+          x: x,
+          y: y,
+          width: width,
+          height: height,
+          rotation: rotation,
+        ),
+      },
+      expectedStatus: 201,
+    );
+    return HallTable.fromJson(body);
+  }
+
+  /// Borra una mesa (204). Una mesa enlazada a un grupo responde 409.
+  Future<void> deleteTable(int hallId, int tableId) {
+    _requirePositive(hallId, 'hallId');
+    _requirePositive(tableId, 'tableId');
+    return _requestEmpty(
+      'DELETE',
+      '/api/v1/operation/halls/$hallId/tables/$tableId',
+    );
+  }
+
+  /// Crea una pared (201). La respuesta no incluye versiones del salón.
+  Future<HallWall> createWall(
+    int hallId, {
+    required double x,
+    required double y,
+    required double width,
+    required double height,
+    double? rotation,
+  }) async {
+    _requirePositive(hallId, 'hallId');
+    _validateGeometry(
+      x: x,
+      y: y,
+      width: width,
+      height: height,
+      rotation: rotation,
+    );
+    final body = await _request(
+      'POST',
+      '/api/v1/operation/halls/$hallId/walls',
+      body: _geometryBody(
+        x: x,
+        y: y,
+        width: width,
+        height: height,
+        rotation: rotation,
+      ),
+      expectedStatus: 201,
+    );
+    return HallWall.fromJson(body);
+  }
+
+  /// Borra una pared (204).
+  Future<void> deleteWall(int hallId, int wallId) {
+    _requirePositive(hallId, 'hallId');
+    _requirePositive(wallId, 'wallId');
+    return _requestEmpty(
+      'DELETE',
+      '/api/v1/operation/halls/$hallId/walls/$wallId',
+    );
+  }
+
+  /// Crea un grupo vacío (201). La respuesta no incluye versiones del salón.
+  Future<HallGroup> createGroup(int hallId, String visibleIdentifier) async {
+    _requirePositive(hallId, 'hallId');
+    final body = await _request(
+      'POST',
+      '/api/v1/operation/halls/$hallId/groups',
+      body: {
+        'visibleIdentifier': _requireIdentifier(
+          visibleIdentifier,
+          'visibleIdentifier',
+        ),
+      },
+      expectedStatus: 201,
+    );
+    return HallGroup.fromJson(body);
+  }
+
+  /// Borra un grupo y sus enlaces (204).
+  Future<void> deleteGroup(int hallId, int groupId) {
+    _requirePositive(hallId, 'hallId');
+    _requirePositive(groupId, 'groupId');
+    return _requestEmpty(
+      'DELETE',
+      '/api/v1/operation/halls/$hallId/groups/$groupId',
+    );
+  }
+
+  /// Enlaza una mesa al grupo (204, idempotente en el servidor).
+  Future<void> addTableToGroup(int hallId, int groupId, int tableId) {
+    _requirePositive(hallId, 'hallId');
+    _requirePositive(groupId, 'groupId');
+    _requirePositive(tableId, 'tableId');
+    return _requestEmpty(
+      'POST',
+      '/api/v1/operation/halls/$hallId/groups/$groupId/tables',
+      body: {'tableId': tableId},
+    );
+  }
+
+  /// Desenlaza una mesa del grupo (204, idempotente en el servidor).
+  Future<void> removeTableFromGroup(int hallId, int groupId, int tableId) {
+    _requirePositive(hallId, 'hallId');
+    _requirePositive(groupId, 'groupId');
+    _requirePositive(tableId, 'tableId');
+    return _requestEmpty(
+      'DELETE',
+      '/api/v1/operation/halls/$hallId/groups/$groupId/tables/$tableId',
+    );
+  }
+
   /// Pedidos abiertos del salón con su `ordersVersion`.
   Future<OrderSnapshot> orders(int hallId) async {
     _requirePositive(hallId, 'hallId');
@@ -425,6 +563,46 @@ class OperationApi {
       throw ArgumentError.value(value, name, 'must be 1..$maxLength chars');
     }
     return trimmed;
+  }
+
+  String _requireIdentifier(String value, String name) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty || trimmed.contains('\u0000')) {
+      throw ArgumentError.value(value, name, 'must be a non-empty identifier');
+    }
+    return trimmed;
+  }
+
+  void _validateGeometry({
+    required double x,
+    required double y,
+    required double width,
+    required double height,
+    double? rotation,
+  }) {
+    _requireFinite(x, 'x');
+    _requireFinite(y, 'y');
+    _requireFinite(width, 'width');
+    _requireFinite(height, 'height');
+    if (width <= 0) {
+      throw ArgumentError.value(width, 'width', 'must be positive');
+    }
+    if (height <= 0) {
+      throw ArgumentError.value(height, 'height', 'must be positive');
+    }
+    if (rotation != null) {
+      _requireFinite(rotation, 'rotation');
+      if (rotation < 0 || rotation >= 360) {
+        throw ArgumentError.value(rotation, 'rotation', 'must be in [0, 360)');
+      }
+    }
+  }
+
+  double _requireFinite(double value, String name) {
+    if (!value.isFinite) {
+      throw ArgumentError.value(value, name, 'must be finite');
+    }
+    return value;
   }
 
   Future<Map<String, dynamic>> _requestAny(

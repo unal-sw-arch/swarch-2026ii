@@ -81,6 +81,7 @@ void main() {
         'period': 'month',
         'range': 6,
         'salesToday': 42000,
+        'tipToday': 800,
         'ordersToday': 6,
         'averageTicket': 7000,
         'points': [
@@ -101,6 +102,7 @@ void main() {
       );
 
       expect(metrics.salesToday, 42000);
+      expect(metrics.tipToday, 800);
       expect(metrics.ordersToday, 6);
       expect(metrics.averageTicket, 7000);
       expect(metrics.points.map((point) => point.label), ['Oct', 'Nov']);
@@ -121,6 +123,24 @@ void main() {
       );
     },
   );
+
+  test('getAdminOverview defaults a missing tipToday to zero', () async {
+    responses['/api/v1/reports/overview'] = {
+      'period': 'day',
+      'range': 7,
+      'salesToday': 42000,
+      'ordersToday': 6,
+      'averageTicket': 7000,
+      'points': <Object>[],
+      'topProduct': null,
+      'categories': <Object>[],
+    };
+
+    final metrics = await getAdminOverview(token, identity: identity);
+
+    expect(metrics.salesToday, 42000);
+    expect(metrics.tipToday, 0);
+  });
 
   test(
     'getAdminActivities uses OperationApi.activities and maps entries',
@@ -274,7 +294,7 @@ void main() {
   );
 
   test(
-    'getHistoryRooms adapts OperationApi.halls with zero statistics',
+    'getOperationRooms adapts OperationApi.halls with zero statistics',
     () async {
       responses['/api/v1/operation/halls'] = {
         'halls': [
@@ -283,7 +303,7 @@ void main() {
         ],
       };
 
-      final rooms = await getHistoryRooms(token, identity: identity);
+      final rooms = await getOperationRooms(token, identity: identity);
 
       expect(rooms.map((room) => room.name), ['Terraza', 'Salón']);
       expect(rooms.map((room) => room.id), [7, 8]);

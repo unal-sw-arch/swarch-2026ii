@@ -13,6 +13,8 @@ import 'parts/realtime_banner.dart';
 import 'parts/realtime_controller.dart';
 import 'parts/realtime_events.dart';
 import 'parts/recovery_controller.dart';
+import 'parts/structure_dialogs.dart';
+import 'parts/structure_management.dart';
 
 const _ink = Color(0xFF222326);
 const _muted = Color(0xFF7A7D82);
@@ -77,6 +79,8 @@ class _OperationHallsViewState extends State<OperationHallsView> {
   bool _writingAssignment = false;
   String? _assignmentsError;
   String? _assignmentWriteError;
+  bool _structureBusy = false;
+  String? _structureError;
 
   bool get _es => widget.spanish;
 
@@ -168,6 +172,8 @@ class _OperationHallsViewState extends State<OperationHallsView> {
           _layoutError = null;
           _layoutVersion = null;
           _loadingLayout = false;
+          _structureBusy = false;
+          _structureError = null;
         }
       });
     } on Object catch (error) {
@@ -200,6 +206,8 @@ class _OperationHallsViewState extends State<OperationHallsView> {
       _loadingAssignments = false;
       _assignmentsError = null;
       _assignmentWriteError = null;
+      _structureBusy = false;
+      _structureError = null;
       _employeeId.clear();
       _selectionNotice = null;
       _ordersTableError = null;
@@ -267,6 +275,8 @@ class _OperationHallsViewState extends State<OperationHallsView> {
       _loadingAssignments = false;
       _assignmentsError = null;
       _assignmentWriteError = null;
+      _structureBusy = false;
+      _structureError = null;
       _ordersTableError = null;
       _selectionNotice = notice;
     });
@@ -691,7 +701,7 @@ class _OperationHallsViewState extends State<OperationHallsView> {
     );
   }
 
-  String _writeMessage(Object error) {
+  String _writeMessage(Object error, {String? fallback}) {
     if (error is OperationApiException) {
       switch (error.code) {
         case 'HALL_FORBIDDEN':
@@ -700,8 +710,8 @@ class _OperationHallsViewState extends State<OperationHallsView> {
               : 'You cannot edit this hall.';
         case 'ADMIN_REQUIRED':
           return _es
-              ? 'Solo un administrador puede editar la geometría.'
-              : 'Only an administrator can edit geometry.';
+              ? 'Solo un administrador puede editar el salón.'
+              : 'Only an administrator can edit the hall.';
         case 'HALL_NOT_FOUND':
           return _es
               ? 'El salón ya no está disponible.'
@@ -712,6 +722,18 @@ class _OperationHallsViewState extends State<OperationHallsView> {
               : 'The table no longer exists in this hall.';
         case 'WALL_NOT_FOUND':
           return _es ? 'La pared ya no existe.' : 'The wall no longer exists.';
+        case 'GROUP_NOT_FOUND':
+          return _es
+              ? 'El grupo ya no existe en este salón.'
+              : 'The group no longer exists in this hall.';
+        case 'TABLE_EXISTS':
+          return _es
+              ? 'Ya existe una mesa con ese identificador.'
+              : 'A table with that identifier already exists.';
+        case 'GROUP_EXISTS':
+          return _es
+              ? 'Ya existe un grupo con ese identificador.'
+              : 'A group with that identifier already exists.';
         case 'INVALID_SESSION':
           return _es
               ? 'La sesión no es válida. Vuelve a iniciar sesión.'
@@ -725,10 +747,9 @@ class _OperationHallsViewState extends State<OperationHallsView> {
               ? 'El servidor rechazó los datos enviados.'
               : 'The server rejected the submitted data.';
         case 'RESOURCE_IN_USE':
-        case 'TABLE_EXISTS':
           return _es
-              ? 'El recurso está en uso o ya existe.'
-              : 'The resource is in use or already exists.';
+              ? 'La mesa está en uso o pertenece a un grupo.'
+              : 'The table is in use or belongs to a group.';
         case 'DATABASE_UNAVAILABLE':
           return _es
               ? 'El servicio no está disponible. Inténtalo de nuevo.'
@@ -745,10 +766,228 @@ class _OperationHallsViewState extends State<OperationHallsView> {
             : 'The service is unavailable. Try again.';
       }
     }
-    return _es
-        ? 'No se pudo guardar la geometría.'
-        : 'The geometry could not be saved.';
+    return fallback ??
+        (_es
+            ? 'No se pudo guardar la geometría.'
+            : 'The geometry could not be saved.');
   }
+
+  Future<void> _openCreateTable() async {
+    final layout = _layout;
+    if (layout == null || _structureBusy) return;
+    final hallId = layout.hall.id;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => StructureEntityDialog(
+        prefix: 'structure-table',
+        title: _es ? 'Nueva mesa' : 'New table',
+        spanish: _es,
+        withIdentifier: true,
+        initial: const StructureCreateValues(
+          x: 0,
+          y: 0,
+          width: 80,
+          height: 80,
+          rotation: 0,
+        ),
+        onSubmit: (values) async {
+          try {
+            await _api.createTable(
+              hallId,
+              identifier: values.identifier,
+              x: values.x,
+              y: values.y,
+              width: values.width,
+              height: values.height,
+              rotation: values.rotation,
+            );
+            if (!mounted || _selected?.id != hallId) return null;
+            await _reloadAfterStructure(hallId);
+            return null;
+          } on Object catch (error) {
+            return _structureWriteMessage(error);
+          }
+        },
+      ),
+    );
+  }
+
+  Future<void> _openCreateWall() async {
+    final layout = _layout;
+    if (layout == null || _structureBusy) return;
+    final hallId = layout.hall.id;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => StructureEntityDialog(
+        prefix: 'structure-wall',
+        title: _es ? 'Nueva pared' : 'New wall',
+        spanish: _es,
+        withIdentifier: false,
+        initial: const StructureCreateValues(
+          x: 0,
+          y: 0,
+          width: 200,
+          height: 10,
+          rotation: 0,
+        ),
+        onSubmit: (values) async {
+          try {
+            await _api.createWall(
+              hallId,
+              x: values.x,
+              y: values.y,
+              width: values.width,
+              height: values.height,
+              rotation: values.rotation,
+            );
+            if (!mounted || _selected?.id != hallId) return null;
+            await _reloadAfterStructure(hallId);
+            return null;
+          } on Object catch (error) {
+            return _structureWriteMessage(error);
+          }
+        },
+      ),
+    );
+  }
+
+  Future<void> _openCreateGroup() async {
+    final layout = _layout;
+    if (layout == null || _structureBusy) return;
+    final hallId = layout.hall.id;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => GroupCreateDialog(
+        spanish: _es,
+        onSubmit: (visibleIdentifier) async {
+          try {
+            await _api.createGroup(hallId, visibleIdentifier);
+            if (!mounted || _selected?.id != hallId) return null;
+            await _reloadAfterStructure(hallId);
+            return null;
+          } on Object catch (error) {
+            return _structureWriteMessage(error);
+          }
+        },
+      ),
+    );
+  }
+
+  Future<void> _deleteTable(HallTable table) async {
+    final layout = _layout;
+    if (layout == null || _structureBusy) return;
+    final confirmed = await _confirmStructureDelete(
+      title: _es ? 'Borrar mesa' : 'Delete table',
+      message: _es
+          ? 'Se borrará la mesa ${table.identifier} (#${table.id}) del salón.'
+          : 'Table ${table.identifier} (#${table.id}) will be deleted from the hall.',
+      confirmKey: ValueKey('operation-table-delete-confirm-${table.id}'),
+    );
+    if (confirmed != true || !mounted) return;
+    await _runStructureMutation((hallId) => _api.deleteTable(hallId, table.id));
+  }
+
+  Future<void> _deleteWall(HallWall wall) async {
+    final layout = _layout;
+    if (layout == null || _structureBusy) return;
+    final confirmed = await _confirmStructureDelete(
+      title: _es ? 'Borrar pared' : 'Delete wall',
+      message: _es
+          ? 'Se borrará la pared #${wall.id} del salón.'
+          : 'Wall #${wall.id} will be deleted from the hall.',
+      confirmKey: ValueKey('operation-wall-delete-confirm-${wall.id}'),
+    );
+    if (confirmed != true || !mounted) return;
+    await _runStructureMutation((hallId) => _api.deleteWall(hallId, wall.id));
+  }
+
+  Future<void> _deleteGroup(HallGroup group) async {
+    final layout = _layout;
+    if (layout == null || _structureBusy) return;
+    final confirmed = await _confirmStructureDelete(
+      title: _es ? 'Borrar grupo' : 'Delete group',
+      message: _es
+          ? 'Se borrará el grupo ${group.visibleIdentifier} (#${group.id}) y sus enlaces.'
+          : 'Group ${group.visibleIdentifier} (#${group.id}) and its links will be deleted.',
+      confirmKey: ValueKey('operation-group-delete-confirm-${group.id}'),
+    );
+    if (confirmed != true || !mounted) return;
+    await _runStructureMutation((hallId) => _api.deleteGroup(hallId, group.id));
+  }
+
+  Future<void> _addTableToGroup(HallGroup group, int tableId) =>
+      _runStructureMutation(
+        (hallId) => _api.addTableToGroup(hallId, group.id, tableId),
+      );
+
+  Future<void> _removeTableFromGroup(HallGroup group, int tableId) =>
+      _runStructureMutation(
+        (hallId) => _api.removeTableFromGroup(hallId, group.id, tableId),
+      );
+
+  Future<void> _runStructureMutation(
+    Future<void> Function(int hallId) action,
+  ) async {
+    final hallId = _selected?.id;
+    if (hallId == null || _structureBusy) return;
+    setState(() {
+      _structureBusy = true;
+      _structureError = null;
+    });
+    try {
+      await action(hallId);
+      if (!mounted) return;
+      setState(() => _structureBusy = false);
+      if (_selected?.id != hallId) return;
+      await _reloadAfterStructure(hallId);
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _structureBusy = false;
+        _structureError = _structureWriteMessage(error);
+      });
+    }
+  }
+
+  Future<void> _reloadAfterStructure(int hallId) async {
+    await _recovery.recover();
+    if (!mounted || _selected?.id != hallId) return;
+    await _recovery.checkVersions();
+  }
+
+  Future<bool?> _confirmStructureDelete({
+    required String title,
+    required String message,
+    required Key confirmKey,
+  }) {
+    return showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const ValueKey('structure-delete-dialog'),
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            key: const ValueKey('structure-delete-cancel'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(_es ? 'Cancelar' : 'Cancel'),
+          ),
+          FilledButton(
+            key: confirmKey,
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(_es ? 'Borrar' : 'Delete'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _structureWriteMessage(Object error) => _writeMessage(
+    error,
+    fallback: _es
+        ? 'No se pudo guardar la estructura del salón.'
+        : 'The hall structure could not be saved.',
+  );
 
   String _message(Object error, String fallback) {
     if (error is OperationApiException) {
@@ -950,6 +1189,16 @@ class _OperationHallsViewState extends State<OperationHallsView> {
           assignmentsOpen: _assignmentsHallId == layout.hall.id,
           busy: _togglingVisibility,
           actionError: _visibilityError,
+          structureBusy: _structureBusy,
+          structureError: _structureError,
+          onCreateTable: _openCreateTable,
+          onCreateWall: _openCreateWall,
+          onCreateGroup: _openCreateGroup,
+          onDeleteTable: _deleteTable,
+          onDeleteWall: _deleteWall,
+          onDeleteGroup: _deleteGroup,
+          onAddTableToGroup: _addTableToGroup,
+          onRemoveTableFromGroup: _removeTableFromGroup,
         ),
         if (_assignmentsHallId == layout.hall.id) ...[
           const SizedBox(height: 16),
@@ -1063,6 +1312,16 @@ class _LayoutPanel extends StatelessWidget {
     required this.assignmentsOpen,
     required this.busy,
     required this.actionError,
+    required this.structureBusy,
+    required this.structureError,
+    required this.onCreateTable,
+    required this.onCreateWall,
+    required this.onCreateGroup,
+    required this.onDeleteTable,
+    required this.onDeleteWall,
+    required this.onDeleteGroup,
+    required this.onAddTableToGroup,
+    required this.onRemoveTableFromGroup,
   });
 
   final HallLayout layout;
@@ -1077,6 +1336,16 @@ class _LayoutPanel extends StatelessWidget {
   final bool assignmentsOpen;
   final bool busy;
   final String? actionError;
+  final bool structureBusy;
+  final String? structureError;
+  final VoidCallback onCreateTable;
+  final VoidCallback onCreateWall;
+  final VoidCallback onCreateGroup;
+  final ValueChanged<HallTable> onDeleteTable;
+  final ValueChanged<HallWall> onDeleteWall;
+  final ValueChanged<HallGroup> onDeleteGroup;
+  final void Function(HallGroup group, int tableId) onAddTableToGroup;
+  final void Function(HallGroup group, int tableId) onRemoveTableFromGroup;
 
   @override
   Widget build(BuildContext context) {
@@ -1151,6 +1420,14 @@ class _LayoutPanel extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          StructureActions(
+            spanish: spanish,
+            busy: structureBusy,
+            onCreateTable: onCreateTable,
+            onCreateWall: onCreateWall,
+            onCreateGroup: onCreateGroup,
+          ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 18,
@@ -1178,6 +1455,14 @@ class _LayoutPanel extends StatelessWidget {
             Text(
               actionError!,
               key: const ValueKey('operation-hall-visibility-error'),
+              style: const TextStyle(color: _hiddenInk, fontSize: 13),
+            ),
+          ],
+          if (structureError != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              structureError!,
+              key: const ValueKey('operation-structure-error'),
               style: const TextStyle(color: _hiddenInk, fontSize: 13),
             ),
           ],
@@ -1210,11 +1495,20 @@ class _LayoutPanel extends StatelessWidget {
                       tooltip: occupiedTableIds.contains(table.id)
                           ? (spanish ? 'Abrir pedido' : 'Open order')
                           : (spanish ? 'Crear pedido' : 'Create order'),
-                      icon: const Icon(
-                        Icons.receipt_long_outlined,
-                        size: 18,
-                      ),
+                      icon: const Icon(Icons.receipt_long_outlined, size: 18),
                       onPressed: () => onOrderTable(table),
+                    ),
+                    IconButton(
+                      key: ValueKey('operation-table-delete-${table.id}'),
+                      tooltip: spanish ? 'Borrar mesa' : 'Delete table',
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        size: 18,
+                        color: _hiddenInk,
+                      ),
+                      onPressed: structureBusy
+                          ? null
+                          : () => onDeleteTable(table),
                     ),
                   ],
                 ),
@@ -1244,6 +1538,18 @@ class _LayoutPanel extends StatelessWidget {
                       icon: const Icon(Icons.edit_outlined, size: 18),
                       onPressed: () => onEditWall(wall),
                     ),
+                    IconButton(
+                      key: ValueKey('operation-wall-delete-${wall.id}'),
+                      tooltip: spanish ? 'Borrar pared' : 'Delete wall',
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        size: 18,
+                        color: _hiddenInk,
+                      ),
+                      onPressed: structureBusy
+                          ? null
+                          : () => onDeleteWall(wall),
+                    ),
                   ],
                 ),
             ],
@@ -1254,16 +1560,40 @@ class _LayoutPanel extends StatelessWidget {
             empty: spanish ? 'Sin grupos.' : 'No groups.',
             children: [
               for (final group in layout.groups)
-                Text(
-                  '${group.visibleIdentifier} · #${group.id} · '
-                  '${group.tableIds.isEmpty ? (spanish ? 'sin mesas' : 'no tables') : '${spanish ? 'mesas' : 'tables'} ${group.tableIds.join(', ')}'}',
-                  style: const TextStyle(color: _ink),
+                GroupTablesEditor(
+                  group: group,
+                  members: _groupMembers(group),
+                  available: _availableGroupTables(group),
+                  spanish: spanish,
+                  busy: structureBusy,
+                  onDelete: () => onDeleteGroup(group),
+                  onAddTable: (tableId) => onAddTableToGroup(group, tableId),
+                  onRemoveTable: (tableId) =>
+                      onRemoveTableFromGroup(group, tableId),
                 ),
             ],
           ),
         ],
       ),
     );
+  }
+
+  List<HallTable> _groupMembers(HallGroup group) => [
+    for (final table in layout.tables)
+      if (group.tableIds.contains(table.id)) table,
+  ];
+
+  List<HallTable> _availableGroupTables(HallGroup group) {
+    final linkedElsewhere = <int>{
+      for (final other in layout.groups)
+        if (other.id != group.id) ...other.tableIds,
+    };
+    return [
+      for (final table in layout.tables)
+        if (!group.tableIds.contains(table.id) &&
+            !linkedElsewhere.contains(table.id))
+          table,
+    ];
   }
 
   static String _number(double value) =>

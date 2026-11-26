@@ -2,7 +2,9 @@
 
 Administración de menús, categorías anidadas, productos, orden visual y asignación a salones.
 
-`menus_page.dart` carga catálogo y salones independientemente. Cada recurso
+`menus_page.dart` carga catálogo y salones independientemente. Los salones se
+leen con `getOperationRooms`, que adapta `OperationApi.halls()` a `RoomSummary`
+con estadísticas en cero; ya no usa la ruta heredada `getRooms`. Cada recurso
 conserva su error/reintento; un fallo o espera de salones no bloquea catálogo
 ni sus mutaciones. Se muestra el fallo y las asignaciones quedan no disponibles
 hasta recuperar salones, sin presentar una lista vacía como dato confirmado.

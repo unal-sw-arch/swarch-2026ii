@@ -13,6 +13,7 @@ Future<AdminOverviewMetrics> getAdminOverview(
     ).overview(period: period, range: range);
     return AdminOverviewMetrics(
       salesToday: overview.salesToday,
+      tipToday: overview.tipToday,
       ordersToday: overview.ordersToday,
       averageTicket: overview.averageTicket,
       points: List.unmodifiable(

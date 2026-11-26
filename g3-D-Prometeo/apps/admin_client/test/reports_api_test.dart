@@ -24,6 +24,7 @@ void main() {
     'date': '2026-11-26',
     'orders': 2,
     'total': 18000,
+    'tip': 1200,
     'payments': {
       'count': 4,
       'total': 18000,
@@ -39,6 +40,7 @@ void main() {
     'period': 'day',
     'range': 7,
     'salesToday': 42000,
+    'tipToday': 800,
     'ordersToday': 6,
     'averageTicket': 7000,
     'points': [
@@ -85,6 +87,7 @@ void main() {
     Object? tableId = 3,
     Object? customerName,
     int total = 8000,
+    Object? tip = 0,
     int totalPaid = 8000,
     String closedAt = '2026-11-26T12:00:00Z',
     List<Map<String, Object?>>? payments,
@@ -100,6 +103,7 @@ void main() {
       closedAt: closedAt,
     ),
     'total': total,
+    'tip': tip,
     'totalPaid': totalPaid,
     'payments':
         payments ??
@@ -179,6 +183,7 @@ void main() {
       expect(summary.date, '2026-11-26');
       expect(summary.orders, 2);
       expect(summary.total, 18000);
+      expect(summary.tip, 1200);
       expect(summary.payments.count, 4);
       expect(summary.payments.total, 18000);
       expect(summary.payments.byMethod, {'card': 6000, 'cash': 12000});
@@ -232,6 +237,55 @@ void main() {
     expect(summary.topProducts, isEmpty);
   });
 
+  test('missing tip fields default to zero for old snapshots', () async {
+    final api = ReportsApi(token: token, identity: identity);
+
+    responseBody = {
+      'hallId': 1,
+      'date': '2026-11-26',
+      'orders': 1,
+      'total': 8000,
+      'payments': {
+        'count': 1,
+        'total': 8000,
+        'byMethod': {'cash': 8000},
+      },
+      'topProducts': <Object>[],
+    };
+    expect(
+      (await api.summary(hallId: 1, date: '2026-11-26')).tip,
+      0,
+    );
+
+    responseBody = {
+      'period': 'day',
+      'range': 7,
+      'salesToday': 8000,
+      'ordersToday': 1,
+      'averageTicket': 8000,
+      'points': <Object>[],
+      'topProduct': null,
+      'categories': <Object>[],
+    };
+    expect((await api.overview()).tipToday, 0);
+
+    responseBody = {
+      'hallId': 1,
+      'sales': [
+        {
+          'order': orderJson(),
+          'total': 8000,
+          'totalPaid': 8000,
+          'payments': [
+            {'method': 'cash', 'amount': 5000},
+            {'method': 'card', 'amount': 3000},
+          ],
+        },
+      ],
+    };
+    expect((await api.sales(hallId: 1)).sales.single.tip, 0);
+  });
+
   test(
     'overview sends the exact route, query and DPoP and parses every field',
     () async {
@@ -245,6 +299,7 @@ void main() {
       expect(overview.period, 'day');
       expect(overview.range, 7);
       expect(overview.salesToday, 42000);
+      expect(overview.tipToday, 800);
       expect(overview.ordersToday, 6);
       expect(overview.averageTicket, 7000);
       expect(overview.points.map((point) => point.label), ['Lun', 'Mar']);
@@ -346,6 +401,8 @@ void main() {
         {...valid, 'range': 8},
         {...valid, 'range': -1},
         {...valid, 'salesToday': -1},
+        {...valid, 'tipToday': -1},
+        {...valid, 'tipToday': '800'},
         {...valid, 'ordersToday': 1.5},
         {...valid, 'averageTicket': -1},
         {
@@ -408,7 +465,7 @@ void main() {
       responseBody = {
         'hallId': 1,
         'sales': [
-          saleJson(),
+          saleJson(tip: 500),
           saleJson(
             orderId: 8,
             external: true,
@@ -438,6 +495,7 @@ void main() {
       expect(table.closedAt.isUtc, isTrue);
       expect(table.closedAt, DateTime.utc(2026, 11, 26, 12));
       expect(table.total, 8000);
+      expect(table.tip, 500);
       expect(table.totalPaid, 8000);
       expect(table.payments.map((payment) => payment.method), ['cash', 'card']);
       expect(table.payments.map((payment) => payment.amount), [5000, 3000]);
@@ -448,6 +506,7 @@ void main() {
       expect(external.external, isTrue);
       expect(external.customerName, 'Ana');
       expect(external.closedAt, DateTime.utc(2026, 11, 26, 12));
+      expect(external.tip, 0);
 
       final request = requests.last;
       expect(request.method, 'GET');
@@ -566,6 +625,8 @@ void main() {
       {...summaryJson(), 'date': '2026-11-25'},
       {...summaryJson(), 'orders': -1},
       {...summaryJson(), 'total': -1},
+      {...summaryJson(), 'tip': -1},
+      {...summaryJson(), 'tip': '1200'},
       {
         ...summaryJson(),
         'payments': {
@@ -655,6 +716,14 @@ void main() {
       {
         'hallId': 1,
         'sales': [saleJson(external: false, tableId: null)],
+      },
+      {
+        'hallId': 1,
+        'sales': [saleJson(tip: -1)],
+      },
+      {
+        'hallId': 1,
+        'sales': [saleJson(tip: '500')],
       },
       {
         'hallId': 1,

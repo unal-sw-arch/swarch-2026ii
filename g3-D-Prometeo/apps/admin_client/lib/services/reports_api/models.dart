@@ -7,6 +7,7 @@ class ReportSummary {
     required this.date,
     required this.orders,
     required this.total,
+    this.tip = 0,
     required this.payments,
     required this.topProducts,
   });
@@ -16,6 +17,7 @@ class ReportSummary {
     date: _stringField(json, 'date'),
     orders: _nonNegativeIntField(json, 'orders'),
     total: _nonNegativeIntField(json, 'total'),
+    tip: _optionalNonNegativeIntField(json, 'tip'),
     payments: ReportPayments.fromJson(_object(json['payments'])),
     topProducts: List.unmodifiable(
       _listField(
@@ -29,6 +31,10 @@ class ReportSummary {
   final String date;
   final int orders;
   final int total;
+
+  /// Suma de propinas del día, separada de [total].
+  final int tip;
+
   final ReportPayments payments;
   final List<ReportTopProduct> topProducts;
 }
@@ -96,6 +102,7 @@ class ReportOverview {
     required this.period,
     required this.range,
     required this.salesToday,
+    this.tipToday = 0,
     required this.ordersToday,
     required this.averageTicket,
     required this.points,
@@ -112,6 +119,7 @@ class ReportOverview {
       period: _textField(json, 'period'),
       range: _nonNegativeIntField(json, 'range'),
       salesToday: _nonNegativeIntField(json, 'salesToday'),
+      tipToday: _optionalNonNegativeIntField(json, 'tipToday'),
       ordersToday: _nonNegativeIntField(json, 'ordersToday'),
       averageTicket: _nonNegativeIntField(json, 'averageTicket'),
       points: List.unmodifiable(
@@ -133,6 +141,10 @@ class ReportOverview {
   final String period;
   final int range;
   final int salesToday;
+
+  /// Propinas del día local actual, separadas de [salesToday].
+  final int tipToday;
+
   final int ordersToday;
   final int averageTicket;
   final List<ReportOverviewPoint> points;
@@ -223,6 +235,7 @@ class ReportSale {
     required this.customerName,
     required this.closedAt,
     required this.total,
+    this.tip = 0,
     required this.totalPaid,
     required this.payments,
   });
@@ -265,6 +278,7 @@ class ReportSale {
       customerName: _optionalName(order['customerName'], maxLength: 80),
       closedAt: _utcDateField(order, 'closedAt'),
       total: total,
+      tip: _optionalNonNegativeIntField(json, 'tip'),
       totalPaid: totalPaid,
       payments: payments,
     );
@@ -277,6 +291,10 @@ class ReportSale {
   final String? customerName;
   final DateTime closedAt;
   final int total;
+
+  /// Propina de la venta, separada de [total].
+  final int tip;
+
   final int totalPaid;
   final List<ReportSalePayment> payments;
 }
@@ -324,6 +342,14 @@ int _positiveIntField(Map<String, dynamic> json, String key) {
 int _nonNegativeIntField(Map<String, dynamic> json, String key) {
   final value = _intField(json, key);
   if (value < 0) throw _invalidResponse();
+  return value;
+}
+
+/// Campo opcional que los snapshots y servidores antiguos omiten; ausente es 0.
+int _optionalNonNegativeIntField(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value == null) return 0;
+  if (value is! int || value < 0) throw _invalidResponse();
   return value;
 }
 

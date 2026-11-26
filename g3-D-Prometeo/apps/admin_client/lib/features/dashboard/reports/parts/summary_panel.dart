@@ -40,6 +40,11 @@ class _SummaryPanel extends StatelessWidget {
                 value: formatPesos(summary.total),
               ),
               _SummaryCard(
+                key: const ValueKey('reports-summary-tip'),
+                label: spanish ? 'Propina del día' : 'Tips today',
+                value: formatPesos(summary.tip),
+              ),
+              _SummaryCard(
                 key: const ValueKey('reports-summary-payments'),
                 label: spanish ? 'Pagos' : 'Payments',
                 value:

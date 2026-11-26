@@ -55,34 +55,3 @@ class AdminRegistrationException implements Exception {
   @override
   String toString() => 'AdminRegistrationException($code, $statusCode)';
 }
-
-// Legacy domain modules are not migrated to the identity-only backend here.
-Map<String, String> _headers(
-  String token, {
-  bool mutation = false,
-  bool json = false,
-}) {
-  final key = mutation ? _newIdempotencyKey() : null;
-  if (key != null) {
-    _localMutationIds.add(key);
-    if (_localMutationIds.length > 256) {
-      _localMutationIds.remove(_localMutationIds.first);
-    }
-  }
-  return {
-    'authorization': 'Bearer $token',
-    if (json) 'content-type': 'application/json',
-    'Idempotency-Key': ?key,
-  };
-}
-
-final _localMutationIds = <String>{};
-
-bool isLocalAdminMutation(String? mutationId) =>
-    mutationId != null && _localMutationIds.contains(mutationId);
-
-String _newIdempotencyKey() {
-  final random = math.Random.secure();
-  final bytes = List<int>.generate(18, (_) => random.nextInt(256));
-  return 'flutter-${base64Url.encode(bytes).replaceAll('=', '')}';
-}

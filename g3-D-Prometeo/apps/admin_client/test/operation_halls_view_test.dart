@@ -15,9 +15,14 @@ class _FakeOperationApi extends OperationApi {
     this.visibilityFailuresRemaining = 0,
     this.employeeFailuresRemaining = 0,
     this.assignFailuresRemaining = 0,
+    this.structureFailuresRemaining = 0,
     this.tableError = const OperationApiException('HTTP_503', statusCode: 503),
     this.wallError = const OperationApiException('HTTP_503', statusCode: 503),
     this.managementError = const OperationApiException(
+      'HTTP_503',
+      statusCode: 503,
+    ),
+    this.structureError = const OperationApiException(
       'HTTP_503',
       statusCode: 503,
     ),
@@ -38,9 +43,11 @@ class _FakeOperationApi extends OperationApi {
   int employeeFailuresRemaining;
   int assignFailuresRemaining;
   int removeFailuresRemaining = 0;
+  int structureFailuresRemaining;
   OperationApiException tableError;
   OperationApiException wallError;
   OperationApiException managementError;
+  OperationApiException structureError;
   Map<int, List<int>> assignments;
   int hallsCalls = 0;
   int layoutCalls = 0;
@@ -66,6 +73,38 @@ class _FakeOperationApi extends OperationApi {
   int? employeesHallId;
   int? assignedUserId;
   int? removedUserId;
+  int createTableCalls = 0;
+  int createWallCalls = 0;
+  int createGroupCalls = 0;
+  int deleteTableCalls = 0;
+  int deleteWallCalls = 0;
+  int deleteGroupCalls = 0;
+  int addGroupTableCalls = 0;
+  int removeGroupTableCalls = 0;
+  String? lastIdentifier;
+  int? lastGroupId;
+  int? lastGroupTableId;
+
+  void _maybeFailStructure() {
+    if (structureFailuresRemaining > 0) {
+      structureFailuresRemaining--;
+      throw structureError;
+    }
+  }
+
+  HallLayout _bumped(
+    HallLayout layout, {
+    List<HallTable>? tables,
+    List<HallWall>? walls,
+    List<HallGroup>? groups,
+  }) => HallLayout(
+    layoutVersion: layout.layoutVersion + 1,
+    permissionsVersion: layout.permissionsVersion,
+    hall: layout.hall,
+    tables: tables ?? layout.tables,
+    walls: walls ?? layout.walls,
+    groups: groups ?? layout.groups,
+  );
 
   @override
   Future<List<HallSummary>> halls() async {
@@ -295,6 +334,189 @@ class _FakeOperationApi extends OperationApi {
       layoutVersion: 5,
     );
   }
+
+  @override
+  Future<HallTable> createTable(
+    int hallId, {
+    required String identifier,
+    required double x,
+    required double y,
+    required double width,
+    required double height,
+    double? rotation,
+  }) async {
+    createTableCalls++;
+    lastIdentifier = identifier;
+    _maybeFailStructure();
+    final layout = layouts[hallId]!;
+    final table = HallTable(
+      id: 100 + createTableCalls,
+      identifier: identifier,
+      x: x,
+      y: y,
+      width: width,
+      height: height,
+      rotation: rotation ?? 0,
+    );
+    layouts = {
+      ...layouts,
+      hallId: _bumped(layout, tables: [...layout.tables, table]),
+    };
+    return table;
+  }
+
+  @override
+  Future<void> deleteTable(int hallId, int tableId) async {
+    deleteTableCalls++;
+    _maybeFailStructure();
+    final layout = layouts[hallId]!;
+    layouts = {
+      ...layouts,
+      hallId: _bumped(
+        layout,
+        tables: [
+          for (final table in layout.tables)
+            if (table.id != tableId) table,
+        ],
+      ),
+    };
+  }
+
+  @override
+  Future<HallWall> createWall(
+    int hallId, {
+    required double x,
+    required double y,
+    required double width,
+    required double height,
+    double? rotation,
+  }) async {
+    createWallCalls++;
+    _maybeFailStructure();
+    final layout = layouts[hallId]!;
+    final wall = HallWall(
+      id: 200 + createWallCalls,
+      x: x,
+      y: y,
+      width: width,
+      height: height,
+      rotation: rotation ?? 0,
+    );
+    layouts = {
+      ...layouts,
+      hallId: _bumped(layout, walls: [...layout.walls, wall]),
+    };
+    return wall;
+  }
+
+  @override
+  Future<void> deleteWall(int hallId, int wallId) async {
+    deleteWallCalls++;
+    _maybeFailStructure();
+    final layout = layouts[hallId]!;
+    layouts = {
+      ...layouts,
+      hallId: _bumped(
+        layout,
+        walls: [
+          for (final wall in layout.walls)
+            if (wall.id != wallId) wall,
+        ],
+      ),
+    };
+  }
+
+  @override
+  Future<HallGroup> createGroup(int hallId, String visibleIdentifier) async {
+    createGroupCalls++;
+    lastIdentifier = visibleIdentifier;
+    _maybeFailStructure();
+    final layout = layouts[hallId]!;
+    final group = HallGroup(
+      id: 300 + createGroupCalls,
+      visibleIdentifier: visibleIdentifier,
+      tableIds: const [],
+    );
+    layouts = {
+      ...layouts,
+      hallId: _bumped(layout, groups: [...layout.groups, group]),
+    };
+    return group;
+  }
+
+  @override
+  Future<void> deleteGroup(int hallId, int groupId) async {
+    deleteGroupCalls++;
+    _maybeFailStructure();
+    final layout = layouts[hallId]!;
+    layouts = {
+      ...layouts,
+      hallId: _bumped(
+        layout,
+        groups: [
+          for (final group in layout.groups)
+            if (group.id != groupId) group,
+        ],
+      ),
+    };
+  }
+
+  @override
+  Future<void> addTableToGroup(int hallId, int groupId, int tableId) async {
+    addGroupTableCalls++;
+    lastGroupId = groupId;
+    lastGroupTableId = tableId;
+    _maybeFailStructure();
+    final layout = layouts[hallId]!;
+    layouts = {
+      ...layouts,
+      hallId: _bumped(
+        layout,
+        groups: [
+          for (final group in layout.groups)
+            group.id == groupId
+                ? HallGroup(
+                    id: group.id,
+                    visibleIdentifier: group.visibleIdentifier,
+                    tableIds: [...group.tableIds, tableId],
+                  )
+                : group,
+        ],
+      ),
+    };
+  }
+
+  @override
+  Future<void> removeTableFromGroup(
+    int hallId,
+    int groupId,
+    int tableId,
+  ) async {
+    removeGroupTableCalls++;
+    lastGroupId = groupId;
+    lastGroupTableId = tableId;
+    _maybeFailStructure();
+    final layout = layouts[hallId]!;
+    layouts = {
+      ...layouts,
+      hallId: _bumped(
+        layout,
+        groups: [
+          for (final group in layout.groups)
+            group.id == groupId
+                ? HallGroup(
+                    id: group.id,
+                    visibleIdentifier: group.visibleIdentifier,
+                    tableIds: [
+                      for (final id in group.tableIds)
+                        if (id != tableId) id,
+                    ],
+                  )
+                : group,
+        ],
+      ),
+    };
+  }
 }
 
 HallSummary _hall(int id, String name, {bool hidden = false}) =>
@@ -380,13 +602,16 @@ void main() {
     expect(find.text('Salón principal'), findsWidgets);
     expect(find.text('ID: 7'), findsOneWidget);
     expect(find.text('Mesas (1)'), findsOneWidget);
-    expect(find.textContaining('M1'), findsOneWidget);
-    expect(find.textContaining('#11'), findsOneWidget);
+    expect(find.textContaining('M1'), findsWidgets);
+    expect(find.textContaining('#11'), findsWidgets);
     expect(find.text('Paredes (1)'), findsOneWidget);
     expect(find.textContaining('200×10'), findsOneWidget);
     expect(find.text('Grupos (1)'), findsOneWidget);
     expect(find.textContaining('G1'), findsOneWidget);
-    expect(find.textContaining('mesas 11, 12'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('operation-group-3-member-11')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('shows a retryable error when halls fail', (tester) async {
@@ -425,7 +650,7 @@ void main() {
 
     expect(api.layoutCalls, 2);
     expect(find.byKey(const ValueKey('operation-layout')), findsOneWidget);
-    expect(find.textContaining('M1'), findsOneWidget);
+    expect(find.textContaining('M1'), findsWidgets);
   });
 
   testWidgets('opens the geometry editor for a selected table', (tester) async {
@@ -805,6 +1030,176 @@ void main() {
       find.text('Solo un administrador puede gestionar salones.'),
       findsNothing,
     );
+  });
+
+  testWidgets('creates a table and reloads the layout over HTTPS', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+
+    await _tap(tester, 'operation-create-table');
+    expect(
+      find.byKey(const ValueKey('structure-table-dialog')),
+      findsOneWidget,
+    );
+    await _enterKey(tester, 'structure-table-identifier', 'M2');
+    await _tap(tester, 'structure-table-submit');
+
+    expect(api.createTableCalls, 1);
+    expect(api.lastIdentifier, 'M2');
+    expect(find.byKey(const ValueKey('structure-table-dialog')), findsNothing);
+    expect(find.byKey(const ValueKey('operation-table-101')), findsOneWidget);
+    expect(api.layoutCalls, greaterThanOrEqualTo(2));
+  });
+
+  testWidgets('validates table creation locally before sending', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+
+    await _tap(tester, 'operation-create-table');
+    await _tap(tester, 'structure-table-submit');
+    expect(find.text('Escribe un identificador para la mesa.'), findsOneWidget);
+
+    await _enterKey(tester, 'structure-table-identifier', 'M2');
+    await _enterKey(tester, 'structure-table-width', '0');
+    await _tap(tester, 'structure-table-submit');
+    expect(find.text('El ancho debe ser mayor que 0.'), findsOneWidget);
+    expect(api.createTableCalls, 0);
+
+    await _tap(tester, 'structure-table-cancel');
+    expect(find.byKey(const ValueKey('structure-table-dialog')), findsNothing);
+  });
+
+  testWidgets('creates a wall and a group from the structure actions', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+
+    await _tap(tester, 'operation-create-wall');
+    await _tap(tester, 'structure-wall-submit');
+    expect(api.createWallCalls, 1);
+    expect(find.byKey(const ValueKey('operation-wall-201')), findsOneWidget);
+
+    await _tap(tester, 'operation-create-group');
+    await _enterKey(tester, 'structure-group-identifier', 'G2');
+    await _tap(tester, 'structure-group-submit');
+    expect(api.createGroupCalls, 1);
+    expect(api.lastIdentifier, 'G2');
+    expect(find.byKey(const ValueKey('operation-group-301')), findsOneWidget);
+  });
+
+  testWidgets('deletes a table only after confirmation', (tester) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+
+    await _tap(tester, 'operation-table-delete-11');
+    expect(
+      find.byKey(const ValueKey('structure-delete-dialog')),
+      findsOneWidget,
+    );
+    await _tap(tester, 'structure-delete-cancel');
+    expect(api.deleteTableCalls, 0);
+    expect(find.byKey(const ValueKey('operation-table-11')), findsOneWidget);
+
+    await _tap(tester, 'operation-table-delete-11');
+    await _tap(tester, 'operation-table-delete-confirm-11');
+    expect(api.deleteTableCalls, 1);
+    expect(find.byKey(const ValueKey('operation-table-11')), findsNothing);
+  });
+
+  testWidgets('links and unlinks a table from a group', (tester) async {
+    final base = _layout();
+    final layout = HallLayout(
+      layoutVersion: base.layoutVersion,
+      permissionsVersion: base.permissionsVersion,
+      hall: base.hall,
+      tables: [
+        ...base.tables,
+        const HallTable(
+          id: 13,
+          identifier: 'M3',
+          x: 40,
+          y: 20,
+          width: 30,
+          height: 40,
+          rotation: 0,
+        ),
+      ],
+      walls: base.walls,
+      groups: base.groups,
+    );
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: layout},
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+
+    await _tap(tester, 'operation-group-3-add-13');
+    expect(api.addGroupTableCalls, 1);
+    expect(api.lastGroupId, 3);
+    expect(api.lastGroupTableId, 13);
+    expect(
+      find.byKey(const ValueKey('operation-group-3-member-13')),
+      findsOneWidget,
+    );
+
+    await _tap(tester, 'operation-group-3-remove-13');
+    expect(api.removeGroupTableCalls, 1);
+    expect(
+      find.byKey(const ValueKey('operation-group-3-member-13')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('operation-group-3-add-13')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('shows a structural conflict and keeps the layout', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      structureFailuresRemaining: 1,
+      structureError: const OperationApiException(
+        'RESOURCE_IN_USE',
+        statusCode: 409,
+      ),
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+
+    await _tap(tester, 'operation-table-delete-11');
+    await _tap(tester, 'operation-table-delete-confirm-11');
+
+    expect(api.deleteTableCalls, 1);
+    expect(
+      find.text('La mesa está en uso o pertenece a un grupo.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('operation-table-11')), findsOneWidget);
   });
 }
 

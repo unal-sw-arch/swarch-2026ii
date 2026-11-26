@@ -3,8 +3,10 @@
 Transporte del dominio operación del cliente administrativo:
 GET `/api/v1/operation/halls`, GET `/api/v1/operation/halls/{id}/layout`,
 GET/POST/DELETE de asignaciones (`/halls/{id}/employees` y
-`/halls/{id}/employees/{userId}`), alta y ocultación de salón, PATCH parciales
-de geometría (`/halls/{id}/tables/{tableId}`, `/halls/{id}/walls/{wallId}`),
+`/halls/{id}/employees/{userId}`), alta y ocultación de salón, alta/baja de
+mesas, paredes y grupos (`/halls/{id}/tables`, `/walls`, `/groups` y sus
+enlaces), PATCH parciales de geometría (`/halls/{id}/tables/{tableId}`,
+`/halls/{id}/walls/{wallId}`),
 pedidos v1.1: snapshot `/halls/{id}/orders`, historial
 `/halls/{id}/orders/history`, resumen `/orders/history/summary`, productos
 `/halls/{id}/products`, pagos `/orders/{orderId}/payments` y comandos
@@ -26,6 +28,16 @@ pedidos v1.1: snapshot `/halls/{id}/orders`, historial
   `HallSummary` resultante.
 - `employees(hallId)`: lista de ids ordenada, sin identidad; `assignEmployee` y
   `removeEmployee` aceptan 204 y no devuelven cuerpo.
+- `createTable(hallId, {identifier, x, y, width, height, rotation})` (201) y
+  `createWall(hallId, {x, y, width, height, rotation})` (201) devuelven la
+  entidad completa. `createGroup(hallId, visibleIdentifier)` (201) devuelve el
+  grupo con `tableIds` vacío. Identificadores, geometría finita, dimensiones
+  positivas y rotación `[0,360)` se validan antes de enviar (`ArgumentError`);
+  los cuerpos usan exactamente los campos del contrato y no incluyen versiones.
+- `deleteTable`, `deleteWall` y `deleteGroup` aceptan 204; `addTableToGroup` y
+  `removeTableFromGroup` envían `{tableId}` o borran el enlace y aceptan 204.
+  Ids no positivos se rechazan antes de enviar. Un 409 `RESOURCE_IN_USE` al
+  borrar una mesa enlazada o enlazar una mesa ya agrupada se conserva.
 - `orders(hallId)`: `OrderSnapshot` (`hallId`, `ordersVersion` positivo y
   pedidos abiertos). Cada `OperationOrder` valida `tableId`/`external`,
   `status` (`waiting`/`eating`/`closed`), fechas, `total` igual a la suma de
@@ -57,7 +69,8 @@ pedidos v1.1: snapshot `/halls/{id}/orders`, historial
   pago se recortan y validan 1..80/1..40, ids, cantidades e importes se validan
   antes de enviar (`ArgumentError`) y los errores HTTP del servidor se conservan.
 - `OperationApiException(code, statusCode)`: código del servidor
-  (`HALL_FORBIDDEN` frente a `HALL_NOT_FOUND`/`TABLE_NOT_FOUND`/`WALL_NOT_FOUND`,
+  (`HALL_FORBIDDEN` frente a `HALL_NOT_FOUND`/`TABLE_NOT_FOUND`/`WALL_NOT_FOUND`/
+  `GROUP_NOT_FOUND`, `TABLE_EXISTS`, `GROUP_EXISTS`, `RESOURCE_IN_USE`,
   `ORDER_NOT_FOUND`, `ITEM_NOT_FOUND`, `TABLE_OCCUPIED`, `PRODUCT_UNAVAILABLE`,
   `INVALID_DELIVERY`, `ITEM_ALREADY_DELIVERED`, `PAYMENT_EXCEEDS_TOTAL`,
   `PAYMENT_METHOD_REQUIRED`, `ORDER_CLOSED`, `VALIDATION_ERROR`,

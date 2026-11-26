@@ -18,6 +18,7 @@ ReportSummary _summary({
   String date = _utcDay,
   int orders = 2,
   int total = 18000,
+  int tip = 0,
   int paymentCount = 4,
   int? paymentTotal,
   Map<String, int>? byMethod,
@@ -27,6 +28,7 @@ ReportSummary _summary({
   date: date,
   orders: orders,
   total: total,
+  tip: tip,
   payments: ReportPayments(
     count: paymentCount,
     total: paymentTotal ?? total,
@@ -42,6 +44,7 @@ ReportSale _sale({
   bool external = false,
   String? customerName,
   int total = 8000,
+  int tip = 0,
   int? totalPaid,
   List<ReportSalePayment>? payments,
 }) => ReportSale(
@@ -52,6 +55,7 @@ ReportSale _sale({
   customerName: customerName,
   closedAt: DateTime.utc(2026, 11, 26, 12),
   total: total,
+  tip: tip,
   totalPaid: totalPaid ?? total,
   payments:
       payments ??
@@ -214,6 +218,43 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('shows day and per-sale tips separately from sold totals', (
+    tester,
+  ) async {
+    await _pumpPage(
+      tester,
+      halls: [_hall(1, 'Principal')],
+      loadSummary: ({required token, required hallId, required date}) async =>
+          _summary(hallId: hallId, date: date, total: 18000, tip: 1500),
+      loadSales: ({required token, required hallId, int limit = 50}) async =>
+          HallSales(
+            hallId: hallId,
+            sales: [
+              _sale(orderId: 7, tableId: 3, total: 8000, tip: 500),
+              _sale(orderId: 8, total: 5000),
+            ],
+          ),
+    );
+
+    expect(
+      _inside('reports-summary-total', find.text(r'$18 000')),
+      findsOneWidget,
+    );
+    expect(
+      _inside('reports-summary-tip', find.text(r'$1 500')),
+      findsOneWidget,
+    );
+    expect(
+      _inside('reports-sale-7', find.text(r'Propina: $500')),
+      findsOneWidget,
+    );
+    expect(
+      _inside('reports-sale-8', find.textContaining('Propina')),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('changing the hall reloads summary and sales', (tester) async {
     final summaryCalls = <({String token, int hallId, String date})>[];
     final salesCalls = <({String token, int hallId, int limit})>[];
@@ -308,6 +349,7 @@ void main() {
 
     expect(_inside('reports-summary-orders', find.text('0')), findsOneWidget);
     expect(_inside('reports-summary-total', find.text(r'$0')), findsOneWidget);
+    expect(_inside('reports-summary-tip', find.text(r'$0')), findsOneWidget);
     expect(
       _inside('reports-summary-payments', find.text(r'0 · $0')),
       findsOneWidget,
@@ -506,6 +548,29 @@ void main() {
       expect(find.byKey(const ValueKey('reports-sale-23')), findsOneWidget);
     });
   }
+
+  testWidgets('dashboard shows tips as a separate metric', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AdminDashboard(
+          strings: AppStrings.fromLocale(const Locale('en')),
+          onLogout: () {},
+          loadActivities: (_) async => const [],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tips today'), findsOneWidget);
+    expect(find.text('Separate from sales'), findsOneWidget);
+    expect(find.text('Sales today'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('admin navigation opens the reports section', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 900));
