@@ -88,7 +88,18 @@ En la **misma red local** los clientes descubren el servidor por UDP `5354`: el
 host lógico `prometeo` se conserva para TLS/DPoP y el socket va a la IP anunciada
 por el servidor. No hace falta IP fija ni DNS del router; solo que la red permita
 broadcast. Si hay firewall, debe permitir `5354/udp` además de `8443/tcp` y
-`9443/tcp`. Con el servidor arrancado, el cliente se lanza así:
+`9443/tcp`.
+
+La vista de **Operación** de ambos clientes incluye el canvas visual del salón:
+arrastrar, redimensionar, rotar, snap, colisiones, grupos, copiar/pegar, zoom y
+colores por estado de pedido. En admin, crear mesas/paredes/grupos se hace desde
+la sidebar/panel de estructura; el canvas se usa para manipular. El operativo
+tiene barra inferior Pedido/Mover mesas/Cobrar, botones flotantes de Historial,
+Filtrar historial y Pedido sin mesa, y ya no muestra las listas textuales de
+mesas/paredes/grupos debajo del canvas. Los cambios se guardan por objeto al
+soltar.
+
+Con el servidor arrancado, el cliente se lanza así:
 
 ```bash
 scripts/local/run_flutter.sh admin        # o operational

@@ -76,6 +76,8 @@ void main() {
       'order.item_updated',
       'order.item_removed',
       'order.delivered',
+      'order.delivery_undone',
+      'order.updated',
       'order.transferred',
       'order.payment_added',
       'order.accounts_changed',

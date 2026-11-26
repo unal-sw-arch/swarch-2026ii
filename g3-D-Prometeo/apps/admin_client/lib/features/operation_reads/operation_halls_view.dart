@@ -1,10 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hall_layout_editor/hall_layout_editor.dart'
+    show LayoutTableStatus;
 
 import '../../services/operation_api/operation_api.dart';
 import '../../services/realtime_api/realtime_api.dart';
 import 'parts/geometry_edit_dialog.dart';
+import 'parts/hall_canvas_panel.dart';
 import 'parts/hall_management.dart';
 import 'parts/orders_controller.dart';
 import 'parts/orders_messages.dart';
@@ -81,6 +84,7 @@ class _OperationHallsViewState extends State<OperationHallsView> {
   String? _assignmentWriteError;
   bool _structureBusy = false;
   String? _structureError;
+  String? _canvasError;
 
   bool get _es => widget.spanish;
 
@@ -174,6 +178,7 @@ class _OperationHallsViewState extends State<OperationHallsView> {
           _loadingLayout = false;
           _structureBusy = false;
           _structureError = null;
+          _canvasError = null;
         }
       });
     } on Object catch (error) {
@@ -208,6 +213,7 @@ class _OperationHallsViewState extends State<OperationHallsView> {
       _assignmentWriteError = null;
       _structureBusy = false;
       _structureError = null;
+      _canvasError = null;
       _employeeId.clear();
       _selectionNotice = null;
       _ordersTableError = null;
@@ -277,6 +283,7 @@ class _OperationHallsViewState extends State<OperationHallsView> {
       _assignmentWriteError = null;
       _structureBusy = false;
       _structureError = null;
+      _canvasError = null;
       _ordersTableError = null;
       _selectionNotice = notice;
     });
@@ -701,6 +708,265 @@ class _OperationHallsViewState extends State<OperationHallsView> {
     );
   }
 
+  void _clearCanvasError() {
+    if (_canvasError == null) return;
+    setState(() => _canvasError = null);
+  }
+
+  void _onCanvasError(Object error) {
+    if (!mounted) return;
+    setState(() {
+      _canvasError = _writeMessage(
+        error,
+        fallback: _es
+            ? 'No se pudo guardar el cambio del lienzo.'
+            : 'The canvas change could not be saved.',
+      );
+    });
+    final hallId = _selected?.id;
+    if (hallId != null) unawaited(_reconcileCanvas(hallId));
+  }
+
+  Future<void> _reconcileCanvas(int hallId) async {
+    await _recovery.recover();
+    if (!mounted || _selected?.id != hallId) return;
+    await _recovery.checkVersions();
+  }
+
+  Future<void> _saveCanvasTable(HallTable table) async {
+    final layout = _layout;
+    if (layout == null) return;
+    final hallId = layout.hall.id;
+    _clearCanvasError();
+    final update = await _api.updateTableGeometry(
+      hallId,
+      table.id,
+      x: table.x,
+      y: table.y,
+      width: table.width,
+      height: table.height,
+      rotation: table.rotation,
+      version: _layoutVersion,
+    );
+    if (!mounted || _selected?.id != hallId) return;
+    _applyTableUpdate(update);
+    unawaited(_reconcileCanvas(hallId));
+  }
+
+  Future<void> _saveCanvasWall(HallWall wall) async {
+    final layout = _layout;
+    if (layout == null) return;
+    final hallId = layout.hall.id;
+    _clearCanvasError();
+    final update = await _api.updateWallGeometry(
+      hallId,
+      wall.id,
+      x: wall.x,
+      y: wall.y,
+      width: wall.width,
+      height: wall.height,
+      rotation: wall.rotation,
+      version: _layoutVersion,
+    );
+    if (!mounted || _selected?.id != hallId) return;
+    _applyWallUpdate(update);
+    unawaited(_reconcileCanvas(hallId));
+  }
+
+  LayoutTableStatus _canvasStatusOf(int tableId) {
+    var waiting = false;
+    var eating = false;
+    for (final order in _orders.orders) {
+      if (order.tableId != tableId || order.isClosed) continue;
+      if (order.isWaiting) {
+        waiting = true;
+      } else {
+        eating = true;
+      }
+    }
+    if (waiting) return LayoutTableStatus.waiting;
+    if (eating) return LayoutTableStatus.eating;
+    return LayoutTableStatus.available;
+  }
+
+  Future<void> _deleteCanvasTables(Set<int> tableIds) async {
+    final layout = _layout;
+    if (layout == null || _structureBusy || tableIds.isEmpty) return;
+    final confirmed = await _confirmStructureDelete(
+      title: _es ? 'Borrar mesas' : 'Delete tables',
+      message: _es
+          ? 'Se borrarán ${tableIds.length} mesas del salón. Las mesas con pedidos o grupos no se pueden borrar.'
+          : '${tableIds.length} tables will be deleted from the hall. Tables with orders or groups cannot be deleted.',
+      confirmKey: const ValueKey('operation-canvas-delete-confirm'),
+    );
+    if (confirmed != true || !mounted) return;
+    await _runStructureMutation((hallId) async {
+      for (final tableId in tableIds) {
+        await _api.deleteTable(hallId, tableId);
+      }
+    });
+  }
+
+  Future<void> _deleteCanvasWalls(Set<int> wallIds) async {
+    final layout = _layout;
+    if (layout == null || _structureBusy || wallIds.isEmpty) return;
+    final confirmed = await _confirmStructureDelete(
+      title: _es ? 'Borrar paredes' : 'Delete walls',
+      message: _es
+          ? 'Se borrarán ${wallIds.length} paredes del salón.'
+          : '${wallIds.length} walls will be deleted from the hall.',
+      confirmKey: const ValueKey('operation-canvas-delete-walls-confirm'),
+    );
+    if (confirmed != true || !mounted) return;
+    await _runStructureMutation((hallId) async {
+      for (final wallId in wallIds) {
+        await _api.deleteWall(hallId, wallId);
+      }
+    });
+  }
+
+  Future<void> _groupCanvasTables(List<int> tableIds) async {
+    final layout = _layout;
+    if (layout == null || _structureBusy || tableIds.length < 2) return;
+    final hallId = layout.hall.id;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => GroupCreateDialog(
+        spanish: _es,
+        onSubmit: (visibleIdentifier) async {
+          final currentLayout = _layout;
+          if (currentLayout == null || currentLayout.hall.id != hallId) {
+            return null;
+          }
+          try {
+            final group = await _api.createGroup(hallId, visibleIdentifier);
+            for (final tableId in tableIds) {
+              final current = _groupForTable(currentLayout, tableId);
+              if (current != null) {
+                await _api.removeTableFromGroup(hallId, current.id, tableId);
+              }
+              await _api.addTableToGroup(hallId, group.id, tableId);
+            }
+            if (!mounted || _selected?.id != hallId) return null;
+            await _reloadAfterStructure(hallId);
+            return null;
+          } on Object catch (error) {
+            if (!mounted) return null;
+            setState(() => _structureError = _structureWriteMessage(error));
+            if (_selected?.id == hallId) await _reloadAfterStructure(hallId);
+            return null;
+          }
+        },
+      ),
+    );
+  }
+
+  Future<void> _ungroupCanvasTables(Set<int> tableIds) async {
+    final layout = _layout;
+    if (layout == null || _structureBusy || tableIds.isEmpty) return;
+    final memberships = <({int groupId, int tableId})>[
+      for (final group in layout.groups)
+        for (final tableId in group.tableIds)
+          if (tableIds.contains(tableId)) (groupId: group.id, tableId: tableId),
+    ];
+    if (memberships.isEmpty) return;
+    await _runStructureMutation((hallId) async {
+      for (final membership in memberships) {
+        await _api.removeTableFromGroup(
+          hallId,
+          membership.groupId,
+          membership.tableId,
+        );
+      }
+    });
+  }
+
+  Future<void> _pasteCanvasTable(HallTable source, Offset position) async {
+    final layout = _layout;
+    if (layout == null || _structureBusy) return;
+    final hallId = layout.hall.id;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => StructureEntityDialog(
+        prefix: 'canvas-paste-table',
+        title: _es ? 'Pegar mesa' : 'Paste table',
+        spanish: _es,
+        withIdentifier: true,
+        initial: StructureCreateValues(
+          x: position.dx - source.width / 2,
+          y: position.dy - source.height / 2,
+          width: source.width,
+          height: source.height,
+          rotation: source.rotation,
+        ),
+        onSubmit: (values) async {
+          try {
+            await _api.createTable(
+              hallId,
+              identifier: values.identifier,
+              x: values.x,
+              y: values.y,
+              width: values.width,
+              height: values.height,
+              rotation: values.rotation,
+            );
+            if (!mounted || _selected?.id != hallId) return null;
+            await _reloadAfterStructure(hallId);
+            return null;
+          } on Object catch (error) {
+            return _structureWriteMessage(error);
+          }
+        },
+      ),
+    );
+  }
+
+  Future<void> _pasteCanvasWall(HallWall source, Offset position) async {
+    final layout = _layout;
+    if (layout == null || _structureBusy) return;
+    final hallId = layout.hall.id;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => StructureEntityDialog(
+        prefix: 'canvas-paste-wall',
+        title: _es ? 'Pegar pared' : 'Paste wall',
+        spanish: _es,
+        withIdentifier: false,
+        initial: StructureCreateValues(
+          x: position.dx - source.width / 2,
+          y: position.dy - source.height / 2,
+          width: source.width,
+          height: source.height,
+          rotation: source.rotation,
+        ),
+        onSubmit: (values) async {
+          try {
+            await _api.createWall(
+              hallId,
+              x: values.x,
+              y: values.y,
+              width: values.width,
+              height: values.height,
+              rotation: values.rotation,
+            );
+            if (!mounted || _selected?.id != hallId) return null;
+            await _reloadAfterStructure(hallId);
+            return null;
+          } on Object catch (error) {
+            return _structureWriteMessage(error);
+          }
+        },
+      ),
+    );
+  }
+
+  HallGroup? _groupForTable(HallLayout layout, int tableId) {
+    for (final group in layout.groups) {
+      if (group.tableIds.contains(tableId)) return group;
+    }
+    return null;
+  }
+
   String _writeMessage(Object error, {String? fallback}) {
     if (error is OperationApiException) {
       switch (error.code) {
@@ -772,7 +1038,7 @@ class _OperationHallsViewState extends State<OperationHallsView> {
             : 'The geometry could not be saved.');
   }
 
-  Future<void> _openCreateTable() async {
+  Future<void> _openCreateTable({Offset? position}) async {
     final layout = _layout;
     if (layout == null || _structureBusy) return;
     final hallId = layout.hall.id;
@@ -783,9 +1049,9 @@ class _OperationHallsViewState extends State<OperationHallsView> {
         title: _es ? 'Nueva mesa' : 'New table',
         spanish: _es,
         withIdentifier: true,
-        initial: const StructureCreateValues(
-          x: 0,
-          y: 0,
+        initial: StructureCreateValues(
+          x: position == null ? 0 : position.dx - 40,
+          y: position == null ? 0 : position.dy - 40,
           width: 80,
           height: 80,
           rotation: 0,
@@ -812,7 +1078,7 @@ class _OperationHallsViewState extends State<OperationHallsView> {
     );
   }
 
-  Future<void> _openCreateWall() async {
+  Future<void> _openCreateWall({Offset? position}) async {
     final layout = _layout;
     if (layout == null || _structureBusy) return;
     final hallId = layout.hall.id;
@@ -823,9 +1089,9 @@ class _OperationHallsViewState extends State<OperationHallsView> {
         title: _es ? 'Nueva pared' : 'New wall',
         spanish: _es,
         withIdentifier: false,
-        initial: const StructureCreateValues(
-          x: 0,
-          y: 0,
+        initial: StructureCreateValues(
+          x: position == null ? 0 : position.dx - 100,
+          y: position == null ? 0 : position.dy - 5,
           width: 200,
           height: 10,
           rotation: 0,
@@ -1191,14 +1457,29 @@ class _OperationHallsViewState extends State<OperationHallsView> {
           actionError: _visibilityError,
           structureBusy: _structureBusy,
           structureError: _structureError,
-          onCreateTable: _openCreateTable,
-          onCreateWall: _openCreateWall,
+          onCreateTable: () => unawaited(_openCreateTable()),
+          onCreateWall: () => unawaited(_openCreateWall()),
           onCreateGroup: _openCreateGroup,
           onDeleteTable: _deleteTable,
           onDeleteWall: _deleteWall,
           onDeleteGroup: _deleteGroup,
           onAddTableToGroup: _addTableToGroup,
           onRemoveTableFromGroup: _removeTableFromGroup,
+          canvasError: _canvasError,
+          canvasStatusOf: _canvasStatusOf,
+          onCanvasTableGeometryChanged: _saveCanvasTable,
+          onCanvasWallGeometryChanged: _saveCanvasWall,
+          onCanvasDeleteTables: (ids) => unawaited(_deleteCanvasTables(ids)),
+          onCanvasDeleteWalls: (ids) => unawaited(_deleteCanvasWalls(ids)),
+          onCanvasGroupTables: (ids) => unawaited(_groupCanvasTables(ids)),
+          onCanvasUngroupTables: (ids) => unawaited(_ungroupCanvasTables(ids)),
+          onCanvasPasteTable: (source, position) =>
+              unawaited(_pasteCanvasTable(source, position)),
+          onCanvasPasteWall: (source, position) =>
+              unawaited(_pasteCanvasWall(source, position)),
+          onCanvasEditTable: (table) => unawaited(_editTable(table)),
+          onCanvasEditWall: (wall) => unawaited(_editWall(wall)),
+          onCanvasError: _onCanvasError,
         ),
         if (_assignmentsHallId == layout.hall.id) ...[
           const SizedBox(height: 16),
@@ -1322,6 +1603,19 @@ class _LayoutPanel extends StatelessWidget {
     required this.onDeleteGroup,
     required this.onAddTableToGroup,
     required this.onRemoveTableFromGroup,
+    required this.canvasError,
+    required this.canvasStatusOf,
+    required this.onCanvasTableGeometryChanged,
+    required this.onCanvasWallGeometryChanged,
+    required this.onCanvasDeleteTables,
+    required this.onCanvasDeleteWalls,
+    required this.onCanvasGroupTables,
+    required this.onCanvasUngroupTables,
+    required this.onCanvasPasteTable,
+    required this.onCanvasPasteWall,
+    required this.onCanvasEditTable,
+    required this.onCanvasEditWall,
+    required this.onCanvasError,
   });
 
   final HallLayout layout;
@@ -1346,6 +1640,19 @@ class _LayoutPanel extends StatelessWidget {
   final ValueChanged<HallGroup> onDeleteGroup;
   final void Function(HallGroup group, int tableId) onAddTableToGroup;
   final void Function(HallGroup group, int tableId) onRemoveTableFromGroup;
+  final String? canvasError;
+  final LayoutTableStatus Function(int tableId) canvasStatusOf;
+  final Future<void> Function(HallTable table) onCanvasTableGeometryChanged;
+  final Future<void> Function(HallWall wall) onCanvasWallGeometryChanged;
+  final void Function(Set<int> tableIds) onCanvasDeleteTables;
+  final void Function(Set<int> wallIds) onCanvasDeleteWalls;
+  final void Function(List<int> tableIds) onCanvasGroupTables;
+  final void Function(Set<int> tableIds) onCanvasUngroupTables;
+  final void Function(HallTable source, Offset position) onCanvasPasteTable;
+  final void Function(HallWall source, Offset position) onCanvasPasteWall;
+  final void Function(HallTable table) onCanvasEditTable;
+  final void Function(HallWall wall) onCanvasEditWall;
+  final void Function(Object error) onCanvasError;
 
   @override
   Widget build(BuildContext context) {
@@ -1466,6 +1773,24 @@ class _LayoutPanel extends StatelessWidget {
               style: const TextStyle(color: _hiddenInk, fontSize: 13),
             ),
           ],
+          const SizedBox(height: 16),
+          HallCanvasPanel(
+            layout: layout,
+            spanish: spanish,
+            statusOf: canvasStatusOf,
+            error: canvasError,
+            onTableGeometryChanged: onCanvasTableGeometryChanged,
+            onWallGeometryChanged: onCanvasWallGeometryChanged,
+            onDeleteTables: onCanvasDeleteTables,
+            onDeleteWalls: onCanvasDeleteWalls,
+            onGroupTables: onCanvasGroupTables,
+            onUngroupTables: onCanvasUngroupTables,
+            onPasteTable: onCanvasPasteTable,
+            onPasteWall: onCanvasPasteWall,
+            onEditTable: onCanvasEditTable,
+            onEditWall: onCanvasEditWall,
+            onError: onCanvasError,
+          ),
           const SizedBox(height: 20),
           _EntitySection(
             title: spanish ? 'Mesas' : 'Tables',

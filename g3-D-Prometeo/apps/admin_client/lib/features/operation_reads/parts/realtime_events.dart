@@ -73,7 +73,7 @@ class OperationRealtimeEvent {
     'group.member_removed' => OperationRealtimeEffect.reload,
     'hall.hidden' ||
     'hall.shown' ||
-    'employee.added' ||
+    'employee.assigned' ||
     'employee.removed' => OperationRealtimeEffect.reload,
     'order.created' ||
     'order.item_added' ||

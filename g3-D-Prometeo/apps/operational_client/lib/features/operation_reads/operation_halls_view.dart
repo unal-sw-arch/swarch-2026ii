@@ -1,13 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hall_layout_editor/hall_layout_editor.dart';
 
 import '../../services/operation_api/operation_api.dart';
 import '../../services/realtime_api/realtime_api.dart';
 import 'parts/account_mutation.dart';
 import 'parts/accounts_dialog.dart';
-import 'parts/geometry_edit_dialog.dart';
 import 'parts/hall_recovery.dart';
+import 'parts/layout_canvas_mapping.dart';
+import 'parts/layout_canvas_section.dart';
+import 'parts/operation_mode_bar.dart';
 import 'parts/order_composer_dialog.dart';
 import 'parts/order_history_dialog.dart';
 import 'parts/order_line_draft.dart';
@@ -80,7 +83,7 @@ class _OperationHallsViewState extends State<OperationHallsView>
   late final OrdersController _orders;
   late final OperationRealtimeController _realtime;
   String? _selectionNotice;
-  BuildContext? _geometryContext;
+  OperationToolMode _toolMode = OperationToolMode.order;
 
   bool get _es => widget.spanish;
 
@@ -118,7 +121,9 @@ class _OperationHallsViewState extends State<OperationHallsView>
               _clearSelectionFromRealtime(_selectionLostMessage),
           onResubscribe: () => _realtime.resubscribe(),
         )..addListener(() {
-          if (_recovery.layout == null) _closeGeometry();
+          if (_recovery.layout == null) {
+            _toolMode = OperationToolMode.order;
+          }
           if (mounted) setState(() {});
         });
     _orders =
@@ -148,7 +153,7 @@ class _OperationHallsViewState extends State<OperationHallsView>
         }
         if (_realtime.connection ==
             OperationRealtimeConnection.authenticationRequired) {
-          _closeGeometry();
+          _toolMode = OperationToolMode.order;
           _recovery.stop();
           _orders.stop();
         }
@@ -198,6 +203,7 @@ class _OperationHallsViewState extends State<OperationHallsView>
         _loadingHalls = false;
         if (!kept) {
           _selected = null;
+          _toolMode = OperationToolMode.order;
         }
       });
     } on Object catch (error) {
@@ -222,6 +228,7 @@ class _OperationHallsViewState extends State<OperationHallsView>
     setState(() {
       _selected = hall;
       _selectionNotice = null;
+      _toolMode = OperationToolMode.order;
     });
     _recovery.open(hall.id);
     _orders.open(hall.id);
@@ -253,6 +260,7 @@ class _OperationHallsViewState extends State<OperationHallsView>
     setState(() {
       _selected = null;
       _selectionNotice = notice;
+      _toolMode = OperationToolMode.order;
     });
     _realtime.clearSelection();
     unawaited(_loadHalls());
@@ -291,104 +299,6 @@ class _OperationHallsViewState extends State<OperationHallsView>
             ? 'La sesión no es válida. Vuelve a iniciar sesión.'
             : 'The session is invalid. Sign in again.',
     };
-  }
-
-  Future<void> _editTable(HallTable table) async {
-    final layout = _layout;
-    if (layout == null) return;
-    await _showGeometry(
-      GeometryEditDialog(
-        title: _es
-            ? 'Editar mesa ${table.identifier}'
-            : 'Edit table ${table.identifier}',
-        spanish: _es,
-        initial: GeometryValues(
-          x: table.x,
-          y: table.y,
-          width: table.width,
-          height: table.height,
-          rotation: table.rotation,
-        ),
-        onSubmit: (edit) async {
-          try {
-            final update = await _api.updateTableGeometry(
-              layout.hall.id,
-              table.id,
-              x: edit.x,
-              y: edit.y,
-              width: edit.width,
-              height: edit.height,
-              rotation: edit.rotation,
-              version: _layoutVersion,
-            );
-            if (!mounted || _selected?.id != layout.hall.id) return null;
-            _applyTableUpdate(update);
-            return null;
-          } on Object catch (error) {
-            return _writeMessage(error);
-          }
-        },
-      ),
-    );
-  }
-
-  Future<void> _editWall(HallWall wall) async {
-    final layout = _layout;
-    if (layout == null) return;
-    await _showGeometry(
-      GeometryEditDialog(
-        title: _es ? 'Editar pared #${wall.id}' : 'Edit wall #${wall.id}',
-        spanish: _es,
-        initial: GeometryValues(
-          x: wall.x,
-          y: wall.y,
-          width: wall.width,
-          height: wall.height,
-          rotation: wall.rotation,
-        ),
-        onSubmit: (edit) async {
-          try {
-            final update = await _api.updateWallGeometry(
-              layout.hall.id,
-              wall.id,
-              x: edit.x,
-              y: edit.y,
-              width: edit.width,
-              height: edit.height,
-              rotation: edit.rotation,
-              version: _layoutVersion,
-            );
-            if (!mounted || _selected?.id != layout.hall.id) return null;
-            _applyWallUpdate(update);
-            return null;
-          } on Object catch (error) {
-            return _writeMessage(error);
-          }
-        },
-      ),
-    );
-  }
-
-  Future<void> _showGeometry(Widget dialog) async {
-    try {
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) {
-          _geometryContext = dialogContext;
-          return dialog;
-        },
-      );
-    } finally {
-      _geometryContext = null;
-    }
-  }
-
-  void _closeGeometry() {
-    final dialogContext = _geometryContext;
-    _geometryContext = null;
-    if (dialogContext != null && dialogContext.mounted) {
-      Navigator.of(dialogContext).pop();
-    }
   }
 
   void _applyTableUpdate(TableGeometryUpdate update) {
@@ -431,6 +341,112 @@ class _OperationHallsViewState extends State<OperationHallsView>
         },
       ),
     );
+  }
+
+  /// Cambia el modo de la barra inferior; Mover solo aplica con layout.
+  void _setToolMode(OperationToolMode mode) {
+    if (mode == _toolMode) return;
+    if (mode == OperationToolMode.move && _layout == null) return;
+    setState(() => _toolMode = mode);
+  }
+
+  void _onCanvasTableTap(HallTable table) {
+    switch (_toolMode) {
+      case OperationToolMode.order:
+        unawaited(_openTableOrder(table));
+      case OperationToolMode.move:
+        return;
+      case OperationToolMode.bill:
+        unawaited(_billTable(table));
+    }
+  }
+
+  Future<void> _billTable(HallTable table) async {
+    for (final order in _orders.orders) {
+      if (order.tableId == table.id) {
+        await _pay(order);
+        return;
+      }
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        key: const ValueKey('operation-bill-no-order'),
+        content: Text(
+          _es
+              ? 'La mesa ${table.identifier} no tiene pedido abierto.'
+              : 'Table ${table.identifier} has no open order.',
+        ),
+      ),
+    );
+  }
+
+  /// Persiste la geometría de una mesa al soltar el gesto.
+  ///
+  /// El lienzo ya aplicó el cambio de forma optimista; aquí se confirma por
+  /// HTTPS y se actualiza el layout/versión. Si falla, se propaga el error para
+  /// que el paquete revierta a su documento base y, además, se recarga
+  /// layout/versiones para reconciliar con el servidor.
+  Future<void> _saveTableGeometry(LayoutTable table) async {
+    final layout = _layout;
+    if (layout == null) throw StateError('LAYOUT_UNAVAILABLE');
+    try {
+      final update = await _api.updateTableGeometry(
+        layout.hall.id,
+        table.id,
+        x: table.x,
+        y: table.y,
+        width: table.width,
+        height: table.height,
+        rotation: layoutDegrees(table.rotation),
+        version: layout.layoutVersion,
+      );
+      if (!mounted || _selected?.id != layout.hall.id) return;
+      _applyTableUpdate(update);
+    } on Object catch (error) {
+      if (mounted && _selected?.id == layout.hall.id) {
+        _handleLayoutWriteFailure(error);
+      }
+      rethrow;
+    }
+  }
+
+  /// Persiste la geometría de una pared al soltar el gesto.
+  Future<void> _saveWallGeometry(LayoutWall wall) async {
+    final layout = _layout;
+    if (layout == null) throw StateError('LAYOUT_UNAVAILABLE');
+    try {
+      final update = await _api.updateWallGeometry(
+        layout.hall.id,
+        wall.id,
+        x: wall.x,
+        y: wall.y,
+        width: wall.width,
+        height: wall.height,
+        rotation: layoutDegrees(wall.rotation),
+        version: layout.layoutVersion,
+      );
+      if (!mounted || _selected?.id != layout.hall.id) return;
+      _applyWallUpdate(update);
+    } on Object catch (error) {
+      if (mounted && _selected?.id == layout.hall.id) {
+        _handleLayoutWriteFailure(error);
+      }
+      rethrow;
+    }
+  }
+
+  void _handleLayoutWriteFailure(Object error) {
+    final message = _writeMessage(error);
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(
+      context,
+    )?.showSnackBar(SnackBar(content: Text(message)));
+    if (_layout == null) {
+      setState(() => _toolMode = OperationToolMode.order);
+      return;
+    }
+    _recovery.retry();
   }
 
   Future<void> _openTableOrder(HallTable table) async {
@@ -784,7 +800,7 @@ class _OperationHallsViewState extends State<OperationHallsView>
         : 'The view is no longer available.',
   );
 
-  Future<void> _openHistory() async {
+  Future<void> _openHistory({bool focusFilters = false}) async {
     if (_selected == null) return;
     await showDialog<void>(
       context: context,
@@ -792,6 +808,7 @@ class _OperationHallsViewState extends State<OperationHallsView>
         spanish: _es,
         controller: _orders,
         tableIdentifiers: _tableIdentifiers,
+        focusFilters: focusFilters,
       ),
     );
   }
@@ -891,31 +908,44 @@ class _OperationHallsViewState extends State<OperationHallsView>
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(28, 28, 28, 32),
+    final showBar = _selected != null && _layout != null;
+    return Column(
       children: [
-        _header(),
-        const SizedBox(height: 20),
-        if (_realtimeNotice != null) ...[
-          OperationRealtimeBanner(
-            message: _realtimeNotice!,
-            retryLabel: _es ? 'Reintentar' : 'Retry',
-            onRetry:
-                _selected != null &&
-                    _realtime.connection !=
-                        OperationRealtimeConnection.authenticationRequired
-                ? _retryLayout
-                : null,
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(28, 28, 28, showBar ? 96 : 32),
+            children: [
+              _header(),
+              const SizedBox(height: 20),
+              if (_realtimeNotice != null) ...[
+                OperationRealtimeBanner(
+                  message: _realtimeNotice!,
+                  retryLabel: _es ? 'Reintentar' : 'Retry',
+                  onRetry:
+                      _selected != null &&
+                          _realtime.connection !=
+                              OperationRealtimeConnection.authenticationRequired
+                      ? _retryLayout
+                      : null,
+                ),
+                const SizedBox(height: 12),
+              ],
+              ..._hallsContent(),
+              const SizedBox(height: 24),
+              _layoutContent(),
+              if (_selected != null && _orders.visible) ...[
+                const SizedBox(height: 24),
+                _ordersSection(),
+              ],
+            ],
           ),
-          const SizedBox(height: 12),
-        ],
-        ..._hallsContent(),
-        const SizedBox(height: 24),
-        _layoutContent(),
-        if (_selected != null && _orders.visible) ...[
-          const SizedBox(height: 24),
-          _ordersSection(),
-        ],
+        ),
+        if (showBar)
+          OperationModeBar(
+            mode: _toolMode,
+            spanish: _es,
+            onModeChanged: _setToolMode,
+          ),
       ],
     );
   }
@@ -1045,12 +1075,17 @@ class _OperationHallsViewState extends State<OperationHallsView>
     if (layout == null) return const SizedBox.shrink();
     return _LayoutPanel(
       layout: layout,
+      orders: _orders.orders,
+      mode: _toolMode,
       spanish: _es,
       layoutVersion: _layoutVersion,
-      occupiedTables: _occupiedTables,
-      onEditTable: _editTable,
-      onEditWall: _editWall,
-      onTableOrder: (table) => unawaited(_openTableOrder(table)),
+      onCanvasTableTap: _onCanvasTableTap,
+      onTableGeometryChanged: _saveTableGeometry,
+      onWallGeometryChanged: _saveWallGeometry,
+      onHistory: () => unawaited(_openHistory()),
+      onHistoryFilter: () => unawaited(_openHistory(focusFilters: true)),
+      onExternalOrder: () => unawaited(_createExternalOrder()),
+      externalOrders: _orders.orders.where((order) => order.external).length,
     );
   }
 }
@@ -1135,21 +1170,31 @@ class _HallTile extends StatelessWidget {
 class _LayoutPanel extends StatelessWidget {
   const _LayoutPanel({
     required this.layout,
+    required this.orders,
+    required this.mode,
     required this.spanish,
     required this.layoutVersion,
-    required this.occupiedTables,
-    required this.onEditTable,
-    required this.onEditWall,
-    required this.onTableOrder,
+    required this.onCanvasTableTap,
+    required this.onTableGeometryChanged,
+    required this.onWallGeometryChanged,
+    required this.onHistory,
+    required this.onHistoryFilter,
+    required this.onExternalOrder,
+    required this.externalOrders,
   });
 
   final HallLayout layout;
+  final List<OperationOrder> orders;
+  final OperationToolMode mode;
   final bool spanish;
   final int? layoutVersion;
-  final Set<int> occupiedTables;
-  final ValueChanged<HallTable> onEditTable;
-  final ValueChanged<HallWall> onEditWall;
-  final ValueChanged<HallTable> onTableOrder;
+  final ValueChanged<HallTable> onCanvasTableTap;
+  final Future<void> Function(LayoutTable table) onTableGeometryChanged;
+  final Future<void> Function(LayoutWall wall) onWallGeometryChanged;
+  final VoidCallback onHistory;
+  final VoidCallback onHistoryFilter;
+  final VoidCallback onExternalOrder;
+  final int externalOrders;
 
   @override
   Widget build(BuildContext context) {
@@ -1222,122 +1267,21 @@ class _LayoutPanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 20),
-          _EntitySection(
-            title: spanish ? 'Mesas' : 'Tables',
-            empty: spanish ? 'Sin mesas.' : 'No tables.',
-            children: [
-              for (final table in layout.tables)
-                Row(
-                  key: ValueKey('operation-table-${table.id}'),
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${table.identifier} · #${table.id} · '
-                        'x ${_number(table.x)}, y ${_number(table.y)} · '
-                        '${_number(table.width)}×${_number(table.height)} · '
-                        '${_number(table.rotation)}°',
-                        style: const TextStyle(color: _ink),
-                      ),
-                    ),
-                    TextButton(
-                      key: ValueKey('operation-table-order-${table.id}'),
-                      onPressed: () => onTableOrder(table),
-                      child: Text(
-                        occupiedTables.contains(table.id)
-                            ? (spanish ? 'Abrir pedido' : 'Open order')
-                            : (spanish ? 'Pedido' : 'Order'),
-                      ),
-                    ),
-                    IconButton(
-                      key: ValueKey('operation-table-edit-${table.id}'),
-                      tooltip: spanish ? 'Editar mesa' : 'Edit table',
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      onPressed: () => onEditTable(table),
-                    ),
-                  ],
-                ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          _EntitySection(
-            title: spanish ? 'Paredes' : 'Walls',
-            empty: spanish ? 'Sin paredes.' : 'No walls.',
-            children: [
-              for (final wall in layout.walls)
-                Row(
-                  key: ValueKey('operation-wall-${wall.id}'),
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '#${wall.id} · '
-                        'x ${_number(wall.x)}, y ${_number(wall.y)} · '
-                        '${_number(wall.width)}×${_number(wall.height)} · '
-                        '${_number(wall.rotation)}°',
-                        style: const TextStyle(color: _ink),
-                      ),
-                    ),
-                    IconButton(
-                      key: ValueKey('operation-wall-edit-${wall.id}'),
-                      tooltip: spanish ? 'Editar pared' : 'Edit wall',
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      onPressed: () => onEditWall(wall),
-                    ),
-                  ],
-                ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          _EntitySection(
-            title: spanish ? 'Grupos' : 'Groups',
-            empty: spanish ? 'Sin grupos.' : 'No groups.',
-            children: [
-              for (final group in layout.groups)
-                Text(
-                  '${group.visibleIdentifier} · #${group.id} · '
-                  '${group.tableIds.isEmpty ? (spanish ? 'sin mesas' : 'no tables') : '${spanish ? 'mesas' : 'tables'} ${group.tableIds.join(', ')}'}',
-                  style: const TextStyle(color: _ink),
-                ),
-            ],
+          LayoutCanvasSection(
+            layout: layout,
+            orders: orders,
+            mode: mode,
+            spanish: spanish,
+            onTableTap: onCanvasTableTap,
+            onTableGeometryChanged: onTableGeometryChanged,
+            onWallGeometryChanged: onWallGeometryChanged,
+            onHistory: onHistory,
+            onHistoryFilter: onHistoryFilter,
+            onExternalOrder: onExternalOrder,
+            externalOrders: externalOrders,
           ),
         ],
       ),
-    );
-  }
-
-  static String _number(double value) =>
-      value == value.roundToDouble() ? value.toStringAsFixed(0) : '$value';
-}
-
-class _EntitySection extends StatelessWidget {
-  const _EntitySection({
-    required this.title,
-    required this.empty,
-    required this.children,
-  });
-
-  final String title;
-  final String empty;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          '$title (${children.length})',
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: _ink,
-          ),
-        ),
-        const SizedBox(height: 6),
-        if (children.isEmpty)
-          Text(empty, style: const TextStyle(color: _muted))
-        else
-          ...children,
-      ],
     );
   }
 }

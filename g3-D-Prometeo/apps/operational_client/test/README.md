@@ -9,7 +9,13 @@ comando, `201` al crear, cantidades 1..99 y errores HTTP conservados.
 `operation_halls_view_test.dart` cubre la lista y el layout, el diálogo de
 geometría y el panel de pedidos: crear mesa/externo, añadir producto, cambiar
 cantidad con validación y error del backend, quitar línea, entregar unidad o
-todo, trasladar, cobrar/cerrar y limpieza de selección por 403.
+todo, trasladar, cobrar/cerrar y limpieza de selección por 403. Incluye el
+canvas visual integrado: colores por pedido, toque para abrir pedido, modo
+edición con arrastre/resize y persistencia, ausencia de estructura y reversión
+con mensaje ante error. También cubre la barra Pedido/Mover/Cobrar, el cobro y
+las acciones flotantes de Historial, Filtrar y Pedido sin mesa.
+`layout_canvas_mapping_test.dart` aísla la conversión de geometría y el mapa de
+estados.
 `orders_controller_test.dart` usa completers y `support/manual_scheduler.dart`
 para snapshot, evento consecutivo, duplicado, hueco, cierre, polling 30 s,
 403/404, 401, permisos y descarte tras `dispose`.

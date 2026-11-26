@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:device_auth/device_auth.dart';
 import 'package:http/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -949,8 +950,8 @@ HallLayout _layout() => HallLayout(
       identifier: 'M1',
       x: 10,
       y: 20.5,
-      width: 30,
-      height: 40,
+      width: 80,
+      height: 60,
       rotation: 90,
     ),
   ],
@@ -988,6 +989,85 @@ HallLayout _layoutWithTwoTables() => HallLayout(
   ],
   walls: const [],
   groups: const [],
+);
+
+HallLayout _layoutForCanvas({int hallId = 7}) => HallLayout(
+  layoutVersion: 4,
+  permissionsVersion: 1,
+  hall: _hall(hallId, 'Salón principal'),
+  tables: const [
+    HallTable(
+      id: 11,
+      identifier: 'M1',
+      x: 20,
+      y: 30,
+      width: 80,
+      height: 60,
+      rotation: 0,
+    ),
+    HallTable(
+      id: 12,
+      identifier: 'M2',
+      x: 140,
+      y: 30,
+      width: 80,
+      height: 60,
+      rotation: 0,
+    ),
+    HallTable(
+      id: 13,
+      identifier: 'M3',
+      x: 260,
+      y: 30,
+      width: 80,
+      height: 60,
+      rotation: 0,
+    ),
+  ],
+  walls: const [],
+  groups: const [],
+);
+
+OperationOrder _openOrderOn(int tableId, OrderStatus status) => OperationOrder(
+  id: 100 + tableId,
+  hallId: 7,
+  tableId: tableId,
+  external: false,
+  customerName: null,
+  status: status,
+  openedBy: 7,
+  openedAt: DateTime.utc(2026, 11, 25, 12),
+  closedAt: null,
+  items: const [],
+  total: 0,
+  accounts: const [],
+  accountsTotal: 0,
+  unassigned: 0,
+  payments: const [],
+  totalPaid: 0,
+  remaining: 0,
+  totalTip: 0,
+);
+
+OperationOrder _externalOrder(int id) => OperationOrder(
+  id: id,
+  hallId: 7,
+  tableId: null,
+  external: true,
+  customerName: 'Mostrador',
+  status: OrderStatus.waiting,
+  openedBy: 7,
+  openedAt: DateTime.utc(2026, 11, 25, 12),
+  closedAt: null,
+  items: const [],
+  total: 0,
+  accounts: const [],
+  accountsTotal: 0,
+  unassigned: 0,
+  payments: const [],
+  totalPaid: 0,
+  remaining: 0,
+  totalTip: 0,
 );
 
 OperationOrder _openOrder({int delivered = 0}) => OperationOrder(
@@ -1204,14 +1284,16 @@ void main() {
     expect(find.byKey(const ValueKey('operation-layout')), findsOneWidget);
     expect(find.text('Salón principal'), findsWidgets);
     expect(find.text('ID: 7'), findsOneWidget);
-    expect(find.text('Mesas (1)'), findsOneWidget);
-    expect(find.textContaining('M1'), findsOneWidget);
-    expect(find.textContaining('#11'), findsOneWidget);
-    expect(find.text('Paredes (1)'), findsOneWidget);
-    expect(find.textContaining('200×10'), findsOneWidget);
-    expect(find.text('Grupos (1)'), findsOneWidget);
-    expect(find.textContaining('G1'), findsOneWidget);
-    expect(find.textContaining('mesas 11, 12'), findsOneWidget);
+    expect(find.byKey(const ValueKey('hall-layout-canvas')), findsOneWidget);
+    expect(find.byKey(const ValueKey('layout-table-11')), findsOneWidget);
+    expect(find.byKey(const ValueKey('layout-wall-5')), findsOneWidget);
+    expect(find.text('Mesas (1)'), findsNothing);
+    expect(find.text('Paredes (1)'), findsNothing);
+    expect(find.text('Grupos (1)'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('operation-bottom-order')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('shows a retryable error when halls fail', (tester) async {
@@ -1253,169 +1335,68 @@ void main() {
 
     expect(api.layoutCalls, 3);
     expect(find.byKey(const ValueKey('operation-layout')), findsOneWidget);
-    expect(find.textContaining('M1'), findsOneWidget);
+    expect(find.textContaining('M1'), findsWidgets);
   });
 
-  testWidgets('opens the geometry editor for a selected table', (tester) async {
-    final api = _FakeOperationApi(
-      hallsResult: [_hall(7, 'Salón principal')],
-      layouts: {7: _layout()},
-    );
-    await _pump(tester, api);
-    await _selectHall(tester, 7);
-    await _openEditor(tester, 'operation-table-edit-11');
-
-    expect(find.byKey(const ValueKey('geometry-dialog')), findsOneWidget);
-    expect(find.text('Editar mesa M1'), findsOneWidget);
-    expect(_fieldText(tester, 'x'), '10');
-    expect(_fieldText(tester, 'y'), '20.5');
-    expect(_fieldText(tester, 'width'), '30');
-    expect(_fieldText(tester, 'height'), '40');
-    expect(_fieldText(tester, 'rotation'), '90');
-  });
-
-  testWidgets('validates geometry locally before sending anything', (
+  testWidgets('un 403 al mover una mesa revoca la selección y avisa', (
     tester,
   ) async {
     final api = _FakeOperationApi(
       hallsResult: [_hall(7, 'Salón principal')],
-      layouts: {7: _layout()},
-    );
-    await _pump(tester, api);
-    await _selectHall(tester, 7);
-    await _openEditor(tester, 'operation-table-edit-11');
-
-    await _enter(tester, 'width', '0');
-    await _tapKey(tester, 'geometry-submit');
-    expect(find.text('El ancho debe ser mayor que 0.'), findsOneWidget);
-
-    await _enter(tester, 'width', '30');
-    await _enter(tester, 'rotation', '360');
-    await _tapKey(tester, 'geometry-submit');
-    expect(
-      find.text('La rotación debe estar entre 0 y 360 grados.'),
-      findsOneWidget,
-    );
-
-    await _enter(tester, 'rotation', '90');
-    await _enter(tester, 'x', 'abc');
-    await _tapKey(tester, 'geometry-submit');
-    expect(find.text('Introduce un número válido en x.'), findsOneWidget);
-    expect(api.tableUpdateCalls, 0);
-    expect(find.byKey(const ValueKey('geometry-dialog')), findsOneWidget);
-  });
-
-  testWidgets('sends only changed table fields and updates the layout', (
-    tester,
-  ) async {
-    final api = _FakeOperationApi(
-      hallsResult: [_hall(7, 'Salón principal')],
-      layouts: {7: _layout()},
-    );
-    await _pump(tester, api);
-    await _selectHall(tester, 7);
-    await _openEditor(tester, 'operation-table-edit-11');
-
-    await _enter(tester, 'x', '15');
-    await _tapKey(tester, 'geometry-submit');
-
-    expect(api.tableUpdateCalls, 1);
-    expect(api.lastHallId, 7);
-    expect(api.lastTableId, 11);
-    expect(api.lastX, 15);
-    expect(api.lastY, isNull);
-    expect(api.lastWidth, isNull);
-    expect(api.lastHeight, isNull);
-    expect(api.lastRotation, isNull);
-    expect(api.lastVersion, 4);
-    expect(api.layoutCalls, 1);
-    expect(api.hallsCalls, 1);
-    expect(find.byKey(const ValueKey('geometry-dialog')), findsNothing);
-    expect(find.textContaining('x 15'), findsOneWidget);
-    expect(find.text('Versión: 5'), findsOneWidget);
-  });
-
-  testWidgets('403 HALL_FORBIDDEN clears protected layout and the editor', (
-    tester,
-  ) async {
-    final api = _FakeOperationApi(
-      hallsResult: [_hall(7, 'Salón principal')],
-      layouts: {7: _layout()},
+      layouts: {7: _layoutForCanvas()},
       tableFailuresRemaining: 1,
       tableError: const OperationApiException(
         'HALL_FORBIDDEN',
         statusCode: 403,
       ),
     );
-    await _pump(tester, api);
+    await _pumpTall(tester, api);
     await _selectHall(tester, 7);
-    await _openEditor(tester, 'operation-table-edit-11');
+    await tester.tap(find.byKey(const ValueKey('operation-bottom-move')));
+    await tester.pumpAndSettle();
 
-    await _enter(tester, 'x', '15');
-    await _tapKey(tester, 'geometry-submit');
+    await tester.drag(
+      find.byKey(const ValueKey('layout-table-11')),
+      const Offset(0, 40),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
 
     expect(api.tableUpdateCalls, 1);
-    expect(find.byKey(const ValueKey('geometry-dialog')), findsNothing);
     expect(find.byKey(const ValueKey('operation-layout')), findsNothing);
+    expect(find.byKey(const ValueKey('operation-bottom-bar')), findsNothing);
     expect(api.hallsCalls, 2);
-    expect(
-      find.text('El salón ya no está disponible. Se ha cerrado la selección.'),
-      findsOneWidget,
-    );
   });
 
-  testWidgets('distinguishes 404 for a missing table from 403', (tester) async {
-    final api = _FakeOperationApi(
-      hallsResult: [_hall(7, 'Salón principal')],
-      layouts: {7: _layout()},
-      tableFailuresRemaining: 1,
-      tableError: const OperationApiException(
-        'TABLE_NOT_FOUND',
-        statusCode: 404,
-      ),
-    );
-    await _pump(tester, api);
-    await _selectHall(tester, 7);
-    await _openEditor(tester, 'operation-table-edit-11');
+  testWidgets(
+    'un 404 al mover una mesa muestra el error y conserva el layout',
+    (tester) async {
+      final api = _FakeOperationApi(
+        hallsResult: [_hall(7, 'Salón principal')],
+        layouts: {7: _layoutForCanvas()},
+        tableFailuresRemaining: 1,
+        tableError: const OperationApiException(
+          'TABLE_NOT_FOUND',
+          statusCode: 404,
+        ),
+      );
+      await _pumpTall(tester, api);
+      await _selectHall(tester, 7);
+      await tester.tap(find.byKey(const ValueKey('operation-bottom-move')));
+      await tester.pumpAndSettle();
 
-    await _enter(tester, 'x', '15');
-    await _tapKey(tester, 'geometry-submit');
+      await tester.drag(
+        find.byKey(const ValueKey('layout-table-11')),
+        const Offset(0, 40),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('La mesa ya no existe en este salón.'), findsOneWidget);
-    expect(
-      find.text('No tienes permiso para editar este salón.'),
-      findsNothing,
-    );
-  });
-
-  testWidgets('distinguishes 401 from 403 when the session is invalid', (
-    tester,
-  ) async {
-    final api = _FakeOperationApi(
-      hallsResult: [_hall(7, 'Salón principal')],
-      layouts: {7: _layout()},
-      tableFailuresRemaining: 1,
-      tableError: const OperationApiException(
-        'INVALID_SESSION',
-        statusCode: 401,
-      ),
-    );
-    await _pump(tester, api);
-    await _selectHall(tester, 7);
-    await _openEditor(tester, 'operation-table-edit-11');
-
-    await _enter(tester, 'x', '15');
-    await _tapKey(tester, 'geometry-submit');
-
-    expect(
-      find.text('La sesión no es válida. Vuelve a iniciar sesión.'),
-      findsOneWidget,
-    );
-    expect(
-      find.text('No tienes permiso para editar este salón.'),
-      findsNothing,
-    );
-  });
+      expect(api.tableUpdateCalls, 1);
+      expect(find.text('La mesa ya no existe en este salón.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('operation-layout')), findsOneWidget);
+    },
+  );
 
   testWidgets('creates a table order and adds a product', (tester) async {
     final api = _FakeOperationApi(
@@ -1423,10 +1404,11 @@ void main() {
       layouts: {7: _layout()},
       hallProducts: const [HallProduct(id: 5, name: 'Café', value: 3500)],
     );
-    await _pump(tester, api);
+    await _pumpTall(tester, api);
     await _selectHall(tester, 7);
 
-    await _tapKey(tester, 'operation-table-order-11');
+    await tester.tap(find.byKey(const ValueKey('layout-table-11')));
+    await tester.pumpAndSettle();
 
     expect(api.tableOrderCalls, 1);
     expect(
@@ -2261,41 +2243,52 @@ void main() {
     expect(api.hallsCalls, 2);
   });
 
-  testWidgets('edits a wall, distinguishes 404 and retries', (tester) async {
+  testWidgets('arrastrar una pared en modo Mover la persiste', (tester) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+    );
+    await _pumpTall(tester, api);
+    await _selectHall(tester, 7);
+    await tester.tap(find.byKey(const ValueKey('operation-bottom-move')));
+    await tester.pumpAndSettle();
+
+    await tester.drag(
+      find.byKey(const ValueKey('layout-wall-5')),
+      const Offset(0, 40),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+
+    expect(api.wallUpdateCalls, 1);
+    expect(api.lastWallId, 5);
+    expect(api.lastY, greaterThan(0));
+    expect(api.lastVersion, 4);
+    expect(api.layoutCalls, 1);
+  });
+
+  testWidgets('un error al mover una pared muestra el mensaje', (tester) async {
     final api = _FakeOperationApi(
       hallsResult: [_hall(7, 'Salón principal')],
       layouts: {7: _layout()},
       wallFailuresRemaining: 1,
       wallError: const OperationApiException('WALL_NOT_FOUND', statusCode: 404),
     );
-    await _pump(tester, api);
+    await _pumpTall(tester, api);
     await _selectHall(tester, 7);
-    await _openEditor(tester, 'operation-wall-edit-5');
+    await tester.tap(find.byKey(const ValueKey('operation-bottom-move')));
+    await tester.pumpAndSettle();
 
-    expect(find.text('Editar pared #5'), findsOneWidget);
-    await _enter(tester, 'width', '250');
-    await _tapKey(tester, 'geometry-submit');
+    await tester.drag(
+      find.byKey(const ValueKey('layout-wall-5')),
+      const Offset(0, 40),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
 
     expect(api.wallUpdateCalls, 1);
     expect(find.text('La pared ya no existe.'), findsOneWidget);
-    expect(
-      find.text('No tienes permiso para editar este salón.'),
-      findsNothing,
-    );
-
-    await _tapKey(tester, 'geometry-retry');
-
-    expect(api.wallUpdateCalls, 2);
-    expect(api.lastWallId, 5);
-    expect(api.lastWidth, 250);
-    expect(api.lastX, isNull);
-    expect(api.lastY, isNull);
-    expect(api.lastHeight, isNull);
-    expect(api.lastRotation, isNull);
-    expect(find.byKey(const ValueKey('geometry-dialog')), findsNothing);
-    expect(find.textContaining('250×10'), findsOneWidget);
-    expect(find.text('Versión: 5'), findsOneWidget);
-    expect(api.layoutCalls, 1);
+    expect(find.byKey(const ValueKey('operation-layout')), findsOneWidget);
   });
 
   testWidgets('edits the general order note from the panel', (tester) async {
@@ -2553,6 +2546,407 @@ void main() {
       findsOneWidget,
     );
   });
+
+  group('canvas visual integrado', () {
+    testWidgets('renderiza mesas con color por estado y libre', (tester) async {
+      final api = _FakeOperationApi(
+        hallsResult: [_hall(7, 'Salón principal')],
+        layouts: {7: _layoutForCanvas()},
+        openOrders: [
+          _openOrderOn(11, OrderStatus.waiting),
+          _openOrderOn(12, OrderStatus.eating),
+        ],
+      );
+      await _pumpTall(tester, api);
+      await _selectHall(tester, 7);
+
+      expect(find.byKey(const ValueKey('hall-layout-canvas')), findsOneWidget);
+      for (final id in [11, 12, 13]) {
+        expect(find.byKey(ValueKey('layout-table-$id')), findsOneWidget);
+      }
+      expect(_tableColor(tester, 11), const Color(0xFFFFF1B8));
+      expect(_tableColor(tester, 12), const Color(0xFFDDF1D9));
+      expect(_tableColor(tester, 13), const Color(0xFFF7F6F4));
+      expect(
+        find.byKey(const ValueKey('operation-bottom-bar')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('operation-layout-edit-mode')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('operation-layout-tap-hint')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('toca una mesa en modo normal y abre su pedido', (
+      tester,
+    ) async {
+      final api = _FakeOperationApi(
+        hallsResult: [_hall(7, 'Salón principal')],
+        layouts: {7: _layoutForCanvas()},
+      );
+      await _pumpTall(tester, api);
+      await _selectHall(tester, 7);
+
+      await tester.tap(find.byKey(const ValueKey('layout-table-11')));
+      await tester.pumpAndSettle();
+
+      expect(api.tableOrderCalls, 1);
+    });
+
+    testWidgets('modo edición arrastra y redimensiona guardando al soltar', (
+      tester,
+    ) async {
+      final api = _FakeOperationApi(
+        hallsResult: [_hall(7, 'Salón principal')],
+        layouts: {7: _layoutForCanvas()},
+      );
+      await _pumpTall(tester, api);
+      await _selectHall(tester, 7);
+
+      await tester.tap(
+        find.byKey(const ValueKey('operation-layout-edit-mode')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('operation-layout-autosave-hint')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('layout-table-11')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('layout-resize-11')), findsOneWidget);
+
+      await tester.drag(
+        find.byKey(const ValueKey('layout-resize-11')),
+        const Offset(40, 20),
+      );
+      await tester.pumpAndSettle();
+
+      expect(api.tableUpdateCalls, 1);
+      expect(api.lastTableId, 11);
+      expect(api.lastWidth, 120);
+      expect(api.lastHeight, 80);
+      expect(api.lastRotation, 0);
+      expect(api.lastVersion, 4);
+
+      await tester.drag(
+        find.byKey(const ValueKey('layout-table-11')),
+        const Offset(0, 40),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+
+      expect(api.tableUpdateCalls, 2);
+      expect(api.lastTableId, 11);
+      expect(api.lastY, greaterThan(30));
+    });
+
+    testWidgets('sin canManageStructure no ofrece crear, borrar ni agrupar', (
+      tester,
+    ) async {
+      final api = _FakeOperationApi(
+        hallsResult: [_hall(7, 'Salón principal')],
+        layouts: {7: _layoutForCanvas()},
+      );
+      await _pumpTall(tester, api);
+      await _selectHall(tester, 7);
+      await tester.tap(
+        find.byKey(const ValueKey('operation-layout-edit-mode')),
+      );
+      await tester.pumpAndSettle();
+
+      for (final key in [
+        'layout-add-table',
+        'layout-add-wall',
+        'layout-group',
+        'layout-ungroup',
+        'layout-delete',
+        'layout-copy',
+        'layout-paste',
+      ]) {
+        expect(find.byKey(ValueKey(key)), findsNothing, reason: key);
+      }
+      for (final key in [
+        'layout-zoom-in',
+        'layout-zoom-out',
+        'layout-center',
+        'layout-rotate-canvas',
+      ]) {
+        expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+      }
+    });
+
+    testWidgets('un error de API revierte la mesa y muestra el mensaje', (
+      tester,
+    ) async {
+      final api = _FakeOperationApi(
+        hallsResult: [_hall(7, 'Salón principal')],
+        layouts: {7: _layoutForCanvas()},
+        tableFailuresRemaining: 1,
+      );
+      await _pumpTall(tester, api);
+      await _selectHall(tester, 7);
+      await tester.tap(
+        find.byKey(const ValueKey('operation-layout-edit-mode')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('layout-table-11')));
+      await tester.pumpAndSettle();
+
+      final before = tester.getTopLeft(
+        find.byKey(const ValueKey('layout-table-11')),
+      );
+      await tester.drag(
+        find.byKey(const ValueKey('layout-table-11')),
+        const Offset(40, 40),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+
+      expect(api.tableUpdateCalls, 1);
+      expect(
+        find.text('El servicio no está disponible. Inténtalo de nuevo.'),
+        findsOneWidget,
+      );
+      final after = tester.getTopLeft(
+        find.byKey(const ValueKey('layout-table-11')),
+      );
+      expect(after.dx, moreOrLessEquals(before.dx, epsilon: 0.5));
+      expect(after.dy, moreOrLessEquals(before.dy, epsilon: 0.5));
+    });
+  });
+
+  group('barra inferior de modos', () {
+    testWidgets('solo aparece con layout y arranca en Pedido', (tester) async {
+      final api = _FakeOperationApi(
+        hallsResult: [_hall(7, 'Salón principal')],
+        layouts: {7: _layoutForCanvas()},
+      );
+      await _pumpTall(tester, api);
+
+      expect(find.byKey(const ValueKey('operation-bottom-bar')), findsNothing);
+
+      await _selectHall(tester, 7);
+
+      expect(
+        find.byKey(const ValueKey('operation-bottom-bar')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('operation-bottom-order')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('operation-bottom-move')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('operation-bottom-bill')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('operation-layout-tap-hint')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('layout-table-11')));
+      await tester.pumpAndSettle();
+      expect(api.tableOrderCalls, 1);
+    });
+
+    testWidgets('Mover mesas permite geometría y no abre el pedido', (
+      tester,
+    ) async {
+      final api = _FakeOperationApi(
+        hallsResult: [_hall(7, 'Salón principal')],
+        layouts: {7: _layoutForCanvas()},
+      );
+      await _pumpTall(tester, api);
+      await _selectHall(tester, 7);
+
+      await tester.tap(find.byKey(const ValueKey('operation-bottom-move')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('operation-layout-autosave-hint')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('layout-table-11')));
+      await tester.pumpAndSettle();
+
+      expect(api.tableOrderCalls, 0);
+      expect(find.byKey(const ValueKey('layout-resize-11')), findsOneWidget);
+      expect(find.byKey(const ValueKey('layout-rotate-11')), findsOneWidget);
+    });
+
+    testWidgets('Cobrar abre el pago del pedido abierto de la mesa', (
+      tester,
+    ) async {
+      final api = _FakeOperationApi(
+        hallsResult: [_hall(7, 'Salón principal')],
+        layouts: {7: _layoutForCanvas()},
+        openOrders: [_openOrder()],
+      );
+      await _pumpTall(tester, api);
+      await _selectHall(tester, 7);
+
+      await tester.tap(find.byKey(const ValueKey('operation-bottom-bill')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('operation-layout-bill-hint')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('layout-table-11')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('orders-pay-dialog')), findsOneWidget);
+      expect(api.tableOrderCalls, 0);
+    });
+
+    testWidgets('Cobrar avisa cuando la mesa no tiene pedido abierto', (
+      tester,
+    ) async {
+      final api = _FakeOperationApi(
+        hallsResult: [_hall(7, 'Salón principal')],
+        layouts: {7: _layoutForCanvas()},
+      );
+      await _pumpTall(tester, api);
+      await _selectHall(tester, 7);
+      await tester.tap(find.byKey(const ValueKey('operation-bottom-bill')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('layout-table-11')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('La mesa M1 no tiene pedido abierto.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('orders-pay-dialog')), findsNothing);
+      expect(api.tableOrderCalls, 0);
+    });
+
+    testWidgets('al cambiar de salón vuelve a Pedido', (tester) async {
+      final api = _FakeOperationApi(
+        hallsResult: [_hall(7, 'Salón principal'), _hall(8, 'Terraza')],
+        layouts: {7: _layoutForCanvas(), 8: _layoutForCanvas(hallId: 8)},
+      );
+      await _pumpTall(tester, api);
+      await _selectHall(tester, 7);
+      await tester.tap(find.byKey(const ValueKey('operation-bottom-move')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('operation-layout-autosave-hint')),
+        findsOneWidget,
+      );
+
+      await _selectHall(tester, 8);
+
+      expect(
+        find.byKey(const ValueKey('operation-layout-tap-hint')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('operation-layout-autosave-hint')),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const ValueKey('layout-table-11')));
+      await tester.pumpAndSettle();
+      expect(api.tableOrderCalls, 1);
+    });
+  });
+
+  group('acciones flotantes del canvas', () {
+    testWidgets('Historial abre el diálogo de pedidos cerrados', (
+      tester,
+    ) async {
+      final api = _FakeOperationApi(
+        hallsResult: [_hall(7, 'Salón principal')],
+        layouts: {7: _layoutForCanvas()},
+      );
+      await _pumpTall(tester, api);
+      await _selectHall(tester, 7);
+
+      await tester.tap(find.byKey(const ValueKey('canvas-history')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('orders-history-dialog')),
+        findsOneWidget,
+      );
+      expect(api.historyCalls, greaterThanOrEqualTo(1));
+      await _tapKey(tester, 'orders-history-close');
+    });
+
+    testWidgets('Filtrar abre el historial con Desde enfocado', (tester) async {
+      final api = _FakeOperationApi(
+        hallsResult: [_hall(7, 'Salón principal')],
+        layouts: {7: _layoutForCanvas()},
+      );
+      await _pumpTall(tester, api);
+      await _selectHall(tester, 7);
+
+      await tester.tap(find.byKey(const ValueKey('canvas-history-filter')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('orders-history-dialog')),
+        findsOneWidget,
+      );
+      final from = tester.widget<TextField>(
+        find.byKey(const ValueKey('history-from')),
+      );
+      expect(from.autofocus, isTrue);
+      await _tapKey(tester, 'orders-history-close');
+    });
+
+    testWidgets(
+      'Pedido sin mesa abre el alta de pedido externo y muestra badge',
+      (tester) async {
+        final api = _FakeOperationApi(
+          hallsResult: [_hall(7, 'Salón principal')],
+          layouts: {7: _layoutForCanvas()},
+          openOrders: [_externalOrder(500)],
+        );
+        await _pumpTall(tester, api);
+        await _selectHall(tester, 7);
+
+        final badge = tester.widget<Badge>(
+          find.byKey(const ValueKey('canvas-external-order-badge')),
+        );
+        expect(badge.isLabelVisible, isTrue);
+
+        await tester.tap(find.byKey(const ValueKey('canvas-external-order')));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('orders-external-dialog')),
+          findsOneWidget,
+        );
+        expect(api.externalOrderCalls, 0);
+      },
+    );
+  });
+}
+
+Future<void> _pumpTall(WidgetTester tester, _FakeOperationApi api) async {
+  tester.view.physicalSize = const Size(1100, 1800);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await _pump(tester, api);
+}
+
+Color? _tableColor(WidgetTester tester, int id) {
+  final container = tester.widget<AnimatedContainer>(
+    find.descendant(
+      of: find.byKey(ValueKey('layout-table-$id')),
+      matching: find.byType(AnimatedContainer),
+    ),
+  );
+  return (container.decoration as BoxDecoration).color;
 }
 
 Future<void> _selectHall(WidgetTester tester, int id) async {
@@ -2565,21 +2959,6 @@ Future<void> _selectHall(WidgetTester tester, int id) async {
   await tester.pumpAndSettle();
   await tester.tap(finder);
   await tester.pumpAndSettle();
-}
-
-Future<void> _openEditor(WidgetTester tester, String key) async {
-  final finder = find.byKey(ValueKey(key));
-  await tester.ensureVisible(finder);
-  await tester.pumpAndSettle();
-  await tester.tap(finder);
-  await tester.pumpAndSettle();
-}
-
-Future<void> _enter(WidgetTester tester, String field, String value) async {
-  final finder = find.byKey(ValueKey('geometry-$field'));
-  await tester.ensureVisible(finder);
-  await tester.enterText(finder, value);
-  await tester.pump();
 }
 
 Future<void> _scrollToOrders(WidgetTester tester) async {
@@ -2598,8 +2977,3 @@ Future<void> _tapKey(WidgetTester tester, String key) async {
   await tester.tap(finder);
   await tester.pumpAndSettle();
 }
-
-String _fieldText(WidgetTester tester, String field) => tester
-    .widget<TextField>(find.byKey(ValueKey('geometry-$field')))
-    .controller!
-    .text;

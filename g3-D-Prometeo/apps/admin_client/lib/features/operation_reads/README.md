@@ -1,17 +1,29 @@
 # Lecturas y gestión de operación
 
 Vista única de salones y layout operativos. Lista `halls()` y muestra
-metadatos, mesas, paredes y grupos de `layout(id)`; añade la edición de geometría
-de una mesa o pared seleccionada y la gestión estructural completa (alta y baja
-de mesa, pared y grupo, y enlace/desenlace de mesas a grupos), además de la
-gestión administrativa del salón: crear, ocultar/mostrar y asignar meseros por
-id.
+metadatos, mesas, paredes y grupos de `layout(id)`; añade un lienzo visual
+editable, la edición de geometría de una mesa o pared seleccionada y la gestión
+estructural completa (alta y baja de mesa, pared y grupo, y enlace/desenlace de
+mesas a grupos), además de la gestión administrativa del salón: crear,
+ocultar/mostrar y asignar meseros por id.
 
 ## Puntos de entrada
 
 - `OperationHallsView`: cuerpo de la vista. Recibe el token vigente y usa
   `OperationApi`, que reutiliza la identidad única del cliente administrativo.
   `api` solo se inyecta en pruebas.
+- `parts/hall_canvas_panel.dart`: `HallCanvasPanel` integra el paquete
+  `hall_layout_editor` sobre `HallLayout`. Traduce grados del backend a radianes
+  del paquete y viceversa, memoiza el `LayoutDocument` para no pisar gestos y
+  delega los callbacks. El lienzo va encima de las listas actuales, conserva el
+  toolbar del paquete para agrupar, desagrupar, copiar, pegar, borrar, zoom,
+  centrar y rotar lienzo, y usa las capabilities de admin (`canEditGeometry` y
+  `canManageStructure` completas). Crear mesa/pared/grupo se hace desde
+  `StructureActions` (sidebar/panel de estructura), no desde el canvas. Claves:
+  `hall-layout-canvas`, `operation-hall-canvas`, `operation-canvas-error`,
+  `layout-table-<id>`, `layout-wall-<id>`, `layout-group`, `layout-ungroup`,
+  `layout-copy`, `layout-paste`, `layout-delete`, `layout-resize-<id>`,
+  `layout-rotate-<id>` y `operation-canvas-delete-confirm`.
 - `parts/geometry_edit_dialog.dart`: `GeometryEditDialog` valida localmente
   (`width`/`height` > 0, rotación en `[0,360)`, números finitos) y envía solo
   los campos modificados. Un error mantiene el diálogo abierto para reintentar.
@@ -56,7 +68,8 @@ id.
   cancelan o invalidan al salir, cambiar salón o requerir autenticación.
 - `parts/realtime_events.dart`: interpreta el envelope de operación. Aplica
   `table.updated`/`wall.updated` en memoria con la `layoutVersion` del evento;
-  altas, bajas, enlaces y cambios de permisos recargan por HTTPS.
+  altas, bajas, enlaces, `employee.assigned`/`employee.removed` y cambios de
+  permisos recargan por HTTPS.
   `permissionsVersion` se evalúa aunque `layoutVersion` sea igual. No aplica
   reglas de mesero al admin: `hall.hidden`/`employee.removed` no cierran por
   sí mismos el salón. Un 403/404 de lectura limpia selección y refresca lista.
@@ -109,6 +122,40 @@ resuscripción; la UI distingue sincronización, estado no vivo, error y reinten
 Los controladores admiten scheduler/reloj y el transporte un conector para
 pruebas deterministas sin red ni paquetes adicionales. El E2E real es opt-in y
 no forma parte de estas pruebas locales.
+
+## Lienzo y persistencia
+
+El canvas es la única incorporación de escritura nueva en esta vista y usa
+exclusivamente `OperationApi`:
+
+- Geometría: al soltar arrastre, resize o rotación se envía un `PATCH` parcial
+  (`x`, `y`, `width`, `height`, `rotation`) con `version` informativa. El
+  paquete ya aplicó el cambio de forma optimista; si la llamada falla se revierte
+  al documento base del padre y `onError` muestra el mensaje. Tras el éxito y
+  tras el fallo se recargan layout y versiones por HTTPS para reconciliar.
+- Altas: la sidebar/`StructureActions` (`operation-create-table`,
+  `operation-create-wall`, `operation-create-group`) abre `StructureEntityDialog`.
+  Pegar una mesa reutiliza el diálogo de alta con un identificador vacío,
+  geometría copiada y posición nueva; el backend exige un identificador único y
+  no existe clonado.
+- Agrupar pide el identificador visible en `GroupCreateDialog`, crea el grupo y
+  enlaza las mesas seleccionadas (las desenlaza antes de su grupo anterior).
+  Desagrupar desenlaza sin borrar el grupo. Borrar pide confirmación y puede
+  fallar con 409 `RESOURCE_IN_USE` si la mesa tiene pedidos o grupo.
+- El contexto de mesa/pared conserva la edición precisa con el
+  `GeometryEditDialog` existente (grados). La lista inferior sigue siendo la
+  fuente para detalle, accesibilidad y pruebas.
+- Colores: `waiting`/`eating` se derivan de `_orders` (pedidos abiertos) y una
+  mesa sin pedido abierto es libre. Si coinciden varios pedidos, `waiting` tiene
+  prioridad. El layout no transporta ocupación: el color se refresca con el
+  snapshot de pedidos y su `ordersVersion`.
+- Permisos: el cliente administrativo concede geometría y estructura completas;
+  el backend sigue siendo la autoridad (`ADMIN_REQUIRED`, `HALL_FORBIDDEN`,
+  `*_NOT_FOUND`, 409). No hay reglas de mesero replicadas.
+- Límites del backend asumidos: no hay lote ni guardado global, no hay undo
+  transaccional, `version` no rechaza escrituras concurrentes, el servidor no
+  valida colisiones (lo hace el lienzo) y cada operación compuesta deja N
+  peticiones que pueden quedar parcialmente aplicadas y se reparan recargando.
 
 ## Personalización de pedidos (P14)
 

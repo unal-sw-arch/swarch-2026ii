@@ -70,7 +70,11 @@ void main() {
         reason: kind,
       );
     }
-    for (final kind in ['hall.hidden', 'employee.removed']) {
+    for (final kind in [
+      'hall.hidden',
+      'employee.assigned',
+      'employee.removed',
+    ]) {
       expect(
         _parse({'kind': kind, 'hallId': 7, 'layoutVersion': 8})!.effect,
         OperationRealtimeEffect.reload,
@@ -79,7 +83,7 @@ void main() {
     }
     expect(
       _parse({
-        'kind': 'employee.assigned',
+        'kind': 'employee.added',
         'hallId': 7,
         'layoutVersion': 8,
       })!.effect,

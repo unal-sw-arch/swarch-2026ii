@@ -49,5 +49,13 @@ productos especiales, editor por lote, deshacer entrega, factura agrupada e
 historial filtrable por hora y medio de pago. La nota general usa
 `PATCH /orders/{id}`, ruta que el contrato P13 no detalla y queda pendiente de
 confirmación en backend. Las pruebas no acreditan E2E real.
+El incremento P18 integra el paquete compartido `../packages/hall_layout_editor`
+como lienzo visual en vivo del salón: colores por pedido abierto, barra fija
+inferior Pedido/Mover mesas/Cobrar, toque para abrir o cobrar, y modo «Mover
+mesas» que solo persiste geometría de mesas y paredes con los `PATCH` del
+mesero (`canManageStructure = false`). Las listas textuales de mesas, paredes y
+grupos se retiraron; el canvas superpone Historial, Filtrar historial y Pedido
+sin mesa, y el panel de Pedidos se conserva. No hay guardado por lotes, undo ni
+creación/borrado/agrupación en el operativo.
 El Dockerfile web ahora requiere contexto `apps/`:
 `docker build -f apps/operational_client/Dockerfile apps`.

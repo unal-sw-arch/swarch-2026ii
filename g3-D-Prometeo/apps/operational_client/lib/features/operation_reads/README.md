@@ -1,21 +1,40 @@
 # Lecturas de operación y edición de geometría
 
 Vista de los salones, su layout y sus pedidos abiertos según el servicio de
-operación. Lista `halls()` y muestra metadatos, mesas, paredes y grupos de
-`layout(id)`; añade la edición de geometría de una mesa o pared y el recorrido
-v1 de pedidos (mesa/externo, líneas, entrega, traslado y cierre). No filtra
-salones por asignación ni ocultación en la UI, y tampoco habilita o deshabilita
-la edición con reglas locales: el backend decide si el mesero puede escribir y
-la vista solo traduce su error.
+operación. Lista `halls()` y muestra metadatos del salón seleccionado con un
+lienzo visual en vivo, una barra inferior de modos y el recorrido v1 de pedidos
+(mesa/externo, líneas, entrega, traslado y cierre). Las antiguas listas
+textuales de mesas, paredes y grupos se retiraron: el lienzo y su barra son la
+interacción principal. No filtra salones por asignación ni ocultación en la UI,
+y tampoco habilita o deshabilita la edición con reglas locales: el backend
+decide si el mesero puede escribir y la vista solo traduce su error.
 
 ## Puntos de entrada
 
 - `OperationHallsView`: cuerpo de la vista. Recibe el token de la sesión del
   mesero y usa `OperationApi`, que reutiliza la identidad única del cliente
   operativo. `api` solo se inyecta en pruebas.
-- `parts/geometry_edit_dialog.dart`: `GeometryEditDialog` valida localmente
-  (números finitos, `width`/`height` > 0, rotación en `[0,360)`) y envía solo
-  los campos modificados. Un error mantiene el diálogo abierto para reintentar.
+- `parts/layout_canvas_section.dart`: lienzo `HallLayoutCanvas` del paquete
+  compartido, sin listas textuales debajo. En modo «Pedido» y «Cobrar» usa
+  `LayoutEditorCapabilities.readOnlyView`: pan, zoom, centrar, rotar, colores y
+  `onTableTap` para abrir o cobrar. En «Mover mesas» activa selección, handles,
+  snap y colisiones con `canManageStructure = false`; crear, borrar, agrupar,
+  copiar y pegar no se ofrecen al mesero. El hint indica el modo y que la
+  geometría se guarda al soltar. Superpone arriba a la izquierda tres acciones
+  Material (`canvas-history`, `canvas-history-filter` y `canvas-external-order`)
+  para historial, historial con filtros enfocados y pedido sin mesa; la última
+  muestra badge con los pedidos externos abiertos.
+- `parts/operation_mode_bar.dart`: barra fija inferior con `Pedido` (por
+  defecto), `Mover mesas` y `Cobrar` (`operation-bottom-order`,
+  `operation-bottom-move`/`operation-layout-edit-mode` y
+  `operation-bottom-bill`). Solo aparece con salón y layout cargados; cambiar de
+  salón, perder selección o un 401 vuelve a `Pedido`. Cobrar busca el pedido
+  abierto de la mesa y abre `PayOrderDialog`; si no existe, avisa.
+- `parts/layout_canvas_mapping.dart`: traduce `HallLayout`/`HallTable`/
+  `HallWall`/`HallGroup` al documento del paquete y de vuelta. El contrato usa
+  `rotation` en grados `[0, 360)` y el paquete radianes; `x`, `y`, `width` y
+  `height` comparten semántica. También construye el estado por mesa desde los
+  pedidos abiertos (`waiting`, `eating`, libre) sin leer historial ni cerrados.
 - `parts/orders_controller.dart`: snapshot propio de `/orders` y `/products` con
   `ordersVersion`, pedidos abiertos, productos, error, `syncing` y `live`.
   Carga al abrir y tras `subscribed`, hace polling cada 30 s con single-flight
@@ -51,8 +70,8 @@ la vista solo traduce su error.
   `ITEM_HAS_CHILDREN`, `INVALID_DELIVERY`, `PAYMENT_EXCEEDS_TOTAL`,
   `PAYMENT_METHOD_REQUIRED`, `ORDER_CLOSED`, `ACCOUNT_NOT_FOUND`,
   `ACCOUNT_PAID`, `ACCOUNTS_OPEN`, `ACCOUNTS_INCOMPLETE`,
-  `ORDER_HAS_PAYMENTS`, ...). Cada mesa del layout tiene un botón para crear o
-  abrir su pedido.
+  `ORDER_HAS_PAYMENTS`, ...). Cada mesa del lienzo abre o crea su pedido con un
+  toque en modo `Pedido`, o abre su cobro en modo `Cobrar`.
 - `parts/order_line_draft.dart`: borrador de línea (`ProductLineDraft`) y
   `DraftProductLine` con producto, cantidad, nota, ingredientes retirados y
   padre, compartido por el alta individual y el editor por lote.
@@ -92,6 +111,7 @@ la vista solo traduce su error.
   (`history-from`, `history-to`) y método de pago (`history-method`),
   convirtiendo los límites locales a UTC antes de enviarlos; muestra el total
   agrupado del historial, el error del backend y permite reintentar.
+  `focusFilters` enfoca «Desde» y lo usa el botón `canvas-history-filter`.
 - Navegación: botón «Salones (solo lectura)» en la barra de la pantalla de
   salones asignados; el texto del botón no cambia en este incremento.
 - `parts/realtime_controller.dart`: conecta `RealtimeClient` al elegir salón,
@@ -113,9 +133,12 @@ la vista solo traduce su error.
   sincroniza de nuevo el salón seleccionado.
 - `parts/realtime_events.dart`: interpreta el envelope de operación. Aplica
   `table.updated`/`wall.updated` en memoria con la `layoutVersion` del evento;
-  altas, bajas y enlaces de grupos recargan el layout por HTTPS. `hall.hidden` y
-  la desasignación del propio usuario limpian la selección. Las versiones de
-  permisos se procesan aparte: pueden cambiar sin cambiar `layoutVersion`.
+  altas, bajas y enlaces de grupos recargan el layout por HTTPS. Los eventos
+  `order.*` del contrato, incluidos `order.delivery_undone` y `order.updated`,
+  se enrutan al controlador de pedidos, que aplica el pedido completo y
+  refresca el color de mesa del lienzo. `hall.hidden` y la desasignación del
+  propio usuario limpian la selección. Las versiones de permisos se procesan
+  aparte: pueden cambiar sin cambiar `layoutVersion`.
 - `parts/realtime_banner.dart`: aviso discreto (sin toast) con reintento manual.
 
 Los salones ocultos se marcan con el indicador «Oculto»; los errores de lista y
@@ -124,14 +147,29 @@ mostrada se actualizan sin recargar el layout completo. `403 HALL_FORBIDDEN`,
 `404` de salón/mesa/pared y `401 INVALID_SESSION` tienen mensajes distintos. Si
 el WSS falla, la vista sigue operando por HTTPS y ofrece reintentar; la
 recuperación de eventos perdidos es una recarga HTTPS.
-`PERMISSIONS_UNAVAILABLE` oculta datos protegidos, también el editor abierto,
-hasta validar `/versions`, snapshot y resuscripción. Un 403/404 de lectura de
-salón limpia selección/datos y refresca la lista; no se conservan layouts tras
-revocación. No hay OUTBOX ni replay de eventos.
+
+En el lienzo, arrastrar, redimensionar o rotar aplica el cambio de forma
+optimista y, al soltar, envía un único `updateTableGeometry`/
+`updateWallGeometry` con la geometría completa y la `layoutVersion` conocida.
+Si el `PATCH` falla, el paquete revierte al documento base, la vista muestra el
+error por `SnackBar` y se relanzan `/versions` y `/layout` para reconciliar.
+Cada gesto es una petición: el backend no tiene guardado atómico ni por lotes y
+el operativo no habilita estructura, undo ni copia/pega. La rotación se
+convierte entre grados del contrato y radianes del lienzo.
+
+`PERMISSIONS_UNAVAILABLE` oculta datos protegidos, también el lienzo y la barra
+de modos, hasta validar `/versions`, snapshot y resuscripción; al volver, el
+modo es `Pedido`. Un 403/404 de lectura de salón limpia selección/datos y
+refresca la lista; no se conservan layouts tras revocación. No hay OUTBOX ni
+replay de eventos.
 
 Pruebas sin red: `operation_recovery_test.dart` (scheduler manual),
 `orders_controller_test.dart` (scheduler manual y respuestas diferidas),
-`operation_halls_realtime_test.dart` (conector/reloj/scheduler inyectados) y
-`operation_halls_view_test.dart` (transportes falsos). No equivalen a E2E real.
+`operation_halls_realtime_test.dart` (conector/reloj/scheduler inyectados),
+`operation_halls_view_test.dart` (transportes falsos y canvas integrado) y
+`layout_canvas_mapping_test.dart` (conversión y estados). No equivalen a E2E
+real. Límite del paquete: un identificador dentro de una mesa agrupada de menos
+de ~32 unidades de ancho puede desbordar su `Row`; el operativo no modifica el
+paquete y el fixture usa mesas de tamaño realista.
 Pendiente: otras escrituras de salón; el contrato no fija el JSON de
 `/products`, así que se acepta `{"hallId","products"}` o solo `{"products"}`.

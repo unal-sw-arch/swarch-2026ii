@@ -22,11 +22,15 @@ class OrderHistoryDialog extends StatefulWidget {
     required this.spanish,
     required this.controller,
     required this.tableIdentifiers,
+    this.focusFilters = false,
   });
 
   final bool spanish;
   final OrdersController controller;
   final Map<int, String> tableIdentifiers;
+
+  /// Enfoca el campo «Desde» al abrir desde el botón de filtros del canvas.
+  final bool focusFilters;
 
   @override
   State<OrderHistoryDialog> createState() => _OrderHistoryDialogState();
@@ -200,6 +204,7 @@ class _OrderHistoryDialogState extends State<OrderHistoryDialog> {
             child: TextField(
               key: const ValueKey('history-from'),
               controller: _from,
+              autofocus: widget.focusFilters,
               decoration: InputDecoration(
                 labelText: widget.spanish ? 'Desde (HH:MM)' : 'From (HH:MM)',
               ),

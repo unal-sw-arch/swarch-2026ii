@@ -132,18 +132,21 @@ void main() {
         'rendered hall layout',
         timeout: const Duration(seconds: 60),
       );
+      expect(
+        find.byKey(ValueKey('layout-table-${seed.tableId}')),
+        findsOneWidget,
+      );
+      expect(find.text(seed.hallName), findsWidgets);
+      // El canvas visual alarga la vista; revela el panel de pedidos antes de
+      // esperar sus filas lazily construidas.
+      await _reveal(tester, find.byKey(const ValueKey('operation-orders')));
       await _pumpUntil(
         tester,
         find.byKey(ValueKey('order-total-${seed.orderId}')),
         'seeded order total',
         timeout: const Duration(seconds: 60),
       );
-      expect(find.text(seed.hallName), findsWidgets);
       expect(find.byKey(const ValueKey('operation-orders')), findsOneWidget);
-      expect(
-        find.byKey(ValueKey('operation-table-${seed.tableId}')),
-        findsOneWidget,
-      );
       expect(
         _textOf(tester, find.byKey(ValueKey('order-total-${seed.orderId}'))),
         'Total: 8500',
@@ -701,6 +704,26 @@ Future<Map<String, dynamic>> _call(
   if (response.body.trim().isEmpty) return const {};
   final decoded = jsonDecode(response.body);
   return (decoded as Map).cast<String, dynamic>();
+}
+
+Future<void> _reveal(WidgetTester tester, Finder finder) async {
+  if (finder.evaluate().isNotEmpty) {
+    await tester.ensureVisible(finder);
+    await tester.pump(const Duration(milliseconds: 100));
+    return;
+  }
+  final vertical = find.byWidgetPredicate(
+    (widget) =>
+        widget is Scrollable && widget.axisDirection == AxisDirection.down,
+  );
+  await tester.scrollUntilVisible(
+    finder,
+    280,
+    scrollable: vertical.evaluate().isNotEmpty
+        ? vertical.first
+        : find.byType(Scrollable).first,
+  );
+  await tester.pump(const Duration(milliseconds: 100));
 }
 
 Future<void> _pumpUntil(

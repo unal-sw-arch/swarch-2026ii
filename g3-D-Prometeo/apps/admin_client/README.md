@@ -1,6 +1,6 @@
 # Cliente administrativo
 
-Aplicación Flutter para administrar catálogo, ingredientes, salones, empleados, historial y métricas. Reutiliza la vista operativa del salón mediante una dependencia local explícita a `operational_client`.
+Aplicación Flutter para administrar catálogo, ingredientes, salones, empleados, historial y métricas. Reutiliza la vista operativa del salón mediante una dependencia local explícita a `operational_client` y el editor visual compartido `hall_layout_editor` en la vista de Operación.
 
 ## Código
 
@@ -43,6 +43,23 @@ JWT sin verificar. Cada instalación tiene su propia clave DPoP P-256.
 las APIs de catálogo/salones. La criptografía y persistencia coherente de clave
 y token vienen de la dependencia explícita `../packages/device_auth`, no del
 operativo. La dependencia al operativo se conserva solo para la vista en vivo.
+
+## Editor visual de salón
+
+La vista de Operación integra `../packages/hall_layout_editor` sobre el mismo
+`OperationApi` administrativo. El lienzo permite mover, redimensionar, rotar,
+agrupar, desagrupar, borrar, copiar/pegar y editar la geometría con los diálogos
+existentes. Crear mesas, paredes y grupos se hace desde la sidebar/panel de
+estructura (`StructureActions`), no desde el canvas; la lista de mesas, paredes y
+grupos se conserva debajo para detalle, accesibilidad y pruebas. Los colores de mesa salen de los pedidos
+abiertos de `GET /halls/{id}/orders` (`waiting`/`eating`; sin pedido, libre).
+
+No hay botón de guardado global ni lote: cada arrastre, resize o rotación se
+persiste al soltar con `PATCH` de geometría (`updateTableGeometry` /
+`updateWallGeometry`) y se reconcilia recargando layout y versiones. Ante un
+error el lienzo revierte al último documento confirmado y muestra el mensaje;
+las altas, bajas y enlaces siguen recargando layout/versiones. El paquete es
+solo presentación: no contiene HTTP, DPoP ni modelos del backend.
 
 ```sh
 flutter pub get

@@ -1,5 +1,8 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hall_layout_editor/hall_layout_editor.dart'
+    show LayoutEditorKeys;
 import 'package:restaurante_admin/features/operation_reads/operation_halls_view.dart';
 import 'package:restaurante_admin/services/operation_api/operation_api.dart';
 
@@ -49,6 +52,7 @@ class _FakeOperationApi extends OperationApi {
   OperationApiException managementError;
   OperationApiException structureError;
   Map<int, List<int>> assignments;
+  List<OperationOrder> openOrders = const [];
   int hallsCalls = 0;
   int layoutCalls = 0;
   int tableUpdateCalls = 0;
@@ -74,6 +78,8 @@ class _FakeOperationApi extends OperationApi {
   int? assignedUserId;
   int? removedUserId;
   int createTableCalls = 0;
+  double? lastCreatedWidth;
+  double? lastCreatedHeight;
   int createWallCalls = 0;
   int createGroupCalls = 0;
   int deleteTableCalls = 0;
@@ -183,8 +189,14 @@ class _FakeOperationApi extends OperationApi {
   }
 
   @override
-  Future<OrderSnapshot> orders(int hallId) async =>
-      OrderSnapshot(hallId: hallId, ordersVersion: 1, orders: const []);
+  Future<OrderSnapshot> orders(int hallId) async => OrderSnapshot(
+    hallId: hallId,
+    ordersVersion: 1,
+    orders: [
+      for (final order in openOrders)
+        if (order.hallId == hallId) order,
+    ],
+  );
 
   @override
   Future<HallProductSnapshot> products(int hallId) async =>
@@ -278,20 +290,30 @@ class _FakeOperationApi extends OperationApi {
       tableFailuresRemaining--;
       throw tableError;
     }
-    final base = layouts[hallId]!.tables.firstWhere(
-      (table) => table.id == tableId,
+    final layout = layouts[hallId]!;
+    final base = layout.tables.firstWhere((table) => table.id == tableId);
+    final updated = HallTable(
+      id: base.id,
+      identifier: base.identifier,
+      x: x ?? base.x,
+      y: y ?? base.y,
+      width: width ?? base.width,
+      height: height ?? base.height,
+      rotation: rotation ?? base.rotation,
     );
-    return TableGeometryUpdate(
-      table: HallTable(
-        id: base.id,
-        identifier: base.identifier,
-        x: x ?? base.x,
-        y: y ?? base.y,
-        width: width ?? base.width,
-        height: height ?? base.height,
-        rotation: rotation ?? base.rotation,
+    layouts = {
+      ...layouts,
+      hallId: _bumped(
+        layout,
+        tables: [
+          for (final table in layout.tables)
+            table.id == tableId ? updated : table,
+        ],
       ),
-      layoutVersion: 5,
+    };
+    return TableGeometryUpdate(
+      table: updated,
+      layoutVersion: layout.layoutVersion + 1,
     );
   }
 
@@ -321,17 +343,28 @@ class _FakeOperationApi extends OperationApi {
       wallFailuresRemaining--;
       throw wallError;
     }
-    final base = layouts[hallId]!.walls.firstWhere((wall) => wall.id == wallId);
-    return WallGeometryUpdate(
-      wall: HallWall(
-        id: base.id,
-        x: x ?? base.x,
-        y: y ?? base.y,
-        width: width ?? base.width,
-        height: height ?? base.height,
-        rotation: rotation ?? base.rotation,
+    final layout = layouts[hallId]!;
+    final base = layout.walls.firstWhere((wall) => wall.id == wallId);
+    final updated = HallWall(
+      id: base.id,
+      x: x ?? base.x,
+      y: y ?? base.y,
+      width: width ?? base.width,
+      height: height ?? base.height,
+      rotation: rotation ?? base.rotation,
+    );
+    layouts = {
+      ...layouts,
+      hallId: _bumped(
+        layout,
+        walls: [
+          for (final wall in layout.walls) wall.id == wallId ? updated : wall,
+        ],
       ),
-      layoutVersion: 5,
+    };
+    return WallGeometryUpdate(
+      wall: updated,
+      layoutVersion: layout.layoutVersion + 1,
     );
   }
 
@@ -347,6 +380,8 @@ class _FakeOperationApi extends OperationApi {
   }) async {
     createTableCalls++;
     lastIdentifier = identifier;
+    lastCreatedWidth = width;
+    lastCreatedHeight = height;
     _maybeFailStructure();
     final layout = layouts[hallId]!;
     final table = HallTable(
@@ -532,8 +567,8 @@ HallLayout _layout() => HallLayout(
       identifier: 'M1',
       x: 10,
       y: 20.5,
-      width: 30,
-      height: 40,
+      width: 80,
+      height: 80,
       rotation: 90,
     ),
   ],
@@ -545,6 +580,57 @@ HallLayout _layout() => HallLayout(
   ],
 );
 
+HallLayout _canvasLayout() => HallLayout(
+  layoutVersion: 4,
+  permissionsVersion: 2,
+  hall: _hall(7, 'Salón principal'),
+  tables: const [
+    HallTable(
+      id: 11,
+      identifier: 'M1',
+      x: 100,
+      y: 100,
+      width: 120,
+      height: 80,
+      rotation: 0,
+    ),
+    HallTable(
+      id: 12,
+      identifier: 'M2',
+      x: 400,
+      y: 100,
+      width: 120,
+      height: 80,
+      rotation: 0,
+    ),
+  ],
+  walls: const [
+    HallWall(id: 5, x: 100, y: 320, width: 200, height: 10, rotation: 0),
+  ],
+  groups: const [],
+);
+
+OperationOrder _canvasOrder({
+  required int id,
+  required int tableId,
+  required OperationOrderStatus status,
+}) => OperationOrder(
+  id: id,
+  hallId: 7,
+  tableId: tableId,
+  external: false,
+  customerName: null,
+  status: status,
+  openedBy: 9,
+  openedAt: DateTime.utc(2026, 11, 26, 12),
+  closedAt: null,
+  items: const [],
+  total: 0,
+  payments: const [],
+  totalPaid: 0,
+  remaining: 0,
+);
+
 Future<void> _pump(WidgetTester tester, _FakeOperationApi api) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -554,6 +640,14 @@ Future<void> _pump(WidgetTester tester, _FakeOperationApi api) async {
     ),
   );
   await tester.pumpAndSettle();
+}
+
+Future<void> _pumpWide(WidgetTester tester, _FakeOperationApi api) async {
+  tester.view.physicalSize = const Size(1400, 2000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await _pump(tester, api);
 }
 
 void main() {
@@ -666,8 +760,8 @@ void main() {
     expect(find.text('Editar mesa M1'), findsOneWidget);
     expect(_fieldText(tester, 'x'), '10');
     expect(_fieldText(tester, 'y'), '20.5');
-    expect(_fieldText(tester, 'width'), '30');
-    expect(_fieldText(tester, 'height'), '40');
+    expect(_fieldText(tester, 'width'), '80');
+    expect(_fieldText(tester, 'height'), '80');
     expect(_fieldText(tester, 'rotation'), '90');
   });
 
@@ -686,7 +780,7 @@ void main() {
     await _tapKey(tester, 'geometry-submit');
     expect(find.text('El ancho debe ser mayor que 0.'), findsOneWidget);
 
-    await _enter(tester, 'width', '30');
+    await _enter(tester, 'width', '80');
     await _enter(tester, 'rotation', '360');
     await _tapKey(tester, 'geometry-submit');
     expect(
@@ -1138,10 +1232,10 @@ void main() {
         const HallTable(
           id: 13,
           identifier: 'M3',
-          x: 40,
+          x: 160,
           y: 20,
-          width: 30,
-          height: 40,
+          width: 80,
+          height: 80,
           rotation: 0,
         ),
       ],
@@ -1201,6 +1295,270 @@ void main() {
     );
     expect(find.byKey(const ValueKey('operation-table-11')), findsOneWidget);
   });
+
+  testWidgets('el lienzo dibuja mesas y paredes y colorea por estado', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _canvasLayout()},
+    );
+    api.openOrders = [
+      _canvasOrder(id: 1, tableId: 11, status: OperationOrderStatus.waiting),
+      _canvasOrder(id: 2, tableId: 12, status: OperationOrderStatus.eating),
+    ];
+    await _pumpWide(tester, api);
+    await _selectHall(tester, 7);
+
+    expect(find.byKey(const ValueKey('hall-layout-canvas')), findsOneWidget);
+    expect(find.byKey(const ValueKey('layout-table-11')), findsOneWidget);
+    expect(find.byKey(const ValueKey('layout-table-12')), findsOneWidget);
+    expect(find.byKey(const ValueKey('layout-wall-5')), findsOneWidget);
+    expect(find.text('M1'), findsWidgets);
+    expect(find.text('M2'), findsWidgets);
+    expect(_canvasTableColor(tester, 11), const Color(0xFFFFF1B8));
+    expect(_canvasTableColor(tester, 12), const Color(0xFFDDF1D9));
+  });
+
+  testWidgets('arrastrar una mesa del lienzo persiste con la API', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _canvasLayout()},
+    );
+    await _pumpWide(tester, api);
+    await _selectHall(tester, 7);
+
+    await tester.drag(
+      find.byKey(const ValueKey('layout-table-11')),
+      const Offset(60, 40),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+
+    expect(api.tableUpdateCalls, 1);
+    expect(api.lastHallId, 7);
+    expect(api.lastTableId, 11);
+    expect(api.lastX, greaterThan(100));
+    expect(api.lastY, greaterThan(100));
+    expect(api.lastRotation, 0);
+    expect(api.lastVersion, 4);
+  });
+
+  testWidgets('arrastrar una pared del lienzo persiste con la API', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _canvasLayout()},
+    );
+    await _pumpWide(tester, api);
+    await _selectHall(tester, 7);
+
+    await tester.drag(
+      find.byKey(const ValueKey('layout-wall-5')),
+      const Offset(0, -60),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+
+    expect(api.wallUpdateCalls, 1);
+    expect(api.lastWallId, 5);
+    expect(api.lastY, 260);
+    expect(api.lastRotation, 0);
+  });
+
+  testWidgets('redimensionar con el handle de la mesa persiste con la API', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _canvasLayout()},
+    );
+    await _pumpWide(tester, api);
+    await _selectHall(tester, 7);
+
+    await tester.tap(find.byKey(const ValueKey('layout-table-12')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('layout-resize-12')), findsOneWidget);
+    await tester.drag(
+      find.byKey(const ValueKey('layout-resize-12')),
+      const Offset(40, 20),
+    );
+    await tester.pumpAndSettle();
+
+    expect(api.tableUpdateCalls, 1);
+    expect(api.lastTableId, 12);
+    expect(api.lastWidth, 160);
+    expect(api.lastHeight, 100);
+  });
+
+  testWidgets('la sidebar crea mesas y el toolbar agrupa la selección', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _canvasLayout()},
+    );
+    await _pumpWide(tester, api);
+    await _selectHall(tester, 7);
+
+    for (final key in [
+      LayoutEditorKeys.addTable,
+      LayoutEditorKeys.addWall,
+    ]) {
+      expect(find.byKey(ValueKey(key)), findsNothing, reason: key);
+    }
+    for (final key in [
+      LayoutEditorKeys.group,
+      LayoutEditorKeys.ungroup,
+      LayoutEditorKeys.delete,
+      LayoutEditorKeys.copy,
+      LayoutEditorKeys.paste,
+      LayoutEditorKeys.zoomIn,
+      LayoutEditorKeys.zoomOut,
+      LayoutEditorKeys.center,
+    ]) {
+      expect(find.byKey(ValueKey(key)), findsOneWidget, reason: key);
+    }
+
+    await _tap(tester, 'operation-create-table');
+    expect(
+      find.byKey(const ValueKey('structure-table-dialog')),
+      findsOneWidget,
+    );
+    await _enterKey(tester, 'structure-table-identifier', 'M3');
+    await _tap(tester, 'structure-table-submit');
+    expect(api.createTableCalls, 1);
+    expect(api.lastIdentifier, 'M3');
+
+    await tester.tap(find.byKey(const ValueKey('layout-table-11')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('layout-table-12')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey(LayoutEditorKeys.group)));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('structure-group-dialog')),
+      findsOneWidget,
+    );
+    await _enterKey(tester, 'structure-group-identifier', 'G2');
+    await _tap(tester, 'structure-group-submit');
+
+    expect(api.createGroupCalls, 1);
+    expect(api.addGroupTableCalls, 2);
+    expect(api.lastIdentifier, 'G2');
+  });
+
+  testWidgets('copiar y pegar mesa abre el alta con un identificador nuevo', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _canvasLayout()},
+    );
+    await _pumpWide(tester, api);
+    await _selectHall(tester, 7);
+
+    await tester.tap(find.byKey(const ValueKey('layout-table-11')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey(LayoutEditorKeys.copy)));
+    await tester.pump();
+    expect(
+      tester
+          .widget<IconButton>(
+            find.byKey(const ValueKey(LayoutEditorKeys.paste)),
+          )
+          .onPressed,
+      isNotNull,
+    );
+    await tester.tap(find.byKey(const ValueKey(LayoutEditorKeys.paste)));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('canvas-paste-table-dialog')),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<TextField>(
+            find.byKey(const ValueKey('canvas-paste-table-identifier')),
+          )
+          .controller!
+          .text,
+      isEmpty,
+    );
+    await _enterKey(tester, 'canvas-paste-table-identifier', 'M9');
+    await _tap(tester, 'canvas-paste-table-submit');
+
+    expect(api.createTableCalls, 1);
+    expect(api.lastIdentifier, 'M9');
+    expect(api.lastCreatedWidth, 120);
+    expect(api.lastCreatedHeight, 80);
+  });
+
+  testWidgets('borrar la selección del lienzo pide confirmación', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _canvasLayout()},
+    );
+    await _pumpWide(tester, api);
+    await _selectHall(tester, 7);
+
+    await tester.tap(find.byKey(const ValueKey('layout-table-11')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey(LayoutEditorKeys.delete)));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('operation-canvas-delete-confirm')),
+      findsOneWidget,
+    );
+
+    await _tap(tester, 'operation-canvas-delete-confirm');
+    expect(api.deleteTableCalls, 1);
+    expect(find.byKey(const ValueKey('layout-table-11')), findsNothing);
+  });
+
+  testWidgets('un fallo de la API revierte el arrastre y muestra el error', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _canvasLayout()},
+      tableFailuresRemaining: 1,
+    );
+    await _pumpWide(tester, api);
+    await _selectHall(tester, 7);
+
+    final canvas = find.byKey(const ValueKey('operation-hall-canvas'));
+    final before =
+        tester.getTopLeft(find.byKey(const ValueKey('layout-table-11'))) -
+        tester.getTopLeft(canvas);
+    await tester.drag(
+      find.byKey(const ValueKey('layout-table-11')),
+      const Offset(60, 40),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+
+    expect(api.tableUpdateCalls, 1);
+    expect(
+      find.byKey(const ValueKey('operation-canvas-error')),
+      findsOneWidget,
+    );
+    expect(
+      find.text('El servicio no está disponible. Inténtalo de nuevo.'),
+      findsOneWidget,
+    );
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('layout-table-11'))) -
+          tester.getTopLeft(canvas),
+      before,
+    );
+  });
 }
 
 Future<void> _scrollToHalls(WidgetTester tester) async {
@@ -1252,3 +1610,13 @@ String _fieldText(WidgetTester tester, String field) => tester
     .widget<TextField>(find.byKey(ValueKey('geometry-$field')))
     .controller!
     .text;
+
+Color? _canvasTableColor(WidgetTester tester, int id) {
+  final container = tester.widget<AnimatedContainer>(
+    find.descendant(
+      of: find.byKey(ValueKey('layout-table-$id')),
+      matching: find.byType(AnimatedContainer),
+    ),
+  );
+  return (container.decoration as BoxDecoration).color;
+}

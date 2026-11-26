@@ -530,3 +530,44 @@ Evidencia: `/tmp/opencode/p16-lan/`. Límites: sin prueba con un teléfono físi
 redes con broadcast bloqueado o aislamiento de clientes no permiten descubrir;
 iOS exige permiso de red local; DNS/firewall los configura el operador; una CA
 pública con DNS-01 queda fuera de alcance.
+
+## Editor visual de salón P18
+
+2026-11-26. Se recuperó el canvas visual eliminado en la migración de salones
+como paquete compartido `apps/packages/hall_layout_editor`, sin backend viejo.
+
+- El paquete aporta `LayoutDocument`/`LayoutTable`/`LayoutWall`/`LayoutGroup`,
+  controlador y canvas con `InteractiveViewer`, pan/zoom, drag de ratón y
+  long-press táctil, resize y rotación con handles, snap a rejilla/objetos,
+  colisiones locales, multiselección, menú contextual, copiar/pegar,
+  agrupar/desagrupar, crear y borrar por callbacks, colores
+  `available`/`waiting`/`eating` y sincronización diferida con el padre.
+  Lienzo lógico fijo de 30000×30000 con origen (12000,12000): coordenadas
+  negativas y lejanas sin recortes durante el arrastre.
+- Admin: canvas sobre la lista existente para manipular, agrupar/desagrupar,
+  copiar/pegar, borrar y editar geometría; las altas de mesa/pared/grupo se
+  hacen desde la sidebar/panel de estructura. Operativo: lienzo en vivo con
+  barra inferior Pedido/Mover/Cobrar, botones flotantes de Historial/Filtrar
+  historial/Pedido sin mesa, colores por estado y sin listas textuales.
+- Persistencia inmediata por objeto; sin batch, undo transaccional ni bloqueo
+  optimista. El backend no valida colisiones ni límites; `version` es
+  informativa. Copiar/pegar una mesa exige un identificador nuevo.
+
+| Verificación | Resultado |
+|---|---|
+| `hall_layout_editor` analyze/test | 0 issues; **75/75** |
+| Admin analyze/test | 0 issues; **284 aprobadas**, 3 opt-in |
+| Operativo analyze/test | 0 issues; **185 aprobadas**, 1 opt-in |
+| Integración Linux admin (canvas) | `passed`; 7 capturas reales |
+| Integración Linux operativo (canvas) | `passed`; 9 capturas reales |
+| APK release con canvas | operativo 58.4 MB y admin 60.9 MB; barra/acciones y CA embebidas |
+
+El operativo final usa una barra inferior Pedido/Mover/Cobrar, botones
+flotantes de Historial/Filtrar historial/Pedido sin mesa y ya no muestra las
+listas textuales de Mesas/Paredes/Grupos. El admin crea estructura desde la
+sidebar y el canvas solo manipula. El integration test operativo usa
+`layout-table-<id>` y revela el panel de pedidos. Evidencia:
+`/tmp/opencode/p18-canvas/` y los `run-*` de `/tmp/opencode/ui-admin/` y
+`/tmp/opencode/ui-operational/`. Límites: el canvas guarda objeto a objeto; un
+fallo intermedio deja cambios parciales y se repara recargando; no hay undo
+global, renombrado ni geometría de grupo.

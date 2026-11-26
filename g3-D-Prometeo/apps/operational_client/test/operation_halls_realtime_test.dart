@@ -19,6 +19,8 @@ class _FakeOperationApi extends OperationApi {
 
   final List<HallSummary> hallsResult;
   final Map<int, HallLayout> layouts;
+  List<OperationOrder> openOrders = const [];
+  int ordersVersion = 1;
   int hallsCalls = 0;
   int layoutCalls = 0;
   Object? versionsError;
@@ -47,8 +49,11 @@ class _FakeOperationApi extends OperationApi {
   }
 
   @override
-  Future<OrderSnapshot> orders(int hallId) async =>
-      OrderSnapshot(hallId: hallId, ordersVersion: 1, orders: const []);
+  Future<OrderSnapshot> orders(int hallId) async => OrderSnapshot(
+    hallId: hallId,
+    ordersVersion: ordersVersion,
+    orders: List.unmodifiable(openOrders),
+  );
 
   @override
   Future<HallProductSnapshot> products(int hallId) async =>
@@ -185,8 +190,8 @@ HallLayout _layout(int hallId) => HallLayout(
       identifier: 'M1',
       x: 10,
       y: 20.5,
-      width: 30,
-      height: 40,
+      width: 80,
+      height: 60,
       rotation: 90,
     ),
   ],
@@ -304,28 +309,32 @@ void main() {
   });
 
   testWidgets(
-    'PERMISSIONS_UNAVAILABLE hides the layout and closes protected editor until revalidated',
+    'PERMISSIONS_UNAVAILABLE hides the layout and resets the toolbar until revalidated',
     (tester) async {
       final api = _api();
       final harness = _RealtimeHarness();
       await harness.init();
       await _pump(tester, api, harness);
       await _selectHall(tester, 7);
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('operation-table-edit-11')),
-      );
-      await tester.tap(find.byKey(const ValueKey('operation-table-edit-11')));
+      await tester.tap(find.byKey(const ValueKey('operation-bottom-move')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('geometry-dialog')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('operation-layout-autosave-hint')),
+        findsOneWidget,
+      );
       harness.socket!.receive(
         '{"type":"error","error":"PERMISSIONS_UNAVAILABLE"}',
       );
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('operation-layout')), findsNothing);
-      expect(find.byKey(const ValueKey('geometry-dialog')), findsNothing);
+      expect(find.byKey(const ValueKey('operation-bottom-bar')), findsNothing);
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('operation-layout')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('operation-layout-tap-hint')),
+        findsOneWidget,
+      );
       expect(
         find.byKey(const ValueKey('operation-realtime-banner')),
         findsNothing,
@@ -532,6 +541,9 @@ void main() {
     await _pump(tester, api, harness);
     await _selectHall(tester, 7);
 
+    final before = tester.getTopLeft(
+      find.byKey(const ValueKey('layout-table-11')),
+    );
     harness.socket!.receive(
       _event(
         'table.updated',
@@ -542,9 +554,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('x 12.5'), findsOneWidget);
-    expect(find.textContaining('45°'), findsOneWidget);
-    expect(find.textContaining('M1'), findsOneWidget);
+    final after = tester.getTopLeft(
+      find.byKey(const ValueKey('layout-table-11')),
+    );
+    expect(after, isNot(equals(before)));
+    expect(find.textContaining('M1'), findsWidgets);
     expect(find.text('Versión: 8'), findsOneWidget);
     expect(api.layoutCalls, 1);
   });
@@ -563,7 +577,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('250×10'), findsOneWidget);
+    expect(
+      tester.getSize(find.byKey(const ValueKey('layout-wall-5'))).width,
+      250,
+    );
     expect(find.text('Versión: 8'), findsOneWidget);
     expect(api.layoutCalls, 1);
   });
@@ -674,4 +691,80 @@ void main() {
     );
     expect(find.byKey(const ValueKey('operation-layout')), findsOneWidget);
   });
+
+  testWidgets('el color de mesa sigue los eventos de pedidos', (tester) async {
+    final api = _api();
+    api.openOrders = [_openOrder(11, OrderStatus.eating)];
+    final harness = _RealtimeHarness();
+    await harness.init();
+    await _pump(tester, api, harness);
+    await _selectHall(tester, 7);
+
+    expect(_tableColor(tester, 11), const Color(0xFFDDF1D9));
+
+    harness.socket!.receive(
+      _event(
+        'order.updated',
+        version: 8,
+        ordersVersion: 2,
+        entityId: 100,
+        fields: {'order': _orderJson(100, 11, 'waiting')},
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(_tableColor(tester, 11), const Color(0xFFFFF1B8));
+  });
+}
+
+OperationOrder _openOrder(int tableId, OrderStatus status) => OperationOrder(
+  id: 100,
+  hallId: 7,
+  tableId: tableId,
+  external: false,
+  customerName: null,
+  status: status,
+  openedBy: 7,
+  openedAt: DateTime.utc(2026, 11, 25, 12),
+  closedAt: null,
+  items: const [],
+  total: 0,
+  accounts: const [],
+  accountsTotal: 0,
+  unassigned: 0,
+  payments: const [],
+  totalPaid: 0,
+  remaining: 0,
+  totalTip: 0,
+);
+
+Map<String, Object?> _orderJson(int id, int tableId, String status) => {
+  'id': id,
+  'hallId': 7,
+  'tableId': tableId,
+  'external': false,
+  'customerName': null,
+  'status': status,
+  'openedBy': 7,
+  'openedAt': '2026-11-25T12:00:00Z',
+  'closedAt': null,
+  'items': const <Object?>[],
+  'total': 0,
+  'accounts': const <Object?>[],
+  'accountsTotal': 0,
+  'unassigned': 0,
+  'payments': const <Object?>[],
+  'totalPaid': 0,
+  'remaining': 0,
+  'totalTip': 0,
+};
+
+Color? _tableColor(WidgetTester tester, int id) {
+  final container = tester.widget<AnimatedContainer>(
+    find.descendant(
+      of: find.byKey(ValueKey('layout-table-$id')),
+      matching: find.byType(AnimatedContainer),
+    ),
+  );
+  return (container.decoration as BoxDecoration).color;
 }

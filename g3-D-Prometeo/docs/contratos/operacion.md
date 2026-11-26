@@ -46,7 +46,7 @@ documento.
 | Método y ruta | Rol | Respuesta |
 |---|---|---|
 | GET `/api/v1/operation/halls` | admin, waiter | 200 `{halls:[{id,name,hidden}]}` |
-| GET `/api/v1/operation/halls/{id}/layout` | admin, waiter | 200 `{hall:{id,name,hidden},tables:[...],walls:[...],groups:[...],layoutVersion:int,permissionsVersion:int}` |
+| GET `/api/v1/operation/halls/{id}/layout` | admin, waiter | 200 `{hall:{id,name,hidden},tables:[...],walls:[...],groups:[...],layoutVersion:int,permissionsVersion:int,ordersVersion:int}` |
 | GET `/api/v1/operation/halls/{id}/versions` | admin, waiter | 200 `{hallId:int,layoutVersion:int,permissionsVersion:int,ordersVersion:int}` |
 | GET `/api/v1/operation/halls/{id}/products` | admin, waiter | 200 `{hallId:int,products:[{id,name,value}]}` |
 | GET `/api/v1/operation/halls/{id}/orders` | admin, waiter | 200 `{hallId:int,ordersVersion:int,orders:[...]}` |
@@ -290,6 +290,48 @@ La respuesta de pared es `{"wall":{...},"layoutVersion":N}`.
   cambiar versión ni `updated_at`. `permissions_version` no cambia.
 - Campos distintos enviados por comandos concurrentes se conservan; en el mismo
   campo gana el último comando procesado.
+
+### Editor visual de layout
+
+El canvas y su persistencia son responsabilidad del cliente. El backend no
+ofrece guardado atómico ni por lotes de todo el layout: no existe `PUT` ni
+`PATCH` sobre `/halls/{id}/layout`, ni altas/bajas múltiples. Cada mesa, pared,
+grupo o enlace se persiste con su ruta de P3-3b/P4a; cada comando es una
+transacción independiente con su propio COMMIT, versión y evento.
+
+- Lectura: `GET /layout` devuelve `hall`, `tables`, `walls`, `groups`,
+  `layoutVersion`, `permissionsVersion` y `ordersVersion`;
+  `GET /versions` devuelve solo las tres versiones. Ambos leen en una
+  transacción `REPEATABLE READ READ ONLY` y tienen los permisos ya descritos.
+- Geometría: los dos `PATCH` de P4a actualizan solo los campos enviados. `version`
+  sigue siendo informativa; la respuesta es `{table|wall,layoutVersion}`. Un
+  mesero solo puede usarlos en un salón asignado y visible; el resto de
+  escrituras responde 403 `ADMIN_REQUIRED`.
+- Estructura: altas y bajas de mesa, pared y grupo, más enlace/desenlace de
+  mesas, son exclusivas de admin. `layoutVersion` sube exactamente una vez por
+  objeto o enlace efectivo; un no-op no sube ni publica. Las altas no son
+  idempotentes: un identificador repetido responde 409
+  `TABLE_EXISTS`/`GROUP_EXISTS`.
+- Estado para colorear: el layout no incluye pedidos ni ocupación. Hay que leer
+  `GET /halls/{id}/orders`, que devuelve solo pedidos abiertos con `tableId` y
+  `status` `waiting`/`eating`; una mesa sin pedido abierto está libre y los
+  pedidos `closed` no se listan en `/orders` (se consultan en historial, resumen
+  o por id). `ordersVersion` es independiente: los comandos de pedido no cambian
+  `layoutVersion`.
+- Realtime: `table.updated` y `wall.updated` traen solo los campos modificados y
+  pueden aplicarse en memoria si `layoutVersion` es consecutiva; altas, bajas,
+  enlaces y cambios de permisos exigen recargar `/layout` por HTTPS. La
+  publicación es best-effort tras el COMMIT, sin outbox ni replay; la
+  reparación es `/versions` + `/layout` y el sondeo cada 30 s ya descrito.
+- Consecuencias: mover N objetos son N peticiones y un fallo intermedio deja
+  aplicados los comandos anteriores, sin rollback conjunto. No hay detección de
+  versión obsoleta ni versión por entidad: comandos concurrentes se serializan
+  por salón y en el mismo campo gana el último procesado. Tampoco existen en el
+  backend undo, copy/paste, validación de colisiones o límites de sala,
+  z-order, renombrado de mesa/grupo ni historial de geometría; los `PATCH` de
+  geometría no generan actividad. El `DELETE` de una mesa responde 409
+  `RESOURCE_IN_USE` si está enlazada a un grupo o si cualquier pedido, abierto o
+  cerrado, la referencia por la FK `orders.table_id ON DELETE RESTRICT`.
 
 ### Asignaciones de meseros (solo admin)
 

@@ -217,6 +217,13 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  hall_layout_editor:
+    dependency: "direct main"
+    description:
+      path: "../packages/hall_layout_editor"
+      relative: true
+    source: path
+    version: "0.1.0"
   hooks:
     dependency: transitive
     description:

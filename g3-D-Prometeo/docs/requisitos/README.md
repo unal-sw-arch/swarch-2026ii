@@ -21,8 +21,9 @@ clientes, la personalización de pedidos, la migración de salones/layout, el
 realtime admin con DPoP y la retirada del backend Cloudflare/D1 anterior están
 completados, igual que los integration tests Linux renderizados de las pantallas
 nuevas, la configuración de exposición LAN (DNS/IP en SAN, WSS directo y CA en
-los builds) y el descubrimiento automático por UDP en la misma red. Quedan
-respaldo horario, Android, multi-instancia y aceptación formal completa.
+los builds), el descubrimiento automático por UDP en la misma red y el canvas
+visual de salón compartido por ambos clientes. Quedan respaldo horario, Android,
+multi-instancia y aceptación formal completa.
 Outbox está descartado definitivamente y la revocación global JWT queda fuera
 de alcance.
 
