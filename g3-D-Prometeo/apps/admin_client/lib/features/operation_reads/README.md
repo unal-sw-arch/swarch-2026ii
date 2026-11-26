@@ -139,6 +139,11 @@ exclusivamente `OperationApi`:
   paquete ya aplicó el cambio de forma optimista; si la llamada falla se revierte
   al documento base del padre y `onError` muestra el mensaje. Tras el éxito y
   tras el fallo se recargan layout y versiones por HTTPS para reconciliar.
+- Sin colisiones: mesas y paredes no pueden solaparse. `parts/placement.dart`
+  calcula los rectángulos ocupados (con rotación) y el hueco libre más cercano
+  sobre la rejilla; el alta usa el centro del contenido o el hueco más próximo.
+  Al soltar arrastre, redimensionado o rotación se valida la geometría antes de
+  persistir: si solapa, el paquete revierte y el error se muestra.
 - Altas: la barra inferior del lienzo no pide coordenadas.
   `operation-create-table` abre `StructureEntityDialog` solo con el
   identificador (80×80 centrada en el contenido actual); `operation-create-wall`

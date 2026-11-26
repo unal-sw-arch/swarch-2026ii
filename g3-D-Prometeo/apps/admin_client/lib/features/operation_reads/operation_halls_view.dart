@@ -11,6 +11,7 @@ import 'parts/geometry_edit_dialog.dart';
 import 'parts/hall_canvas_panel.dart';
 import 'parts/hall_management.dart';
 import 'parts/orders_controller.dart';
+import 'parts/placement.dart';
 import 'parts/realtime_banner.dart';
 import 'parts/realtime_controller.dart';
 import 'parts/realtime_events.dart';
@@ -780,6 +781,17 @@ class _OperationHallsViewState extends State<OperationHallsView> {
   Future<void> _saveCanvasTable(HallTable table) async {
     final layout = _layout;
     if (layout == null) return;
+    _ensureNoCollision(
+      Placement.bounds(
+        x: table.x,
+        y: table.y,
+        width: table.width,
+        height: table.height,
+        degrees: table.rotation,
+      ),
+      exceptTableId: table.id,
+      label: _es ? 'mesa' : 'table',
+    );
     final hallId = layout.hall.id;
     _clearCanvasError();
     final update = await _api.updateTableGeometry(
@@ -800,6 +812,17 @@ class _OperationHallsViewState extends State<OperationHallsView> {
   Future<void> _saveCanvasWall(HallWall wall) async {
     final layout = _layout;
     if (layout == null) return;
+    _ensureNoCollision(
+      Placement.bounds(
+        x: wall.x,
+        y: wall.y,
+        width: wall.width,
+        height: wall.height,
+        degrees: wall.rotation,
+      ),
+      exceptWallId: wall.id,
+      label: _es ? 'pared' : 'wall',
+    );
     final hallId = layout.hall.id;
     _clearCanvasError();
     final update = await _api.updateWallGeometry(
@@ -929,6 +952,11 @@ class _OperationHallsViewState extends State<OperationHallsView> {
     final layout = _layout;
     if (layout == null || _structureBusy) return;
     final hallId = layout.hall.id;
+    final spot = _nearestFreePosition(
+      Offset(position.dx - source.width / 2, position.dy - source.height / 2),
+      width: source.width,
+      height: source.height,
+    );
     await showDialog<void>(
       context: context,
       builder: (_) => StructureEntityDialog(
@@ -937,8 +965,8 @@ class _OperationHallsViewState extends State<OperationHallsView> {
         spanish: _es,
         withIdentifier: true,
         initial: StructureCreateValues(
-          x: position.dx - source.width / 2,
-          y: position.dy - source.height / 2,
+          x: spot.dx,
+          y: spot.dy,
           width: source.width,
           height: source.height,
           rotation: source.rotation,
@@ -1012,6 +1040,7 @@ class _OperationHallsViewState extends State<OperationHallsView> {
   }
 
   String _writeMessage(Object error, {String? fallback}) {
+    if (error is _CollisionError) return error.message;
     if (error is OperationApiException) {
       switch (error.code) {
         case 'HALL_FORBIDDEN':
@@ -1082,6 +1111,45 @@ class _OperationHallsViewState extends State<OperationHallsView> {
             : 'The geometry could not be saved.');
   }
 
+  /// Comprueba que un elemento no se solape con ninguno existente.
+  void _ensureNoCollision(
+    Rect candidate, {
+    int? exceptTableId,
+    int? exceptWallId,
+    required String label,
+  }) {
+    final layout = _layout;
+    if (layout == null) return;
+    final occupied = Placement.occupied(
+      layout,
+      exceptTableId: exceptTableId,
+      exceptWallId: exceptWallId,
+    );
+    if (!Placement.collides(candidate, occupied)) return;
+    throw _CollisionError(
+      _es
+          ? 'La $label se solapa con otro elemento; se ha devuelto a su posición.'
+          : 'The $label overlaps another element; it was moved back.',
+    );
+  }
+
+  /// Posición libre más cercana a [preferred] para un elemento del tamaño
+  /// indicado. Si el centro está ocupado, busca en anillos sobre la rejilla
+  /// hasta encontrar un hueco sin colisiones.
+  Offset _nearestFreePosition(
+    Offset preferred, {
+    required double width,
+    required double height,
+  }) {
+    final layout = _layout;
+    return Placement.nearestFree(
+      preferred: preferred,
+      width: width,
+      height: height,
+      occupied: layout == null ? const [] : Placement.occupied(layout),
+    );
+  }
+
   /// Centro del contenido actual del salón en coordenadas lógicas.
   ///
   /// El lienzo usa 30000×30000 con origen en (12000, 12000); al abrir un salón
@@ -1126,6 +1194,11 @@ class _OperationHallsViewState extends State<OperationHallsView> {
     const width = 80.0;
     const height = 80.0;
     final center = _contentCenter();
+    final spot = _nearestFreePosition(
+      Offset(center.dx - width / 2, center.dy - height / 2),
+      width: width,
+      height: height,
+    );
     await showDialog<void>(
       context: context,
       builder: (_) => StructureEntityDialog(
@@ -1135,8 +1208,8 @@ class _OperationHallsViewState extends State<OperationHallsView> {
         withIdentifier: true,
         showGeometry: false,
         initial: StructureCreateValues(
-          x: center.dx - width / 2,
-          y: center.dy - height / 2,
+          x: spot.dx,
+          y: spot.dy,
           width: width,
           height: height,
           rotation: 0,
@@ -1172,11 +1245,16 @@ class _OperationHallsViewState extends State<OperationHallsView> {
     const width = 200.0;
     const height = 10.0;
     final center = _contentCenter();
+    final spot = _nearestFreePosition(
+      Offset(center.dx - width / 2, center.dy - height / 2),
+      width: width,
+      height: height,
+    );
     try {
       await _api.createWall(
         hallId,
-        x: center.dx - width / 2,
-        y: center.dy - height / 2,
+        x: spot.dx,
+        y: spot.dy,
         width: width,
         height: height,
         rotation: 0,
@@ -1647,6 +1725,13 @@ class _OperationHallsViewState extends State<OperationHallsView> {
     ];
   }
 
+}
+
+/// Colisión detectada en el cliente antes de persistir un movimiento.
+class _CollisionError implements Exception {
+  const _CollisionError(this.message);
+
+  final String message;
 }
 
 class _HallTile extends StatelessWidget {

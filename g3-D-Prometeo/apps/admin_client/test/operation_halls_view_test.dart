@@ -1,9 +1,12 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'dart:math' as math;
+
 import 'package:hall_layout_editor/hall_layout_editor.dart'
-    show LayoutEditorKeys;
+    show LayoutEditorKeys, LayoutGeometry;
 import 'package:restaurante_admin/features/operation_reads/operation_halls_view.dart';
+import 'package:restaurante_admin/features/operation_reads/parts/hall_canvas_panel.dart';
 import 'package:restaurante_admin/services/admin_api.dart' show EmployeeAccount;
 import 'package:restaurante_admin/services/operation_api/operation_api.dart';
 
@@ -588,6 +591,25 @@ HallLayout _layout() => HallLayout(
     HallGroup(id: 3, visibleIdentifier: 'G1', tableIds: [11, 12]),
   ],
 );
+
+List<Rect> _occupiedBounds(HallLayout layout) => [
+  for (final table in layout.tables)
+    LayoutGeometry.boundsOf(
+      x: table.x,
+      y: table.y,
+      width: table.width,
+      height: table.height,
+      rotation: table.rotation * math.pi / 180,
+    ),
+  for (final wall in layout.walls)
+    LayoutGeometry.boundsOf(
+      x: wall.x,
+      y: wall.y,
+      width: wall.width,
+      height: wall.height,
+      rotation: wall.rotation * math.pi / 180,
+    ),
+];
 
 HallLayout _canvasLayout() => HallLayout(
   layoutVersion: 4,
@@ -1274,9 +1296,20 @@ void main() {
 
     expect(api.createTableCalls, 1);
     expect(api.lastIdentifier, 'M2');
-    // Centrada respecto al contenido existente (unión 0..200 × 0..100.5).
-    expect(api.lastCreatedX, closeTo(60, 0.01));
-    expect(api.lastCreatedY, closeTo(10.25, 0.01));
+    // Sin colisiones y cerca del centro del contenido (100, 50.25).
+    final created = Rect.fromLTWH(
+      api.lastCreatedX!,
+      api.lastCreatedY!,
+      api.lastCreatedWidth!,
+      api.lastCreatedHeight!,
+    );
+    for (final rect in _occupiedBounds(_layout())) {
+      expect(LayoutGeometry.overlaps(created, rect), isFalse);
+    }
+    expect(
+      (created.center - const Offset(100, 50.25)).distance,
+      lessThan(120),
+    );
     expect(find.byKey(const ValueKey('structure-table-dialog')), findsNothing);
     expect(find.byKey(const ValueKey('layout-table-101')), findsOneWidget);
     expect(api.layoutCalls, greaterThanOrEqualTo(2));
@@ -1317,8 +1350,19 @@ void main() {
     expect(api.createWallCalls, 1);
     expect(api.lastCreatedWidth, 200);
     expect(api.lastCreatedHeight, 10);
-    expect(api.lastCreatedX, closeTo(0, 0.01));
-    expect(api.lastCreatedY, closeTo(45.25, 0.01));
+    final created = Rect.fromLTWH(
+      api.lastCreatedX!,
+      api.lastCreatedY!,
+      api.lastCreatedWidth!,
+      api.lastCreatedHeight!,
+    );
+    for (final rect in _occupiedBounds(_layout())) {
+      expect(LayoutGeometry.overlaps(created, rect), isFalse);
+    }
+    expect(
+      (created.center - const Offset(100, 50.25)).distance,
+      lessThan(150),
+    );
     expect(find.byKey(const ValueKey('layout-wall-201')), findsOneWidget);
   });
 
@@ -1437,6 +1481,63 @@ void main() {
     expect(api.lastY, greaterThan(100));
     expect(api.lastRotation, 0);
     expect(api.lastVersion, 4);
+  });
+
+  testWidgets('rechaza persistir una mesa encima de otra', (tester) async {
+    final base = _canvasLayout();
+    final layout = HallLayout(
+      layoutVersion: base.layoutVersion,
+      permissionsVersion: base.permissionsVersion,
+      hall: base.hall,
+      tables: const [
+        HallTable(
+          id: 11,
+          identifier: 'M1',
+          x: 100,
+          y: 100,
+          width: 120,
+          height: 80,
+          rotation: 0,
+        ),
+        HallTable(
+          id: 12,
+          identifier: 'M2',
+          x: 300,
+          y: 100,
+          width: 120,
+          height: 80,
+          rotation: 0,
+        ),
+      ],
+      walls: const [],
+      groups: const [],
+    );
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: layout},
+    );
+    await _pumpWide(tester, api);
+    await _selectHall(tester, 7);
+
+    final panel = tester.widget<HallCanvasPanel>(
+      find.byType(HallCanvasPanel),
+    );
+    // M1 movida a 300..420, justo encima de M2.
+    await expectLater(
+      () => panel.onTableGeometryChanged(
+        const HallTable(
+          id: 11,
+          identifier: 'M1',
+          x: 300,
+          y: 100,
+          width: 120,
+          height: 80,
+          rotation: 0,
+        ),
+      ),
+      throwsA(isA<Exception>()),
+    );
+    expect(api.tableUpdateCalls, 0);
   });
 
   testWidgets('arrastrar una pared del lienzo persiste con la API', (
