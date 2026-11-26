@@ -43,28 +43,37 @@ id.
   sí mismos el salón. Un 403/404 de lectura limpia selección y refresca lista.
 - `parts/realtime_banner.dart`: aviso discreto (sin toast) con reintento manual.
 - `parts/orders_controller.dart`: estado por salón de pedidos y productos
-  (`ordersVersion`, pedidos abiertos, catálogo, error, sincronización y vivo).
-  Lee `/orders` y `/products` al abrir, tras `subscribed` y cada 30 s, con una
-  sola petición en vuelo y generaciones que descartan respuestas viejas. Aplica
-  un evento `order.*` solo si su `ordersVersion` es consecutivo y el pedido
+  (`ordersVersion`, pedidos abiertos, pagos, restante, catálogo, error,
+  sincronización y vivo). Lee `/orders` y `/products` al abrir, tras
+  `subscribed` y cada 30 s, con una sola petición en vuelo y generaciones que
+  descartan respuestas viejas. Aplica un evento `order.*` (incluido
+  `order.payment_added`) solo si su `ordersVersion` es consecutivo y el pedido
   llega completo; ignora duplicados y antiguos, recarga el snapshot ante un
-  hueco y elimina el pedido con `order.closed`. Un 403/404 limpia selección y
-  estado; `PERMISSIONS_UNAVAILABLE` oculta pedidos/productos hasta validar
-  suscripción y snapshot; 4401 cancela el sondeo. Las mutaciones reflejan la
-  respuesta de inmediato sin tocar la versión; el evento posterior converge.
-  `dispose` cancela timers y descarta resultados pendientes.
+  hueco y elimina el pedido con `order.closed`. El historial se lee solo bajo
+  demanda con `history()`; una generación y un contador de peticiones
+  descartan respuestas de otra selección o de una lectura anterior, y
+  `clearHistory()`/cambios de salón lo limpian. Un 403/404 limpia selección y
+  estado; `PERMISSIONS_UNAVAILABLE` oculta pedidos/productos/historial hasta
+  validar suscripción y snapshot; 4401 cancela el sondeo. Las mutaciones
+  reflejan la respuesta de inmediato sin tocar la versión; el evento posterior
+  converge. `dispose` cancela timers y descarta resultados pendientes.
 - `parts/orders_panel.dart`: panel «Pedidos» con mesa/externo, estado, total,
-  líneas y `entregado/pedido`; entrega unitaria, entrega total, traslado a mesa
-  libre, cobro y cierre, edición de la cantidad de una línea y retirada de la
-  línea. La edición valida entero 1..99 y cantidad ≥ unidades entregadas; la
-  retirada se bloquea localmente si ya hay unidades entregadas. Ambas reflejan
-  la respuesta de la mutación al instante. `parts/orders_dialogs.dart` contiene
-  el alta de línea (cantidad 1..99), la edición de cantidad, el pedido externo
-  (nombre opcional 1..80) y el cierre (medio de pago opcional 1..40); los
-  errores del backend se muestran dentro del diálogo o del panel y no cierran
-  la selección. Cada mesa del layout ofrece su botón para crear o abrir el
-  pedido. El admin conserva los salones ocultos y opera en ellos; no se
-  replican reglas de mesero.
+  pagado, restante, líneas y `entregado/pedido`, más la lista de pagos. Incluye
+  entrega unitaria, entrega total, traslado a mesa libre, pago parcial o total,
+  cobro y cierre, edición de la cantidad de una línea y retirada de la línea.
+  La edición valida entero 1..99 y cantidad ≥ unidades entregadas; la retirada
+  se bloquea localmente si ya hay unidades entregadas. Ambas reflejan la
+  respuesta de la mutación al instante. `parts/orders_dialogs.dart` contiene el
+  alta de línea (cantidad 1..99), la edición de cantidad, el pedido externo
+  (nombre opcional 1..80), el pago (restante, método obligatorio e importe; el
+  backend decide sobrepago y cierre) y el cierre con atajo de restante (medio
+  obligatorio si queda pendiente). La acción «Historial» abre los pedidos
+  cerrados recientes con total, pagado y pagos; los errores del backend
+  (`PAYMENT_EXCEEDS_TOTAL`, `PAYMENT_METHOD_REQUIRED`, `ORDER_CLOSED`, 409...)
+  se muestran dentro del diálogo o del panel y no cierran la selección. Cada
+  mesa del layout ofrece su botón para crear o abrir el pedido. El admin
+  conserva los salones ocultos y opera en ellos; no se replican reglas de
+  mesero.
 
 Los salones ocultos se marcan con el indicador «Oculto»; los errores de lista,
 layout, creación, visibilidad y asignaciones son reintentables. Tras crear u
@@ -79,4 +88,3 @@ resuscripción; la UI distingue sincronización, estado no vivo, error y reinten
 Los controladores admiten scheduler/reloj y el transporte un conector para
 pruebas deterministas sin red ni paquetes adicionales. El E2E real es opt-in y
 no forma parte de estas pruebas locales.
-Pendiente: historial.

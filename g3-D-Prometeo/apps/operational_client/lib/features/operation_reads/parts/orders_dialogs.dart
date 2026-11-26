@@ -356,109 +356,6 @@ class _TransferOrderDialogState extends State<TransferOrderDialog> {
   );
 }
 
-/// Cobro y cierre con medio de pago opcional de 1..40 caracteres.
-class CloseOrderDialog extends StatefulWidget {
-  const CloseOrderDialog({
-    super.key,
-    required this.spanish,
-    required this.total,
-    required this.onSubmit,
-  });
-
-  final bool spanish;
-  final int total;
-  final Future<String?> Function(String? paymentMethod) onSubmit;
-
-  @override
-  State<CloseOrderDialog> createState() => _CloseOrderDialogState();
-}
-
-class _CloseOrderDialogState extends State<CloseOrderDialog> {
-  final _payment = TextEditingController();
-  bool _submitting = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _payment.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    if (_submitting) return;
-    final payment = _payment.text.trim();
-    if (payment.isNotEmpty && payment.length > 40) {
-      setState(
-        () => _error = widget.spanish
-            ? 'El medio de pago admite como máximo 40 caracteres.'
-            : 'The payment method accepts at most 40 characters.',
-      );
-      return;
-    }
-    setState(() {
-      _submitting = true;
-      _error = null;
-    });
-    final error = await widget.onSubmit(payment.isEmpty ? null : payment);
-    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-    if (error == null) {
-      Navigator.of(context).pop();
-      return;
-    }
-    setState(() {
-      _submitting = false;
-      _error = error;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    key: const ValueKey('orders-close-dialog'),
-    title: Text(widget.spanish ? 'Cobrar y cerrar' : 'Charge and close'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          '${widget.spanish ? 'Total' : 'Total'}: ${widget.total}',
-          style: const TextStyle(
-            color: _ordersInk,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          key: const ValueKey('orders-close-payment'),
-          controller: _payment,
-          maxLength: 40,
-          decoration: InputDecoration(
-            labelText: widget.spanish
-                ? 'Medio de pago (opcional)'
-                : 'Payment method (optional)',
-          ),
-        ),
-        if (_error != null)
-          Text(
-            _error!,
-            key: const ValueKey('orders-close-error'),
-            style: const TextStyle(color: _ordersError),
-          ),
-      ],
-    ),
-    actions: [
-      TextButton(
-        key: const ValueKey('orders-close-cancel'),
-        onPressed: _submitting ? null : () => Navigator.of(context).pop(),
-        child: Text(widget.spanish ? 'Cancelar' : 'Cancel'),
-      ),
-      FilledButton(
-        key: const ValueKey('orders-close-submit'),
-        onPressed: _submitting ? null : _submit,
-        child: Text(widget.spanish ? 'Cobrar' : 'Charge'),
-      ),
-    ],
-  );
-}
-
 /// Cambio de cantidad de una línea (1..99 y nunca menor que lo entregado).
 class EditQuantityDialog extends StatefulWidget {
   const EditQuantityDialog({
@@ -686,6 +583,18 @@ String ordersErrorText(Object error, bool spanish) {
         return spanish
             ? 'La mesa destino ya tiene un pedido abierto.'
             : 'The target table already has an open order.';
+      case 'PAYMENT_EXCEEDS_TOTAL':
+        return spanish
+            ? 'El importe supera lo que queda por pagar.'
+            : 'The amount exceeds the remaining balance.';
+      case 'PAYMENT_METHOD_REQUIRED':
+        return spanish
+            ? 'El método de pago es obligatorio.'
+            : 'The payment method is required.';
+      case 'ORDER_CLOSED':
+        return spanish
+            ? 'El pedido ya está cobrado y cerrado.'
+            : 'The order is already charged and closed.';
       case 'INVALID_SESSION':
         return spanish
             ? 'La sesión no es válida. Vuelve a iniciar sesión.'
@@ -694,6 +603,10 @@ String ordersErrorText(Object error, bool spanish) {
         return spanish
             ? 'Los datos no son válidos para el servidor.'
             : 'The data is not valid for the server.';
+      case 'INVALID_JSON':
+        return spanish
+            ? 'El servidor rechazó los datos enviados.'
+            : 'The server rejected the submitted data.';
       case 'DATABASE_UNAVAILABLE':
         return spanish
             ? 'El servicio no está disponible. Inténtalo de nuevo.'

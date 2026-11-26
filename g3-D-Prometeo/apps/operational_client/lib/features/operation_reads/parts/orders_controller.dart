@@ -31,6 +31,10 @@ class OrdersController extends ChangeNotifier {
 
   List<OperationOrder> _orders = const [];
   List<HallProduct> _products = const [];
+  List<OperationOrder> _history = const [];
+  int _historyRequest = 0;
+  bool _historyLoading = false;
+  Object? _historyError;
   int _generation = 0;
   bool _disposed = false;
   bool _stopped = false;
@@ -54,6 +58,13 @@ class OrdersController extends ChangeNotifier {
   List<OperationOrder> get orders => _permissionBarrier ? const [] : _orders;
 
   List<HallProduct> get products => _permissionBarrier ? const [] : _products;
+
+  List<OperationOrder> get historyOrders =>
+      _permissionBarrier ? const [] : _history;
+
+  bool get historyLoading => _permissionBarrier ? false : _historyLoading;
+
+  Object? get historyError => _permissionBarrier ? null : _historyError;
 
   bool _current(int generation) => !_disposed && generation == _generation;
 
@@ -94,6 +105,7 @@ class OrdersController extends ChangeNotifier {
     _localMutation = false;
     _poll?.cancel();
     _poll = null;
+    _cancelHistory();
     _orders = const [];
     _products = const [];
     ordersVersion = 0;
@@ -107,6 +119,7 @@ class OrdersController extends ChangeNotifier {
     if (_disposed) return;
     _stopped = true;
     _generation++;
+    _cancelHistory();
     syncing = false;
     _dirty = false;
     _poll?.cancel();
@@ -117,6 +130,7 @@ class OrdersController extends ChangeNotifier {
 
   void clear() {
     _generation++;
+    _cancelHistory();
     _poll?.cancel();
     _poll = null;
     hallId = null;
@@ -172,6 +186,69 @@ class OrdersController extends ChangeNotifier {
         _notify();
       }
     }
+  }
+
+  /// Historial de pedidos cerrados, leído solo cuando la vista lo pide.
+  ///
+  /// Cada petición invalida la anterior; una respuesta de otra selección o
+  /// generación nunca se adopta.
+  Future<void> history({int limit = 50}) async {
+    final id = hallId;
+    if (_disposed || id == null || _permissionBarrier || _stopped) return;
+    final generation = _generation;
+    final request = ++_historyRequest;
+    _historyLoading = true;
+    _historyError = null;
+    _notify();
+    try {
+      final result = await api.orderHistory(id, limit: limit);
+      if (!_current(generation) || request != _historyRequest || hallId != id) {
+        return;
+      }
+      if (result.hallId != id) throw StateError('INVALID_RESPONSE');
+      _history = List.unmodifiable(
+        List<OperationOrder>.of(result.orders)..sort(_historyOrder),
+      );
+    } on Object catch (failure) {
+      if (!_current(generation) || request != _historyRequest || hallId != id) {
+        return;
+      }
+      _historyError = failure;
+      if (failure is OperationApiException &&
+          (failure.statusCode == 403 || failure.statusCode == 404)) {
+        revoke();
+        return;
+      }
+      if (failure is OperationApiException &&
+          (failure.code == 'INVALID_SESSION' || failure.statusCode == 401)) {
+        _failed(failure);
+      }
+    } finally {
+      if (_current(generation) && request == _historyRequest) {
+        _historyLoading = false;
+        _notify();
+      }
+    }
+  }
+
+  /// Descarta el historial y cualquier lectura en vuelo.
+  void clearHistory() {
+    if (_disposed) return;
+    _cancelHistory();
+    _notify();
+  }
+
+  int _historyOrder(OperationOrder a, OperationOrder b) {
+    final byDate = (b.closedAt ?? DateTime.fromMillisecondsSinceEpoch(0))
+        .compareTo(a.closedAt ?? DateTime.fromMillisecondsSinceEpoch(0));
+    return byDate != 0 ? byDate : b.id.compareTo(a.id);
+  }
+
+  void _cancelHistory() {
+    _historyRequest++;
+    _history = const [];
+    _historyLoading = false;
+    _historyError = null;
   }
 
   void event(OperationRealtimeEvent event) {

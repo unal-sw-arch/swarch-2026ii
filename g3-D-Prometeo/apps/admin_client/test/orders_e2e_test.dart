@@ -287,6 +287,26 @@ void main() {
           'external order closed and removed',
         );
 
+        final partial = await adminOrders.payOrder(created.id, 'cash', 5000);
+        expect(partial.totalPaid, 5000);
+        expect(partial.remaining, 12500);
+        await _waitFor(
+          () async =>
+              _adminOrder(adminOrders.orders, created.id).totalPaid == 5000 &&
+              _waiterOrder(waiterOrders.orders, created.id).totalPaid == 5000,
+          'both clients see the partial payment',
+        );
+        await expectLater(
+          adminOrders.payOrder(created.id, 'cash', 20000),
+          throwsA(
+            isA<a.OperationApiException>().having(
+              (error) => error.code,
+              'code',
+              'PAYMENT_EXCEEDS_TOTAL',
+            ),
+          ),
+        );
+
         await waiterApi.closeOrder(created.id, paymentMethod: 'card');
         await _waitFor(
           () async =>
@@ -294,10 +314,32 @@ void main() {
               !waiterOrders.orders.any((order) => order.id == created.id),
           'table order closed and removed',
         );
+
+        final empty = await adminOrders.createTableOrder(secondTable);
+        await adminOrders.close(empty.id);
+        await _waitFor(
+          () async =>
+              !adminOrders.orders.any((order) => order.id == empty.id) &&
+              !waiterOrders.orders.any((order) => order.id == empty.id),
+          'empty order closed and table released',
+        );
         final reopened = await adminOrders.createTableOrder(secondTable);
         expect(reopened.id, isNot(created.id));
+        expect(reopened.id, isNot(empty.id));
         expect(reopened.tableId, secondTable);
-        await waiterApi.closeOrder(reopened.id);
+        await waiterApi.closeOrder(reopened.id, paymentMethod: 'cash');
+
+        await adminOrders.history();
+        await _waitFor(
+          () async => adminOrders.historyOrders.any(
+            (order) =>
+                order.id == created.id &&
+                order.totalPaid == 17500 &&
+                order.remaining == 0 &&
+                order.payments.length == 2,
+          ),
+          'history exposes the fully paid order and both payments',
+        );
 
         final waiterClosed = waiterRealtime.closes
             .firstWhere((close) => close.code == 4401)

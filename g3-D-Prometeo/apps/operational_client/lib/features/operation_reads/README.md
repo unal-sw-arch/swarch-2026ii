@@ -21,20 +21,32 @@ la vista solo traduce su error.
   Carga al abrir y tras `subscribed`, hace polling cada 30 s con single-flight
   y generaciones para descartar respuestas viejas. Un `order.*` se aplica solo
   si es consecutivo y el pedido está completo; un duplicado se ignora, un hueco
-  recarga el snapshot y `order.closed` elimina el pedido. Un 403/404 limpia
-  selección/estado y notifica; `PERMISSIONS_UNAVAILABLE` oculta pedidos y
-  productos hasta una suscripción nueva confirmada; `4401`/401 detienen el
-  polling. `dispose` cancela timers y descarta resultados pendientes.
+  recarga el snapshot y `order.closed` elimina el pedido. `order.payment_added`
+  aplica el pedido con sus pagos parciales; si un pago cubre el total, el
+  `order.closed` consecutivo lo retira. Un 403/404 limpia selección/estado y
+  notifica; `PERMISSIONS_UNAVAILABLE` oculta pedidos, productos e historial
+  hasta una suscripción nueva confirmada; `4401`/401 detienen el polling.
+  `history()` carga bajo demanda los pedidos cerrados con contador de petición,
+  orden por `closedAt`/`id` descendente y descarte de respuestas de selecciones
+  anteriores; `clearHistory` la descarta. `dispose` cancela timers y descarta
+  resultados pendientes.
 - `parts/orders_panel.dart`: panel «Pedidos», pedido externo con nombre
-  opcional, alta de producto con cantidad 1..99, cambio de cantidad de una
-  línea (1..99 y nunca menor que lo entregado), borrado de línea, entrega de una
-  unidad o de todas, traslado a mesa libre y cobro/cierre con medio de pago
-  opcional. Los diálogos validan localmente y muestran el error del backend
-  (`ITEM_ALREADY_DELIVERED`, `INVALID_DELIVERY`, ...). Cada mesa del layout tiene
-  un botón para crear o abrir su pedido.
+  opcional, historial bajo demanda, alta de producto con cantidad 1..99, cambio
+  de cantidad de una línea (1..99 y nunca menor que lo entregado), borrado de
+  línea, entrega de una unidad o de todas, traslado a mesa libre y cobro con
+  importe libre hasta el restante. Cada pedido muestra pagado, restante y la
+  lista de pagos. Los diálogos validan localmente y muestran el error del backend
+  (`ITEM_ALREADY_DELIVERED`, `INVALID_DELIVERY`, `PAYMENT_EXCEEDS_TOTAL`,
+  `PAYMENT_METHOD_REQUIRED`, `ORDER_CLOSED`, ...). Cada mesa del layout tiene un
+  botón para crear o abrir su pedido.
 - `parts/orders_dialogs.dart`: diálogos de pedido externo, producto, cambio de
-  cantidad, borrado de línea, traslado y cierre. El borrado confirma la acción y
-  deja que el backend rechace una línea ya entregada para mostrar su error.
+  cantidad, borrado de línea y traslado. El borrado confirma la acción y deja que
+  el backend rechace una línea ya entregada para mostrar su error.
+- `parts/payment_dialog.dart`: cobro con total, pagado y restante visibles;
+  método obligatorio de 1..40 caracteres e importe entero positivo que no supere
+  el restante. Cada envío registra un pago y el pedido se cierra al cubrirlo.
+- `parts/order_history_dialog.dart`: lista los pedidos cerrados recientes con su
+  total, pagado y pagos; muestra el error del backend y permite reintentar.
 - Navegación: botón «Salones (solo lectura)» en la barra de la pantalla de
   salones asignados; el texto del botón no cambia en este incremento.
 - `parts/realtime_controller.dart`: conecta `RealtimeClient` al elegir salón,
@@ -76,5 +88,5 @@ Pruebas sin red: `operation_recovery_test.dart` (scheduler manual),
 `orders_controller_test.dart` (scheduler manual y respuestas diferidas),
 `operation_halls_realtime_test.dart` (conector/reloj/scheduler inyectados) y
 `operation_halls_view_test.dart` (transportes falsos). No equivalen a E2E real.
-Pendiente: otras escrituras de salón e historial; el contrato no fija el JSON
-de `/products`, así que se acepta `{"hallId","products"}` o solo `{"products"}`.
+Pendiente: otras escrituras de salón; el contrato no fija el JSON de
+`/products`, así que se acepta `{"hallId","products"}` o solo `{"products"}`.

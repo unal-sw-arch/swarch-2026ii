@@ -19,6 +19,9 @@ Map<String, Object?> orderJson({
   List<Map<String, Object?>>? items,
   int? total,
   String? closedAt,
+  List<Map<String, Object?>>? payments,
+  int? totalPaid,
+  int? remaining,
 }) {
   final lines =
       items ??
@@ -37,6 +40,25 @@ Map<String, Object?> orderJson({
     (sum, item) =>
         sum + (item['unitValue']! as int) * (item['quantity']! as int),
   );
+  final paymentLines =
+      payments ??
+      (status == 'closed' && computed > 0
+          ? [
+              {
+                'id': id * 100 + 1,
+                'method': 'cash',
+                'amount': computed,
+                'createdBy': 9,
+                'createdAt': closedAt ?? '2026-11-26T13:00:00Z',
+              },
+            ]
+          : const <Map<String, Object?>>[]);
+  final paid =
+      totalPaid ??
+      paymentLines.fold<int>(
+        0,
+        (sum, payment) => sum + (payment['amount']! as int),
+      );
   return {
     'id': id,
     'hallId': hallId,
@@ -49,6 +71,9 @@ Map<String, Object?> orderJson({
     'closedAt': closedAt,
     'items': lines,
     'total': total ?? computed,
+    'payments': paymentLines,
+    'totalPaid': paid,
+    'remaining': remaining ?? computed - paid,
   };
 }
 
@@ -179,10 +204,7 @@ void main() {
       'ordersVersion': 4,
       'orders': [orderJson(hallId: 3)],
     };
-    await expectLater(
-      api().orders(2),
-      throwsA(isA<OperationApiException>()),
-    );
+    await expectLater(api().orders(2), throwsA(isA<OperationApiException>()));
   });
 
   test('orders rejects malformed snapshots and lines', () async {
@@ -245,9 +267,7 @@ void main() {
       {
         'hallId': 1,
         'ordersVersion': 4,
-        'orders': [
-          orderJson(status: 'unknown'),
-        ],
+        'orders': [orderJson(status: 'unknown')],
       },
     ];
     for (final body in invalid) {
@@ -414,7 +434,10 @@ void main() {
   test('delivery, transfer and close use the order routes', () async {
     responseBody = {'order': orderJson()};
     await api().deliverOrderItem(7, 11, 1);
-    expect(requests.last.url.path, '/api/v1/operation/orders/7/items/11/deliver');
+    expect(
+      requests.last.url.path,
+      '/api/v1/operation/orders/7/items/11/deliver',
+    );
     expect(jsonDecode(requests.last.body), {'quantity': 1});
 
     await api().deliverAll(7);
@@ -466,29 +489,294 @@ void main() {
     expect(requests, isEmpty);
   });
 
-  test('invalid order responses keep the server error or report invalid', () async {
-    status = 200;
-    responseBody = {'order': orderJson(total: 1)};
-    await expectLater(
-      api().deliverAll(7),
-      throwsA(
-        isA<OperationApiException>().having(
-          (error) => error.code,
-          'code',
-          'INVALID_RESPONSE',
+  test(
+    'invalid order responses keep the server error or report invalid',
+    () async {
+      status = 200;
+      responseBody = {'order': orderJson(total: 1)};
+      await expectLater(
+        api().deliverAll(7),
+        throwsA(
+          isA<OperationApiException>().having(
+            (error) => error.code,
+            'code',
+            'INVALID_RESPONSE',
+          ),
         ),
-      ),
+      );
+
+      status = 404;
+      responseBody = {'error': 'ORDER_NOT_FOUND'};
+      await expectLater(
+        api().deliverAll(7),
+        throwsA(
+          isA<OperationApiException>()
+              .having((error) => error.code, 'code', 'ORDER_NOT_FOUND')
+              .having((error) => error.statusCode, 'status', 404),
+        ),
+      );
+    },
+  );
+
+  test('orders parses payments and the remaining balance', () async {
+    responseBody = {
+      'hallId': 1,
+      'ordersVersion': 12,
+      'orders': [
+        orderJson(
+          payments: [
+            {
+              'id': 21,
+              'method': 'cash',
+              'amount': 1500,
+              'createdBy': 9,
+              'createdAt': '2026-11-26T12:30:00Z',
+            },
+          ],
+        ),
+      ],
+    };
+
+    final order = (await api().orders(1)).orders.single;
+
+    expect(order.total, 7000);
+    expect(order.totalPaid, 1500);
+    expect(order.remaining, 5500);
+    expect(order.isPaid, isFalse);
+    final payment = order.payments.single;
+    expect(payment.id, 21);
+    expect(payment.method, 'cash');
+    expect(payment.amount, 1500);
+    expect(payment.createdBy, 9);
+    expect(payment.createdAt, DateTime.utc(2026, 11, 26, 12, 30));
+  });
+
+  test('orders rejects incoherent payments and balances', () async {
+    final payment = {
+      'id': 21,
+      'method': 'cash',
+      'amount': 1500,
+      'createdBy': 9,
+      'createdAt': '2026-11-26T12:30:00Z',
+    };
+    final invalid = <Object?>[
+      {
+        'hallId': 1,
+        'ordersVersion': 4,
+        'orders': [
+          orderJson(payments: [payment], totalPaid: 1400),
+        ],
+      },
+      {
+        'hallId': 1,
+        'ordersVersion': 4,
+        'orders': [
+          orderJson(payments: [payment], remaining: 6000),
+        ],
+      },
+      {
+        'hallId': 1,
+        'ordersVersion': 4,
+        'orders': [orderJson(totalPaid: 8000, remaining: -1000)],
+      },
+      {
+        'hallId': 1,
+        'ordersVersion': 4,
+        'orders': [
+          orderJson(
+            payments: [
+              {...payment, 'amount': 0},
+            ],
+            totalPaid: 0,
+          ),
+        ],
+      },
+      {
+        'hallId': 1,
+        'ordersVersion': 4,
+        'orders': [
+          orderJson(
+            payments: [
+              payment,
+              {...payment, 'amount': 100},
+            ],
+            totalPaid: 1600,
+          ),
+        ],
+      },
+      {
+        'hallId': 1,
+        'ordersVersion': 4,
+        'orders': [
+          orderJson(
+            payments: [
+              {...payment, 'method': ''},
+            ],
+          ),
+        ],
+      },
+      {
+        'hallId': 1,
+        'ordersVersion': 4,
+        'orders': [
+          orderJson(
+            status: 'closed',
+            closedAt: '2026-11-26T13:00:00Z',
+            payments: [payment],
+          ),
+        ],
+      },
+    ];
+    for (final body in invalid) {
+      responseBody = body;
+      await expectLater(
+        api().orders(1),
+        throwsA(isA<OperationApiException>()),
+        reason: '$body',
+      );
+    }
+  });
+
+  test(
+    'payOrder posts the method and amount and keeps server errors',
+    () async {
+      responseBody = {
+        'order': orderJson(
+          payments: [
+            {
+              'id': 21,
+              'method': 'cash',
+              'amount': 3500,
+              'createdBy': 9,
+              'createdAt': '2026-11-26T12:30:00Z',
+            },
+          ],
+        ),
+      };
+
+      final order = await api().payOrder(7, ' cash ', 3500);
+
+      expect(order.totalPaid, 3500);
+      expect(order.remaining, 3500);
+      final request = requests.last;
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/v1/operation/orders/7/payments');
+      expect(jsonDecode(request.body), {'method': 'cash', 'amount': 3500});
+
+      status = 422;
+      responseBody = {'error': 'PAYMENT_EXCEEDS_TOTAL'};
+      await expectLater(
+        api().payOrder(7, 'cash', 9000),
+        throwsA(
+          isA<OperationApiException>()
+              .having((error) => error.code, 'code', 'PAYMENT_EXCEEDS_TOTAL')
+              .having((error) => error.statusCode, 'status', 422),
+        ),
+      );
+    },
+  );
+
+  test('payOrder rejects invalid methods and amounts locally', () async {
+    requests.clear();
+    for (final method in ['', '   ', 'x' * 41]) {
+      await expectLater(api().payOrder(7, method, 100), throwsArgumentError);
+    }
+    for (final amount in [0, -1]) {
+      await expectLater(api().payOrder(7, 'cash', amount), throwsArgumentError);
+    }
+    expect(requests, isEmpty);
+  });
+
+  test('orderHistory reads the limit and parses closed orders', () async {
+    responseBody = {
+      'hallId': 1,
+      'orders': [
+        orderJson(
+          id: 8,
+          tableId: null,
+          external: true,
+          customerName: 'Mostrador',
+          status: 'closed',
+          closedAt: '2026-11-26T13:00:00Z',
+          payments: [
+            {
+              'id': 31,
+              'method': 'card',
+              'amount': 7000,
+              'createdBy': 9,
+              'createdAt': '2026-11-26T13:00:00Z',
+            },
+          ],
+        ),
+      ],
+    };
+
+    final history = await api().orderHistory(1, limit: 10);
+
+    expect(history.hallId, 1);
+    final order = history.orders.single;
+    expect(order.id, 8);
+    expect(order.isClosed, isTrue);
+    expect(order.totalPaid, 7000);
+    expect(order.remaining, 0);
+    expect(order.payments.single.method, 'card');
+    final request = requests.last;
+    expect(request.method, 'GET');
+    expect(request.url.path, '/api/v1/operation/halls/1/orders/history');
+    expect(request.url.queryParameters, {'limit': '10'});
+    expect(
+      dpopClaims(request)['htu'],
+      'https://localhost:8443/api/v1/operation/halls/1/orders/history',
     );
 
-    status = 404;
-    responseBody = {'error': 'ORDER_NOT_FOUND'};
-    await expectLater(
-      api().deliverAll(7),
-      throwsA(
-        isA<OperationApiException>()
-            .having((error) => error.code, 'code', 'ORDER_NOT_FOUND')
-            .having((error) => error.statusCode, 'status', 404),
-      ),
-    );
+    responseBody = {'hallId': 1, 'orders': <Object>[]};
+    final empty = await api().orderHistory(1);
+    expect(empty.orders, isEmpty);
+    expect(requests.last.url.queryParameters, {'limit': '50'});
+  });
+
+  test('orderHistory rejects invalid limits and incoherent pages', () async {
+    requests.clear();
+    for (final limit in [0, 201]) {
+      await expectLater(
+        api().orderHistory(1, limit: limit),
+        throwsArgumentError,
+      );
+    }
+    expect(requests, isEmpty);
+
+    final invalid = <Object?>[
+      {'hallId': 2, 'orders': <Object>[]},
+      {
+        'hallId': 1,
+        'orders': [orderJson()],
+      },
+      {
+        'hallId': 1,
+        'orders': [
+          orderJson(
+            id: 8,
+            status: 'closed',
+            closedAt: '2026-11-26T13:00:00Z',
+            hallId: 2,
+          ),
+        ],
+      },
+      {
+        'hallId': 1,
+        'orders': [
+          orderJson(id: 8, status: 'closed', closedAt: '2026-11-26T13:00:00Z'),
+          orderJson(id: 8, status: 'closed', closedAt: '2026-11-26T13:00:00Z'),
+        ],
+      },
+    ];
+    for (final body in invalid) {
+      responseBody = body;
+      await expectLater(
+        api().orderHistory(1),
+        throwsA(isA<OperationApiException>()),
+        reason: '$body',
+      );
+    }
   });
 }

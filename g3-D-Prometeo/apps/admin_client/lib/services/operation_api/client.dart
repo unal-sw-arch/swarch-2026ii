@@ -150,6 +150,19 @@ class OperationApi {
     return snapshot;
   }
 
+  /// Pedidos cerrados recientes del salón, ordenados por el servidor.
+  Future<OrderHistory> orderHistory(int hallId, {int limit = 50}) async {
+    _requirePositive(hallId, 'hallId');
+    if (limit < 1 || limit > 200) {
+      throw ArgumentError.value(limit, 'limit', 'must be between 1 and 200');
+    }
+    final history = OrderHistory.fromJson(
+      await _get('/api/v1/operation/halls/$hallId/orders/history?limit=$limit'),
+    );
+    if (history.hallId != hallId) throw _invalidResponse();
+    return history;
+  }
+
   /// Crea un pedido sobre una mesa libre o reutiliza el abierto (201/200).
   Future<OperationOrder> createTableOrder(int hallId, int tableId) async {
     _requirePositive(hallId, 'hallId');
@@ -221,7 +234,10 @@ class OperationApi {
     _requirePositive(orderId, 'orderId');
     _requirePositive(itemId, 'itemId');
     return _order(
-      await _request('DELETE', '/api/v1/operation/orders/$orderId/items/$itemId'),
+      await _request(
+        'DELETE',
+        '/api/v1/operation/orders/$orderId/items/$itemId',
+      ),
     );
   }
 
@@ -278,6 +294,26 @@ class OperationApi {
         'POST',
         '/api/v1/operation/orders/$orderId/close',
         body: {'paymentMethod': ?method},
+      ),
+    );
+  }
+
+  /// Registra un pago parcial o total del pedido (200).
+  Future<OperationOrder> payOrder(
+    int orderId,
+    String method,
+    int amount,
+  ) async {
+    _requirePositive(orderId, 'orderId');
+    final paymentMethod = _requireText(method, 'method', maxLength: 40);
+    if (amount <= 0) {
+      throw ArgumentError.value(amount, 'amount', 'must be positive');
+    }
+    return _order(
+      await _request(
+        'POST',
+        '/api/v1/operation/orders/$orderId/payments',
+        body: {'method': paymentMethod, 'amount': amount},
       ),
     );
   }

@@ -22,13 +22,14 @@ class OrdersPanel extends StatelessWidget {
     required this.tableIdentifiers,
     required this.onRetry,
     required this.onExternal,
+    required this.onHistory,
     required this.onAddProduct,
     required this.onEditQuantity,
     required this.onRemoveItem,
     required this.onDeliverItem,
     required this.onDeliverAll,
     required this.onTransfer,
-    required this.onClose,
+    required this.onPay,
   });
 
   final List<OperationOrder> orders;
@@ -39,13 +40,14 @@ class OrdersPanel extends StatelessWidget {
   final Map<int, String> tableIdentifiers;
   final VoidCallback onRetry;
   final VoidCallback onExternal;
+  final VoidCallback onHistory;
   final ValueChanged<OperationOrder> onAddProduct;
   final void Function(OperationOrder order, OrderItem item) onEditQuantity;
   final void Function(OperationOrder order, OrderItem item) onRemoveItem;
   final void Function(OperationOrder order, OrderItem item) onDeliverItem;
   final ValueChanged<OperationOrder> onDeliverAll;
   final ValueChanged<OperationOrder> onTransfer;
-  final ValueChanged<OperationOrder> onClose;
+  final ValueChanged<OperationOrder> onPay;
 
   @override
   Widget build(BuildContext context) {
@@ -91,11 +93,23 @@ class OrdersPanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          OutlinedButton.icon(
-            key: const ValueKey('orders-external'),
-            onPressed: onExternal,
-            icon: const Icon(Icons.person_add_alt_outlined, size: 18),
-            label: Text(spanish ? 'Pedido externo' : 'External order'),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                key: const ValueKey('orders-external'),
+                onPressed: onExternal,
+                icon: const Icon(Icons.person_add_alt_outlined, size: 18),
+                label: Text(spanish ? 'Pedido externo' : 'External order'),
+              ),
+              OutlinedButton.icon(
+                key: const ValueKey('orders-history'),
+                onPressed: onHistory,
+                icon: const Icon(Icons.history_outlined, size: 18),
+                label: Text(spanish ? 'Historial' : 'History'),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           if (failure != null) _error(failure),
@@ -117,7 +131,7 @@ class OrdersPanel extends StatelessWidget {
                 onDeliverItem: (item) => onDeliverItem(order, item),
                 onDeliverAll: () => onDeliverAll(order),
                 onTransfer: () => onTransfer(order),
-                onClose: () => onClose(order),
+                onPay: () => onPay(order),
               ),
               const SizedBox(height: 10),
             ],
@@ -158,7 +172,7 @@ class _OrderCard extends StatelessWidget {
     required this.onDeliverItem,
     required this.onDeliverAll,
     required this.onTransfer,
-    required this.onClose,
+    required this.onPay,
   });
 
   final OperationOrder order;
@@ -170,7 +184,7 @@ class _OrderCard extends StatelessWidget {
   final ValueChanged<OrderItem> onDeliverItem;
   final VoidCallback onDeliverAll;
   final VoidCallback onTransfer;
-  final VoidCallback onClose;
+  final VoidCallback onPay;
 
   String get _origin {
     if (order.external) {
@@ -227,8 +241,30 @@ class _OrderCard extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
+              Text(
+                '${spanish ? 'Pagado' : 'Paid'}: ${order.totalPaid}',
+                key: ValueKey('order-paid-${order.id}'),
+                style: const TextStyle(color: _ordersMuted),
+              ),
+              Text(
+                '${spanish ? 'Restante' : 'Remaining'}: ${order.remaining}',
+                key: ValueKey('order-remaining-${order.id}'),
+                style: const TextStyle(
+                  color: _ordersInk,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ],
           ),
+          if (order.payments.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            for (final payment in order.payments)
+              Text(
+                '${payment.method} · ${payment.amount}',
+                key: ValueKey('order-payment-${order.id}-${payment.id}'),
+                style: const TextStyle(color: _ordersMuted),
+              ),
+          ],
           const SizedBox(height: 8),
           for (final item in order.items)
             Row(
@@ -291,10 +327,10 @@ class _OrderCard extends StatelessWidget {
                   label: Text(spanish ? 'Trasladar' : 'Transfer'),
                 ),
               FilledButton.icon(
-                key: ValueKey('order-close-${order.id}'),
-                onPressed: onClose,
+                key: ValueKey('order-pay-${order.id}'),
+                onPressed: onPay,
                 icon: const Icon(Icons.payments_outlined, size: 18),
-                label: Text(spanish ? 'Cobrar y cerrar' : 'Charge and close'),
+                label: Text(spanish ? 'Cobrar' : 'Charge'),
               ),
             ],
           ),

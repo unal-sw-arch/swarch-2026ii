@@ -81,6 +81,7 @@ class OperationRealtimeEvent {
     'order.item_removed' ||
     'order.delivered' ||
     'order.transferred' ||
+    'order.payment_added' ||
     'order.closed' => OperationRealtimeEffect.orders,
     _ => OperationRealtimeEffect.none,
   };

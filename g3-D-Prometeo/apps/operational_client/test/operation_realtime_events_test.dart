@@ -77,6 +77,7 @@ void main() {
       'order.item_removed',
       'order.delivered',
       'order.transferred',
+      'order.payment_added',
       'order.closed',
     ]) {
       expect(

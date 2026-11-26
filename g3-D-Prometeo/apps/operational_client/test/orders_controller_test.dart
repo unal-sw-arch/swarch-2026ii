@@ -11,8 +11,11 @@ class FakeOrdersApi extends OperationApi {
 
   final orderRequests = <Completer<OrderSnapshot>>[];
   final productRequests = <Completer<HallProductSnapshot>>[];
+  final historyRequests = <Completer<OrderHistory>>[];
   int orderCalls = 0;
   int productCalls = 0;
+  int historyCalls = 0;
+  int lastHistoryLimit = 0;
 
   @override
   Future<OrderSnapshot> orders(int hallId) {
@@ -29,7 +32,28 @@ class FakeOrdersApi extends OperationApi {
     productRequests.add(request);
     return request.future;
   }
+
+  @override
+  Future<OrderHistory> orderHistory(int hallId, {int limit = 50}) {
+    historyCalls++;
+    lastHistoryLimit = limit;
+    final request = Completer<OrderHistory>();
+    historyRequests.add(request);
+    return request.future;
+  }
 }
+
+Map<String, Object?> paymentMap({
+  int id = 31,
+  String method = 'cash',
+  int amount = 3000,
+}) => {
+  'id': id,
+  'method': method,
+  'amount': amount,
+  'createdBy': 7,
+  'createdAt': '2026-11-26T12:30:00Z',
+};
 
 Map<String, Object?> orderMap({
   int id = 1,
@@ -40,28 +64,39 @@ Map<String, Object?> orderMap({
   int quantity = 2,
   int delivered = 0,
   String? closedAt,
-}) => {
-  'id': id,
-  'hallId': 1,
-  'tableId': tableId,
-  'external': external,
-  'customerName': customerName,
-  'status': status,
-  'openedBy': 7,
-  'openedAt': '2026-11-26T12:00:00Z',
-  'closedAt': closedAt,
-  'items': [
-    {
-      'id': id * 10,
-      'productId': 5,
-      'name': 'Café',
-      'unitValue': 3500,
-      'quantity': quantity,
-      'deliveredQuantity': delivered,
-    },
-  ],
-  'total': 3500 * quantity,
-};
+  List<Map<String, Object?>> payments = const [],
+}) {
+  final total = 3500 * quantity;
+  final totalPaid = payments.fold<int>(
+    0,
+    (sum, payment) => sum + (payment['amount']! as int),
+  );
+  return {
+    'id': id,
+    'hallId': 1,
+    'tableId': tableId,
+    'external': external,
+    'customerName': customerName,
+    'status': status,
+    'openedBy': 7,
+    'openedAt': '2026-11-26T12:00:00Z',
+    'closedAt': closedAt,
+    'items': [
+      {
+        'id': id * 10,
+        'productId': 5,
+        'name': 'Café',
+        'unitValue': 3500,
+        'quantity': quantity,
+        'deliveredQuantity': delivered,
+      },
+    ],
+    'total': total,
+    'payments': payments,
+    'totalPaid': totalPaid,
+    'remaining': total - totalPaid,
+  };
+}
 
 OperationOrder order({
   int id = 1,
@@ -72,6 +107,7 @@ OperationOrder order({
   int quantity = 2,
   int delivered = 0,
   String? closedAt,
+  List<Map<String, Object?>> payments = const [],
 }) => OperationOrder.fromJson(
   Map<String, dynamic>.from(
     orderMap(
@@ -83,6 +119,7 @@ OperationOrder order({
       quantity: quantity,
       delivered: delivered,
       closedAt: closedAt,
+      payments: payments,
     ),
   ),
 );
@@ -108,6 +145,14 @@ OperationRealtimeEvent orderEvent(
       quantity: value.items.single.quantity,
       delivered: value.items.single.deliveredQuantity,
       closedAt: value.closedAt?.toIso8601String(),
+      payments: [
+        for (final payment in value.payments)
+          paymentMap(
+            id: payment.id,
+            method: payment.method,
+            amount: payment.amount,
+          ),
+      ],
     ),
   },
 );
@@ -381,7 +426,11 @@ void main() {
       expect(controller.ordersVersion, 4);
 
       controller.applyMutation(
-        order(status: 'closed', closedAt: '2026-11-26T13:00:00Z'),
+        order(
+          status: 'closed',
+          closedAt: '2026-11-26T13:00:00Z',
+          payments: [paymentMap(amount: 7000)],
+        ),
       );
       expect(controller.orders, isEmpty);
       expect(controller.ordersVersion, 4);
@@ -407,6 +456,174 @@ void main() {
     controller.event(orderEvent('order.delivered', 5, order(delivered: 2)));
     expect(controller.ordersVersion, 5);
     expect(controller.orders.single.items.single.deliveredQuantity, 2);
+  });
+
+  test('applies a consecutive partial payment without closing', () async {
+    final api = FakeOrdersApi();
+    final controller = OrdersController(api: api);
+    addTearDown(controller.dispose);
+    controller.open(1);
+    await completeSnapshot(api, snapshot(4, orders: [order()]));
+
+    final partiallyPaid = order(
+      payments: [paymentMap(id: 31, method: 'card', amount: 3000)],
+    );
+    controller.event(orderEvent('order.payment_added', 5, partiallyPaid));
+
+    expect(controller.ordersVersion, 5);
+    expect(controller.orders.single.status, OrderStatus.waiting);
+    expect(controller.orders.single.totalPaid, 3000);
+    expect(controller.orders.single.remaining, 4000);
+    expect(controller.orders.single.payments.single.method, 'card');
+    expect(api.orderCalls, 1);
+  });
+
+  test('a consecutive close after full payment removes the order', () async {
+    final api = FakeOrdersApi();
+    final controller = OrdersController(api: api);
+    addTearDown(controller.dispose);
+    controller.open(1);
+    await completeSnapshot(api, snapshot(4, orders: [order()]));
+
+    controller.event(
+      orderEvent(
+        'order.closed',
+        5,
+        order(
+          status: 'closed',
+          closedAt: '2026-11-26T13:00:00Z',
+          payments: [paymentMap(amount: 7000)],
+        ),
+      ),
+    );
+
+    expect(controller.ordersVersion, 5);
+    expect(controller.orders, isEmpty);
+    expect(api.orderCalls, 1);
+  });
+
+  test('loads history on demand and sorts newest first', () async {
+    final api = FakeOrdersApi();
+    final controller = OrdersController(api: api);
+    addTearDown(controller.dispose);
+    controller.open(1);
+    await completeSnapshot(api, snapshot(1, orders: [order()]));
+    expect(controller.historyOrders, isEmpty);
+    expect(controller.historyLoading, isFalse);
+
+    unawaited(controller.history(limit: 25));
+    expect(api.historyCalls, 1);
+    expect(api.lastHistoryLimit, 25);
+    expect(controller.historyLoading, isTrue);
+
+    api.historyRequests.last.complete(
+      OrderHistory(
+        hallId: 1,
+        orders: [
+          order(
+            id: 2,
+            status: 'closed',
+            closedAt: '2026-11-26T12:00:00Z',
+            payments: [paymentMap(amount: 7000)],
+          ),
+          order(
+            id: 3,
+            status: 'closed',
+            closedAt: '2026-11-26T13:00:00Z',
+            payments: [paymentMap(amount: 7000)],
+          ),
+        ],
+      ),
+    );
+    await flushTasks();
+
+    expect(controller.historyLoading, isFalse);
+    expect(controller.historyError, isNull);
+    expect(controller.historyOrders.map((value) => value.id), [3, 2]);
+    expect(controller.historyOrders.first.remaining, 0);
+    expect(controller.ordersVersion, 1);
+  });
+
+  test('history errors are visible without replacing open orders', () async {
+    final api = FakeOrdersApi();
+    final controller = OrdersController(api: api);
+    addTearDown(controller.dispose);
+    controller.open(1);
+    await completeSnapshot(api, snapshot(2, orders: [order()]));
+
+    unawaited(controller.history());
+    api.historyRequests.last.completeError(
+      const OperationApiException('HTTP_503', statusCode: 503),
+    );
+    await flushTasks();
+
+    expect(controller.historyError, isA<OperationApiException>());
+    expect(controller.historyLoading, isFalse);
+    expect(controller.orders, hasLength(1));
+    expect(controller.ordersVersion, 2);
+    expect(controller.error, isNull);
+  });
+
+  test(
+    'history ignores responses from a previous selection and clears',
+    () async {
+      final api = FakeOrdersApi();
+      final controller = OrdersController(api: api);
+      addTearDown(controller.dispose);
+      controller.open(1);
+      await completeSnapshot(api, snapshot(1, orders: [order()]));
+
+      unawaited(controller.history());
+      final stale = api.historyRequests.last;
+      controller.clear();
+      expect(controller.historyOrders, isEmpty);
+      expect(controller.historyLoading, isFalse);
+
+      stale.complete(
+        OrderHistory(
+          hallId: 1,
+          orders: [
+            order(
+              id: 9,
+              status: 'closed',
+              closedAt: '2026-11-26T13:00:00Z',
+              payments: [paymentMap(amount: 7000)],
+            ),
+          ],
+        ),
+      );
+      await flushTasks();
+      expect(controller.historyOrders, isEmpty);
+    },
+  );
+
+  test('permissionsUnavailable hides and clears history', () async {
+    final api = FakeOrdersApi();
+    final controller = OrdersController(api: api);
+    addTearDown(controller.dispose);
+    controller.open(1);
+    await completeSnapshot(api, snapshot(1, orders: [order()]));
+    unawaited(controller.history());
+    api.historyRequests.last.complete(
+      OrderHistory(
+        hallId: 1,
+        orders: [
+          order(
+            id: 9,
+            status: 'closed',
+            closedAt: '2026-11-26T13:00:00Z',
+            payments: [paymentMap(amount: 7000)],
+          ),
+        ],
+      ),
+    );
+    await flushTasks();
+    expect(controller.historyOrders, hasLength(1));
+
+    controller.permissionsUnavailable();
+    expect(controller.historyOrders, isEmpty);
+    expect(controller.historyError, isNull);
+    expect(controller.historyLoading, isFalse);
   });
 
   test('delayed results after dispose are discarded', () async {

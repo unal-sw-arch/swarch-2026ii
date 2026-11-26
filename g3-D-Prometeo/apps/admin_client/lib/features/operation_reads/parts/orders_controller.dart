@@ -28,22 +28,28 @@ class OrdersController {
   int? _ordersVersion;
   List<OperationOrder> _orders = const [];
   List<HallProduct> _products = const [];
+  List<OperationOrder> _history = const [];
+  int _historyRequest = 0;
   Timer? _poll;
   bool _disposed = false;
   bool _loading = false;
   bool _pendingReload = false;
+  bool _historyLoading = false;
   bool _subscriptionValidated = false;
   bool _permissionsBlocked = false;
   bool _stopped = false;
   bool syncing = false;
   Object? error;
+  Object? _historyError;
 
   int? get hallId => _hall;
   int? get ordersVersion => _permissionsBlocked ? null : _ordersVersion;
-  List<OperationOrder> get orders =>
-      _permissionsBlocked ? const [] : _orders;
-  List<HallProduct> get products =>
-      _permissionsBlocked ? const [] : _products;
+  List<OperationOrder> get orders => _permissionsBlocked ? const [] : _orders;
+  List<HallProduct> get products => _permissionsBlocked ? const [] : _products;
+  List<OperationOrder> get historyOrders =>
+      _permissionsBlocked ? const [] : _history;
+  bool get historyLoading => _permissionsBlocked ? false : _historyLoading;
+  Object? get historyError => _permissionsBlocked ? null : _historyError;
   bool get permissionsBlocked => _permissionsBlocked;
   bool get live =>
       _subscriptionValidated &&
@@ -65,6 +71,7 @@ class OrdersController {
 
   void clear() {
     _generation++;
+    _cancelHistory();
     _poll?.cancel();
     _hall = null;
     _ordersVersion = null;
@@ -98,6 +105,7 @@ class OrdersController {
     if (_disposed || _hall == null) return;
     _permissionsBlocked = true;
     _subscriptionValidated = false;
+    _cancelHistory();
     syncing = true;
     _notify();
   }
@@ -106,6 +114,7 @@ class OrdersController {
   void authenticationRequired() {
     if (_disposed) return;
     _generation++;
+    _cancelHistory();
     _stopped = true;
     _poll?.cancel();
     _hall = null;
@@ -183,6 +192,70 @@ class OrdersController {
     }
   }
 
+  /// Historial de pedidos cerrados, leído solo cuando la vista lo pide.
+  ///
+  /// Una nueva petición o un cambio de salón invalida la respuesta anterior;
+  /// el resultado nunca se adopta si la generación ya no es la vigente.
+  Future<void> history({int limit = 50}) async {
+    final hall = _hall;
+    if (_disposed ||
+        hall == null ||
+        _stopped ||
+        (_permissionsBlocked && !_subscriptionValidated)) {
+      return;
+    }
+    final generation = _generation;
+    final request = ++_historyRequest;
+    _historyLoading = true;
+    _historyError = null;
+    _notify();
+    try {
+      final result = await api.orderHistory(hall, limit: limit);
+      if (!_current(generation) ||
+          request != _historyRequest ||
+          _hall != hall) {
+        return;
+      }
+      if (result.hallId != hall) {
+        throw const OperationApiException('INVALID_RESPONSE');
+      }
+      final sorted = [...result.orders]..sort(_historyOrder);
+      _history = List<OperationOrder>.unmodifiable(sorted);
+      _historyLoading = false;
+      _notify();
+    } on Object catch (failure) {
+      if (!_current(generation) ||
+          request != _historyRequest ||
+          _hall != hall) {
+        return;
+      }
+      _historyLoading = false;
+      _historyError = failure;
+      _notify();
+    }
+  }
+
+  /// Descarta el historial y cualquier lectura en vuelo.
+  void clearHistory() {
+    if (_disposed) return;
+    _cancelHistory();
+    _notify();
+  }
+
+  int _historyOrder(OperationOrder a, OperationOrder b) {
+    final byDate = (b.closedAt ?? b.openedAt).compareTo(
+      a.closedAt ?? a.openedAt,
+    );
+    return byDate != 0 ? byDate : b.id.compareTo(a.id);
+  }
+
+  void _cancelHistory() {
+    _historyRequest++;
+    _history = const [];
+    _historyLoading = false;
+    _historyError = null;
+  }
+
   Future<void> _loadOnce(int hall, int generation) async {
     final results = await Future.wait<Object>([
       api.orders(hall),
@@ -210,9 +283,7 @@ class OrdersController {
     if (event.kind == 'order.closed') {
       final id = event.entityId ?? _orderFromEvent(event)?.id;
       if (id == null) return false;
-      _orders = List.unmodifiable(
-        _orders.where((order) => order.id != id),
-      );
+      _orders = List.unmodifiable(_orders.where((order) => order.id != id));
       return true;
     }
     final order = _orderFromEvent(event);
@@ -255,11 +326,8 @@ class OrdersController {
   Future<OperationOrder> removeItem(int orderId, int itemId) =>
       _mutate(api.removeOrderItem(orderId, itemId));
 
-  Future<OperationOrder> deliverItem(
-    int orderId,
-    int itemId,
-    int quantity,
-  ) => _mutate(api.deliverOrderItem(orderId, itemId, quantity));
+  Future<OperationOrder> deliverItem(int orderId, int itemId, int quantity) =>
+      _mutate(api.deliverOrderItem(orderId, itemId, quantity));
 
   Future<OperationOrder> deliverAll(int orderId) =>
       _mutate(api.deliverAll(orderId));
@@ -269,6 +337,9 @@ class OrdersController {
 
   Future<OperationOrder> close(int orderId, {String? paymentMethod}) =>
       _mutate(api.closeOrder(orderId, paymentMethod: paymentMethod));
+
+  Future<OperationOrder> payOrder(int orderId, String method, int amount) =>
+      _mutate(api.payOrder(orderId, method, amount));
 
   int _requireHall() {
     final hall = _hall;
@@ -285,10 +356,8 @@ class OrdersController {
       );
     } else {
       _orders = List.unmodifiable(
-        [
-          ..._orders.where((current) => current.id != order.id),
-          order,
-        ]..sort((a, b) => a.id.compareTo(b.id)),
+        [..._orders.where((current) => current.id != order.id), order]
+          ..sort((a, b) => a.id.compareTo(b.id)),
       );
     }
     _notify();
@@ -336,6 +405,7 @@ class OrdersController {
     if (_disposed) return;
     _disposed = true;
     _generation++;
+    _cancelHistory();
     _poll?.cancel();
     _hall = null;
     _orders = const [];

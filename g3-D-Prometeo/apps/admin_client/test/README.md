@@ -23,6 +23,13 @@ polling a 30 s, reconexión y cancelación. `operation_halls_realtime_test.dart`
 verifica su integración visual, 403/404, suspensión de permisos, reparación tras
 reconexión, backoff exacto y DPoP nuevo por handshake. `realtime_api_test.dart`
 también descarta sockets que llegan después de `dispose`.
+`orders_api_test.dart` cubre además pagos (`payments`, `totalPaid`, `remaining`),
+`payOrder`, `orderHistory` con `limit` y los errores `PAYMENT_EXCEEDS_TOTAL`;
+`orders_controller_test.dart` cubre pagos parciales, cierre al cubrir,
+`order.payment_added` e historial bajo demanda con generación; `orders_view_test`
+cubre el diálogo de pago, la lista de pagos/restante y la acción «Historial».
+Los fixtures `orderJson` incluyen los campos nuevos para no aceptar pedidos sin
+`payments`/`totalPaid`/`remaining`.
 
 Ejecutar `flutter analyze --no-pub` y `flutter test --no-pub` en esta carpeta.
 El E2E con servicios reales es opt-in (`REALTIME_E2E=true`); la suite normal lo

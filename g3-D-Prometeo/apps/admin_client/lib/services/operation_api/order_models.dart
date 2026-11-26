@@ -48,6 +48,40 @@ class OrderItem {
   int get pendingQuantity => quantity - deliveredQuantity;
 }
 
+/// Pago registrado sobre un pedido.
+class OrderPayment {
+  const OrderPayment({
+    required this.id,
+    required this.method,
+    required this.amount,
+    required this.createdBy,
+    required this.createdAt,
+  });
+
+  factory OrderPayment.fromJson(Map<String, dynamic> json) {
+    final id = _positiveIntField(json, 'id');
+    final method = _nonEmptyStringField(json, 'method');
+    if (method.length > 40) throw _invalidResponse();
+    final amount = _intField(json, 'amount');
+    final createdBy = _positiveIntField(json, 'createdBy');
+    final createdAt = _dateField(json, 'createdAt');
+    if (amount <= 0) throw _invalidResponse();
+    return OrderPayment(
+      id: id,
+      method: method,
+      amount: amount,
+      createdBy: createdBy,
+      createdAt: createdAt,
+    );
+  }
+
+  final int id;
+  final String method;
+  final int amount;
+  final int createdBy;
+  final DateTime createdAt;
+}
+
 /// Pedido abierto o recién cerrado del salón.
 class OperationOrder {
   const OperationOrder({
@@ -62,6 +96,9 @@ class OperationOrder {
     required this.closedAt,
     required this.items,
     required this.total,
+    required this.payments,
+    required this.totalPaid,
+    required this.remaining,
   });
 
   factory OperationOrder.fromJson(Map<String, dynamic> json) {
@@ -99,6 +136,27 @@ class OperationOrder {
       (sum, item) => sum + item.unitValue * item.quantity,
     );
     if (total < 0 || total != expectedTotal) throw _invalidResponse();
+    final payments = List<OrderPayment>.unmodifiable(
+      _listField(
+        json,
+        'payments',
+      ).map((value) => OrderPayment.fromJson(_object(value))),
+    );
+    final paymentIds = <int>{};
+    var paid = 0;
+    for (final payment in payments) {
+      if (!paymentIds.add(payment.id)) throw _invalidResponse();
+      paid += payment.amount;
+    }
+    final totalPaid = _intField(json, 'totalPaid');
+    final remaining = _intField(json, 'remaining');
+    if (totalPaid < 0 ||
+        totalPaid != paid ||
+        remaining < 0 ||
+        remaining != total - totalPaid ||
+        (status == OperationOrderStatus.closed && remaining != 0)) {
+      throw _invalidResponse();
+    }
     return OperationOrder(
       id: id,
       hallId: hallId,
@@ -111,6 +169,9 @@ class OperationOrder {
       closedAt: closedAt,
       items: items,
       total: total,
+      payments: payments,
+      totalPaid: totalPaid,
+      remaining: remaining,
     );
   }
 
@@ -125,9 +186,13 @@ class OperationOrder {
   final DateTime? closedAt;
   final List<OrderItem> items;
   final int total;
+  final List<OrderPayment> payments;
+  final int totalPaid;
+  final int remaining;
 
   bool get isClosed => status == OperationOrderStatus.closed;
   bool get isWaiting => status == OperationOrderStatus.waiting;
+  bool get isPaid => remaining == 0;
 }
 
 /// Snapshot versionado de pedidos abiertos de un salón.
@@ -149,9 +214,7 @@ class OrderSnapshot {
     );
     final ids = <int>{};
     for (final order in orders) {
-      if (order.hallId != hallId ||
-          order.isClosed ||
-          !ids.add(order.id)) {
+      if (order.hallId != hallId || order.isClosed || !ids.add(order.id)) {
         throw _invalidResponse();
       }
     }
@@ -164,6 +227,31 @@ class OrderSnapshot {
 
   final int hallId;
   final int ordersVersion;
+  final List<OperationOrder> orders;
+}
+
+/// Historial de pedidos cerrados de un salón, ordenado por el servidor.
+class OrderHistory {
+  const OrderHistory({required this.hallId, required this.orders});
+
+  factory OrderHistory.fromJson(Map<String, dynamic> json) {
+    final hallId = _positiveIntField(json, 'hallId');
+    final orders = List<OperationOrder>.unmodifiable(
+      _listField(
+        json,
+        'orders',
+      ).map((value) => OperationOrder.fromJson(_object(value))),
+    );
+    final ids = <int>{};
+    for (final order in orders) {
+      if (order.hallId != hallId || !order.isClosed || !ids.add(order.id)) {
+        throw _invalidResponse();
+      }
+    }
+    return OrderHistory(hallId: hallId, orders: orders);
+  }
+
+  final int hallId;
   final List<OperationOrder> orders;
 }
 

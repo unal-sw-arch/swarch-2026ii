@@ -37,6 +37,22 @@ String ordersErrorMessage(Object error, bool spanish) {
         return spanish
             ? 'El producto no está disponible en este salón.'
             : 'The product is unavailable in this hall.';
+      case 'PAYMENT_EXCEEDS_TOTAL':
+        return spanish
+            ? 'El importe supera lo pendiente del pedido.'
+            : 'The amount exceeds the order balance.';
+      case 'PAYMENT_METHOD_REQUIRED':
+        return spanish
+            ? 'El medio de pago es obligatorio si queda pendiente.'
+            : 'A payment method is required when a balance remains.';
+      case 'ORDER_CLOSED':
+        return spanish
+            ? 'El pedido ya está cerrado.'
+            : 'The order is already closed.';
+      case 'INVALID_PAYMENT':
+        return spanish
+            ? 'El pago no es válido para el servidor.'
+            : 'The payment is not valid for the server.';
       case 'INVALID_DELIVERY':
         return spanish
             ? 'No se pueden entregar más unidades de las pedidas.'

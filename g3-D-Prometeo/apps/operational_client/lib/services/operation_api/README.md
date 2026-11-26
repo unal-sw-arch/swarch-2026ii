@@ -20,15 +20,23 @@ pedidos. No contiene UI ni estado de aplicación.
 - `orders(hallId)`: `OrderSnapshot(hallId, ordersVersion, orders)` con solo
   pedidos abiertos. Cada `OperationOrder` valida `tableId`/`external`,
   `customerName` opcional 1..80, `status` (`waiting`/`eating`/`closed`), fechas,
-  líneas 1..99 sin entregar de más y `total == Σ unitValue * quantity`.
+  líneas 1..99 sin entregar de más, `total == Σ unitValue * quantity` y el cobro
+  v1.1: `payments` (`OrderPayment` con `id`, `method` 1..40, `amount` positivo,
+  `createdBy` y `createdAt`), `totalPaid == Σ amount`, `remaining == total -
+  totalPaid` no negativo y cero en pedidos cerrados.
+- `orderHistory(hallId, {limit = 50})`: `OrderHistory(hallId, orders)` con
+  pedidos cerrados ordenados por el servidor; exige `limit` 1..200 y el `hallId`
+  solicitado. Cada pedido incluye su lista de pagos y `remaining == 0`.
 - `products(hallId)`: `HallProductSnapshot(hallId, products)` con
   `HallProduct(id, name, value)`. El contrato de pedidos solo fija la ruta y el
   filtro; si la respuesta incluye `hallId` debe coincidir con el solicitado.
 - Comandos de pedido: `createTableOrder`, `createExternalOrder`,
   `addOrderItem`, `updateOrderItemQuantity`, `removeOrderItem`,
-  `deliverOrderItem`, `deliverAll`, `transferOrder` y `closeOrder`. Devuelven el
-  `OperationOrder` completo de `{"order":{...}}`; crear mesa/externo acepta
-  `200` y `201` y conserva los códigos de error HTTP del servidor.
+  `deliverOrderItem`, `deliverAll`, `transferOrder`, `payOrder` y `closeOrder`.
+  Devuelven el `OperationOrder` completo de `{"order":{...}}`; crear mesa/externo
+  acepta `200` y `201` y conserva los códigos de error HTTP del servidor.
+  `payOrder(orderId, method, amount)` registra un pago parcial o total; el
+  método se recorta a 1..40 y el importe debe ser positivo.
 - `updateTableGeometry(hallId, tableId, {x, y, width, height, rotation, version})`
   y `updateWallGeometry(...)`: PATCH con **solo** los campos no nulos.
   Devuelven `TableGeometryUpdate`/`WallGeometryUpdate` (entidad completa y
@@ -50,4 +58,5 @@ parseo es estricto: campos ausentes o con otro tipo producen `INVALID_RESPONSE`.
 No se inventan versiones para respuestas antiguas: una versión ausente, cero,
 negativa o de otro tipo produce `INVALID_RESPONSE`.
 
-Pendiente: otras escrituras de salón e historial.
+Pendiente: otras escrituras de salón; el historial v1.1 ya se consulta con
+`orderHistory`.

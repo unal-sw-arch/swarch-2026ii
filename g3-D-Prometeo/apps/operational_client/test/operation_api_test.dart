@@ -622,6 +622,20 @@ void main() {
     }
   });
 
+  Map<String, Object?> paymentJson({
+    int id = 31,
+    String method = 'cash',
+    int amount = 3000,
+    int createdBy = 9,
+    String createdAt = '2026-11-26T12:30:00Z',
+  }) => {
+    'id': id,
+    'method': method,
+    'amount': amount,
+    'createdBy': createdBy,
+    'createdAt': createdAt,
+  };
+
   Map<String, Object?> orderJson({
     int id = 7,
     int hallId = 7,
@@ -632,6 +646,7 @@ void main() {
     int quantity = 2,
     int delivered = 1,
     String? closedAt,
+    List<Map<String, Object?>> payments = const [],
   }) {
     final items = [
       {
@@ -643,6 +658,11 @@ void main() {
         'deliveredQuantity': delivered,
       },
     ];
+    final total = 3500 * quantity;
+    final totalPaid = payments.fold<int>(
+      0,
+      (sum, payment) => sum + (payment['amount']! as int),
+    );
     return {
       'id': id,
       'hallId': hallId,
@@ -654,7 +674,10 @@ void main() {
       'openedAt': '2026-11-26T12:00:00Z',
       'closedAt': closedAt,
       'items': items,
-      'total': 3500 * quantity,
+      'total': total,
+      'payments': payments,
+      'totalPaid': totalPaid,
+      'remaining': total - totalPaid,
     };
   }
 
@@ -684,6 +707,9 @@ void main() {
     expect(order.items.single.unitValue, 3500);
     expect(order.items.single.deliveredQuantity, 1);
     expect(order.total, 7000);
+    expect(order.payments, isEmpty);
+    expect(order.totalPaid, 0);
+    expect(order.remaining, 7000);
     expect(order.pendingQuantity, 1);
 
     final request = requests.last;
@@ -758,6 +784,87 @@ void main() {
         'ordersVersion': 1,
         'orders': [
           {...valid, 'openedAt': 'not a date'},
+        ],
+      },
+      {
+        'hallId': 7,
+        'ordersVersion': 1,
+        'orders': [Map.of(valid)..remove('payments')],
+      },
+      {
+        'hallId': 7,
+        'ordersVersion': 1,
+        'orders': [
+          {...valid, 'totalPaid': 1},
+        ],
+      },
+      {
+        'hallId': 7,
+        'ordersVersion': 1,
+        'orders': [
+          {...valid, 'remaining': 6999},
+        ],
+      },
+      {
+        'hallId': 7,
+        'ordersVersion': 1,
+        'orders': [
+          {
+            ...valid,
+            'payments': [paymentJson(amount: 8000)],
+            'totalPaid': 8000,
+            'remaining': -1000,
+          },
+        ],
+      },
+      {
+        'hallId': 7,
+        'ordersVersion': 1,
+        'orders': [
+          {
+            ...valid,
+            'payments': [paymentJson(amount: 0)],
+            'totalPaid': 0,
+            'remaining': 7000,
+          },
+        ],
+      },
+      {
+        'hallId': 7,
+        'ordersVersion': 1,
+        'orders': [
+          {
+            ...valid,
+            'payments': [paymentJson(method: '  ')],
+            'totalPaid': 3000,
+            'remaining': 4000,
+          },
+        ],
+      },
+      {
+        'hallId': 7,
+        'ordersVersion': 1,
+        'orders': [
+          {
+            ...valid,
+            'payments': [paymentJson(), paymentJson()],
+            'totalPaid': 6000,
+            'remaining': 1000,
+          },
+        ],
+      },
+      {
+        'hallId': 7,
+        'ordersVersion': 1,
+        'orders': [
+          {
+            ...valid,
+            'status': 'closed',
+            'closedAt': '2026-11-26T13:00:00Z',
+            'payments': [paymentJson(amount: 3000)],
+            'totalPaid': 3000,
+            'remaining': 4000,
+          },
         ],
       },
     ];
@@ -948,6 +1055,7 @@ void main() {
         status: 'closed',
         closedAt: '2026-11-26T13:00:00Z',
         delivered: 2,
+        payments: [paymentJson(amount: 7000)],
       ),
     );
     final order = await OperationApi(
@@ -956,6 +1064,137 @@ void main() {
     ).closeOrder(7, paymentMethod: 'cash');
     expect(order.status, OrderStatus.closed);
     expect(order.closedAt, DateTime.utc(2026, 11, 26, 13));
+  });
+
+  test('payOrder sends method and amount and parses partial balance', () async {
+    responseBody = orderEnvelope(
+      orderJson(payments: [paymentJson(id: 31, method: 'card', amount: 3000)]),
+    );
+    final order = await OperationApi(
+      token: token,
+      identity: identity,
+    ).payOrder(7, ' card ', 3000);
+
+    expect(requests.last.method, 'POST');
+    expect(
+      requests.last.url.toString(),
+      'https://localhost:8443/api/v1/operation/orders/7/payments',
+    );
+    expect(requestBody(requests.last), {'method': 'card', 'amount': 3000});
+    expect(order.total, 7000);
+    expect(order.payments.single.method, 'card');
+    expect(order.payments.single.amount, 3000);
+    expect(order.payments.single.createdBy, 9);
+    expect(order.payments.single.createdAt, DateTime.utc(2026, 11, 26, 12, 30));
+    expect(order.totalPaid, 3000);
+    expect(order.remaining, 4000);
+    expect(dpopClaims(requests.last)['htm'], 'POST');
+  });
+
+  test(
+    'payOrder rejects empty methods and nonpositive amounts locally',
+    () async {
+      final api = OperationApi(token: token, identity: identity);
+      final before = requests.length;
+      for (final method in ['', '   ', 'x' * 41]) {
+        await expectLater(api.payOrder(7, method, 1), throwsArgumentError);
+      }
+      for (final amount in [0, -1]) {
+        await expectLater(
+          api.payOrder(7, 'cash', amount),
+          throwsA(isA<RangeError>()),
+        );
+      }
+      expect(requests.length, before);
+    },
+  );
+
+  test('orderHistory requests the limit and parses closed orders', () async {
+    final closed = orderJson(
+      status: 'closed',
+      closedAt: '2026-11-26T13:00:00Z',
+      delivered: 2,
+      payments: [paymentJson(amount: 7000)],
+    );
+    responseBody = {
+      'hallId': 7,
+      'orders': [closed],
+    };
+    final history = await OperationApi(
+      token: token,
+      identity: identity,
+    ).orderHistory(7, limit: 20);
+
+    expect(requests.last.method, 'GET');
+    expect(
+      requests.last.url.toString(),
+      'https://localhost:8443/api/v1/operation/halls/7/orders/history?limit=20',
+    );
+    expect(history.hallId, 7);
+    final order = history.orders.single;
+    expect(order.status, OrderStatus.closed);
+    expect(order.total, 7000);
+    expect(order.totalPaid, 7000);
+    expect(order.remaining, 0);
+    expect(order.payments.single.method, 'cash');
+    // DPoP `htu` excludes the query string (RFC 9449).
+    expect(
+      dpopClaims(requests.last)['htu'],
+      'https://localhost:8443/api/v1/operation/halls/7/orders/history',
+    );
+  });
+
+  test('orderHistory validates the limit and strict closed history', () async {
+    final api = OperationApi(token: token, identity: identity);
+    final before = requests.length;
+    for (final limit in [0, 201]) {
+      await expectLater(api.orderHistory(7, limit: limit), throwsRangeError);
+    }
+    expect(requests.length, before);
+
+    final closed = orderJson(
+      status: 'closed',
+      closedAt: '2026-11-26T13:00:00Z',
+      payments: [paymentJson(amount: 7000)],
+    );
+    final open = orderJson();
+    final wrongHall = {...closed, 'hallId': 8};
+    final cases = <Object?>[
+      'not json',
+      {
+        'orders': [closed],
+      },
+      {'hallId': 7, 'orders': 'nope'},
+      {
+        'hallId': 8,
+        'orders': [wrongHall],
+      },
+      {
+        'hallId': 7,
+        'orders': [open],
+      },
+      {
+        'hallId': 7,
+        'orders': [closed, closed],
+      },
+      {
+        'hallId': 7,
+        'orders': [Map.of(closed)..remove('closedAt')],
+      },
+    ];
+    for (final payload in cases) {
+      responseBody = payload;
+      await expectLater(
+        api.orderHistory(7),
+        throwsA(
+          isA<OperationApiException>().having(
+            (error) => error.code,
+            'code',
+            'INVALID_RESPONSE',
+          ),
+        ),
+      );
+    }
   });
 
   test('order mutations preserve HTTP errors and server codes', () async {

@@ -33,6 +33,18 @@ class OperationApi {
     await _get('/api/v1/operation/halls/$hallId/orders'),
   );
 
+  /// Pedidos cerrados recientes del salón, ordenados por el servidor.
+  Future<OrderHistory> orderHistory(int hallId, {int limit = 50}) async {
+    if (limit < 1 || limit > 200) {
+      throw RangeError.range(limit, 1, 200, 'limit');
+    }
+    final history = OrderHistory.fromJson(
+      await _get('/api/v1/operation/halls/$hallId/orders/history?limit=$limit'),
+    );
+    if (history.hallId != hallId) throw _invalidResponse();
+    return history;
+  }
+
   Future<HallProductSnapshot> products(int hallId) async =>
       HallProductSnapshot.fromJson(
         await _get('/api/v1/operation/halls/$hallId/products'),
@@ -135,6 +147,26 @@ class OperationApi {
         'POST',
         '/api/v1/operation/orders/$orderId/close',
         body: {'paymentMethod': ?payment},
+      ),
+    );
+  }
+
+  /// Registra un pago parcial o el que cubre el pendiente y cierra el pedido.
+  Future<OperationOrder> payOrder(
+    int orderId,
+    String method,
+    int amount,
+  ) async {
+    final trimmed = method.trim();
+    if (trimmed.isEmpty || trimmed.length > 40) {
+      throw ArgumentError.value(method, 'method');
+    }
+    if (amount <= 0) throw RangeError.value(amount, 'amount');
+    return _order(
+      await _request(
+        'POST',
+        '/api/v1/operation/orders/$orderId/payments',
+        body: {'method': trimmed, 'amount': amount},
       ),
     );
   }

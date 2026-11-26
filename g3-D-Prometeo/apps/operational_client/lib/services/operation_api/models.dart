@@ -271,6 +271,37 @@ class OrderSnapshot {
   final List<OperationOrder> orders;
 }
 
+/// Pago registrado sobre un pedido.
+class OrderPayment {
+  const OrderPayment({
+    required this.id,
+    required this.method,
+    required this.amount,
+    required this.createdBy,
+    required this.createdAt,
+  });
+
+  factory OrderPayment.fromJson(Map<String, dynamic> json) {
+    final method = _stringField(json, 'method');
+    if (method.trim().isEmpty || method.length > 40) throw _invalidResponse();
+    final amount = _intField(json, 'amount');
+    if (amount <= 0) throw _invalidResponse();
+    return OrderPayment(
+      id: _positiveField(json, 'id'),
+      method: method,
+      amount: amount,
+      createdBy: _positiveField(json, 'createdBy'),
+      createdAt: _dateTimeField(json, 'createdAt'),
+    );
+  }
+
+  final int id;
+  final String method;
+  final int amount;
+  final int createdBy;
+  final DateTime createdAt;
+}
+
 /// Pedido completo tal como lo devuelven el snapshot, los comandos y el evento.
 class OperationOrder {
   const OperationOrder({
@@ -285,6 +316,9 @@ class OperationOrder {
     required this.closedAt,
     required this.items,
     required this.total,
+    required this.payments,
+    required this.totalPaid,
+    required this.remaining,
   });
 
   factory OperationOrder.fromJson(Map<String, dynamic> json) {
@@ -312,18 +346,41 @@ class OperationOrder {
       (sum, item) => sum + item.unitValue * item.quantity,
     );
     if (total != computed) throw _invalidResponse();
+    final status = OrderStatus.parse(json['status']);
+    final payments = List<OrderPayment>.unmodifiable(
+      _listField(
+        json,
+        'payments',
+      ).map((value) => OrderPayment.fromJson(_object(value))),
+    );
+    final paymentIds = <int>{};
+    var paid = 0;
+    for (final payment in payments) {
+      if (!paymentIds.add(payment.id)) throw _invalidResponse();
+      paid += payment.amount;
+    }
+    final totalPaid = _nonNegativeField(json, 'totalPaid');
+    final remaining = _nonNegativeField(json, 'remaining');
+    if (totalPaid != paid ||
+        remaining != total - totalPaid ||
+        (status == OrderStatus.closed && remaining != 0)) {
+      throw _invalidResponse();
+    }
     return OperationOrder(
       id: id,
       hallId: hallId,
       tableId: tableId,
       external: external,
       customerName: customerName,
-      status: OrderStatus.parse(json['status']),
+      status: status,
       openedBy: _positiveField(json, 'openedBy'),
       openedAt: _dateTimeField(json, 'openedAt'),
       closedAt: _nullableDateTimeField(json, 'closedAt'),
       items: items,
       total: total,
+      payments: payments,
+      totalPaid: totalPaid,
+      remaining: remaining,
     );
   }
 
@@ -338,6 +395,9 @@ class OperationOrder {
   final DateTime? closedAt;
   final List<OrderItem> items;
   final int total;
+  final List<OrderPayment> payments;
+  final int totalPaid;
+  final int remaining;
 
   int get deliveredQuantity =>
       items.fold(0, (sum, item) => sum + item.deliveredQuantity);
@@ -346,6 +406,34 @@ class OperationOrder {
     0,
     (sum, item) => sum + (item.quantity - item.deliveredQuantity),
   );
+}
+
+/// Pedidos cerrados recientes de un salón, ordenados por el servidor.
+class OrderHistory {
+  const OrderHistory({required this.hallId, required this.orders});
+
+  factory OrderHistory.fromJson(Map<String, dynamic> json) {
+    final hallId = _positiveField(json, 'hallId');
+    final orders = List<OperationOrder>.unmodifiable(
+      _listField(
+        json,
+        'orders',
+      ).map((value) => OperationOrder.fromJson(_object(value))),
+    );
+    final ids = <int>{};
+    for (final order in orders) {
+      if (order.hallId != hallId ||
+          order.status != OrderStatus.closed ||
+          order.closedAt == null ||
+          !ids.add(order.id)) {
+        throw _invalidResponse();
+      }
+    }
+    return OrderHistory(hallId: hallId, orders: orders);
+  }
+
+  final int hallId;
+  final List<OperationOrder> orders;
 }
 
 /// Línea de pedido con la copia de nombre y valor del catálogo.

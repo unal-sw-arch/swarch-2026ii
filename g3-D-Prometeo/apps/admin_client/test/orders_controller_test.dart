@@ -22,6 +22,18 @@ Map<String, Object?> itemJson({
   'deliveredQuantity': deliveredQuantity,
 };
 
+Map<String, Object?> paymentJson({
+  int id = 21,
+  String method = 'cash',
+  int amount = 1500,
+}) => {
+  'id': id,
+  'method': method,
+  'amount': amount,
+  'createdBy': 9,
+  'createdAt': '2026-11-26T12:30:00Z',
+};
+
 Map<String, Object?> orderJson({
   int id = 7,
   int? tableId = 3,
@@ -30,8 +42,35 @@ Map<String, Object?> orderJson({
   String status = 'waiting',
   List<Map<String, Object?>>? items,
   String? closedAt,
+  List<Map<String, Object?>>? payments,
+  int? totalPaid,
+  int? remaining,
 }) {
   final lines = items ?? [itemJson()];
+  final total = lines.fold<int>(
+    0,
+    (sum, item) =>
+        sum + (item['unitValue']! as int) * (item['quantity']! as int),
+  );
+  final paymentLines =
+      payments ??
+      (status == 'closed' && total > 0
+          ? [
+              {
+                'id': id * 100 + 1,
+                'method': 'cash',
+                'amount': total,
+                'createdBy': 9,
+                'createdAt': closedAt ?? '2026-11-26T13:00:00Z',
+              },
+            ]
+          : const <Map<String, Object?>>[]);
+  final paid =
+      totalPaid ??
+      paymentLines.fold<int>(
+        0,
+        (sum, payment) => sum + (payment['amount']! as int),
+      );
   return {
     'id': id,
     'hallId': 7,
@@ -43,11 +82,10 @@ Map<String, Object?> orderJson({
     'openedAt': '2026-11-26T12:00:00Z',
     'closedAt': closedAt,
     'items': lines,
-    'total': lines.fold<int>(
-      0,
-      (sum, item) =>
-          sum + (item['unitValue']! as int) * (item['quantity']! as int),
-    ),
+    'total': total,
+    'payments': paymentLines,
+    'totalPaid': paid,
+    'remaining': remaining ?? total - paid,
   };
 }
 
@@ -116,6 +154,24 @@ class _Api extends OperationApi {
     return readProducts?.call(hallId) ?? Future.value(productsSnapshot);
   }
 
+  OrderHistory historyResult = OrderHistory.fromJson({
+    'hallId': 7,
+    'orders': <Object>[],
+  });
+  int historyCalls = 0;
+  List<int> historyLimits = [];
+  Future<OrderHistory> Function(int, int)? readHistory;
+  OperationApiException? historyError;
+
+  @override
+  Future<OrderHistory> orderHistory(int hallId, {int limit = 50}) {
+    historyCalls++;
+    historyLimits.add(limit);
+    final error = historyError;
+    if (error != null) return Future.error(error);
+    return readHistory?.call(hallId, limit) ?? Future.value(historyResult);
+  }
+
   OperationOrder mutationResult = orderFrom(orderJson());
   OperationApiException? mutationError;
   int mutationCalls = 0;
@@ -175,6 +231,10 @@ class _Api extends OperationApi {
   @override
   Future<OperationOrder> closeOrder(int orderId, {String? paymentMethod}) =>
       _mutate('closeOrder', [orderId, paymentMethod]);
+
+  @override
+  Future<OperationOrder> payOrder(int orderId, String method, int amount) =>
+      _mutate('payOrder', [orderId, method, amount]);
 }
 
 Future<void> _flush() async {
@@ -203,65 +263,70 @@ void main() {
 
   tearDown(() => controller.dispose());
 
-  test('loads orders and products, live only after subscribed reload', () async {
-    controller.select(7);
-    await _flush();
-    expect(api.ordersCalls, 1);
-    expect(api.productsCalls, 1);
-    expect(controller.ordersVersion, 12);
-    expect(controller.orders.single.id, 7);
-    expect(controller.products.single.name, 'Café');
-    expect(controller.syncing, isFalse);
-    expect(controller.live, isFalse);
+  test(
+    'loads orders and products, live only after subscribed reload',
+    () async {
+      controller.select(7);
+      await _flush();
+      expect(api.ordersCalls, 1);
+      expect(api.productsCalls, 1);
+      expect(controller.ordersVersion, 12);
+      expect(controller.orders.single.id, 7);
+      expect(controller.products.single.name, 'Café');
+      expect(controller.syncing, isFalse);
+      expect(controller.live, isFalse);
 
-    controller.subscribed(7);
-    await _flush();
-    expect(api.ordersCalls, 2);
-    expect(controller.live, isTrue);
-  });
+      controller.subscribed(7);
+      await _flush();
+      expect(api.ordersCalls, 2);
+      expect(controller.live, isTrue);
+    },
+  );
 
-  test('applies a consecutive event and ignores duplicates and old ones',
-      () async {
-    controller.select(7);
-    await _flush();
-    await controller.reload();
-    expect(api.ordersCalls, 2);
+  test(
+    'applies a consecutive event and ignores duplicates and old ones',
+    () async {
+      controller.select(7);
+      await _flush();
+      await controller.reload();
+      expect(api.ordersCalls, 2);
 
-    final added = itemJson(id: 12, quantity: 1, deliveredQuantity: 0);
-    controller.event(
-      event(
-        'order.item_added',
-        13,
-        entityId: 7,
-        order: orderJson(items: [itemJson(), added]),
-      ),
-    );
-    await _flush();
-    expect(controller.ordersVersion, 13);
-    expect(controller.orders.single.items, hasLength(2));
-    expect(controller.orders.single.total, 10500);
+      final added = itemJson(id: 12, quantity: 1, deliveredQuantity: 0);
+      controller.event(
+        event(
+          'order.item_added',
+          13,
+          entityId: 7,
+          order: orderJson(items: [itemJson(), added]),
+        ),
+      );
+      await _flush();
+      expect(controller.ordersVersion, 13);
+      expect(controller.orders.single.items, hasLength(2));
+      expect(controller.orders.single.total, 10500);
 
-    controller.event(
-      event(
-        'order.item_added',
-        13,
-        entityId: 7,
-        order: orderJson(items: [itemJson(), added]),
-      ),
-    );
-    controller.event(
-      event(
-        'order.item_added',
-        12,
-        entityId: 7,
-        order: orderJson(items: [itemJson()]),
-      ),
-    );
-    await _flush();
-    expect(controller.ordersVersion, 13);
-    expect(controller.orders.single.items, hasLength(2));
-    expect(api.ordersCalls, 2);
-  });
+      controller.event(
+        event(
+          'order.item_added',
+          13,
+          entityId: 7,
+          order: orderJson(items: [itemJson(), added]),
+        ),
+      );
+      controller.event(
+        event(
+          'order.item_added',
+          12,
+          entityId: 7,
+          order: orderJson(items: [itemJson()]),
+        ),
+      );
+      await _flush();
+      expect(controller.ordersVersion, 13);
+      expect(controller.orders.single.items, hasLength(2));
+      expect(api.ordersCalls, 2);
+    },
+  );
 
   test('a gap reloads the snapshot and converges', () async {
     controller.select(7);
@@ -298,12 +363,7 @@ void main() {
     controller.select(7);
     await _flush();
     controller.event(
-      event(
-        'order.item_added',
-        13,
-        entityId: 7,
-        order: {'id': 7},
-      ),
+      event('order.item_added', 13, entityId: 7, order: {'id': 7}),
     );
     await _flush();
     expect(api.ordersCalls, 2);
@@ -353,34 +413,36 @@ void main() {
     });
   }
 
-  test('permissions unavailable hides data until subscribed and reload',
-      () async {
-    controller.select(7);
-    await _flush();
-    controller.subscribed(7);
-    await _flush();
-    expect(controller.live, isTrue);
+  test(
+    'permissions unavailable hides data until subscribed and reload',
+    () async {
+      controller.select(7);
+      await _flush();
+      controller.subscribed(7);
+      await _flush();
+      expect(controller.live, isTrue);
 
-    controller.permissionsUnavailable();
-    expect(controller.orders, isEmpty);
-    expect(controller.products, isEmpty);
-    expect(controller.ordersVersion, isNull);
-    expect(controller.live, isFalse);
-    expect(controller.permissionsBlocked, isTrue);
+      controller.permissionsUnavailable();
+      expect(controller.orders, isEmpty);
+      expect(controller.products, isEmpty);
+      expect(controller.ordersVersion, isNull);
+      expect(controller.live, isFalse);
+      expect(controller.permissionsBlocked, isTrue);
 
-    controller.event(
-      event('order.item_added', 13, entityId: 7, order: orderJson()),
-    );
-    await _flush();
-    expect(controller.orders, isEmpty);
-    expect(api.ordersCalls, 2);
+      controller.event(
+        event('order.item_added', 13, entityId: 7, order: orderJson()),
+      );
+      await _flush();
+      expect(controller.orders, isEmpty);
+      expect(api.ordersCalls, 2);
 
-    controller.subscribed(7);
-    await _flush();
-    expect(controller.orders, hasLength(1));
-    expect(controller.permissionsBlocked, isFalse);
-    expect(controller.live, isTrue);
-  });
+      controller.subscribed(7);
+      await _flush();
+      expect(controller.orders, hasLength(1));
+      expect(controller.permissionsBlocked, isFalse);
+      expect(controller.live, isTrue);
+    },
+  );
 
   test('authentication stops polling and clears state', () async {
     controller.select(7);
@@ -446,5 +508,191 @@ void main() {
       ),
     );
     expect(controller.orders, hasLength(1));
+  });
+
+  test(
+    'partial payment updates the balance without changing the version',
+    () async {
+      controller.select(7);
+      await _flush();
+      api.mutationResult = orderFrom(
+        orderJson(payments: [paymentJson(amount: 1500)]),
+      );
+
+      final order = await controller.payOrder(7, 'cash', 1500);
+
+      expect(api.lastMutation, 'payOrder');
+      expect(api.lastArgs, [7, 'cash', 1500]);
+      expect(order.totalPaid, 1500);
+      expect(order.remaining, 5500);
+      expect(controller.orders.single.payments.single.amount, 1500);
+      expect(controller.orders.single.remaining, 5500);
+      expect(controller.ordersVersion, 12);
+      expect(api.ordersCalls, 1);
+    },
+  );
+
+  test('payment covering the total closes and removes the order', () async {
+    controller.select(7);
+    await _flush();
+    api.mutationResult = orderFrom(
+      orderJson(
+        status: 'closed',
+        closedAt: '2026-11-26T13:00:00Z',
+        payments: [paymentJson(amount: 7000)],
+      ),
+    );
+
+    final order = await controller.payOrder(7, 'cash', 7000);
+
+    expect(order.isClosed, isTrue);
+    expect(order.remaining, 0);
+    expect(controller.orders, isEmpty);
+    expect(controller.ordersVersion, 12);
+  });
+
+  test('payment errors propagate without touching the order', () async {
+    controller.select(7);
+    await _flush();
+
+    for (final code in ['PAYMENT_EXCEEDS_TOTAL', 'PAYMENT_METHOD_REQUIRED']) {
+      api.mutationError = OperationApiException(code, statusCode: 422);
+      await expectLater(
+        controller.payOrder(7, 'cash', 9000),
+        throwsA(
+          isA<OperationApiException>().having(
+            (error) => error.code,
+            'code',
+            code,
+          ),
+        ),
+      );
+      expect(controller.orders.single.totalPaid, 0);
+      expect(controller.orders.single.remaining, 7000);
+      expect(controller.ordersVersion, 12);
+    }
+  });
+
+  test('order.payment_added applies a consecutive partial payment', () async {
+    controller.select(7);
+    await _flush();
+
+    controller.event(
+      event(
+        'order.payment_added',
+        13,
+        entityId: 7,
+        order: orderJson(payments: [paymentJson(amount: 1500)]),
+      ),
+    );
+    await _flush();
+
+    expect(api.ordersCalls, 1);
+    expect(controller.ordersVersion, 13);
+    expect(controller.orders.single.totalPaid, 1500);
+    expect(controller.orders.single.remaining, 5500);
+  });
+
+  test('history loads on demand, sorts and clears', () async {
+    controller.select(7);
+    await _flush();
+    expect(api.historyCalls, 0);
+
+    api.historyResult = OrderHistory.fromJson({
+      'hallId': 7,
+      'orders': [
+        orderJson(
+          id: 7,
+          status: 'closed',
+          closedAt: '2026-11-26T12:00:00Z',
+          payments: [paymentJson(amount: 7000)],
+        ),
+        orderJson(
+          id: 8,
+          status: 'closed',
+          closedAt: '2026-11-26T13:00:00Z',
+          payments: [paymentJson(id: 22, amount: 7000)],
+        ),
+      ],
+    });
+
+    await controller.history(limit: 10);
+
+    expect(api.historyCalls, 1);
+    expect(api.historyLimits, [10]);
+    expect(controller.historyLoading, isFalse);
+    expect(controller.historyError, isNull);
+    expect(controller.historyOrders.map((order) => order.id), [8, 7]);
+
+    controller.clearHistory();
+    expect(controller.historyOrders, isEmpty);
+
+    await controller.history();
+    expect(api.historyLimits.last, 50);
+    expect(controller.historyOrders, hasLength(2));
+  });
+
+  test(
+    'history fences stale reads and hides under permission blocks',
+    () async {
+      controller.select(7);
+      await _flush();
+      final pending = Completer<OrderHistory>();
+      api.readHistory = (_, _) => pending.future;
+
+      final reading = controller.history();
+      await _flush();
+      expect(controller.historyLoading, isTrue);
+      controller.permissionsUnavailable();
+      expect(controller.historyOrders, isEmpty);
+      expect(controller.historyLoading, isFalse);
+
+      pending.complete(
+        OrderHistory.fromJson({
+          'hallId': 7,
+          'orders': [
+            orderJson(
+              id: 8,
+              status: 'closed',
+              closedAt: '2026-11-26T13:00:00Z',
+              payments: [paymentJson(amount: 7000)],
+            ),
+          ],
+        }),
+      );
+      await reading;
+      await _flush();
+      expect(controller.historyOrders, isEmpty);
+      expect(controller.historyLoading, isFalse);
+    },
+  );
+
+  test('history exposes backend errors and retries cleanly', () async {
+    controller.select(7);
+    await _flush();
+    api.historyError = const OperationApiException(
+      'HALL_FORBIDDEN',
+      statusCode: 403,
+    );
+
+    await controller.history();
+
+    expect(controller.historyLoading, isFalse);
+    expect(
+      controller.historyError,
+      isA<OperationApiException>().having(
+        (error) => error.code,
+        'code',
+        'HALL_FORBIDDEN',
+      ),
+    );
+    expect(controller.historyOrders, isEmpty);
+    expect(controller.orders, hasLength(1));
+
+    api.historyError = null;
+    await controller.history();
+    expect(controller.historyError, isNull);
+    expect(controller.historyOrders, isEmpty);
+    expect(api.historyCalls, 2);
   });
 }

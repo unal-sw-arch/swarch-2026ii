@@ -6,9 +6,11 @@ import '../../services/operation_api/operation_api.dart';
 import '../../services/realtime_api/realtime_api.dart';
 import 'parts/geometry_edit_dialog.dart';
 import 'parts/hall_recovery.dart';
+import 'parts/order_history_dialog.dart';
 import 'parts/orders_controller.dart';
 import 'parts/orders_dialogs.dart';
 import 'parts/orders_panel.dart';
+import 'parts/payment_dialog.dart';
 import 'parts/realtime_banner.dart';
 import 'parts/realtime_controller.dart';
 import 'parts/realtime_events.dart';
@@ -585,18 +587,17 @@ class _OperationHallsViewState extends State<OperationHallsView>
     );
   }
 
-  Future<void> _close(OperationOrder order) async {
+  Future<void> _pay(OperationOrder order) async {
     await showDialog<void>(
       context: context,
-      builder: (_) => CloseOrderDialog(
+      builder: (_) => PayOrderDialog(
         spanish: _es,
         total: order.total,
-        onSubmit: (paymentMethod) async {
+        totalPaid: order.totalPaid,
+        remaining: order.remaining,
+        onSubmit: (method, amount) async {
           try {
-            final updated = await _api.closeOrder(
-              order.id,
-              paymentMethod: paymentMethod,
-            );
+            final updated = await _api.payOrder(order.id, method, amount);
             if (!mounted) return null;
             _orders.applyMutation(updated);
             return null;
@@ -604,6 +605,18 @@ class _OperationHallsViewState extends State<OperationHallsView>
             return _orderError(error);
           }
         },
+      ),
+    );
+  }
+
+  Future<void> _openHistory() async {
+    if (_selected == null) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => OrderHistoryDialog(
+        spanish: _es,
+        controller: _orders,
+        tableIdentifiers: _tableIdentifiers,
       ),
     );
   }
@@ -741,13 +754,14 @@ class _OperationHallsViewState extends State<OperationHallsView>
     tableIdentifiers: _tableIdentifiers,
     onRetry: () => unawaited(_orders.refresh()),
     onExternal: _createExternalOrder,
+    onHistory: () => unawaited(_openHistory()),
     onAddProduct: (order) => unawaited(_showProducts(order)),
     onEditQuantity: (order, item) => unawaited(_editQuantity(order, item)),
     onRemoveItem: (order, item) => unawaited(_removeItem(order, item)),
     onDeliverItem: (order, item) => unawaited(_deliverItem(order, item)),
     onDeliverAll: (order) => unawaited(_deliverAll(order)),
     onTransfer: (order) => unawaited(_transfer(order)),
-    onClose: (order) => unawaited(_close(order)),
+    onPay: (order) => unawaited(_pay(order)),
   );
 
   Widget _header() => Column(

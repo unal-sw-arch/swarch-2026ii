@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../services/operation_api/operation_api.dart';
 import '../../../utils/money.dart';
+import 'orders_controller.dart';
 import 'orders_messages.dart';
 
 /// Añade una línea al pedido con un producto del salón y cantidad 1..99.
@@ -491,11 +492,13 @@ class CloseOrderDialog extends StatefulWidget {
     super.key,
     required this.spanish,
     required this.total,
+    required this.remaining,
     required this.onSubmit,
   });
 
   final bool spanish;
   final int total;
+  final int remaining;
   final Future<void> Function(String? paymentMethod) onSubmit;
 
   @override
@@ -555,6 +558,13 @@ class _CloseOrderDialogState extends State<CloseOrderDialog> {
             '${_es ? 'Total' : 'Total'}: ${formatPesos(widget.total)}',
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
+          const SizedBox(height: 4),
+          Text(
+            '${_es ? 'Restante' : 'Remaining'}: '
+            '${formatPesos(widget.remaining)}',
+            key: const ValueKey('orders-close-remaining'),
+            style: const TextStyle(color: Color(0xFF7A7D82)),
+          ),
           const SizedBox(height: 12),
           TextField(
             key: const ValueKey('orders-payment-method'),
@@ -562,7 +572,9 @@ class _CloseOrderDialogState extends State<CloseOrderDialog> {
             enabled: !_busy,
             maxLength: 40,
             decoration: InputDecoration(
-              labelText: _es ? 'Medio de pago (opcional)' : 'Payment (optional)',
+              labelText: widget.remaining > 0
+                  ? (_es ? 'Medio de pago (obligatorio)' : 'Payment (required)')
+                  : (_es ? 'Medio de pago (opcional)' : 'Payment (optional)'),
             ),
           ),
           if (_error != null)
@@ -583,6 +595,344 @@ class _CloseOrderDialogState extends State<CloseOrderDialog> {
           key: const ValueKey('orders-close-submit'),
           onPressed: _busy ? null : _submit,
           child: Text(_es ? 'Cobrar y cerrar' : 'Charge and close'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Registra un pago parcial o total sobre el pedido.
+///
+/// El importe por defecto es el restante y puede bajarse para dejar varios
+/// pagos. El backend decide si el pago cubre el total, si lo supera o si el
+/// medio de pago falta; sus códigos se muestran dentro del diálogo.
+class PaymentDialog extends StatefulWidget {
+  const PaymentDialog({
+    super.key,
+    required this.spanish,
+    required this.remaining,
+    required this.onSubmit,
+  });
+
+  final bool spanish;
+  final int remaining;
+  final Future<void> Function(String method, int amount) onSubmit;
+
+  @override
+  State<PaymentDialog> createState() => _PaymentDialogState();
+}
+
+class _PaymentDialogState extends State<PaymentDialog> {
+  late final TextEditingController _amount = TextEditingController(
+    text: '${widget.remaining}',
+  );
+  final _method = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  bool get _es => widget.spanish;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _method.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final method = _method.text.trim();
+    if (method.isEmpty || method.length > 40) {
+      setState(() {
+        _error = _es
+            ? 'El medio de pago es obligatorio (1..40 caracteres).'
+            : 'A payment method is required (1..40 characters).';
+      });
+      return;
+    }
+    final amount = int.tryParse(_amount.text.trim());
+    if (amount == null || amount <= 0) {
+      setState(() {
+        _error = _es
+            ? 'El importe debe ser un entero positivo.'
+            : 'The amount must be a positive integer.';
+      });
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.onSubmit(method, amount);
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = ordersErrorMessage(error, _es);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      key: const ValueKey('orders-payment-dialog'),
+      title: Text(_es ? 'Registrar pago' : 'Register payment'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '${_es ? 'Restante' : 'Remaining'}: '
+            '${formatPesos(widget.remaining)}',
+            key: const ValueKey('orders-payment-remaining'),
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _es
+                ? 'El pedido se cierra automáticamente al cubrir el restante.'
+                : 'The order closes automatically when the balance is paid.',
+            style: const TextStyle(color: Color(0xFF7A7D82)),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const ValueKey('orders-payment-method-field'),
+            controller: _method,
+            enabled: !_busy,
+            maxLength: 40,
+            decoration: InputDecoration(
+              labelText: _es ? 'Medio de pago' : 'Payment method',
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            key: const ValueKey('orders-payment-amount-field'),
+            controller: _amount,
+            enabled: !_busy,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(labelText: _es ? 'Importe' : 'Amount'),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _error!,
+              key: const ValueKey('orders-dialog-error'),
+              style: const TextStyle(color: Color(0xFFB64A4A)),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          key: const ValueKey('orders-payment-cancel'),
+          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          child: Text(_es ? 'Cancelar' : 'Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('orders-payment-submit'),
+          onPressed: _busy ? null : _submit,
+          child: Text(_es ? 'Registrar pago' : 'Register payment'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Historial reciente de pedidos cerrados del salón, cargado bajo demanda.
+class OrdersHistoryDialog extends StatefulWidget {
+  const OrdersHistoryDialog({
+    super.key,
+    required this.spanish,
+    required this.controller,
+    required this.tables,
+  });
+
+  final bool spanish;
+  final OrdersController controller;
+  final List<HallTable> tables;
+
+  @override
+  State<OrdersHistoryDialog> createState() => _OrdersHistoryDialogState();
+}
+
+class _OrdersHistoryDialogState extends State<OrdersHistoryDialog> {
+  bool _busy = true;
+
+  bool get _es => widget.spanish;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
+  }
+
+  @override
+  void dispose() {
+    widget.controller.clearHistory();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    if (mounted) setState(() => _busy = true);
+    await widget.controller.history();
+    if (!mounted) return;
+    setState(() => _busy = false);
+  }
+
+  String _title(OperationOrder order) {
+    if (order.external) {
+      final name = order.customerName;
+      return name == null
+          ? (_es ? 'Externo' : 'External')
+          : '${_es ? 'Externo' : 'External'} · $name';
+    }
+    final tableId = order.tableId;
+    for (final table in widget.tables) {
+      if (table.id == tableId) {
+        return _es ? 'Mesa ${table.identifier}' : 'Table ${table.identifier}';
+      }
+    }
+    return _es ? 'Mesa #$tableId' : 'Table #$tableId';
+  }
+
+  String _closedAt(DateTime value) {
+    final local = value.toLocal();
+    String two(int number) => number.toString().padLeft(2, '0');
+    return '${local.year}-${two(local.month)}-${two(local.day)} '
+        '${two(local.hour)}:${two(local.minute)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final orders = widget.controller.historyOrders;
+    final error = widget.controller.historyError;
+    return AlertDialog(
+      key: const ValueKey('orders-history-dialog'),
+      title: Text(_es ? 'Historial reciente' : 'Recent history'),
+      content: SizedBox(
+        width: 560,
+        child: _busy
+            ? const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(
+                  child: CircularProgressIndicator(
+                    key: ValueKey('orders-history-loading'),
+                  ),
+                ),
+              )
+            : error != null
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    ordersErrorMessage(error, _es),
+                    key: const ValueKey('orders-history-error'),
+                    style: const TextStyle(color: Color(0xFFB64A4A)),
+                  ),
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: OutlinedButton(
+                      key: const ValueKey('orders-history-retry'),
+                      onPressed: _load,
+                      child: Text(_es ? 'Reintentar' : 'Retry'),
+                    ),
+                  ),
+                ],
+              )
+            : orders.isEmpty
+            ? Text(
+                _es
+                    ? 'No hay pedidos cerrados recientes.'
+                    : 'No recent closed orders.',
+                style: const TextStyle(color: Color(0xFF7A7D82)),
+              )
+            : ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 420),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: orders.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (context, index) {
+                    final order = orders[index];
+                    return Container(
+                      key: ValueKey('orders-history-order-${order.id}'),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF7F8FA),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFE3E4E4)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                _title(order),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                _closedAt(order.closedAt!),
+                                style: const TextStyle(
+                                  color: Color(0xFF7A7D82),
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '${_es ? 'Total' : 'Total'}: '
+                            '${formatPesos(order.total)} · '
+                            '${_es ? 'Pagado' : 'Paid'}: '
+                            '${formatPesos(order.totalPaid)}',
+                            key: ValueKey('orders-history-total-${order.id}'),
+                          ),
+                          const SizedBox(height: 4),
+                          if (order.payments.isEmpty)
+                            Text(
+                              _es
+                                  ? 'Sin pagos registrados.'
+                                  : 'No payments recorded.',
+                              style: const TextStyle(color: Color(0xFF7A7D82)),
+                            )
+                          else
+                            for (final payment in order.payments)
+                              Text(
+                                '${payment.method} · '
+                                '${formatPesos(payment.amount)}',
+                                key: ValueKey(
+                                  'orders-history-payment-${order.id}-'
+                                  '${payment.id}',
+                                ),
+                                style: const TextStyle(
+                                  color: Color(0xFF7A7D82),
+                                ),
+                              ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+      ),
+      actions: [
+        TextButton(
+          key: const ValueKey('orders-history-close'),
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(_es ? 'Cerrar' : 'Close'),
         ),
       ],
     );

@@ -61,8 +61,19 @@ OperationOrder _order({
   OperationOrderStatus status = OperationOrderStatus.waiting,
   List<OrderItem>? items,
   DateTime? closedAt,
+  List<OrderPayment>? payments,
+  int? totalPaid,
+  int? remaining,
 }) {
   final lines = items ?? _items();
+  final total = lines.fold<int>(
+    0,
+    (sum, item) => sum + item.unitValue * item.quantity,
+  );
+  final paymentLines = payments ?? const <OrderPayment>[];
+  final paid =
+      totalPaid ??
+      paymentLines.fold<int>(0, (sum, payment) => sum + payment.amount);
   return OperationOrder(
     id: id,
     hallId: 7,
@@ -74,7 +85,10 @@ OperationOrder _order({
     openedAt: DateTime.utc(2026, 11, 26, 12),
     closedAt: closedAt,
     items: lines,
-    total: lines.fold(0, (sum, item) => sum + item.unitValue * item.quantity),
+    total: total,
+    payments: paymentLines,
+    totalPaid: paid,
+    remaining: remaining ?? total - paid,
   );
 }
 
@@ -92,6 +106,15 @@ class _FakeOperationApi extends OperationApi {
   HallProductSnapshot productSnapshot = _products();
   OperationApiException? ordersError;
   OperationApiException? itemMutationError;
+  OperationApiException? paymentError;
+  OperationApiException? historyError;
+  OperationApiException? closeError;
+  OrderHistory historyResult = OrderHistory.fromJson({
+    'hallId': 7,
+    'orders': <Object>[],
+  });
+  int historyCalls = 0;
+  int _paymentId = 30;
   String? lastMutation;
   List<Object?> lastArgs = const [];
   int mutationCalls = 0;
@@ -123,6 +146,14 @@ class _FakeOperationApi extends OperationApi {
 
   @override
   Future<HallProductSnapshot> products(int hallId) async => productSnapshot;
+
+  @override
+  Future<OrderHistory> orderHistory(int hallId, {int limit = 50}) async {
+    historyCalls++;
+    final error = historyError;
+    if (error != null) throw error;
+    return historyResult;
+  }
 
   Future<OperationOrder> _write(String name, List<Object?> args) async {
     mutationCalls++;
@@ -192,10 +223,62 @@ class _FakeOperationApi extends OperationApi {
     mutationCalls++;
     lastMutation = 'closeOrder';
     lastArgs = [orderId, paymentMethod];
+    final error = closeError;
+    if (error != null) throw error;
+    final base = _baseOrder(orderId);
     return _order(
       id: orderId,
+      tableId: base.tableId,
+      external: base.external,
+      customerName: base.customerName,
       status: OperationOrderStatus.closed,
       closedAt: DateTime.utc(2026, 11, 26, 13),
+      items: base.items,
+      payments: [
+        OrderPayment(
+          id: _paymentId++,
+          method: paymentMethod ?? 'cash',
+          amount: base.remaining,
+          createdBy: 9,
+          createdAt: DateTime.utc(2026, 11, 26, 13),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<OperationOrder> payOrder(
+    int orderId,
+    String method,
+    int amount,
+  ) async {
+    mutationCalls++;
+    lastMutation = 'payOrder';
+    lastArgs = [orderId, method, amount];
+    final error = paymentError;
+    if (error != null) throw error;
+    final base = _baseOrder(orderId);
+    final payments = [
+      ...base.payments,
+      OrderPayment(
+        id: _paymentId++,
+        method: method,
+        amount: amount,
+        createdBy: 9,
+        createdAt: DateTime.utc(2026, 11, 26, 13),
+      ),
+    ];
+    final paid = payments.fold(0, (sum, payment) => sum + payment.amount);
+    final closed = paid >= base.total;
+    return _order(
+      id: base.id,
+      tableId: base.tableId,
+      external: base.external,
+      customerName: base.customerName,
+      status: closed ? OperationOrderStatus.closed : base.status,
+      closedAt: closed ? DateTime.utc(2026, 11, 26, 13) : null,
+      items: base.items,
+      payments: payments,
     );
   }
 
@@ -354,10 +437,7 @@ void main() {
     await _selectHall(tester);
 
     await _tap(tester, 'orders-add-item-7');
-    expect(
-      find.byKey(const ValueKey('orders-product-dialog')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('orders-product-dialog')), findsOneWidget);
 
     await tester.enterText(
       find.byKey(const ValueKey('orders-quantity-field')),
@@ -377,10 +457,7 @@ void main() {
     await _tap(tester, 'orders-product-submit');
     expect(api.lastMutation, 'addOrderItem');
     expect(api.lastArgs, [7, 5, 2]);
-    expect(
-      find.byKey(const ValueKey('orders-product-dialog')),
-      findsNothing,
-    );
+    expect(find.byKey(const ValueKey('orders-product-dialog')), findsNothing);
     expect(find.textContaining('Té'), findsNothing);
     expect(find.textContaining('2 ×'), findsWidgets);
   });
@@ -466,9 +543,7 @@ void main() {
     expect(find.byKey(const ValueKey('orders-panel')), findsNothing);
     expect(find.byKey(const ValueKey('orders-order-7')), findsNothing);
     expect(
-      find.text(
-        'El salón ya no está disponible. Se ha cerrado la selección.',
-      ),
+      find.text('El salón ya no está disponible. Se ha cerrado la selección.'),
       findsOneWidget,
     );
   });
@@ -541,10 +616,7 @@ void main() {
       '3',
     );
     await _tap(tester, 'orders-edit-quantity-submit');
-    expect(
-      find.text('La línea ya tiene unidades entregadas.'),
-      findsOneWidget,
-    );
+    expect(find.text('La línea ya tiene unidades entregadas.'), findsOneWidget);
     expect(api.lastMutation, 'updateOrderItemQuantity');
     expect(api.lastArgs, [7, 11, 3]);
     expect(
@@ -554,10 +626,7 @@ void main() {
 
     api.itemMutationError = null;
     await _tap(tester, 'orders-edit-quantity-submit');
-    expect(
-      find.byKey(const ValueKey('orders-edit-item-dialog')),
-      findsNothing,
-    );
+    expect(find.byKey(const ValueKey('orders-edit-item-dialog')), findsNothing);
     await _reveal(tester, 'orders-order-7');
     expect(find.textContaining('3 ×'), findsWidgets);
     expect(find.textContaining('2/3 entregado'), findsOneWidget);
@@ -616,24 +685,239 @@ void main() {
     expect(find.text('La línea ya no existe en el pedido.'), findsOneWidget);
     expect(api.lastMutation, 'removeOrderItem');
     expect(api.lastArgs, [7, 11]);
-    expect(
-      find.byKey(const ValueKey('orders-item-7-11')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const ValueKey('orders-item-7-12')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('orders-item-7-11')), findsOneWidget);
+    expect(find.byKey(const ValueKey('orders-item-7-12')), findsOneWidget);
 
     api.itemMutationError = null;
     await _tap(tester, 'orders-remove-item-7-11');
-    expect(
-      find.byKey(const ValueKey('orders-item-7-11')),
-      findsNothing,
+    expect(find.byKey(const ValueKey('orders-item-7-11')), findsNothing);
+    expect(find.byKey(const ValueKey('orders-item-7-12')), findsOneWidget);
+  });
+
+  testWidgets('registers a partial payment and shows the new balance', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7)],
+      layouts: {7: _layout()},
     );
+    api.ordersSnapshot = OrderSnapshot(
+      hallId: 7,
+      ordersVersion: 1,
+      orders: [_order()],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester);
+    await _reveal(tester, 'orders-order-7');
+
+    expect(find.textContaining('Restante: \$7 000'), findsOneWidget);
+    await _tap(tester, 'orders-pay-7');
+    expect(find.byKey(const ValueKey('orders-payment-dialog')), findsOneWidget);
     expect(
-      find.byKey(const ValueKey('orders-item-7-12')),
+      find.byKey(const ValueKey('orders-payment-remaining')),
       findsOneWidget,
     );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('orders-payment-method-field')),
+      'cash',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('orders-payment-amount-field')),
+      '3500',
+    );
+    await _tap(tester, 'orders-payment-submit');
+
+    expect(api.lastMutation, 'payOrder');
+    expect(api.lastArgs, [7, 'cash', 3500]);
+    expect(find.byKey(const ValueKey('orders-payment-dialog')), findsNothing);
+    await _reveal(tester, 'orders-order-7');
+    expect(find.textContaining('Pagado: \$3 500'), findsOneWidget);
+    expect(find.textContaining('Restante: \$3 500'), findsOneWidget);
+    expect(find.byKey(const ValueKey('orders-payment-7-30')), findsOneWidget);
+    expect(find.textContaining('Pago · cash · \$3 500'), findsOneWidget);
+  });
+
+  testWidgets('shows overpayment and required-method errors from the backend', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7)],
+      layouts: {7: _layout()},
+    );
+    api.ordersSnapshot = OrderSnapshot(
+      hallId: 7,
+      ordersVersion: 1,
+      orders: [_order()],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester);
+    await _reveal(tester, 'orders-order-7');
+
+    api.paymentError = const OperationApiException(
+      'PAYMENT_EXCEEDS_TOTAL',
+      statusCode: 422,
+    );
+    await _tap(tester, 'orders-pay-7');
+    await tester.enterText(
+      find.byKey(const ValueKey('orders-payment-method-field')),
+      'cash',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('orders-payment-amount-field')),
+      '9000',
+    );
+    await _tap(tester, 'orders-payment-submit');
+    expect(
+      find.text('El importe supera lo pendiente del pedido.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('orders-payment-dialog')), findsOneWidget);
+    await _tap(tester, 'orders-payment-cancel');
+
+    api.paymentError = null;
+    await _tap(tester, 'orders-close-7');
+    api.closeError = const OperationApiException(
+      'PAYMENT_METHOD_REQUIRED',
+      statusCode: 422,
+    );
+    await _tap(tester, 'orders-close-submit');
+    expect(
+      find.text('El medio de pago es obligatorio si queda pendiente.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('orders-close-dialog')), findsOneWidget);
+  });
+
+  testWidgets('requires a method and a positive integer amount locally', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7)],
+      layouts: {7: _layout()},
+    );
+    api.ordersSnapshot = OrderSnapshot(
+      hallId: 7,
+      ordersVersion: 1,
+      orders: [_order()],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester);
+    await _reveal(tester, 'orders-order-7');
+    await _tap(tester, 'orders-pay-7');
+
+    await _tap(tester, 'orders-payment-submit');
+    expect(
+      find.text('El medio de pago es obligatorio (1..40 caracteres).'),
+      findsOneWidget,
+    );
+    expect(api.mutationCalls, 0);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('orders-payment-method-field')),
+      'cash',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('orders-payment-amount-field')),
+      '0',
+    );
+    await _tap(tester, 'orders-payment-submit');
+    expect(
+      find.text('El importe debe ser un entero positivo.'),
+      findsOneWidget,
+    );
+    expect(api.mutationCalls, 0);
+  });
+
+  testWidgets('opens the recent history with totals and payments', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7)],
+      layouts: {7: _layout()},
+    );
+    api.historyResult = OrderHistory.fromJson({
+      'hallId': 7,
+      'orders': [
+        {
+          'id': 8,
+          'hallId': 7,
+          'tableId': 11,
+          'external': false,
+          'customerName': null,
+          'status': 'closed',
+          'openedBy': 9,
+          'openedAt': '2026-11-26T12:00:00Z',
+          'closedAt': '2026-11-26T13:00:00Z',
+          'items': [
+            {
+              'id': 21,
+              'productId': 6,
+              'name': 'Té',
+              'unitValue': 2500,
+              'quantity': 2,
+              'deliveredQuantity': 2,
+            },
+          ],
+          'total': 5000,
+          'payments': [
+            {
+              'id': 41,
+              'method': 'card',
+              'amount': 5000,
+              'createdBy': 9,
+              'createdAt': '2026-11-26T13:00:00Z',
+            },
+          ],
+          'totalPaid': 5000,
+          'remaining': 0,
+        },
+      ],
+    });
+    await _pump(tester, api);
+    await _selectHall(tester);
+
+    await _tap(tester, 'orders-history-button');
+
+    expect(api.historyCalls, 1);
+    expect(find.byKey(const ValueKey('orders-history-dialog')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('orders-history-order-8')),
+      findsOneWidget,
+    );
+    expect(find.text('Mesa M1'), findsOneWidget);
+    expect(find.textContaining('Total: \$5 000'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('orders-history-payment-8-41')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('card · \$5 000'), findsOneWidget);
+  });
+
+  testWidgets('shows a history load error and retries on demand', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7)],
+      layouts: {7: _layout()},
+    );
+    api.historyError = const OperationApiException(
+      'HALL_FORBIDDEN',
+      statusCode: 403,
+    );
+    await _pump(tester, api);
+    await _selectHall(tester);
+
+    await _tap(tester, 'orders-history-button');
+    expect(find.byKey(const ValueKey('orders-history-error')), findsOneWidget);
+    expect(
+      find.text('No tienes permiso para operar en este salón.'),
+      findsOneWidget,
+    );
+
+    api.historyError = null;
+    await _tap(tester, 'orders-history-retry');
+    expect(api.historyCalls, 2);
+    expect(find.text('No hay pedidos cerrados recientes.'), findsOneWidget);
   });
 }

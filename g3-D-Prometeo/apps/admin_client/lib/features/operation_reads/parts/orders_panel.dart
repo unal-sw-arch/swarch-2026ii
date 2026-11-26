@@ -100,9 +100,37 @@ class _OrdersPanelState extends State<OrdersPanel> {
       builder: (_) => CloseOrderDialog(
         spanish: _es,
         total: order.total,
+        remaining: order.remaining,
         onSubmit: (paymentMethod) async {
           await _controller.close(order.id, paymentMethod: paymentMethod);
         },
+      ),
+    );
+  }
+
+  Future<void> _pay(OperationOrder order) async {
+    if (order.remaining <= 0) return;
+    await showDialog<bool>(
+      context: context,
+      builder: (_) => PaymentDialog(
+        spanish: _es,
+        remaining: order.remaining,
+        onSubmit: (method, amount) async {
+          await _controller.payOrder(order.id, method, amount);
+          if (!mounted) return;
+          setState(() {});
+        },
+      ),
+    );
+  }
+
+  Future<void> _history() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => OrdersHistoryDialog(
+        spanish: _es,
+        controller: _controller,
+        tables: widget.tables,
       ),
     );
   }
@@ -207,6 +235,12 @@ class _OrdersPanelState extends State<OrdersPanel> {
                   color: _accent,
                 ),
               OutlinedButton.icon(
+                key: const ValueKey('orders-history-button'),
+                onPressed: _busy ? null : _history,
+                icon: const Icon(Icons.history_outlined, size: 18),
+                label: Text(_es ? 'Historial' : 'History'),
+              ),
+              OutlinedButton.icon(
                 key: const ValueKey('orders-external-button'),
                 onPressed: _busy ? null : _createExternal,
                 icon: const Icon(Icons.takeout_dining_outlined, size: 18),
@@ -269,6 +303,7 @@ class _OrdersPanelState extends State<OrdersPanel> {
                   await _controller.deliverAll(order.id);
                 }),
                 onTransfer: () => _transfer(order),
+                onPay: () => _pay(order),
                 onClose: () => _close(order),
               ),
               const SizedBox(height: 12),
@@ -292,6 +327,7 @@ class _OrderCard extends StatelessWidget {
     required this.onDeliverItem,
     required this.onDeliverAll,
     required this.onTransfer,
+    required this.onPay,
     required this.onClose,
   });
 
@@ -306,6 +342,7 @@ class _OrderCard extends StatelessWidget {
   final ValueChanged<OrderItem> onDeliverItem;
   final VoidCallback onDeliverAll;
   final VoidCallback onTransfer;
+  final VoidCallback onPay;
   final VoidCallback onClose;
 
   @override
@@ -344,6 +381,21 @@ class _OrderCard extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
+              Text(
+                '${spanish ? 'Pagado' : 'Paid'}: '
+                '${formatPesos(order.totalPaid)}',
+                key: ValueKey('orders-paid-${order.id}'),
+                style: const TextStyle(color: _muted),
+              ),
+              Text(
+                '${spanish ? 'Restante' : 'Remaining'}: '
+                '${formatPesos(order.remaining)}',
+                key: ValueKey('orders-remaining-${order.id}'),
+                style: TextStyle(
+                  color: order.isPaid ? _muted : _ink,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -373,23 +425,17 @@ class _OrderCard extends StatelessWidget {
                         'orders-deliver-item-${order.id}-${item.id}',
                       ),
                       onPressed: busy ? null : () => onDeliverItem(item),
-                      child: Text(
-                        spanish ? 'Entregar 1' : 'Deliver 1',
-                      ),
+                      child: Text(spanish ? 'Entregar 1' : 'Deliver 1'),
                     ),
                   IconButton(
-                    key: ValueKey(
-                      'orders-edit-item-${order.id}-${item.id}',
-                    ),
+                    key: ValueKey('orders-edit-item-${order.id}-${item.id}'),
                     tooltip: spanish ? 'Editar cantidad' : 'Edit quantity',
                     visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.edit_outlined, size: 18),
                     onPressed: busy ? null : () => onEditItem(item),
                   ),
                   IconButton(
-                    key: ValueKey(
-                      'orders-remove-item-${order.id}-${item.id}',
-                    ),
+                    key: ValueKey('orders-remove-item-${order.id}-${item.id}'),
                     tooltip: spanish ? 'Quitar línea' : 'Remove line',
                     visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.delete_outline, size: 18),
@@ -398,6 +444,21 @@ class _OrderCard extends StatelessWidget {
                 ],
               ),
             ),
+          const SizedBox(height: 6),
+          if (order.payments.isEmpty)
+            Text(
+              spanish ? 'Sin pagos registrados.' : 'No payments recorded.',
+              key: ValueKey('orders-no-payments-${order.id}'),
+              style: const TextStyle(color: _muted),
+            )
+          else
+            for (final payment in order.payments)
+              Text(
+                '${spanish ? 'Pago' : 'Payment'} · ${payment.method} · '
+                '${formatPesos(payment.amount)}',
+                key: ValueKey('orders-payment-${order.id}-${payment.id}'),
+                style: const TextStyle(color: _muted),
+              ),
           const SizedBox(height: 6),
           Wrap(
             spacing: 8,
@@ -420,6 +481,12 @@ class _OrderCard extends StatelessWidget {
                 onPressed: busy ? null : onTransfer,
                 icon: const Icon(Icons.swap_horiz_outlined, size: 18),
                 label: Text(spanish ? 'Trasladar' : 'Transfer'),
+              ),
+              FilledButton.icon(
+                key: ValueKey('orders-pay-${order.id}'),
+                onPressed: busy || order.remaining <= 0 ? null : onPay,
+                icon: const Icon(Icons.payments_outlined, size: 18),
+                label: Text(spanish ? 'Añadir pago' : 'Add payment'),
               ),
               FilledButton.icon(
                 key: ValueKey('orders-close-${order.id}'),
