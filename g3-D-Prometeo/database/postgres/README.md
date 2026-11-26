@@ -211,10 +211,17 @@ historial/eventos ni FK a usuarios de identidad, porque son bases separadas.
 
 `migrations/operation/0002_dpop_replays.sql` añade el replay DPoP propio de
 operación con la misma forma que identidad/catálogo: `jkt`, `jti`, `expires_at`,
-PK `(jkt,jti)` e índice por `expires_at`. El servicio `services/operation` usa
-exclusivamente este usuario/base y lee salones/layout con reglas de rol; no
-implementa escrituras, CRUD, pedidos, eventos ni historial. Esos contratos
-siguen pendientes.
+PK `(jkt,jti)` e índice por `expires_at`.
+
+`migrations/operation/0003_orders.sql` añade `orders_version`, la proyección
+local `catalog_products` y las tablas de pedidos (`orders`, `order_items`) con
+los estados `waiting/eating/closed`; `0004_order_payments.sql` añade
+`order_payments`, el backfill `legacy` de pedidos cerrados y los invariantes de
+pago parcial. `0005_activity_log.sql` añade `activity_log` para el registro
+administrativo best-effort, con `author_id`/`author_name` denormalizados y sin
+FK a identidad. El servicio `services/operation` usa exclusivamente este
+usuario/base y aplica las reglas de rol, pedidos, historial de solo lectura y
+actividades descritas en su contrato. No hay borrado de historial.
 
 Los datos entran a SQL mediante variables `psql` escapadas como `:'literal'`,
 `:"identificador"` o `format('%I'/'%L', ...)`. No se interpolan credenciales en
