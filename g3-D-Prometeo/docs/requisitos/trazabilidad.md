@@ -393,22 +393,24 @@ El detalle consta en el
 y en `/tmp/opencode/regressions-20261126/` y
 `/tmp/opencode/recovery-e2e/run-828a19682025/`.
 
-## Pedidos v1: catálogo → operación → realtime → clientes
+## Pedidos v1.1: catálogo → operación → realtime → clientes
 
 Contrato: [pedidos](../contratos/pedidos.md). Implementa mesa libre→ocupada,
-un solo pedido abierto por mesa, líneas, entrega, traslado, cierre, externos,
-proyección de catálogo por eventos y eventos `order.*` con `ordersVersion`.
+un solo pedido abierto por mesa, líneas, entrega, traslado, externos, pagos
+parciales, cierre exacto, pedido vacío, historial reciente, proyección de
+catálogo por eventos y eventos `order.*` con `ordersVersion`.
 
 | Requisito | Implementación / referencia portable | Evidencia y límite |
 |---|---|---|
-| RF-019 parcial | [`services/operation/features/orders`](../../services/operation/features/orders), migración 0003 | Ocupación atómica, reutilización del pedido abierto, traslado y cierre; PostgreSQL concurrente y E2E real. Sin pagos parciales, propina ni historial |
-| RF-015/RF-016/RF-017 parciales | Operación y ambas vistas Flutter | Pedidos en vivo en ambos clientes, admin conserva ocultos, mesero se retira por ocultación/desasignación. Historial y UI Linux renderizada pendientes |
+| RF-019 parcial | [`services/operation/features/orders`](../../services/operation/features/orders), migraciones 0003/0004 | Ocupación atómica, reutilización, traslado, pagos parciales, cierre y liberación; PostgreSQL concurrente y E2E real. Sin propina, cuentas por producto ni devoluciones |
+| RF-002 parcial | Misma feature y ambos clientes | Varios pagos por pedido con método/importe, restante y cierre al cubrir; E2E real. Sin sobrepago/change ni cuentas divididas |
+| RF-016 parcial | Historial reciente | Pedidos cerrados con pagos, ordenados por cierre. Sin filtro por fecha/zona horaria ni reportes/MongoDB |
 | RNF-003 | [`services/catalog/features/catalog/product_events`](../../services/catalog/features/catalog/product_events.cpp), consumidor en operación | E2E real demuestra producto creado→RabbitMQ→proyección→`/products`; sin consulta directa catálogo→operación |
-| RNF-012/RNF-014 | Exchange/cola/ACL, eventos tras COMMIT | E2E real de dos clientes con pérdida de eventos y reparación HTTPS; sin outbox ni replay |
+| RNF-012/RNF-014 | Exchange/cola/ACL, eventos tras COMMIT | E2E real de dos clientes con pérdida de eventos, pagos y reparación HTTPS; sin outbox ni replay |
 
 El detalle consta en el
-[plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-pedidos-v1-catálogo--operación--realtime--clientes)
-y en `/tmp/opencode/orders-e2e/run-ee6d1a6e52c6/`.
+[plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-cobro-v11-e-historial)
+y en `/tmp/opencode/orders-e2e/run-079bc8fb1cce/`.
 
 ## Decisiones futuras de tiempo real y operación
 

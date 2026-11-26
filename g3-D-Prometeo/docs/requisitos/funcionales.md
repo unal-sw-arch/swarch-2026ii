@@ -16,12 +16,9 @@ Todos los requisitos de esta sección provienen de decisiones expresas del usuar
 
 - **Descripción:** se podrá pagar con tarjeta, efectivo, transferencia o una mezcla de los tres, en cualquier orden.
 - **Prioridad:** pendiente de priorización.
-- **Estado:** aprobado — pendiente de implementación.
-- **Criterios de aceptación:**
-  - Se demuestra un pago con cada medio por separado.
-  - Se demuestra la combinación de cada par y de los tres medios; ninguna de las permutaciones del orden de los medios seleccionados es rechazada por ese orden.
-  - Una combinación no se sustituye por un único medio al presentar el pago registrado.
-- **Pendientes:** importes parciales, saldo, sobrepago, cierre y aplicación a cuentas divididas: PEN-02; fallos, duplicados y confirmación del pago: PEN-05.
+- **Estado:** parcial v1.1: pagos parciales con método e importe, varios por pedido, restante y cierre exacto; E2E real. Sin sobrepago/change, cuentas divididas ni propina.
+- **Criterios cubiertos:** cada medio se registra por separado y se pueden combinar en cualquier orden; una combinación conserva sus pagos individuales.
+- **Pendientes:** sobrepago/change, devoluciones, cuentas por productos y confirmación/duplicados de pago: PEN-02/PEN-03/PEN-05.
 
 ## RF-003 Cuenta por productos seleccionados
 
@@ -202,8 +199,8 @@ decisión de objetivo, no permiso para implementar sin una nueva propuesta.
 
 - **Descripción:** en un incremento posterior de pedidos, crear un pedido sobre una mesa libre la ocupará y bloqueará otro pedido hasta liberarla, con comprobación atómica.
 - **Prioridad:** FUTURA; fuera de aceptación del incremento actual y del recorrido mínimo de layout.
-- **Estado:** implementado parcialmente (pedidos v1): un pedido sobre mesa libre la ocupa; un segundo pedido sobre la mesa reutiliza el abierto; traslado exige mesa libre; el cierre libera la mesa. Verificado con PostgreSQL concurrente y E2E real.
-- **Aceptación futura:** cobros parciales, cuentas separadas, propina e historial; aceptación formal completa.
+- **Estado:** implementado parcialmente (pedidos v1.1): ocupación de mesa libre, reutilización del pedido abierto, traslado, pagos parciales con restante, cierre al cubrir el total, liberación de mesa e historial reciente. Verificado con PostgreSQL concurrente y E2E real.
+- **Aceptación futura:** cuentas separadas por productos, propina, devoluciones y aceptación formal completa.
 - **Pendientes:** detalles de pagos y ciclo de vida; no se incorporan reglas anteriores por inferencia.
 
 ## Inventario existente NO aprobado como alcance del reemplazo

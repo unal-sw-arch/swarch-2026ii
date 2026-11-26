@@ -9,10 +9,11 @@ P2a tiene implementación, aceptación real y revisión final independiente
 aprobadas y commits `08e4bb6`, `70f95a0`, `4c1b2a6`, `c7809fc`.
 P2b tiene topología/provisión, adaptador y E2E real de consulta de estado
 implementados, revisados y commiteados. P3–P6 están implementados por partes; la
-recuperación por snapshot versionado, su E2E de dos clientes y **pedidos v1**
-(catálogo→operación→realtime→clientes) están commiteados y verificados. Quedan
-la aceptación funcional completa, UI Linux renderizada, Android, multi-instancia,
-historial, reportes/MongoDB, respaldo y migración del backend anterior. **Outbox
+recuperación por snapshot versionado, su E2E de dos clientes y **pedidos v1.1**
+(catálogo→operación→realtime→clientes, cobro parcial e historial) están
+commiteados y verificados. Quedan la aceptación funcional completa, UI Linux
+renderizada, Android, multi-instancia, reportes/MongoDB, respaldo y migración del
+backend anterior. **Outbox
 está descartado definitivamente y la revocación global de JWT queda fuera de
 alcance.** Consultar hashes vigentes con `git log` sobre las rutas afectadas.**
 Leer primero `AGENTS.md`, `CONTRIBUTING.md`, cargar `ub-mode` y revisar
@@ -211,18 +212,19 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
   reconverge por HTTPS; admin conserva oculto; mesero se retira por
   ocultación/desasignación; logout cierra 4401. Stack nuevo retirado con
   inventario sin residuos.
-- [x] Pedidos v1: catálogo por eventos, ocupación atómica, líneas, entrega,
-  traslado, cierre, externos, UI en ambos clientes y E2E real con pérdida de
-  eventos. Sin pagos parciales, propina, historial ni reportes.
+- [x] Pedidos v1.1: catálogo por eventos, ocupación atómica, líneas, entrega,
+  traslado, externos, UI en ambos clientes, E2E con pérdida de eventos, pagos
+  parciales, restante, cierre exacto, pedido vacío e historial reciente.
+- [ ] Pedidos v1.2 autorizable: propina, cuentas divididas por productos,
+  sobrepago/change, devoluciones y reportes.
 - [ ] P6: UI Linux renderizada, Android y aceptación funcional completa
   pendientes.
 
-**Siguiente acción vigente:** recuperación y pedidos v1 están commiteados y
-verificados. No repetir aceptación P1/P2a/P2b, crear servicios no aprobados,
-limpiar recursos conservados ni marcar P2/P3/P5 completos. Lo siguiente
-autorizable es el cobro detallado (medios, cuentas, propina), historial,
-reportes/MongoDB, respaldo, migración/retiro, UI Linux renderizada, Android y
-multi-instancia. Nada de ello se infiere de este cierre. Las bitácoras
+**Siguiente acción vigente:** recuperación, pedidos v1.1 e historial están
+commiteados y verificados. No repetir aceptación P1/P2a/P2b, crear servicios no
+aprobados, limpiar recursos conservados ni marcar P2/P3/P5 completos. Lo
+siguiente autorizable es cuentas divididas/propina/change, reportes/MongoDB,
+respaldo, migración/retiro, UI Linux renderizada, Android y multi-instancia. Nada de ello se infiere de este cierre. Las bitácoras
 inferiores conservan los estados históricos, no instrucciones vigentes.
 
 ### Propuesta histórica anterior a P2a (no es la siguiente acción vigente)
@@ -1568,3 +1570,34 @@ intactos.
 Límites de esta v1: sin pagos parciales, cuentas separadas, propina, historial
 consultable, reportes/MongoDB, UI Linux renderizada, Android ni multi-instancia.
 Outbox sigue descartado y la revocación global JWT fuera de alcance.
+
+## Evidencia cobro v1.1 e historial
+
+2026-11-26. Contrato: [pedidos](../contratos/pedidos.md), secciones “Cobro
+v1.1” e “Historial reciente”. Cuatro workers OpenCode/Orca con rutas disjuntas.
+
+- Migración `0004_order_payments`, pagos parciales, restante, cierre exacto al
+  cubrir el total, cierre de pedido vacío con total 0 y backfill `legacy` para
+  pedidos cerrados de v1.
+- `POST /orders/{id}/payments`, `close` con método obligatorio si hay pendiente,
+  `GET /halls/{id}/orders/history?limit=50`.
+- Evento `order.payment_added`; el pago final publica `order.closed`.
+- Ambos clientes: diálogo de cobro, pagos/restante, historial y errores de
+  sobrepago/método/ORDER_CLOSED.
+
+| Verificación | Resultado | Evidencia |
+|---|---|---|
+| CTest operación | 11/13 (2 integraciones omitidas sin DB) | `/tmp/opencode/payments-regressions/operation-ctest.log` |
+| PostgreSQL operación | pagos concurrentes, cierre, historial y backfill legacy | `/tmp/opencode/payments-operation/final/` |
+| CTest realtime | **7/7** | `/tmp/opencode/payments-regressions/realtime-ctest.log` |
+| Flutter admin | analyze 0; **197** pasadas, 3 opt-in omitidas | `/tmp/opencode/payments-regressions/admin-test.log` |
+| Flutter operativo | analyze 0; **160** pasadas | `/tmp/opencode/payments-regressions/operational-test.log` |
+
+E2E real `orders_e2e_test.dart`: dos clientes, pago parcial visible en ambos,
+sobrepago rechazado, cierre con el resto, historial con dos pagos, pedido vacío
+cerrado y mesa reutilizada, además del escenario anterior de pérdida de eventos.
+Resultado **1/1 passed**, exit 0. Evidencia:
+`/tmp/opencode/orders-e2e/run-079bc8fb1cce/`. Stack retirado sin residuos.
+
+Límites: sin propina, cuentas divididas por productos, sobrepago/change,
+devoluciones, reportes/MongoDB, UI Linux renderizada, Android ni multi-instancia.

@@ -123,7 +123,10 @@ adicionales de producto, pero no un `hallId` distinto.
           "deliveredQuantity": 1
         }
       ],
-      "total": 7000
+      "total": 7000,
+      "totalPaid": 0,
+      "remaining": 7000,
+      "payments": []
     }
   ]
 }
@@ -131,7 +134,9 @@ adicionales de producto, pero no un `hallId` distinto.
 
 Solo se devuelven pedidos abiertos (`closed_at IS NULL`). Un pedido cerrado se
 elimina de la vista al recibir `order.closed` o al recargar el snapshot.
-`total` es la suma de `unitValue * quantity` de las líneas.
+`total` es la suma de `unitValue * quantity` de las líneas. `payments` contiene
+`{id,method,amount,createdBy,createdAt}`; `totalPaid` suma sus importes y
+`remaining` es `total - totalPaid`.
 
 ## Comandos
 
@@ -192,15 +197,39 @@ Cuerpo `{"tableId":4}`. La mesa destino debe existir en el mismo salón y estar
 libre; si tiene otro pedido abierto, 409 `TABLE_OCCUPIED`. Trasladar a la misma
 mesa es no-op **200**. Responde **200** `{"order":{...}}`.
 
-### Cobrar y cerrar
+### Cobro v1.1: pagos parciales
+
+Cada pedido puede recibir varios pagos antes de cerrarse. El importe pendiente
+es `total - totalPaid`; nunca se admite sobrepago. El pedido se cierra
+automáticamente cuando `totalPaid == total`.
+
+`POST /api/v1/operation/orders/{orderId}/payments`
+
+Cuerpo `{"method":"cash","amount":3500}`. `method` es texto 1..40; `amount` es
+entero positivo y no puede superar el pendiente (422 `PAYMENT_EXCEEDS_TOTAL`).
+Responde **200** `{"order":{...}}` con `payments`, `totalPaid` y `remaining`.
+Si el pago cubre el total, el pedido pasa a `closed`, se libera la mesa y el
+evento es `order.closed`; si es parcial, el evento es `order.payment_added`.
+Un pedido cerrado rechaza pagos con 409 `ORDER_CLOSED`.
 
 `POST /api/v1/operation/orders/{orderId}/close`
 
-Cuerpo opcional `{"paymentMethod":"cash"}`. `paymentMethod` es texto 1..40 si
-se envía. Marca `status=closed`, `closedAt`, `closedBy`, libera la mesa y
-responde **200** `{"order":{...}}`. Cerrar un pedido ya cerrado es idempotente
-**200** y no publica evento. El desglose de medios de pago, propina y cuentas
-separadas queda para un incremento posterior.
+Atajo de cobro del resto: cuerpo `{"paymentMethod":"cash"}` **obligatorio si
+queda pendiente**. Registra un pago por `remaining` y cierra; si ya está
+pagado, es idempotente **200** y no publica evento. Sin método y con pendiente,
+422 `PAYMENT_METHOD_REQUIRED`.
+
+El desglose por productos, propina, devoluciones y sobrepago/change quedan fuera
+de v1.1.
+
+### Historial reciente
+
+`GET /api/v1/operation/halls/{hallId}/orders/history?limit=50`
+
+Devuelve pedidos cerrados del salón, ordenados por `closedAt` descendente e `id`
+descendente. `limit` es entero 1..200, por defecto 50. Misma autorización que el
+snapshot. Cada pedido incluye `payments`, `totalPaid` y `remaining=0`. Sin
+filtro por fecha ni zona horaria en v1.1.
 
 ## Eventos de operación
 
@@ -212,6 +241,7 @@ Se amplía la lista cerrada con:
 - `order.item_removed`
 - `order.delivered`
 - `order.transferred`
+- `order.payment_added`
 - `order.closed`
 
 El envelope mantiene `hallId`, `layoutVersion`, `permissionsVersion`, `kind`,
