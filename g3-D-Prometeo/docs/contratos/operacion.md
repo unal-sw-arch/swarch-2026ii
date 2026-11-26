@@ -44,7 +44,8 @@ global quedan **pendientes** y no se deducen de este documento.
 | Método y ruta | Rol | Respuesta |
 |---|---|---|
 | GET `/api/v1/operation/halls` | admin, waiter | 200 `{halls:[{id,name,hidden}]}` |
-| GET `/api/v1/operation/halls/{id}/layout` | admin, waiter | 200 `{hall:{id,name,hidden},tables:[...],walls:[...],groups:[...]}` |
+| GET `/api/v1/operation/halls/{id}/layout` | admin, waiter | 200 `{hall:{id,name,hidden},tables:[...],walls:[...],groups:[...],layoutVersion:int,permissionsVersion:int}` |
+| GET `/api/v1/operation/halls/{id}/versions` | admin, waiter | 200 `{hallId:int,layoutVersion:int,permissionsVersion:int}` |
 | POST `/api/v1/operation/halls` | admin | 201 `{id,name,hidden:false}` |
 | PATCH `/api/v1/operation/halls/{id}` | admin | 200 `{id,name,hidden}` |
 | POST `/api/v1/operation/halls/{id}/employees` | admin | 204 sin cuerpo |
@@ -66,6 +67,31 @@ servicio no interpreta esa ruta pública como su probe interno.
 `{id,x,y,width,height,rotation}`. `groups`: `{id,visibleIdentifier,tableIds}`.
 Los números son JSON numéricos; colecciones vacías son arrays. Lista y layout
 se ordenan por `id` de forma determinista.
+
+### Snapshot consistente y comprobación de versiones
+
+`layoutVersion` y `permissionsVersion` son enteros positivos de 64 bits del
+salón, no de una entidad. En `/layout`, datos, asignación, visibilidad y ambas
+versiones se leen en **la misma transacción PostgreSQL `REPEATABLE READ READ
+ONLY`**. Un comando concurrente puede dejar la respuesta anticuada, pero nunca
+etiquetar datos viejos con una versión nueva ni mezclar colecciones de snapshots
+distintos. No se añade un bloqueo de escritura a la lectura.
+
+`/versions` lee resumen, autorización y ambas versiones en una única transacción
+`REPEATABLE READ READ ONLY`; no carga las colecciones. Tiene los mismos permisos
+que `/layout`: admin accede a cualquier salón existente, incluso oculto; waiter
+solo asignado y visible (403 `HALL_FORBIDDEN` en caso contrario); inexistente o
+id mal formado, 404 `HALL_NOT_FOUND`. Comparte JWT, DPoP, anti-replay persistente,
+consumo del `jti` antes de autorización y `Cache-Control: no-store`.
+
+La reparación se hace exclusivamente mediante HTTPS y versiones: comprobar al
+abrir/reconectar y cada 30 segundos mientras el salón esté visible; ante una
+versión superior o un hueco recargar `/layout`. Para la secuencia de layout, el
+evento siguiente tiene `layoutVersion=current+1`, viejo/duplicado `<=current` y
+hueco `>current+1`; cambios de permisos se comparan por separado con
+`permissionsVersion`. No se añade `previousVersion` ni replay de eventos.
+El cliente debe impedir que una respuesta retrasada haga retroceder estado y
+volver a reparar si hay una carrera con un evento/comprobación posterior.
 
 ## Escrituras de salón (P3-3a)
 
@@ -207,7 +233,8 @@ Cuerpo estricto: `{"tableId":entero positivo}`.
 `layout_version` sube exactamente una vez por alta/baja de entidad o por enlace
 efectivo; no sube en un enlace repetido, desenlace ausente ni conflicto.
 `permissions_version` no cambia en P3-3b. `updated_at` del salón cambia con cada
-cambio efectivo. Ninguna respuesta devuelve versiones. Las sentencias son
+cambio efectivo. Estas escrituras estructurales no devuelven versiones; las
+lecturas de recuperación sí. Las sentencias son
 paramétricas y las operaciones con más de una sentencia usan transacción.
 
 ### Comandos parciales de geometría (P4a)
@@ -277,7 +304,8 @@ documentados y son idempotentes.
 ## Eventos AMQP de operación (P4)
 
 Tras cada mutación efectiva y **después del COMMIT**, operación publica un
-evento de mejor esfuerzo en RabbitMQ. No es un outbox: si el broker falla, el
+evento de mejor esfuerzo en RabbitMQ. **Outbox descartado definitivamente: no
+se implementará ni queda como mejora futura.** Si el broker falla, el
 cambio permanece, el cliente recibe su respuesta normal y no hay reintento
 automático; la reparación prevista es la recarga HTTPS.
 
@@ -301,8 +329,9 @@ automático; la reparación prevista es la recarga HTTPS.
   `entityId` identifica mesa, pared, grupo o `userId` según el `kind`.
 - No se publica nada en no-op, conflicto o rechazo. `occurredAt` es RFC3339 UTC
   con precisión de segundos.
-- Sin garantía de entrega, orden global, exactly-once ni replay. Dentro de un
-  salón el orden refleja el de los COMMIT; los eventos pueden perderse.
+- Sin garantía de entrega, orden global, exactly-once ni replay. Las versiones
+  reflejan los COMMIT serializados por salón; la publicación posterior puede
+  reordenarse entre peticiones y los eventos pueden perderse.
 - Provisión separada: [operation_definitions.json](../../infrastructure/rabbitmq/operation_definitions.json)
   y [provision_operation_amqp.py](../../scripts/local/provision_operation_amqp.py).
   El publicador solo puede escribir el exchange; el consumidor de realtime solo
@@ -349,11 +378,16 @@ solo con `AUTHORIZED`, `assigned=true` y `hidden=false`.
 P3-3b implementa alta y borrado de mesas, paredes y grupos, más enlaces
 mesa-grupo; P4a añade comandos parciales de geometría con versión atómica por
 salón, y P4c permite al mesero asignado editar esa geometría. Operación publica
-eventos tras commit, pero no hay consumidor realtime ni cierre de sockets. La UI
-administrativa permite crear/ocultar salones y gestionar asignaciones por id, y
-ambos clientes permiten editar geometría desde su vista de operación. Sin
-pedidos, historial, snapshots, versiones de permisos en la respuesta, WSS
-integrado ni revocación global. Sin verificación de existencia de usuarios de
-identidad. Un JWT local sigue válido hasta `exp`; logout/revocación no se
-propagan a operación en este incremento. La consulta no sustituye la aceptación
+eventos tras commit. Las lecturas de recuperación devuelven snapshots
+consistentes y versiones; el consumidor, permisos por suscripción y cierres de
+WSS se describen en [realtime](realtime.md). Este contrato no acredita por sí
+solo convergencia E2E de dos clientes.
+
+Sin pedidos, historial ni verificación de existencia de usuarios de identidad.
+**Revocación global de JWT fuera del alcance**, sin alterar la revocación
+individual de identidad ni el cierre de sus WSS. Operación valida localmente:
+un JWT con su clave DPoP sigue utilizable hasta `exp`; DPoP prueba posesión,
+pero no revoca un par token+clave comprometido. No se cambia el contrato ni
+la política de catálogo. Sin outbox (descartado) ni replay: HTTPS+versiones
+reparan estado, no una historia completa. La consulta no sustituye la aceptación
 funcional completa de RF-015/RF-016/RF-017.
