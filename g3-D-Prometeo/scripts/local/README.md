@@ -234,6 +234,20 @@ Para uso desde otros dispositivos de la misma red, el operador debe:
    `PUBLIC_API_ORIGIN` y `REALTIME_PUBLIC_ORIGIN` de `dev.env` y pasa la CA solo
    en plataformas nativas.
 
+Para cambiar el host primario de un `.local` existente (por ejemplo, pasar de
+IP a DNS), reejecutar con el DNS primero y la IP como host adicional:
+
+```sh
+python3 -B scripts/local/prepare_dev.py \
+  --host prometeo.home.arpa --host 192.168.0.41 \
+  --enable-development-fixtures
+```
+
+Se conservan CA, JWT y secretos; se reemiten gateway/realtime con ambos SAN y el
+material anterior queda en `backups/`. `REALTIME_PUBLIC_ORIGIN` pasa al DNS, así
+que **hay que reconstruir todos los clientes** con ese origen (el servicio valida
+el `htu` de DPoP contra el origen configurado) y reiniciar gateway y realtime.
+
 Ejemplo de build Android para la LAN (sin emulador; el define viaja en el APK):
 
 ```sh
