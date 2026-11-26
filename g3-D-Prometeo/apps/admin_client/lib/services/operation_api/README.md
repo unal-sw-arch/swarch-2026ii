@@ -4,11 +4,12 @@ Transporte del dominio operación del cliente administrativo:
 GET `/api/v1/operation/halls`, GET `/api/v1/operation/halls/{id}/layout`,
 GET/POST/DELETE de asignaciones (`/halls/{id}/employees` y
 `/halls/{id}/employees/{userId}`), alta y ocultación de salón, PATCH parciales
-de geometría (`/halls/{id}/tables/{tableId}`, `/halls/{id}/walls/{wallId}`) y
+de geometría (`/halls/{id}/tables/{tableId}`, `/halls/{id}/walls/{wallId}`),
 pedidos v1.1: snapshot `/halls/{id}/orders`, historial
-`/halls/{id}/orders/history`, productos `/halls/{id}/products`, pagos
-`/orders/{orderId}/payments` y comandos `/orders/{orderId}/...`. No contiene UI
-ni estado de aplicación.
+`/halls/{id}/orders/history`, resumen `/orders/history/summary`, productos
+`/halls/{id}/products`, pagos `/orders/{orderId}/payments` y comandos
+`/orders/{orderId}/...`. También lee el registro administrativo
+`/api/v1/operation/activities`. No contiene UI ni estado de aplicación.
 
 ## Puntos de entrada
 
@@ -31,10 +32,19 @@ ni estado de aplicación.
   `unitValue * quantity`, `payments` con ids únicos y `totalPaid`/
   `remaining` coherentes (`remaining = total - totalPaid`; un pedido cerrado
   queda a cero). `OrderPayment` modela `{id,method,amount,createdBy,createdAt}`.
-- `orderHistory(hallId, {limit = 50})`: `OrderHistory` (`hallId` y pedidos
-  cerrados recientes). `limit` se valida 1..200 antes de enviar; el cliente
-  ordena por `closedAt` descendente e id descendente y conserva los errores del
-  servidor.
+- `activities({limit = 100})`: lista de `ActivityEntry` (`id > 0`, `authorId > 0`,
+  `author`/`type`/`modification` no vacíos, `hallId` nulo o positivo y
+  `createdAt` en UTC). `limit` se valida 1..200 antes de enviar.
+- `historySummary(hallId)`: `OrderHistorySummary` (`hallId` positivo y conteos
+  `waiting`/`eating`/`closed` no negativos). El `hallId` debe coincidir con el
+  solicitado.
+- `history(hallId, {limit = 50, status = 'closed'})`: `OrderHistory` con el
+  filtro de estado (`waiting|eating|closed|all`) y query exacta
+  `?status=...&limit=...`. Con `all` puede incluir pedidos abiertos. `limit` se
+  valida 1..200 y un estado desconocido lanza `ArgumentError` antes de enviar.
+- `orderHistory(hallId, {limit = 50})`: lectura heredada de solo cerrados, con
+  la query anterior `?limit=...`; conserva la validación de que todos los
+  pedidos estén cerrados.
 - `products(hallId)`: `HallProductSnapshot` (`hallId` y `products`) con
   `HallProduct` (`id`, `name`, `value` entero no negativo), solo los activos del
   salón.

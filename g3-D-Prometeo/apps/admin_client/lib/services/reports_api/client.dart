@@ -41,8 +41,64 @@ class ReportsApi {
     return result;
   }
 
+  /// Resumen del panel para un periodo y rango del contrato de reportes.
+  ///
+  /// `period` es `minute`, `hour`, `day`, `month` o `year`. Los rangos válidos
+  /// son 2..30 (minuto), 2..31 (día), 2..24 (mes) y 2..10 (año); `hour` ignora
+  /// `range` y no lo valida. Un argumento inválido lanza `ArgumentError` antes
+  /// de enviar la solicitud.
+  Future<ReportOverview> overview({
+    String period = 'day',
+    int range = 7,
+  }) async {
+    _requirePeriod(period);
+    _requireRange(period, range);
+    // `hour` always returns 24 local-hour buckets and ignores the requested
+    // range, so send the effective value the server uses.
+    final effectiveRange = period == 'hour' ? 24 : range;
+    final result = ReportOverview.fromJson(
+      await _get(
+        '/api/v1/reports/overview?period=$period&range=$effectiveRange',
+      ),
+    );
+    if (result.period != period || result.range != effectiveRange) {
+      throw _invalidResponse();
+    }
+    return result;
+  }
+
   void _requirePositive(int value, String name) {
     if (value <= 0) throw ArgumentError.value(value, name, 'must be positive');
+  }
+
+  static const _ranges = <String, (int, int)>{
+    'minute': (2, 30),
+    'day': (2, 31),
+    'month': (2, 24),
+    'year': (2, 10),
+  };
+
+  void _requirePeriod(String period) {
+    if (period != 'hour' && !_ranges.containsKey(period)) {
+      throw ArgumentError.value(
+        period,
+        'period',
+        'must be minute, hour, day, month or year',
+      );
+    }
+  }
+
+  void _requireRange(String period, int range) {
+    final limits = _ranges[period];
+    if (limits == null) return;
+    final (minimum, maximum) = limits;
+    if (range < minimum || range > maximum) {
+      throw ArgumentError.value(
+        range,
+        'range',
+        'must be between $minimum and $maximum for $period',
+      );
+    }
   }
 
   String _requireDate(String value) {
@@ -54,9 +110,7 @@ class ReportsApi {
     final month = int.parse(match.group(2)!);
     final day = int.parse(match.group(3)!);
     final parsed = DateTime.utc(year, month, day);
-    if (parsed.year != year ||
-        parsed.month != month ||
-        parsed.day != day) {
+    if (parsed.year != year || parsed.month != month || parsed.day != day) {
       throw ArgumentError.value(value, 'date', 'must be a real date');
     }
     return value;

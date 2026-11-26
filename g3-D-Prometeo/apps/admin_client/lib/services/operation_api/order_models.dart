@@ -230,7 +230,33 @@ class OrderSnapshot {
   final List<OperationOrder> orders;
 }
 
-/// Historial de pedidos cerrados de un salón, ordenado por el servidor.
+/// Conteo por estado de los pedidos de un salón.
+class OrderHistorySummary {
+  const OrderHistorySummary({
+    required this.hallId,
+    required this.waiting,
+    required this.eating,
+    required this.closed,
+  });
+
+  factory OrderHistorySummary.fromJson(Map<String, dynamic> json) =>
+      OrderHistorySummary(
+        hallId: _positiveIntField(json, 'hallId'),
+        waiting: _nonNegativeIntField(json, 'waiting'),
+        eating: _nonNegativeIntField(json, 'eating'),
+        closed: _nonNegativeIntField(json, 'closed'),
+      );
+
+  final int hallId;
+  final int waiting;
+  final int eating;
+  final int closed;
+}
+
+/// Historial de pedidos de un salón, ordenado por el servidor.
+///
+/// El contrato permite filtrar por estado; con `all` puede contener pedidos
+/// abiertos. `orderHistory` conserva la lectura histórica de solo cerrados.
 class OrderHistory {
   const OrderHistory({required this.hallId, required this.orders});
 
@@ -244,7 +270,7 @@ class OrderHistory {
     );
     final ids = <int>{};
     for (final order in orders) {
-      if (order.hallId != hallId || !order.isClosed || !ids.add(order.id)) {
+      if (order.hallId != hallId || !ids.add(order.id)) {
         throw _invalidResponse();
       }
     }
@@ -302,6 +328,12 @@ class HallProductSnapshot {
 int _positiveIntField(Map<String, dynamic> json, String key) {
   final value = _intField(json, key);
   if (value <= 0) throw _invalidResponse();
+  return value;
+}
+
+int _nonNegativeIntField(Map<String, dynamic> json, String key) {
+  final value = _intField(json, key);
+  if (value < 0) throw _invalidResponse();
   return value;
 }
 

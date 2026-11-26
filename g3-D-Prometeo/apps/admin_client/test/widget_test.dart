@@ -134,7 +134,9 @@ void main() {
     expect(find.byType(LoginPage), findsNothing);
   });
 
-  testWidgets('login has no initial administrator registration entry', (tester) async {
+  testWidgets('login has no initial administrator registration entry', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const RestaurantApp(
         initialChecks: completeChecksImmediately,
@@ -852,11 +854,9 @@ void main() {
     expect(find.byKey(const ValueKey('employee-name')), findsNothing);
   });
 
-  testWidgets('order history cleanup selects statuses and confirms deletion', (
+  testWidgets('order history is read-only and filters by status', (
     tester,
   ) async {
-    Set<String>? deletedStatuses;
-    var summaryLoads = 0;
     const room = RoomSummary(
       id: 4,
       name: 'Terraza',
@@ -865,6 +865,24 @@ void main() {
       totalSales: 100000,
       averageSale: 20000,
     );
+    final entries = [
+      AdminOrderHistoryEntry(
+        id: 10,
+        label: 'Mesa 1',
+        status: 'waiting',
+        totalValue: 3500,
+        paymentMethod: null,
+        updatedAt: DateTime.utc(2026, 11, 26, 12),
+      ),
+      AdminOrderHistoryEntry(
+        id: 11,
+        label: 'Ana',
+        status: 'closed',
+        totalValue: 7000,
+        paymentMethod: 'card',
+        updatedAt: DateTime.utc(2026, 11, 26, 13),
+      ),
+    ];
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -872,44 +890,40 @@ void main() {
             spanish: true,
             token: 'admin-token',
             loadRooms: (_) async => const [room],
-            loadSummary: ({required token, required roomId}) async {
-              summaryLoads++;
-              return summaryLoads == 1
-                  ? const AdminOrderHistorySummary(
-                      waiting: 2,
-                      eating: 1,
-                      closed: 6,
-                    )
-                  : const AdminOrderHistorySummary(
-                      waiting: 0,
-                      eating: 1,
-                      closed: 6,
-                    );
-            },
-            loadEntries: ({required token, required roomId}) async => const [],
-            deleteOrders:
-                ({required token, required roomId, required statuses}) async {
-                  deletedStatuses = Set.of(statuses);
-                  return 2;
-                },
+            loadSummary: ({required token, required roomId}) async =>
+                const AdminOrderHistorySummary(
+                  waiting: 1,
+                  eating: 0,
+                  closed: 1,
+                ),
+            loadEntries: ({required token, required roomId}) async => entries,
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('history-status-waiting')));
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('delete-order-history')));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('2 órdenes de Terraza'), findsOneWidget);
-    await tester.tap(
-      find.byKey(const ValueKey('confirm-delete-order-history')),
+    expect(find.text('Historial'), findsOneWidget);
+    expect(find.byKey(const ValueKey('history-readonly')), findsOneWidget);
+    expect(
+      find.text('Solo consulta: aquí no se elimina ningún pedido.'),
+      findsOneWidget,
     );
+    expect(find.byKey(const ValueKey('history-room-selector')), findsOneWidget);
+    expect(find.byKey(const ValueKey('history-order-10')), findsOneWidget);
+    expect(find.byKey(const ValueKey('history-order-11')), findsOneWidget);
+    expect(find.byKey(const ValueKey('delete-order-history')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('confirm-delete-order-history')),
+      findsNothing,
+    );
+    expect(find.byIcon(Icons.delete_outline_rounded), findsNothing);
+    expect(find.byIcon(Icons.delete_sweep_outlined), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('history-status-waiting')));
     await tester.pumpAndSettle();
 
-    expect(deletedStatuses, {'waiting'});
-    expect(summaryLoads, 2);
-    expect(find.text('Se eliminaron 2 órdenes.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('history-order-10')), findsOneWidget);
+    expect(find.byKey(const ValueKey('history-order-11')), findsNothing);
   });
 }

@@ -150,17 +150,76 @@ class OperationApi {
     return snapshot;
   }
 
+  /// Registro de actividad administrativa, ordenado por el servidor.
+  Future<List<ActivityEntry>> activities({int limit = 100}) async {
+    if (limit < 1 || limit > 100) {
+      throw ArgumentError.value(limit, 'limit', 'must be between 1 and 100');
+    }
+    final body = await _get('/api/v1/operation/activities?limit=$limit');
+    return List.unmodifiable(
+      _listField(
+        body,
+        'activities',
+      ).map((value) => ActivityEntry.fromJson(_object(value))),
+    );
+  }
+
+  /// Conteo de pedidos del salón por estado.
+  Future<OrderHistorySummary> historySummary(int hallId) async {
+    _requirePositive(hallId, 'hallId');
+    final summary = OrderHistorySummary.fromJson(
+      await _get('/api/v1/operation/halls/$hallId/orders/history/summary'),
+    );
+    if (summary.hallId != hallId) throw _invalidResponse();
+    return summary;
+  }
+
+  /// Historial filtrado por estado; `all` incluye abiertos y cerrados.
+  Future<OrderHistory> history(
+    int hallId, {
+    int limit = 50,
+    String status = 'closed',
+  }) async {
+    _requireHistoryStatus(status);
+    return _readHistory(hallId, limit: limit, status: status);
+  }
+
   /// Pedidos cerrados recientes del salón, ordenados por el servidor.
   Future<OrderHistory> orderHistory(int hallId, {int limit = 50}) async {
+    final history = await _readHistory(hallId, limit: limit);
+    if (!history.orders.every((order) => order.isClosed)) {
+      throw _invalidResponse();
+    }
+    return history;
+  }
+
+  Future<OrderHistory> _readHistory(
+    int hallId, {
+    required int limit,
+    String? status,
+  }) async {
     _requirePositive(hallId, 'hallId');
     if (limit < 1 || limit > 200) {
       throw ArgumentError.value(limit, 'limit', 'must be between 1 and 200');
     }
+    final query = status == null
+        ? '?limit=$limit'
+        : '?status=$status&limit=$limit';
     final history = OrderHistory.fromJson(
-      await _get('/api/v1/operation/halls/$hallId/orders/history?limit=$limit'),
+      await _get('/api/v1/operation/halls/$hallId/orders/history$query'),
     );
     if (history.hallId != hallId) throw _invalidResponse();
     return history;
+  }
+
+  void _requireHistoryStatus(String status) {
+    if (!const {'waiting', 'eating', 'closed', 'all'}.contains(status)) {
+      throw ArgumentError.value(
+        status,
+        'status',
+        'must be waiting, eating, closed or all',
+      );
+    }
   }
 
   /// Crea un pedido sobre una mesa libre o reutiliza el abierto (201/200).

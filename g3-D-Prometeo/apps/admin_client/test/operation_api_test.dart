@@ -19,6 +19,54 @@ void main() {
   late int status;
   late Object? responseBody;
 
+  Map<String, Object?> orderJson({
+    int id = 8,
+    int hallId = 1,
+    int? tableId = 3,
+    bool external = false,
+    String? customerName,
+    String status = 'closed',
+    int total = 8000,
+    String? closedAt = '2026-11-26T13:00:00Z',
+  }) {
+    final closed = status == 'closed';
+    return {
+      'id': id,
+      'hallId': hallId,
+      'tableId': tableId,
+      'external': external,
+      'customerName': customerName,
+      'status': status,
+      'openedBy': 9,
+      'openedAt': '2026-11-26T12:00:00Z',
+      'closedAt': closed ? closedAt : null,
+      'items': [
+        {
+          'id': id * 10 + 1,
+          'productId': 5,
+          'name': 'Café',
+          'unitValue': total,
+          'quantity': 1,
+          'deliveredQuantity': 1,
+        },
+      ],
+      'total': total,
+      'payments': closed
+          ? [
+              {
+                'id': id * 100 + 1,
+                'method': 'cash',
+                'amount': total,
+                'createdBy': 9,
+                'createdAt': closedAt ?? '2026-11-26T13:00:00Z',
+              },
+            ]
+          : <Object>[],
+      'totalPaid': closed ? total : 0,
+      'remaining': closed ? 0 : total,
+    };
+  }
+
   setUp(() async {
     FlutterSecureStorage.setMockInitialValues({});
     requests = [];
@@ -430,6 +478,277 @@ void main() {
       ),
     );
   });
+
+  test(
+    'activities requests the limit and parses strict entries in UTC',
+    () async {
+      responseBody = {
+        'activities': [
+          {
+            'id': 12,
+            'authorId': 4,
+            'author': 'Administrator',
+            'type': 'Pedidos',
+            'modification': 'Cerró el pedido 8',
+            'hallId': 3,
+            'createdAt': '2026-11-26T14:00:00+02:00',
+          },
+          {
+            'id': 11,
+            'authorId': 5,
+            'author': 'System',
+            'type': 'Catálogo',
+            'modification': 'Actualizó un producto',
+            'hallId': null,
+            'createdAt': '2026-11-26T12:00:00Z',
+          },
+        ],
+      };
+
+      final entries = await OperationApi(
+        token: token,
+        identity: identity,
+      ).activities(limit: 25);
+
+      expect(entries.map((entry) => entry.id), [12, 11]);
+      expect(entries.first.authorId, 4);
+      expect(entries.first.author, 'Administrator');
+      expect(entries.first.type, 'Pedidos');
+      expect(entries.first.modification, 'Cerró el pedido 8');
+      expect(entries.first.hallId, 3);
+      expect(entries.first.createdAt.isUtc, isTrue);
+      expect(entries.first.createdAt, DateTime.utc(2026, 11, 26, 12));
+      expect(entries.last.hallId, isNull);
+
+      final request = requests.last;
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/v1/operation/activities');
+      expect(request.url.queryParameters, {'limit': '25'});
+      expect(
+        dpopClaims(request)['htu'],
+        'https://localhost:8443/api/v1/operation/activities',
+      );
+
+      responseBody = {'activities': <Object>[]};
+      expect(
+        await OperationApi(token: token, identity: identity).activities(),
+        isEmpty,
+      );
+      expect(requests.last.url.queryParameters, {'limit': '100'});
+    },
+  );
+
+  test('activities rejects malformed 200 payloads', () async {
+    final valid = {
+      'id': 12,
+      'authorId': 4,
+      'author': 'Administrator',
+      'type': 'Pedidos',
+      'modification': 'Cerró el pedido 8',
+      'hallId': 3,
+      'createdAt': '2026-11-26T12:00:00Z',
+    };
+    final cases = <Object?>[
+      'not json',
+      <Object>[],
+      <String, Object?>{},
+      {'activities': 'none'},
+      {
+        'activities': [
+          {...valid, 'id': 0},
+        ],
+      },
+      {
+        'activities': [
+          {...valid, 'authorId': -1},
+        ],
+      },
+      {
+        'activities': [
+          {...valid, 'author': '  '},
+        ],
+      },
+      {
+        'activities': [
+          {...valid, 'type': ''},
+        ],
+      },
+      {
+        'activities': [
+          {...valid, 'modification': ''},
+        ],
+      },
+      {
+        'activities': [
+          {...valid, 'hallId': 0},
+        ],
+      },
+      {
+        'activities': [
+          {...valid, 'createdAt': 'not a date'},
+        ],
+      },
+    ];
+    for (final payload in cases) {
+      responseBody = payload;
+      await expectLater(
+        OperationApi(token: token, identity: identity).activities(),
+        throwsA(
+          isA<OperationApiException>().having(
+            (error) => error.code,
+            'code',
+            'INVALID_RESPONSE',
+          ),
+        ),
+      );
+    }
+  });
+
+  test('activities validates the limit before sending', () async {
+    requests.clear();
+    for (final limit in [0, -1, 101]) {
+      await expectLater(
+        OperationApi(token: token, identity: identity).activities(limit: limit),
+        throwsArgumentError,
+      );
+    }
+    expect(requests, isEmpty);
+  });
+
+  test('historySummary reads the exact route and parses counts', () async {
+    responseBody = {'hallId': 7, 'waiting': 2, 'eating': 1, 'closed': 9};
+
+    final summary = await OperationApi(
+      token: token,
+      identity: identity,
+    ).historySummary(7);
+
+    expect(summary.hallId, 7);
+    expect(summary.waiting, 2);
+    expect(summary.eating, 1);
+    expect(summary.closed, 9);
+    final request = requests.last;
+    expect(request.method, 'GET');
+    expect(
+      request.url.toString(),
+      'https://localhost:8443/api/v1/operation/halls/7/orders/history/summary',
+    );
+    expect(dpopClaims(request)['htm'], 'GET');
+  });
+
+  test(
+    'historySummary rejects an inconsistent hall and invalid counts',
+    () async {
+      final cases = <Object?>[
+        {'hallId': 8, 'waiting': 0, 'eating': 0, 'closed': 0},
+        {'hallId': 7, 'waiting': -1, 'eating': 0, 'closed': 0},
+        {'hallId': 7, 'waiting': 0, 'eating': '1', 'closed': 0},
+        {'hallId': 7, 'waiting': 0, 'eating': 0},
+      ];
+      for (final payload in cases) {
+        responseBody = payload;
+        await expectLater(
+          OperationApi(token: token, identity: identity).historySummary(7),
+          throwsA(isA<OperationApiException>()),
+        );
+      }
+      await expectLater(
+        OperationApi(token: token, identity: identity).historySummary(0),
+        throwsArgumentError,
+      );
+    },
+  );
+
+  test('history sends status and limit and accepts open orders', () async {
+    responseBody = {
+      'hallId': 7,
+      'orders': [
+        orderJson(id: 9, hallId: 7, status: 'waiting', total: 3500),
+        orderJson(
+          id: 8,
+          hallId: 7,
+          status: 'closed',
+          external: true,
+          tableId: null,
+          customerName: 'Ana',
+        ),
+      ],
+    };
+
+    final history = await OperationApi(
+      token: token,
+      identity: identity,
+    ).history(7, limit: 20, status: 'all');
+
+    expect(history.hallId, 7);
+    expect(history.orders.map((order) => order.id), [9, 8]);
+    expect(history.orders.first.isWaiting, isTrue);
+    expect(history.orders.last.isClosed, isTrue);
+    final request = requests.last;
+    expect(request.method, 'GET');
+    expect(request.url.path, '/api/v1/operation/halls/7/orders/history');
+    expect(request.url.query, 'status=all&limit=20');
+    expect(
+      dpopClaims(request)['htu'],
+      'https://localhost:8443/api/v1/operation/halls/7/orders/history',
+    );
+  });
+
+  test(
+    'history filters by each status and rejects invalid arguments',
+    () async {
+      final api = OperationApi(token: token, identity: identity);
+      for (final status in ['waiting', 'eating', 'closed', 'all']) {
+        responseBody = {'hallId': 7, 'orders': <Object>[]};
+        await api.history(7, status: status);
+        expect(requests.last.url.queryParameters, {
+          'status': status,
+          'limit': '50',
+        });
+      }
+
+      requests.clear();
+      for (final status in ['', 'pending', 'ALL']) {
+        await expectLater(api.history(7, status: status), throwsArgumentError);
+      }
+      for (final limit in [0, 201]) {
+        await expectLater(api.history(7, limit: limit), throwsArgumentError);
+      }
+      await expectLater(api.history(0), throwsArgumentError);
+      expect(requests, isEmpty);
+    },
+  );
+
+  test(
+    'orderHistory still keeps only closed orders and its old query',
+    () async {
+      responseBody = {
+        'hallId': 7,
+        'orders': [orderJson(id: 8, hallId: 7)],
+      };
+      final history = await OperationApi(
+        token: token,
+        identity: identity,
+      ).orderHistory(7);
+      expect(history.orders.single.isClosed, isTrue);
+      expect(requests.last.url.queryParameters, {'limit': '50'});
+
+      responseBody = {
+        'hallId': 7,
+        'orders': [orderJson(id: 9, hallId: 7, status: 'waiting')],
+      };
+      await expectLater(
+        OperationApi(token: token, identity: identity).orderHistory(7),
+        throwsA(
+          isA<OperationApiException>().having(
+            (error) => error.code,
+            'code',
+            'INVALID_RESPONSE',
+          ),
+        ),
+      );
+    },
+  );
 
   test('uses the shared administrative identity client', () {
     expect(OperationApi(token: token).identity, same(adminIdentity));

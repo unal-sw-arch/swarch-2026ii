@@ -1,12 +1,20 @@
 # reports_api
 
 Transporte de solo lectura del dominio reportes del cliente administrativo:
-GET `/api/v1/reports/summary?hallId=N&date=YYYY-MM-DD` y
-GET `/api/v1/reports/sales?hallId=N&limit=M`. No contiene UI ni estado de
+GET `/api/v1/reports/summary?hallId=N&date=YYYY-MM-DD`,
+GET `/api/v1/reports/sales?hallId=N&limit=M` y
+GET `/api/v1/reports/overview?period=P&range=R`. No contiene UI ni estado de
 aplicación.
 
 ## Puntos de entrada
 
+- `ReportsApi(token: ..., identity: ...).overview({period = 'day', range = 7})`:
+  `ReportOverview` (`period`, `range`, `salesToday`, `ordersToday`,
+  `averageTicket`, `points`, `topProduct` y `categories`). `period` admite
+  `minute`, `hour`, `day`, `month` y `year`; `range` se valida antes de enviar
+  como 2..30 (minuto), 2..31 (día), 2..24 (mes) y 2..10 (año). En `hour` el
+  rango se ignora y no se valida. El servidor debe devolver el mismo `period` y
+  `range`. `topProduct` puede ser `null` y `categories` puede venir vacía.
 - `ReportsApi(token: ..., identity: ...).summary(hallId: ..., date: ...)`:
   `ReportSummary` (`hallId`, `date`, `orders`, `total`, `ReportPayments` y
   `topProducts`). `date` se valida como fecha real `YYYY-MM-DD` antes de enviar
@@ -20,6 +28,10 @@ aplicación.
 
 ## Modelo estricto
 
+- `ReportOverview` exige `period` no vacío, `range` entero no negativo,
+  contadores e importes enteros no negativos, `points` con etiqueta no vacía y
+  valor no negativo, y `topProduct`/`categories` con nombre no vacío y valores
+  enteros no negativos. `topProduct` nulo y `categories` vacía son válidos.
 - `ReportSummary` exige importes y contadores enteros no negativos,
   `payments.byMethod` con valores enteros no negativos y `topProducts` con
   `productId > 0`, nombre no vacío (sin límite de longitud, el contrato no lo

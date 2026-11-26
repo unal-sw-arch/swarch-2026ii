@@ -228,6 +228,50 @@ class HallGroup {
   final List<int> tableIds;
 }
 
+/// Entrada del registro de actividad administrativa.
+class ActivityEntry {
+  const ActivityEntry({
+    required this.id,
+    required this.authorId,
+    required this.author,
+    required this.type,
+    required this.modification,
+    required this.hallId,
+    required this.createdAt,
+  });
+
+  factory ActivityEntry.fromJson(Map<String, dynamic> json) {
+    final hallIdValue = json['hallId'];
+    final hallId = hallIdValue == null
+        ? null
+        : (hallIdValue is int && hallIdValue > 0
+              ? hallIdValue
+              : throw _invalidResponse());
+    final createdAtValue = json['createdAt'];
+    final createdAt = createdAtValue is String && createdAtValue.contains('T')
+        ? DateTime.tryParse(createdAtValue)
+        : null;
+    if (createdAt == null) throw _invalidResponse();
+    return ActivityEntry(
+      id: _positiveIntField(json, 'id'),
+      authorId: _positiveIntField(json, 'authorId'),
+      author: _nonEmptyStringField(json, 'author'),
+      type: _nonEmptyStringField(json, 'type'),
+      modification: _nonEmptyStringField(json, 'modification'),
+      hallId: hallId,
+      createdAt: createdAt.toUtc(),
+    );
+  }
+
+  final int id;
+  final int authorId;
+  final String author;
+  final String type;
+  final String modification;
+  final int? hallId;
+  final DateTime createdAt;
+}
+
 Map<String, dynamic> _object(Object? value) {
   if (value is! Map<String, dynamic>) throw _invalidResponse();
   return value;

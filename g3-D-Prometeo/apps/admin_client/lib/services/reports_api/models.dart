@@ -86,6 +86,108 @@ class ReportTopProduct {
   final int total;
 }
 
+/// Resumen del panel para un periodo y rango de reportes.
+///
+/// `period` puede ser `minute`, `hour`, `day`, `month` o `year`; `range`
+/// conserva el valor solicitado (el servidor lo ignora en `hour`). Los importes
+/// y contadores son enteros no negativos.
+class ReportOverview {
+  const ReportOverview({
+    required this.period,
+    required this.range,
+    required this.salesToday,
+    required this.ordersToday,
+    required this.averageTicket,
+    required this.points,
+    required this.topProduct,
+    required this.categories,
+  });
+
+  factory ReportOverview.fromJson(Map<String, dynamic> json) {
+    final topProductValue = json['topProduct'];
+    final topProduct = topProductValue == null
+        ? null
+        : ReportOverviewProduct.fromJson(_object(topProductValue));
+    return ReportOverview(
+      period: _textField(json, 'period'),
+      range: _nonNegativeIntField(json, 'range'),
+      salesToday: _nonNegativeIntField(json, 'salesToday'),
+      ordersToday: _nonNegativeIntField(json, 'ordersToday'),
+      averageTicket: _nonNegativeIntField(json, 'averageTicket'),
+      points: List.unmodifiable(
+        _listField(
+          json,
+          'points',
+        ).map((value) => ReportOverviewPoint.fromJson(_object(value))),
+      ),
+      topProduct: topProduct,
+      categories: List.unmodifiable(
+        _listField(
+          json,
+          'categories',
+        ).map((value) => ReportOverviewCategory.fromJson(_object(value))),
+      ),
+    );
+  }
+
+  final String period;
+  final int range;
+  final int salesToday;
+  final int ordersToday;
+  final int averageTicket;
+  final List<ReportOverviewPoint> points;
+  final ReportOverviewProduct? topProduct;
+  final List<ReportOverviewCategory> categories;
+}
+
+/// Punto de la serie de ingresos del resumen.
+class ReportOverviewPoint {
+  const ReportOverviewPoint({required this.label, required this.value});
+
+  factory ReportOverviewPoint.fromJson(Map<String, dynamic> json) =>
+      ReportOverviewPoint(
+        label: _textField(json, 'label'),
+        value: _nonNegativeIntField(json, 'value'),
+      );
+
+  final String label;
+  final int value;
+}
+
+/// Producto más vendido del periodo, o `null` si no hubo ventas.
+class ReportOverviewProduct {
+  const ReportOverviewProduct({
+    required this.name,
+    required this.value,
+    required this.quantity,
+  });
+
+  factory ReportOverviewProduct.fromJson(Map<String, dynamic> json) =>
+      ReportOverviewProduct(
+        name: _textField(json, 'name'),
+        value: _nonNegativeIntField(json, 'value'),
+        quantity: _nonNegativeIntField(json, 'quantity'),
+      );
+
+  final String name;
+  final int value;
+  final int quantity;
+}
+
+/// Agregado por categoría del resumen; la lista puede venir vacía.
+class ReportOverviewCategory {
+  const ReportOverviewCategory({required this.name, required this.value});
+
+  factory ReportOverviewCategory.fromJson(Map<String, dynamic> json) =>
+      ReportOverviewCategory(
+        name: _textField(json, 'name'),
+        value: _nonNegativeIntField(json, 'value'),
+      );
+
+  final String name;
+  final int value;
+}
+
 /// Ventas cerradas recientes de un salón.
 class HallSales {
   const HallSales({required this.hallId, required this.sales});
@@ -231,14 +333,9 @@ String _stringField(Map<String, dynamic> json, String key) {
   return value;
 }
 
-String _textField(
-  Map<String, dynamic> json,
-  String key, {
-  int? maxLength,
-}) {
+String _textField(Map<String, dynamic> json, String key, {int? maxLength}) {
   final value = _stringField(json, key);
-  if (value.trim().isEmpty ||
-      (maxLength != null && value.length > maxLength)) {
+  if (value.trim().isEmpty || (maxLength != null && value.length > maxLength)) {
     throw _invalidResponse();
   }
   return value;
