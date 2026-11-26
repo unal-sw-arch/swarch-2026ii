@@ -323,8 +323,21 @@ void expect_error(const Frame& frame, const char* code) {
 
 void expect_event(const Frame& frame, int hall) {
     auto value = strict_json(frame.payload);
-    check(value["type"] == "event" && value["event"]["hallId"] == hall,
+    check(value["type"] == "event" && value["event"]["hallId"] == hall &&
+          value["event"]["ordersVersion"] == 13,
         "event message: " + frame.payload);
+}
+
+void expect_order_event(const Frame& frame, int hall, int entity, int orders) {
+    auto value = strict_json(frame.payload);
+    check(value["type"] == "event" && value["event"]["hallId"] == hall &&
+          value["event"]["kind"] == "order.created" &&
+          value["event"]["entityId"] == entity &&
+          value["event"]["ordersVersion"] == orders &&
+          value["event"]["fields"]["order"]["id"] == entity &&
+          value["event"]["fields"]["order"]["hallId"] == hall &&
+          value["event"]["fields"]["order"]["total"] == 7000,
+        "order event message: " + frame.payload);
 }
 
 OperationEvent event(int hall, const std::string& kind, std::optional<int> entity) {
@@ -332,6 +345,7 @@ OperationEvent event(int hall, const std::string& kind, std::optional<int> entit
     value.hall_id = hall;
     value.layout_version = 9;
     value.permissions_version = 6;
+    value.orders_version = 13;
     value.kind = kind;
     value.entity_id = entity;
     value.occurred_at = "2026-11-25T20:00:00Z";
@@ -608,6 +622,33 @@ int main() {
         status.value = fixture::active_session(fixture, waiter);
         if (status.value) status.value->expires_at = waiter.expires;
         auto waiter_token = fixture.token(waiter);
+
+        // A real order.created frame reaches both subscribed admin and waiter
+        // over WSS, preserving ordersVersion and the order projection.
+        {
+            server.permission.value = permission("AUTHORIZED", 8, true, false, 12, 5);
+            status.by_sid[options.sid] = fixture::active_session(fixture, options);
+            status.by_sid[options.sid].expires_at = options.expires;
+            status.by_sid[waiter.sid] = fixture::active_session(fixture, waiter);
+            status.by_sid[waiter.sid].expires_at = waiter.expires;
+            WsClient admin(listen_port, certificate.ca_file);
+            admin.upgrade(listen_port, "DPoP " + token,
+                proof_for(token, "net-order-admin"));
+            admin.send_text(R"({"type":"subscribe","hallId":8})");
+            expect_subscribed(admin.expect_message(), 8, 12, 5);
+            WsClient waiter_client(listen_port, certificate.ca_file);
+            waiter_client.upgrade(listen_port, "DPoP " + waiter_token,
+                proof_for(waiter_token, "net-order-waiter"));
+            waiter_client.send_text(R"({"type":"subscribe","hallId":8})");
+            expect_subscribed(waiter_client.expect_message(), 8, 12, 5);
+            auto order_event = parse_operation_event(
+                R"({"hallId":8,"layoutVersion":12,"permissionsVersion":5,"ordersVersion":21,"kind":"order.created","entityId":41,"fields":{"order":{"id":41,"hallId":8,"tableId":3,"external":false,"customerName":null,"status":"waiting","openedBy":9,"openedAt":"2026-11-26T12:00:00Z","closedAt":null,"items":[{"id":11,"productId":5,"name":"Cafe","unitValue":3500,"quantity":2,"deliveredQuantity":1}],"total":7000}},"occurredAt":"2026-11-26T12:00:01Z"})");
+            server.hub.publish(order_event);
+            expect_order_event(admin.expect_message(), 8, 41, 21);
+            expect_order_event(waiter_client.expect_message(), 8, 41, 21);
+            std::cout << "network: order.created reaches admin and waiter over WSS\n";
+            status.by_sid.clear();
+        }
 
         server.permission.value = permission("AUTHORIZED", 2, true, false, 11, 4);
         {

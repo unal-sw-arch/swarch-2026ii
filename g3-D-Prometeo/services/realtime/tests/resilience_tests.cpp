@@ -76,6 +76,7 @@ OperationEvent event(int hall, const std::string& kind, std::optional<int> entit
     value.hall_id = hall;
     value.layout_version = 3;
     value.permissions_version = 2;
+    value.orders_version = 7;
     value.kind = kind;
     value.entity_id = entity;
     value.fields = Json::Value(Json::objectValue);
@@ -84,7 +85,7 @@ OperationEvent event(int hall, const std::string& kind, std::optional<int> entit
 }
 
 const std::string kEventBody =
-    R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"kind":"table.updated","entityId":3,"fields":{"x":12.5},"occurredAt":"2026-11-25T20:00:00Z"})";
+    R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":7,"kind":"table.updated","entityId":3,"fields":{"x":12.5},"occurredAt":"2026-11-25T20:00:00Z"})";
 
 struct Topology {
     int created = 0;

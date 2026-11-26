@@ -7,6 +7,7 @@
 #include <openssl/evp.h>
 #include <openssl/pem.h>
 #include <openssl/rsa.h>
+#include <map>
 #include <stdexcept>
 #include <string>
 
@@ -120,9 +121,13 @@ struct Fixture {
 
 struct FakeStatus : realtime::SessionStatusClient {
     std::optional<realtime::IdentitySession> value;
+    // Network tests that keep an admin and a waiter connected at the same time
+    // select the session by sid; security tests keep using `value`.
+    std::map<std::string, realtime::IdentitySession> by_sid;
     int calls = 0;
-    std::optional<realtime::IdentitySession> lookup(const std::string&) override {
+    std::optional<realtime::IdentitySession> lookup(const std::string& sid) override {
         ++calls;
+        if (auto found = by_sid.find(sid); found != by_sid.end()) return found->second;
         return value;
     }
 };

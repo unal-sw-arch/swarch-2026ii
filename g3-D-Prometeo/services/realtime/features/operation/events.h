@@ -10,13 +10,14 @@ struct OperationEvent {
     int hall_id = 0;
     int layout_version = 0;
     int permissions_version = 0;
+    int orders_version = 0;
     std::string kind;
     std::optional<int> entity_id;
     Json::Value fields;
     std::string occurred_at;
 };
 
-// Throws std::invalid_argument unless the body is the exact seven-field
+// Throws std::invalid_argument unless the body is the exact eight-field
 // envelope with a closed kind and well-typed values.
 OperationEvent parse_operation_event(const std::string& body);
 std::string event_message(const OperationEvent& event);

@@ -41,6 +41,16 @@ Permisos y eventos: [operación](../../docs/contratos/operacion.md).
   protegidos con `PERMISSIONS_UNAVAILABLE`. Al restablecer consumo se audita por
   RPC cada suscripción antes de nuevas entregas; solo una confirmación fresca
   reanuda. Una auditoría iniciada antes de la caída no levanta la suspensión.
+- El envelope de operación tiene ocho campos y exige `ordersVersion` entero
+  positivo en todos los eventos, incluidos los de layout. La lista cerrada
+  incluye los siete `kind` de pedido v1 (`order.created`, `order.item_added`,
+  `order.item_updated`, `order.item_removed`, `order.delivered`,
+  `order.transferred`, `order.closed`). Los `order.*` se enrutan por `hallId`
+  como los de layout, con `entityId` igual al id del pedido y `fields.order`
+  con el pedido completo; no añaden mensajes de protocolo ni cambian las reglas
+  de retirada por `hall.hidden`/`employee.removed`. Realtime conserva y reenvía
+  `ordersVersion` sin interpretarlo: la detección de huecos y la recarga por
+  HTTPS son del cliente.
 - Al alcanzar el `exp` del JWT se cierra la conexión con 4401 y se deja de
   reenviar eventos a esa conexión. No hay refresh.
 - Sin identidad/RabbitMQ accesibles no se autoriza nada; se cierra 4401. Sin la
@@ -145,11 +155,22 @@ del repositorio. Las pruebas brokerless no sustituyen esa aceptación.
 
 El consumidor acepta `entityId:null` en `hall.created`, `hall.shown` y
 `hall.hidden`, como publica operación; el resto de `kind` exige entero positivo.
-`hall.hidden` retira suscripciones **de meseros**, no de admin; lo mismo aplica
-a `employee.removed` coincidente con el usuario. `hall.shown` se reenvía conservando
-`entityId:null`.
+Todos los envelopes, también los de layout, exigen `ordersVersion` entero
+positivo; el servicio lo conserva y lo reenvía en el mismo campo del mensaje
+WSS. `hall.hidden` retira suscripciones **de meseros**, no de admin; lo mismo
+aplica a `employee.removed` coincidente con el usuario. `hall.shown` se reenvía
+conservando `entityId:null`.
 
 P5e ejecutó CTest **7/7** en verde sobre el build CMake offline. La reconexión
 real contra un broker caído y restaurado no se ejecutó en este incremento; las
 pruebas inyectan el enlace y la espera. Evidencia en `/tmp/opencode/p5e/`, fuera
 del repositorio.
+
+Pedidos v1 amplió el envelope a ocho campos y ejecutó CTest **7/7** en verde con
+el mismo build CMake offline y rabbitmq-c local. `realtime_subscriptions` cubre
+el parseo de los siete `kind` de pedido, el rechazo de `ordersVersion`
+ausente/0/negativo/no entero, el reenvío de `fields.order` y las reglas de
+retirada sin cambios. `realtime_network` abre WSS real y comprueba que un
+`order.created` llega a un admin y un mesero suscritos al mismo salón
+conservando `ordersVersion`, y que los eventos de layout siguen reenviándose con
+ese campo. Evidencia en `/tmp/opencode/orders-realtime/`, fuera del repositorio.

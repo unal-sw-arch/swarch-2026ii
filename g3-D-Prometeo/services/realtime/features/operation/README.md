@@ -7,9 +7,11 @@ conexiones WSS suscritas. No publica eventos ni conoce reglas de negocio.
 
 ## Puntos de entrada
 
-- `events.h/.cpp`: parseo estricto del envelope de siete campos, lista cerrada
-  de 15 `kind`, mensaje WSS `{"type":"event","event":{...}}` y reglas de
+- `events.h/.cpp`: parseo estricto del envelope de ocho campos, lista cerrada
+  de 22 `kind`, mensaje WSS `{"type":"event","event":{...}}` y reglas de
   retirada para `hall.hidden`/`employee.removed` que el hub aplica solo a meseros.
+  Todos los eventos exigen `ordersVersion` entero positivo; los de layout
+  también lo traen con el valor vigente del salón.
 - `event_consumer.h/.cpp`: hilo propio con TLS, prefetch 1, ack manual y cola
   exclusiva `prometeo.operation.realtime.<instancia>` ligada a
   `prometeo.operation.events` con `prometeo.operation.hall.*`. No declara
@@ -17,6 +19,19 @@ conexiones WSS suscritas. No publica eventos ni conoce reglas de negocio.
   reconectar, vuelve a declarar su cola y binding antes de consumir. Notifica
   pérdida/restauración al hub: suspender envíos protegidos y comprobar permisos
   por RPC por suscripción antes de la primera entrega restablecida.
+
+## Eventos de pedidos (v1)
+
+Los `kind` de pedido son `order.created`, `order.item_added`,
+`order.item_updated`, `order.item_removed`, `order.delivered`,
+`order.transferred` y `order.closed`. Se parsean y reenvían sin cambios, se
+enrutan por `hallId` igual que los de layout y no añaden mensajes de protocolo.
+En ellos `entityId` es el id del pedido y `fields` contiene el pedido completo
+como `{"order":{...}}`, con la misma forma que el snapshot de `/orders`.
+
+`ordersVersion` no se interpreta ni se usa para descartar duplicados en este
+servicio: se conserva en el modelo y se reenvía tal cual al cliente. La
+detección de huecos y la recarga del snapshot son responsabilidad del cliente.
 
 ## Límites
 

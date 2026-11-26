@@ -29,11 +29,14 @@ std::string string_field(const Json::Value& body, const char* name) {
 }
 
 bool known_kind(const std::string& kind) {
-    static const std::array<const char*, 15> kinds{
+    static const std::array<const char*, 22> kinds{
         "hall.created", "hall.hidden", "hall.shown", "employee.assigned",
         "employee.removed", "table.created", "table.updated", "table.deleted",
         "wall.created", "wall.updated", "wall.deleted", "group.created",
-        "group.deleted", "group.member_added", "group.member_removed"};
+        "group.deleted", "group.member_added", "group.member_removed",
+        "order.created", "order.item_added", "order.item_updated",
+        "order.item_removed", "order.delivered", "order.transferred",
+        "order.closed"};
     return std::any_of(kinds.begin(), kinds.end(),
         [&kind](const char* candidate) { return kind == candidate; });
 }
@@ -41,11 +44,14 @@ bool known_kind(const std::string& kind) {
 
 OperationEvent parse_operation_event(const std::string& body) {
     auto json = strict_json(body);
-    require(json.isObject() && json.size() == 7);
+    require(json.isObject() && json.size() == 8);
     OperationEvent event;
     event.hall_id = integer_field(json, "hallId", 1);
     event.layout_version = integer_field(json, "layoutVersion", 0);
     event.permissions_version = integer_field(json, "permissionsVersion", 0);
+    // Every event, layout included, carries the hall's current positive
+    // ordersVersion so clients can order order.* deliveries.
+    event.orders_version = integer_field(json, "ordersVersion", 1);
     event.kind = string_field(json, "kind");
     require(known_kind(event.kind));
     require(json.isMember("entityId"));
@@ -70,6 +76,7 @@ std::string event_message(const OperationEvent& event) {
     envelope["hallId"] = event.hall_id;
     envelope["layoutVersion"] = event.layout_version;
     envelope["permissionsVersion"] = event.permissions_version;
+    envelope["ordersVersion"] = event.orders_version;
     envelope["kind"] = event.kind;
     envelope["entityId"] = event.entity_id
         ? Json::Value(*event.entity_id) : Json::Value(Json::nullValue);

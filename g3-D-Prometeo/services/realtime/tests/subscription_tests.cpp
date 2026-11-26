@@ -93,6 +93,7 @@ OperationEvent event(int hall, const std::string& kind, std::optional<int> entit
     value.hall_id = hall;
     value.layout_version = 3;
     value.permissions_version = 2;
+    value.orders_version = 4;
     value.kind = kind;
     value.entity_id = entity;
     value.fields = Json::Value(Json::objectValue);
@@ -237,24 +238,49 @@ void messages() {
 
 void operation_events() {
     auto parsed = parse_operation_event(
-        R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"kind":"table.updated","entityId":3,"fields":{"x":12.5},"occurredAt":"2026-11-25T20:00:00Z"})");
+        R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":4,"kind":"table.updated","entityId":3,"fields":{"x":12.5},"occurredAt":"2026-11-25T20:00:00Z"})");
     check(parsed.hall_id == 1 && parsed.layout_version == 5 && parsed.permissions_version == 2 &&
-          parsed.kind == "table.updated" && parsed.entity_id == 3 &&
-          parsed.fields["x"].asDouble() == 12.5, "operation event parsed");
+          parsed.orders_version == 4 && parsed.kind == "table.updated" &&
+          parsed.entity_id == 3 && parsed.fields["x"].asDouble() == 12.5,
+        "operation event parsed");
     auto message = strict_json(event_message(parsed));
     check(message["type"] == "event" && message["event"]["hallId"] == 1 &&
+          message["event"]["ordersVersion"] == 4 &&
           message["event"]["kind"] == "table.updated", "event WSS message");
 
+    // Layout events also carry the current ordersVersion.
     for (const auto* kind : {"hall.created", "hall.shown", "hall.hidden"}) {
         auto hall_event = parse_operation_event(
-            R"({"hallId":1,"layoutVersion":3,"permissionsVersion":2,"kind":")" +
+            R"({"hallId":1,"layoutVersion":3,"permissionsVersion":2,"ordersVersion":2,"kind":")" +
             std::string(kind) +
             R"(","entityId":null,"fields":{"hidden":true},"occurredAt":"2026-11-25T20:00:00Z"})");
-        check(hall_event.kind == kind && !hall_event.entity_id.has_value(),
-            "hall event accepts null entityId");
+        check(hall_event.kind == kind && !hall_event.entity_id.has_value() &&
+              hall_event.orders_version == 2,
+            "hall event accepts null entityId and ordersVersion");
         auto hall_message = strict_json(event_message(hall_event));
-        check(hall_message["event"]["entityId"].isNull(),
-            "hall event forwards null entityId");
+        check(hall_message["event"]["entityId"].isNull() &&
+              hall_message["event"]["ordersVersion"] == 2,
+            "hall event forwards null entityId and ordersVersion");
+    }
+
+    // Every order event parses with its order in fields and is forwarded with
+    // the same ordersVersion.
+    for (const auto* kind : {"order.created", "order.item_added", "order.item_updated",
+             "order.item_removed", "order.delivered", "order.transferred", "order.closed"}) {
+        auto order_event = parse_operation_event(
+            std::string(R"({"hallId":2,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":21,"kind":")") +
+            kind +
+            R"(","entityId":41,"fields":{"order":{"id":41,"hallId":2,"tableId":3,"external":false,"customerName":null,"status":"waiting","openedBy":9,"openedAt":"2026-11-26T12:00:00Z","closedAt":null,"items":[],"total":0}},"occurredAt":"2026-11-26T12:00:01Z"})");
+        check(order_event.kind == kind && order_event.entity_id == 41 &&
+              order_event.orders_version == 21 &&
+              order_event.fields["order"]["id"] == 41,
+            "order event parsed");
+        auto order_message = strict_json(event_message(order_event));
+        check(order_message["event"]["kind"] == kind &&
+              order_message["event"]["entityId"] == 41 &&
+              order_message["event"]["ordersVersion"] == 21 &&
+              order_message["event"]["fields"]["order"]["id"] == 41,
+            "order event forwarded unchanged");
     }
 
     auto reject = [](const std::string& body) {
@@ -265,20 +291,26 @@ void operation_events() {
         }
         throw std::runtime_error("malformed operation event must be rejected");
     };
-    reject(R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"kind":"unknown","entityId":3,"fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
-    reject(R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"kind":"table.updated","entityId":3,"fields":null})");
-    reject(R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"kind":"table.updated","entityId":3,"fields":null,"occurredAt":"2026-11-25T20:00:00Z","extra":1})");
-    reject(R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"kind":"table.updated","entityId":0,"fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
-    reject(R"({"hallId":1,"layoutVersion":-1,"permissionsVersion":2,"kind":"table.updated","entityId":3,"fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
-    reject(R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"kind":"table.updated","entityId":3,"fields":[],"occurredAt":"2026-11-25T20:00:00Z"})");
-    reject(R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"kind":"table.updated","entityId":3,"fields":null,"occurredAt":"yesterday"})");
-    reject(R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"kind":"table.updated","entityId":3,"fields":null,"occurredAt":"2026-11-25T20:00:00Z"} trailing)");
-    reject(R"({"hallId":1,"layoutVersion":3,"permissionsVersion":2,"kind":"table.updated","entityId":null,"fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
-    reject(R"({"hallId":1,"layoutVersion":3,"permissionsVersion":2,"kind":"hall.created","entityId":"1","fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
-    reject(R"({"hallId":1,"layoutVersion":3,"permissionsVersion":2,"kind":"hall.hidden","entityId":0,"fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
-    reject(R"({"hallId":1,"layoutVersion":3,"permissionsVersion":2,"kind":"hall.hidden","entityId":true,"fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
-    reject(R"({"hallId":1,"layoutVersion":3,"permissionsVersion":2,"kind":"hall.hidden","fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
-    reject(R"({"hallId":1,"layoutVersion":3,"permissionsVersion":2,"kind":"hall.hidden","fields":null,"occurredAt":"2026-11-25T20:00:00Z","extra":1})");
+    reject(R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":4,"kind":"unknown","entityId":3,"fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
+    reject(R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":4,"kind":"table.updated","entityId":3,"fields":null})");
+    reject(R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":4,"kind":"table.updated","entityId":3,"fields":null,"occurredAt":"2026-11-25T20:00:00Z","extra":1})");
+    reject(R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":4,"kind":"table.updated","entityId":0,"fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
+    reject(R"({"hallId":1,"layoutVersion":-1,"permissionsVersion":2,"ordersVersion":4,"kind":"table.updated","entityId":3,"fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
+    reject(R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":4,"kind":"table.updated","entityId":3,"fields":[],"occurredAt":"2026-11-25T20:00:00Z"})");
+    reject(R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":4,"kind":"table.updated","entityId":3,"fields":null,"occurredAt":"yesterday"})");
+    reject(R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":4,"kind":"table.updated","entityId":3,"fields":null,"occurredAt":"2026-11-25T20:00:00Z"} trailing)");
+    reject(R"({"hallId":1,"layoutVersion":3,"permissionsVersion":2,"ordersVersion":4,"kind":"table.updated","entityId":null,"fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
+    reject(R"({"hallId":1,"layoutVersion":3,"permissionsVersion":2,"ordersVersion":4,"kind":"hall.created","entityId":"1","fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
+    reject(R"({"hallId":1,"layoutVersion":3,"permissionsVersion":2,"ordersVersion":4,"kind":"hall.hidden","entityId":0,"fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
+    reject(R"({"hallId":1,"layoutVersion":3,"permissionsVersion":2,"ordersVersion":4,"kind":"hall.hidden","entityId":true,"fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
+    reject(R"({"hallId":1,"layoutVersion":3,"permissionsVersion":2,"ordersVersion":4,"kind":"hall.hidden","fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
+    reject(R"({"hallId":1,"layoutVersion":3,"permissionsVersion":2,"ordersVersion":4,"kind":"hall.hidden","fields":null,"occurredAt":"2026-11-25T20:00:00Z","extra":1})");
+    // ordersVersion is mandatory and must be a positive integer for every kind.
+    reject(R"({"hallId":2,"layoutVersion":5,"permissionsVersion":2,"kind":"order.created","entityId":41,"fields":{"order":{"id":41}},"occurredAt":"2026-11-26T12:00:01Z"})");
+    reject(R"({"hallId":2,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":0,"kind":"order.created","entityId":41,"fields":{"order":{"id":41}},"occurredAt":"2026-11-26T12:00:01Z"})");
+    reject(R"({"hallId":2,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":-1,"kind":"order.created","entityId":41,"fields":{"order":{"id":41}},"occurredAt":"2026-11-26T12:00:01Z"})");
+    reject(R"({"hallId":2,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":"21","kind":"order.created","entityId":41,"fields":{"order":{"id":41}},"occurredAt":"2026-11-26T12:00:01Z"})");
+    reject(R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":0,"kind":"table.updated","entityId":3,"fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
 
     check(event_forbids_subscription(event(1, "hall.hidden", 1), 7), "hall.hidden forbids all");
     check(event_forbids_subscription(event(1, "employee.removed", 7), 7),
@@ -287,6 +319,10 @@ void operation_events() {
         "employee.removed keeps other users");
     check(!event_forbids_subscription(event(1, "employee.assigned", 7), 7),
         "employee.assigned never authorizes");
+    for (const auto* kind : {"order.created", "order.item_added", "order.item_updated",
+             "order.item_removed", "order.delivered", "order.transferred", "order.closed"})
+        check(!event_forbids_subscription(event(1, kind, 41), 7),
+            "order events never change removal rules");
 }
 
 void revocations() {
