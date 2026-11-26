@@ -9,6 +9,7 @@ import 'halls/halls_page.dart';
 import 'history/order_history_page.dart';
 import 'menus/menus_page.dart';
 import 'ingredients/ingredients_page.dart';
+import 'reports/reports_page.dart';
 import '../operation_reads/operation_halls_view.dart';
 import '../../services/admin_api.dart';
 import '../../services/admin_realtime.dart';
@@ -51,6 +52,7 @@ enum _AdminSection {
   operationReads,
   employees,
   history,
+  reports,
 }
 
 typedef LoadAdminActivities =
@@ -269,6 +271,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
         token: widget.sessionToken,
       ),
       _AdminSection.history => OrderHistoryPage(
+        spanish: _es,
+        token: widget.sessionToken,
+      ),
+      _AdminSection.reports => ReportsPage(
         spanish: _es,
         token: widget.sessionToken,
       ),

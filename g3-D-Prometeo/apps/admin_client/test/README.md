@@ -30,6 +30,11 @@ también descarta sockets que llegan después de `dispose`.
 cubre el diálogo de pago, la lista de pagos/restante y la acción «Historial».
 Los fixtures `orderJson` incluyen los campos nuevos para no aceptar pedidos sin
 `payments`/`totalPaid`/`remaining`.
+`reports_api_test.dart` cubre el transporte `/api/v1/reports/summary` y
+`/sales` con DPoP, validación local, errores y respuestas 200 mal formadas.
+`reports_page_test.dart` cubre la pantalla de reportes: salón y día UTC,
+resumen, ventas, estados vacío/error, descarte de respuestas antiguas,
+navegación del dashboard y renderizado sin overflow en viewports estrechos.
 
 Ejecutar `flutter analyze --no-pub` y `flutter test --no-pub` en esta carpeta.
 El E2E con servicios reales es opt-in (`REALTIME_E2E=true`); la suite normal lo
