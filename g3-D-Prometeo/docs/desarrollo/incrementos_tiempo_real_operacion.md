@@ -11,9 +11,10 @@ P2b tiene topología/provisión, adaptador y E2E real de consulta de estado
 implementados, revisados y commiteados. P3–P6 están implementados por partes; la
 recuperación por snapshot versionado, su E2E de dos clientes y **pedidos v1.1**
 (catálogo→operación→realtime→clientes, cobro parcial e historial) están
-commiteados y verificados. Quedan la aceptación funcional completa, UI Linux
-renderizada, Android, multi-instancia, reportes/MongoDB, respaldo y migración del
-backend anterior. **Outbox
+commiteados y verificados; reportes/MongoDB y la UI Linux renderizada de
+operación también están implementados y aceptados. Quedan la aceptación formal
+completa, UI de reportes, propina/cuentas divididas, Android, multi-instancia,
+respaldo y migración del backend anterior. **Outbox
 está descartado definitivamente y la revocación global de JWT queda fuera de
 alcance.** Consultar hashes vigentes con `git log` sobre las rutas afectadas.**
 Leer primero `AGENTS.md`, `CONTRIBUTING.md`, cargar `ub-mode` y revisar
@@ -215,17 +216,21 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
 - [x] Pedidos v1.1: catálogo por eventos, ocupación atómica, líneas, entrega,
   traslado, externos, UI en ambos clientes, E2E con pérdida de eventos, pagos
   parciales, restante, cierre exacto, pedido vacío e historial reciente.
+- [x] Reportes/MongoDB: servicio Drogon con `libmongoc`, `sales`/`daily`,
+  eventos `order.closed`, API y gateway; E2E evento→Mongo→resumen.
+- [x] UI Linux renderizada: integration tests opt-in de admin y operativo con
+  login real, pedidos, cobro e historial; capturas y stack aislado.
 - [ ] Pedidos v1.2 autorizable: propina, cuentas divididas por productos,
-  sobrepago/change, devoluciones y reportes.
-- [ ] P6: UI Linux renderizada, Android y aceptación funcional completa
-  pendientes.
+  sobrepago/change, devoluciones y UI de reportes.
+- [ ] P6: Android, aceptación formal completa y multi-instancia pendientes.
 
-**Siguiente acción vigente:** recuperación, pedidos v1.1 e historial están
-commiteados y verificados. No repetir aceptación P1/P2a/P2b, crear servicios no
-aprobados, limpiar recursos conservados ni marcar P2/P3/P5 completos. Lo
-siguiente autorizable es cuentas divididas/propina/change, reportes/MongoDB,
-respaldo, migración/retiro, UI Linux renderizada, Android y multi-instancia. Nada de ello se infiere de este cierre. Las bitácoras
-inferiores conservan los estados históricos, no instrucciones vigentes.
+**Siguiente acción vigente:** recuperación, pedidos v1.1, reportes/MongoDB y UI
+Linux están commiteados y verificados. No repetir aceptación P1/P2a/P2b, crear
+servicios no aprobados, limpiar recursos conservados ni marcar P2/P3/P5
+completos. Lo siguiente autorizable es propina/cuentas divididas/change, UI de
+reportes, respaldo, migración/retiro, Android y multi-instancia. Nada de ello se
+infiere de este cierre. Las bitácoras inferiores conservan los estados
+históricos, no instrucciones vigentes.
 
 ### Propuesta histórica anterior a P2a (no es la siguiente acción vigente)
 
@@ -1601,3 +1606,47 @@ Resultado **1/1 passed**, exit 0. Evidencia:
 
 Límites: sin propina, cuentas divididas por productos, sobrepago/change,
 devoluciones, reportes/MongoDB, UI Linux renderizada, Android ni multi-instancia.
+
+## Evidencia reportes MongoDB y aceptación UI Linux
+
+2026-11-26. Servicio `services/reports` en C++/Drogon con `libmongoc` (API C, sin
+`mongocxx`), autorizado por el usuario; MongoDB `8.0` local.
+
+- Exchange/cola `prometeo.reports.operation.q`; consumidor de `order.closed`.
+- Proyecciones `sales` (`_id=order.id`) y `daily`; upsert idempotente.
+- API admin `/api/v1/reports/summary` y `/sales` por gateway; health con ping
+  MongoDB.
+- Compose añade `mongo` + volumen `reports_data` + red `analytics`; prepare_dev
+  genera credenciales separadas y gateway enruta reportes.
+- Pruebas: CTest **5/5** (Mongo opt-in omitido), PostgreSQL/Mongo aislados,
+  provisión **19 OK**, compose **29 OK**, prepare **33 OK**, gateway config
+  **12 OK**.
+
+### E2E combinado
+
+`orders_e2e_test.dart` ahora valida además:
+- pago parcial visible en ambos clientes;
+- sobrepago rechazado;
+- cierre con el resto e historial con dos pagos;
+- pedido vacío cerrado y mesa reutilizada;
+- **reportes**: evento `order.closed` → MongoDB → `/api/v1/reports/summary`
+  con 4 ventas, total 21000 y producto agregado.
+
+Resultado **1/1 passed**, exit 0. Evidencia:
+`/tmp/opencode/orders-e2e/run-3e7356c41d23/`. Stack retirado sin residuos.
+
+### UI Linux renderizada
+
+Ambos clientes tienen `integration_test` opt-in y ejecutaron
+`flutter test integration_test -d linux` contra stacks reales aislados:
+
+- admin: **PASS**, 3 capturas reales, 197 pruebas normales;
+- operativo: **PASS**, capturas, 160 pruebas normales, aterrizaje directo en
+  `OperationHallsView` y sin el bloqueador legacy de reconexión;
+- splash sin `verifyCloudApiIsRunning` en ambos.
+
+Evidencia: `/tmp/opencode/ui-admin/report.md` y
+`/tmp/opencode/ui-operational/report-landing.md`.
+
+Límites: UI de reportes en admin todavía no implementada; sin Android, propina,
+cuentas divididas, respaldo, migración/retiro ni multi-instancia.

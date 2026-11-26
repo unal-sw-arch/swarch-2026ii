@@ -412,6 +412,22 @@ El detalle consta en el
 [plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-cobro-v11-e-historial)
 y en `/tmp/opencode/orders-e2e/run-079bc8fb1cce/`.
 
+## Reportes y MongoDB
+
+Contrato: [reportes](../contratos/reportes.md). Servicio `services/reports`
+Drogon con `libmongoc` C, consumidor de `order.closed` y proyecciones `sales` y
+`daily` en MongoDB.
+
+| Requisito | Implementación / referencia portable | Evidencia y límite |
+|---|---|---|
+| RNF-001 | [`services/reports`](../../services/reports), Compose, gateway | Quinto servicio Drogon con TLS, JWT/DPoP y ruta `/api/v1/reports`; E2E real de evento→Mongo→resumen |
+| RNF-002 | [`mongo_repository`](../../services/reports/features/reports/mongo_repository.cpp), [`infrastructure/mongo`](../../infrastructure/mongo) | Base `prometeo_reports`, usuario separado, `sales`/`daily`, upsert idempotente; sin TLS interno (red aislada) |
+| RNF-003/RNF-012 | Cola `prometeo.reports.operation.q` | Consumo exclusivo por AMQP/TLS de eventos de operación; sin HTTP entre servicios |
+| RNF-014 | Upsert por `_id=order.id` y recálculo diario | Duplicado no duplica venta; sin outbox/replay; fallo de Mongo deja mensaje sin ack |
+
+Límites: sin UI de reportes todavía, sin filtros por rango de fechas, sin TLS
+Mongo interno, sin multi-instancia.
+
 ## Decisiones futuras de tiempo real y operación
 
 Base histórica: catálogo `6e3115d`; P1 documentado en `25023b8`. Se conserva toda la

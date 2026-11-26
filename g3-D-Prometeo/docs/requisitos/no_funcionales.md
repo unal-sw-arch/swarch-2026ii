@@ -6,7 +6,7 @@ Restricciones confirmadas del sistema objetivo, según la [arquitectura](../arqu
 
 - **Descripción:** los clientes serán Flutter, la entrada será un API gateway NGINX y los servicios locales de identidad, catálogo, operación, reportes y realtime se implementarán con C++/Drogon.
 - **Prioridad:** pendiente de priorización.
-- **Estado:** implementación parcial: identidad, catálogo, operación y realtime Drogon existen y están probados; reportes/MongoDB siguen pendientes.
+- **Estado:** implementados los cinco servicios Drogon: identidad, catálogo, operación, reportes y realtime; gateway y clientes Flutter existen. Aceptación formal completa y multi-instancia siguen pendientes.
 - **Criterios de aceptación:**
   - El inventario de despliegue identifica clientes Flutter, gateway NGINX y los cinco servicios locales C++/Drogon con sus responsabilidades.
   - Las consultas y comandos HTTPS de los clientes pasan por el gateway hacia los servicios REST; las conexiones WSS se dirigen al servicio de tiempo real como muestra el diagrama.
@@ -16,7 +16,7 @@ Restricciones confirmadas del sistema objetivo, según la [arquitectura](../arqu
 
 - **Descripción:** un servidor PostgreSQL tendrá tres bases separadas para identidad, catálogo y operación; el historial pertenece a operación; reportes tendrá proyecciones en MongoDB.
 - **Prioridad:** pendiente de priorización.
-- **Estado:** tres bases y credenciales separadas implementadas; esquemas de identidad, catálogo y operación (incluido pedidos e historial futuro) presentes; MongoDB de reportes pendiente.
+- **Estado:** tres bases PostgreSQL y MongoDB de reportes implementados con credenciales separadas; esquemas de identidad, catálogo y operación (pedidos/pagos) presentes. Historial consultable y asignación fina de tablas siguen pendientes.
 - **Criterios de aceptación:**
   - El mapa de propiedad y la configuración de datos distinguen los PostgreSQL de identidad, catálogo y operación y el MongoDB de proyecciones de reportes.
   - El historial tiene a operación como servicio propietario y no se documenta como otro almacén de negocio independiente.
