@@ -15,12 +15,18 @@ from test_provision_rabbitmq import FakeBroker, fail, ok
 
 
 PUBLISHER, CONSUMER = "prometeo_operation_publisher", "prometeo_operation_events"
-SECRETS = {PUBLISHER: "a" * 32, CONSUMER: "b" * 32}
+SERVICE, REALTIME = "prometeo_operation_service", "prometeo_operation_realtime"
+SECRETS = {PUBLISHER: "a" * 32, CONSUMER: "b" * 32,
+           SERVICE: "c" * 32, REALTIME: "d" * 32}
 CREDENTIALS = (
     f"PROMETEO_OPERATION_PUBLISHER_USER={PUBLISHER}\n"
     f"PROMETEO_OPERATION_PUBLISHER_PASSWORD={SECRETS[PUBLISHER]}\n"
     f"PROMETEO_OPERATION_CONSUMER_USER={CONSUMER}\n"
     f"PROMETEO_OPERATION_CONSUMER_PASSWORD={SECRETS[CONSUMER]}\n"
+    f"PROMETEO_OPERATION_SERVICE_USER={SERVICE}\n"
+    f"PROMETEO_OPERATION_SERVICE_PASSWORD={SECRETS[SERVICE]}\n"
+    f"PROMETEO_OPERATION_REALTIME_USER={REALTIME}\n"
+    f"PROMETEO_OPERATION_REALTIME_PASSWORD={SECRETS[REALTIME]}\n"
 )
 
 
@@ -77,6 +83,8 @@ class ProvisionOperationTests(unittest.TestCase):
         self.assertEqual(self.broker.passwords, SECRETS)
         self.assertEqual(self.broker.users[PUBLISHER], "")
         self.assertEqual(self.broker.users[CONSUMER], "")
+        self.assertEqual(self.broker.users[SERVICE], "")
+        self.assertEqual(self.broker.users[REALTIME], "")
         self.assertEqual(self.broker.users["guest"], "administrator")
         self.assertIn("prometeo_p1_client", self.broker.users)
         self.assertIn("prometeo-p1-lab", self.broker.vhosts)
@@ -92,48 +100,96 @@ class ProvisionOperationTests(unittest.TestCase):
         self.assertEqual(self.invoke()[0], 0)
         data = self.broker.topology
         self.assertEqual(data["vhosts"], [{"name": "prometeo-operation-lab"}])
-        self.assertEqual(data["exchanges"], [{
-            "arguments": {}, "auto_delete": False, "durable": True, "internal": False,
-            "name": "prometeo.operation.events", "type": "topic",
-            "vhost": "prometeo-operation-lab"}])
-        self.assertEqual(data["queues"], [])
-        self.assertEqual(data["bindings"], [])
+        exchanges = {exchange["name"]: exchange for exchange in data["exchanges"]}
+        self.assertEqual(set(exchanges), {
+            "prometeo.operation.events",
+            "prometeo.operation.permissions.request",
+            "prometeo.operation.permissions.reply"})
+        self.assertEqual(exchanges["prometeo.operation.events"]["type"], "topic")
+        self.assertEqual(exchanges["prometeo.operation.permissions.request"]["type"], "direct")
+        self.assertEqual(exchanges["prometeo.operation.permissions.reply"]["type"], "topic")
+        for exchange in exchanges.values():
+            self.assertTrue(exchange["durable"])
+            self.assertFalse(exchange["auto_delete"])
+            self.assertFalse(exchange["internal"])
+            self.assertEqual(exchange["vhost"], "prometeo-operation-lab")
+        queues = {queue["name"]: queue for queue in data["queues"]}
+        self.assertEqual(set(queues), {
+            "prometeo.operation.permissions.request.q",
+            "prometeo.operation.permissions.reply.q"})
+        for queue in queues.values():
+            self.assertTrue(queue["durable"])
+            self.assertFalse(queue["auto_delete"])
+            self.assertEqual(queue["vhost"], "prometeo-operation-lab")
+        bindings = {(binding["source"], binding["destination"], binding["routing_key"])
+                    for binding in data["bindings"]}
+        self.assertEqual(bindings, {
+            ("prometeo.operation.permissions.request",
+             "prometeo.operation.permissions.request.q",
+             "prometeo.operation.permissions.query"),
+            ("prometeo.operation.permissions.reply",
+             "prometeo.operation.permissions.reply.q",
+             "prometeo.operation.permissions.#")})
+        for binding in data["bindings"]:
+            self.assertEqual(binding["destination_type"], "queue")
+            self.assertEqual(binding["vhost"], "prometeo-operation-lab")
         self.assertEqual(set(data), {"vhosts", "exchanges", "queues", "bindings"})
 
     def test_acl_are_exact_and_anchored(self):
         expected = {
             PUBLISHER: ("^$", r"^prometeo\.operation\.events$", "^$"),
             CONSUMER: (provision.QUEUE_PATTERN, provision.QUEUE_PATTERN,
-                       r"^(prometeo\.operation\.events|prometeo\.operation\.realtime\..*)$")}
+                       r"^(prometeo\.operation\.events|prometeo\.operation\.realtime\..*)$"),
+            SERVICE: ("^$", r"^prometeo\.operation\.permissions\.reply$",
+                      r"^prometeo\.operation\.permissions\.request\.q$"),
+            REALTIME: (
+                provision.QUEUE_PATTERN,
+                r"^(prometeo\.operation\.permissions\.request|prometeo\.operation\.realtime\..*)$",
+                r"^(prometeo\.operation\.events|prometeo\.operation\.permissions\.reply\.q"
+                r"|prometeo\.operation\.realtime\..*)$")}
         self.assertEqual(provision.PERMISSIONS, expected)
         for acl in expected.values():
             for regex in acl:
                 self.assertIsNone(re.fullmatch(regex, "prometeo.p1.lab.topic"))
                 self.assertIsNone(re.fullmatch(regex, "prometeo.p2b.session.request"))
                 self.assertIsNone(re.fullmatch(regex, "arbitrary"))
+                self.assertIsNone(re.fullmatch(regex, "prometeo.operation.events.other"))
         self.assertIsNotNone(re.fullmatch(provision.QUEUE_PATTERN,
                                           "prometeo.operation.realtime.test.a1"))
         self.assertIsNone(re.fullmatch(provision.QUEUE_PATTERN,
-                                       "prometeo.operation.events.other"))
+                                       "prometeo.operation.events"))
+        self.assertIsNotNone(re.fullmatch(expected[SERVICE][2],
+                                          "prometeo.operation.permissions.request.q"))
+        self.assertIsNone(re.fullmatch(expected[SERVICE][2],
+                                       "prometeo.operation.permissions.reply.q"))
+        self.assertIsNotNone(re.fullmatch(expected[REALTIME][2],
+                                          "prometeo.operation.permissions.reply.q"))
+        self.assertIsNone(re.fullmatch(expected[REALTIME][1],
+                                       "prometeo.operation.permissions.reply"))
+        self.assertIsNotNone(re.fullmatch(expected[PUBLISHER][1],
+                                          "prometeo.operation.events"))
 
-    def test_definitions_file_is_durable_exchange_only(self):
+    def test_definitions_file_is_durable_and_additive(self):
         data = json.loads(provision.DEFINITIONS.read_text())
         self.assertEqual(data["vhosts"], [{"name": provision.VHOST}])
-        self.assertEqual(len(data["exchanges"]), 1)
-        exchange = data["exchanges"][0]
-        self.assertEqual(exchange["name"], provision.EXCHANGE)
-        self.assertEqual(exchange["type"], "topic")
-        self.assertTrue(exchange["durable"])
-        self.assertFalse(exchange["auto_delete"])
-        self.assertEqual(data["queues"], [])
-        self.assertEqual(data["bindings"], [])
+        self.assertEqual({exchange["name"] for exchange in data["exchanges"]}, {
+            provision.EXCHANGE, provision.REQUEST_EXCHANGE, provision.REPLY_EXCHANGE})
+        self.assertEqual({queue["name"] for queue in data["queues"]}, {
+            "prometeo.operation.permissions.request.q",
+            "prometeo.operation.permissions.reply.q"})
+        self.assertEqual(len(data["bindings"]), 2)
+        for resource in data["exchanges"] + data["queues"]:
+            self.assertTrue(resource["durable"])
+            self.assertFalse(resource["auto_delete"])
 
     def test_dry_run_is_offline_and_never_authenticates(self):
         def forbidden(*args):
             self.fail("dry-run no debe llamar al broker")
         code, out, err = self.invoke("--dry-run", runner=forbidden)
         self.assertEqual((code, err), (0, ""))
-        for name in (provision.VHOST, PUBLISHER, CONSUMER, provision.EXCHANGE):
+        for name in (provision.VHOST, PUBLISHER, CONSUMER, SERVICE, REALTIME,
+                     provision.EXCHANGE, provision.REQUEST_EXCHANGE,
+                     provision.REPLY_EXCHANGE):
             self.assertIn(name, out)
 
     def test_dry_run_executable_exits_zero(self):
@@ -162,7 +218,9 @@ class ProvisionOperationTests(unittest.TestCase):
         invalid = [
             (CREDENTIALS, 0o644),
             (CREDENTIALS.replace(CONSUMER, PUBLISHER), 0o600),
+            (CREDENTIALS.replace(SERVICE, PUBLISHER), 0o600),
             (CREDENTIALS.replace(SECRETS[CONSUMER], SECRETS[PUBLISHER]), 0o600),
+            (CREDENTIALS.replace(SECRETS[REALTIME], SECRETS[SERVICE]), 0o600),
             (CREDENTIALS.replace(SECRETS[PUBLISHER], "bad"), 0o600),
             (CREDENTIALS + "OTHER=value\n", 0o600),
             (CREDENTIALS.splitlines()[0] + "\n", 0o600),

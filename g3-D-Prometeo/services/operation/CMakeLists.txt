@@ -23,7 +23,7 @@ FetchContent_Declare(rabbitmq_c
 FetchContent_MakeAvailable(rabbitmq_c)
 
 add_library(operation_core features/auth/crypto.cpp features/auth/security.cpp
-  features/halls/domain.cpp features/events/domain.cpp)
+  features/halls/domain.cpp features/events/domain.cpp features/permissions/domain.cpp)
 target_include_directories(operation_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${JWT_CPP_INCLUDE_DIR})
 target_link_libraries(operation_core PUBLIC Drogon::Drogon OpenSSL::Crypto)
 target_compile_options(operation_core PRIVATE -Wall -Wextra -Wpedantic)
@@ -41,9 +41,13 @@ if(BUILD_TESTING)
   add_executable(operation_amqp_publisher_tests tests/amqp_publisher_tests.cpp)
   target_link_libraries(operation_amqp_publisher_tests PRIVATE operation_runtime)
   add_test(NAME operation_amqp_publisher COMMAND operation_amqp_publisher_tests)
+  add_executable(operation_permissions_tests tests/permissions_tests.cpp)
+  target_link_libraries(operation_permissions_tests PRIVATE operation_runtime)
+  add_test(NAME operation_permissions COMMAND operation_permissions_tests)
 endif()
 add_library(operation_runtime config.cpp worker_pool.cpp features/halls/postgres.cpp
-  features/halls/http_controller.cpp features/events/amqp_publisher.cpp)
+  features/halls/http_controller.cpp features/events/amqp_publisher.cpp
+  features/permissions/postgres_repository.cpp features/permissions/amqp_consumer.cpp)
 target_link_libraries(operation_runtime PUBLIC operation_core PostgreSQL::PostgreSQL
   rabbitmq-static OpenSSL::SSL)
 target_compile_options(operation_runtime PRIVATE -Wall -Wextra -Wpedantic)

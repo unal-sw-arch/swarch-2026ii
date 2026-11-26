@@ -1,5 +1,6 @@
 #include "features/halls/repository.h"
 #include "features/halls/postgres.h"
+#include "features/permissions/postgres_repository.h"
 #include "features/auth/crypto.h"
 #include <algorithm>
 #include <atomic>
@@ -112,6 +113,25 @@ int main() {
         auto admin_hall = repo.hall_for_user(1, hidden);
         check(admin_hall.has_value() && admin_hall->hidden && !admin_hall->assigned);
         check(!repo.hall_for_user(7, 9999999).has_value());
+
+        // P5b-contract: permission lookup is assignment/hidden/versions only;
+        // the identity role never exists in this database.
+        PostgresPermissionRepository permissions(conninfo);
+        auto visible_permission = permissions.lookup(7, visible);
+        check(visible_permission.has_value() && visible_permission->assigned &&
+            !visible_permission->hidden);
+        auto visible_state = hall_state(db, visible);
+        check(visible_permission->layout_version == visible_state.layout_version &&
+            visible_permission->permissions_version == visible_state.permissions_version);
+        auto hidden_permission = permissions.lookup(7, hidden);
+        check(hidden_permission.has_value() && hidden_permission->assigned &&
+            hidden_permission->hidden);
+        auto unassigned_permission = permissions.lookup(7, other);
+        check(unassigned_permission.has_value() && !unassigned_permission->assigned &&
+            !unassigned_permission->hidden);
+        auto admin_permission = permissions.lookup(1, visible);
+        check(admin_permission.has_value() && !admin_permission->assigned);
+        check(!permissions.lookup(7, 9999999).has_value());
 
         // P3-3a writes: real uniqueness, logical hiding, assignments and versions.
         auto created = repo.create_hall("P3-3a Sala");

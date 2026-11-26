@@ -36,6 +36,17 @@ Config load_config(const Environment& env) {
             required(env, "OPERATION_RABBITMQ_PASSWORD"), required(env, "OPERATION_RABBITMQ_TLS_CA")};
         validate_rabbitmq_config(*config.rabbitmq);
     }
+    if (!env("OPERATION_PERMISSIONS_RABBITMQ_URL").empty() ||
+        !env("OPERATION_PERMISSIONS_RABBITMQ_USER").empty() ||
+        !env("OPERATION_PERMISSIONS_RABBITMQ_PASSWORD").empty() ||
+        !env("OPERATION_PERMISSIONS_RABBITMQ_TLS_CA").empty()) {
+        config.permissions_rabbitmq = RabbitMqConfig{
+            required(env, "OPERATION_PERMISSIONS_RABBITMQ_URL"),
+            required(env, "OPERATION_PERMISSIONS_RABBITMQ_USER"),
+            required(env, "OPERATION_PERMISSIONS_RABBITMQ_PASSWORD"),
+            required(env, "OPERATION_PERMISSIONS_RABBITMQ_TLS_CA")};
+        validate_rabbitmq_config(*config.permissions_rabbitmq);
+    }
     auto age = env("DPOP_MAX_AGE_SECONDS");
     if (!age.empty()) {
         auto [end, error] = std::from_chars(age.data(), age.data() + age.size(), config.dpop_max_age);

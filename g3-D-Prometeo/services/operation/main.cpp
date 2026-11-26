@@ -1,5 +1,6 @@
 #include "config.h"
 #include "features/halls/http_controller.h"
+#include "features/permissions/amqp_consumer.h"
 #include <chrono>
 #include <cstdlib>
 #include <iostream>
@@ -24,6 +25,12 @@ int main() {
             operation::read_file(config.rabbitmq->tls_ca);
             amqp_events = std::make_unique<operation::AmqpEventPublisher>(*config.rabbitmq);
             events = amqp_events.get();
+        }
+        std::unique_ptr<operation::PermissionAmqpTransport> permissions;
+        if (config.permissions_rabbitmq) {
+            operation::read_file(config.permissions_rabbitmq->tls_ca);
+            permissions = std::make_unique<operation::PermissionAmqpTransport>(
+                *config.permissions_rabbitmq, config.database_url);
         }
         operation::WorkerPool workers(2, 32);
         operation::HttpController controller(security, repository, workers, clock, *events);

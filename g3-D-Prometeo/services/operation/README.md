@@ -22,6 +22,7 @@ arrancar. Contrato:
 | `PUBLIC_API_ORIGIN` | Origen HTTPS externo sin path, query ni barra final; incluye puerto externo si aplica |
 | `DPOP_MAX_AGE_SECONDS` | Opcional, 60 por defecto, rango 1..3600, sin tolerancia de futuro |
 | `OPERATION_RABBITMQ_URL` / `_USER` / `_PASSWORD` / `_TLS_CA` | Opcionales en conjunto: si falta alguna, todas son obligatorias. URL `amqps://host:5671/<vhost>` con vhost `prometeo-operation-lab`; CA legible por el proceso |
+| `OPERATION_PERMISSIONS_RABBITMQ_URL` / `_USER` / `_PASSWORD` / `_TLS_CA` | Opcionales en conjunto e independientes del publicador: habilitan el consumidor P5b de permisos; usuario `prometeo_operation_service`. Si faltan las cuatro, solo se deshabilita ese consumidor |
 
 Sin secretos por defecto. No se imprime conninfo, tokens, cuerpos ni excepciones
 de bibliotecas. Configuración inválida impide abrir el listener. Rol técnico de
@@ -121,6 +122,27 @@ con CA y hostname verificados y no declara recursos del broker. La topología y
 las ACL se aprovisionan con
 [`scripts/local/provision_operation_amqp.py`](../../scripts/local/provision_operation_amqp.py)
 y [`infrastructure/rabbitmq/operation_definitions.json`](../../infrastructure/rabbitmq/operation_definitions.json).
+
+## Permisos de operación por AMQP (P5b-contract)
+
+El servicio consume consultas puntuales de permiso por `(userId, hallId)` y
+responde por correlación; es el snapshot inicial de realtime, no el flujo de
+eventos. Contrato exacto y límites en
+[`features/permissions/README.md`](features/permissions/README.md).
+
+- Vhost `prometeo-operation-lab`; cola ya provisionada
+  `prometeo.operation.permissions.request.q`; reply por
+  `prometeo.operation.permissions.<correlation_id>`.
+- `AUTHORIZED` refleja únicamente la asignación en `employee_halls`; operación
+  no conoce roles. El admin lo resuelve realtime con el JWT.
+- `hidden` se informa, no se niega; un salón inexistente es `DENIED` con
+  versiones 0 y un fallo de base/request inválido es `UNAVAILABLE` con
+  versiones 0.
+- Cuatro variables `OPERATION_PERMISSIONS_RABBITMQ_*` independientes del
+  publicador de eventos; si faltan, el consumidor queda deshabilitado y HTTPS
+  sigue funcionando.
+- Un hilo, una conexión/canal, TLS verificado, prefetch 1, ack manual, sin
+  declarar recursos, sin reconexión automática y parada limpia.
 
 ## Construcción y pruebas
 

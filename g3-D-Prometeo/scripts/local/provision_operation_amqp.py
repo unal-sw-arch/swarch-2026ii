@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Provisiona exclusivamente el laboratorio de eventos de operación (P4-events).
+"""Provisiona el laboratorio de eventos y permisos de operación (P4/P5b).
 
 Uso (solo sobre un proyecto propio, nuevo y aislado, preparado por el operador):
   python3 -B scripts/local/provision_operation_amqp.py \\
@@ -11,14 +11,17 @@ El archivo explícito, regular y 0600 contiene exactamente:
   PROMETEO_OPERATION_PUBLISHER_PASSWORD=<32 hex minúsculos>
   PROMETEO_OPERATION_CONSUMER_USER=prometeo_operation_events
   PROMETEO_OPERATION_CONSUMER_PASSWORD=<32 hex minúsculos distintos>
+  PROMETEO_OPERATION_SERVICE_USER=prometeo_operation_service
+  PROMETEO_OPERATION_SERVICE_PASSWORD=<32 hex minúsculos distintos>
+  PROMETEO_OPERATION_REALTIME_USER=prometeo_operation_realtime
+  PROMETEO_OPERATION_REALTIME_PASSWORD=<32 hex minúsculos distintos>
 
 No genera, muestra ni reutiliza secretos de P1/P2b. Los secretos llegan por
 stdin al contenedor usando el transporte de provision_rabbitmq.py. --dry-run
 valida configuración/credenciales y muestra el plan offline, sin Docker ni
 efectos. La importación aditiva de operation_definitions.json se repite de
 forma idempotente; ante incompatibilidad del broker se detiene, nunca borra
-colas ni recursos ajenos. El consumidor no se implementa aquí: solo se le
-autorizan colas realtime nuevas bajo su prefijo.
+colas ni recursos ajenos. No se toca P1, P2b ni guest.
 
 Códigos: 0 correcto, 2 configuración/argumentos/credenciales, 4 broker.
 """
@@ -36,12 +39,22 @@ DEFINITIONS = ROOT / "infrastructure/rabbitmq/operation_definitions.json"
 VHOST = "prometeo-operation-lab"
 PUBLISHER = "prometeo_operation_publisher"
 CONSUMER = "prometeo_operation_events"
+SERVICE = "prometeo_operation_service"
+REALTIME = "prometeo_operation_realtime"
 EXCHANGE = "prometeo.operation.events"
+REQUEST_EXCHANGE = "prometeo.operation.permissions.request"
+REPLY_EXCHANGE = "prometeo.operation.permissions.reply"
 QUEUE_PATTERN = r"^prometeo\.operation\.realtime\..*$"
 PERMISSIONS = {
     PUBLISHER: ("^$", r"^prometeo\.operation\.events$", "^$"),
     CONSUMER: (QUEUE_PATTERN, QUEUE_PATTERN,
                r"^(prometeo\.operation\.events|prometeo\.operation\.realtime\..*)$"),
+    SERVICE: ("^$", r"^prometeo\.operation\.permissions\.reply$",
+              r"^prometeo\.operation\.permissions\.request\.q$"),
+    REALTIME: (QUEUE_PATTERN,
+               r"^(prometeo\.operation\.permissions\.request|prometeo\.operation\.realtime\..*)$",
+               r"^(prometeo\.operation\.events|prometeo\.operation\.permissions\.reply\.q"
+               r"|prometeo\.operation\.realtime\..*)$"),
 }
 # Un archivo temporal privado dentro del contenedor evita asumir que
 # rabbitmqctl import_definitions interpreta '-' como stdin.
@@ -66,18 +79,20 @@ def read_credentials(path):
         raise ValueError("formato de credenciales de operación inválido")
     values = dict(pairs)
     keys = {f"PROMETEO_OPERATION_{role}_{field}"
-            for role in ("PUBLISHER", "CONSUMER") for field in ("USER", "PASSWORD")}
+            for role in ("PUBLISHER", "CONSUMER", "SERVICE", "REALTIME")
+            for field in ("USER", "PASSWORD")}
     if len(values) != len(pairs) or set(values) != keys:
         raise ValueError("claves de credenciales de operación incompletas o inesperadas")
     accounts = {}
-    for role, user in (("PUBLISHER", PUBLISHER), ("CONSUMER", CONSUMER)):
+    for role, user in (("PUBLISHER", PUBLISHER), ("CONSUMER", CONSUMER),
+                       ("SERVICE", SERVICE), ("REALTIME", REALTIME)):
         if values[f"PROMETEO_OPERATION_{role}_USER"] != user:
             raise ValueError("usuario de operación inesperado")
         secret = values[f"PROMETEO_OPERATION_{role}_PASSWORD"]
         if not re.fullmatch(r"[0-9a-f]{32}", secret):
             raise ValueError("secreto de operación inválido")
         accounts[user] = secret
-    if len(set(accounts.values())) != 2:
+    if len(set(accounts.values())) != len(accounts):
         raise ValueError("los secretos de operación deben ser distintos")
     return accounts
 

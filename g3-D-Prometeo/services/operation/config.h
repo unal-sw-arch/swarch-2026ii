@@ -7,6 +7,9 @@ struct Config {
     std::string database_url, tls_cert_file, tls_key_file, public_key_file, key_id, issuer, public_origin;
     Timestamp dpop_max_age;
     std::optional<RabbitMqConfig> rabbitmq;
+    // P5b-contract permission consumer. Independent from the event publisher:
+    // the service consumes requests and publishes replies with another user.
+    std::optional<RabbitMqConfig> permissions_rabbitmq;
 };
 Config load_config(const Environment& env);
 std::string read_file(const std::string& path);
