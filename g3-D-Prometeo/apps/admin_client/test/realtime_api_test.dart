@@ -127,6 +127,32 @@ void main() {
     expect(realtime.isConnected, isTrue);
   });
 
+  test('dispose rejects and closes a late connector result', () async {
+    final pending = Completer<RealtimeSocket>();
+    final started = Completer<void>();
+    final client = RealtimeClient(
+      identity: identity,
+      connector: (_, _, _) {
+        started.complete();
+        return pending.future;
+      },
+    );
+    final opening = client.connect('admin-token');
+    final rejected = expectLater(
+      opening,
+      throwsA(isA<RealtimeStateException>()),
+    );
+    await started.future;
+    await client.dispose();
+    // A disposed client never installs a listener on the late socket.
+    final drain = socket.messages.listen((_) {});
+    pending.complete(socket);
+    await rejected;
+    expect(socket.closeCode, 1000);
+    expect(client.isConnected, isFalse);
+    await drain.cancel();
+  });
+
   test('parses only the strict server messages', () async {
     await realtime.connect('admin-token');
     final received = <RealtimeMessage>[];

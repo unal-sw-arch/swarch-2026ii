@@ -15,3 +15,15 @@ exacto, ruta, DPoP, `layoutVersion` y errores 400/401/403/404/409/503) sin red
 real. `operation_halls_view_test.dart` cubre el diálogo de geometría: apertura,
 validación local, envío de solo campos cambiados, actualización inmediata del
 layout y reintento tras error visible.
+
+`operation_recovery_test.dart` usa snapshots/versions falsos y reloj controlado
+(`support/recovery_clock.dart`) para carreras, generaciones, huecos,
+duplicados, respuestas antiguas, permisos independientes, recuperación acotada,
+polling a 30 s, reconexión y cancelación. `operation_halls_realtime_test.dart`
+verifica su integración visual, 403/404, suspensión de permisos, reparación tras
+reconexión, backoff exacto y DPoP nuevo por handshake. `realtime_api_test.dart`
+también descarta sockets que llegan después de `dispose`.
+
+Ejecutar `flutter analyze --no-pub` y `flutter test --no-pub` en esta carpeta.
+El E2E con servicios reales es opt-in (`REALTIME_E2E=true`); la suite normal lo
+omite y no acredita integración real.

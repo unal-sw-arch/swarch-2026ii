@@ -12,7 +12,7 @@ No contiene UI ni estado de aplicación.
 - `OperationApi(token: ..., identity: ...).halls()`: lista de `HallSummary`
   (`id`, `name`, `hidden`).
 - `OperationApi(token: ..., identity: ...).layout(hallId)`: `HallLayout` con
-  `hall`, `tables`, `walls` y `groups` inmutables.
+  `hall`, `tables`, `walls`, `groups` y versiones de layout/permisos inmutables.
 - `updateTableGeometry(hallId, tableId, {x, y, width, height, rotation, version})`
   y `updateWallGeometry(...)`: PATCH con **solo** los campos no nulos.
   Devuelven `TableGeometryUpdate`/`WallGeometryUpdate` (entidad completa y
@@ -32,4 +32,14 @@ Reutiliza la instancia única `adminIdentity` (`device_auth`) para la cabecera
 sesión ni clave propias. `identity` solo se inyecta en pruebas. El parseo es
 estricto: campos ausentes o con otro tipo producen `INVALID_RESPONSE`.
 
-Pendiente: eventos, WSS, historial y cualquier otro endpoint.
+Pendiente: historial y cualquier otro endpoint no documentado.
+
+## Snapshot versionado y reparación
+
+`layout(id)` exige `layoutVersion` y `permissionsVersion` enteros positivos;
+no hay valores por defecto para versiones ausentes. El backend devuelve
+datos y versiones consistentes en una transacción. `versions(id)` consulta
+`GET /api/v1/operation/halls/{id}/versions` y devuelve `HallVersions`
+(`hallId`, `layoutVersion`, `permissionsVersion`); rechaza versiones inválidas
+o un identificador de otro salón y conserva los errores 403/404 del servidor.
+La feature `operation_reads` coordina la reparación por HTTPS, no el transporte.

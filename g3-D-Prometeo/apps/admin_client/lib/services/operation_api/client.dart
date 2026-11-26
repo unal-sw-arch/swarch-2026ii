@@ -25,6 +25,14 @@ class OperationApi {
   Future<HallLayout> layout(int hallId) async =>
       HallLayout.fromJson(await _get('/api/v1/operation/halls/$hallId/layout'));
 
+  Future<HallVersions> versions(int hallId) async {
+    final result = HallVersions.fromJson(
+      await _get('/api/v1/operation/halls/$hallId/versions'),
+    );
+    if (result.hallId != hallId) throw _invalidResponse();
+    return result;
+  }
+
   /// Crea un salón visible y único por nombre (201).
   Future<HallSummary> createHall(String name) async {
     final body = await _request(

@@ -122,10 +122,19 @@ final class RealtimeClient {
 
     _socket = socket;
     _closed = false;
+    // Old frames are fenced by socket identity; asynchronous teardown must not
+    // hold up the new subscription.
+    unawaited(_subscription?.cancel());
     _subscription = socket.messages.listen(
-      _receive,
-      onError: _socketError,
-      onDone: _socketDone,
+      (raw) {
+        if (identical(socket, _socket)) _receive(raw);
+      },
+      onError: (Object error, StackTrace stack) {
+        if (identical(socket, _socket)) _socketError(error, stack);
+      },
+      onDone: () {
+        if (identical(socket, _socket)) _socketDone();
+      },
     );
   }
 

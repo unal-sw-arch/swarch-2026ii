@@ -14,6 +14,7 @@ class OperationRealtimeEvent {
     required this.kind,
     required this.hallId,
     required this.layoutVersion,
+    required this.permissionsVersion,
     this.entityId,
     this.fields = const {},
   });
@@ -23,11 +24,14 @@ class OperationRealtimeEvent {
     final kind = value['kind'];
     final hallId = value['hallId'];
     final layoutVersion = value['layoutVersion'];
+    final permissionsVersion = value['permissionsVersion'];
     if (kind is! String ||
         hallId is! int ||
         hallId <= 0 ||
         layoutVersion is! int ||
-        layoutVersion < 0) {
+        layoutVersion <= 0 ||
+        permissionsVersion is! int ||
+        permissionsVersion <= 0) {
       return null;
     }
     final entityId = value['entityId'];
@@ -36,6 +40,7 @@ class OperationRealtimeEvent {
       kind: kind,
       hallId: hallId,
       layoutVersion: layoutVersion,
+      permissionsVersion: permissionsVersion,
       entityId: entityId is int && entityId > 0 ? entityId : null,
       fields: fields is Map
           ? Map<String, dynamic>.from(fields)
@@ -46,6 +51,7 @@ class OperationRealtimeEvent {
   final String kind;
   final int hallId;
   final int layoutVersion;
+  final int permissionsVersion;
   final int? entityId;
   final Map<String, dynamic> fields;
 
@@ -60,7 +66,9 @@ class OperationRealtimeEvent {
     'group.member_added' ||
     'group.member_removed' => OperationRealtimeEffect.reload,
     'hall.hidden' ||
-    'employee.removed' => OperationRealtimeEffect.clearSelection,
+    'hall.shown' ||
+    'employee.added' ||
+    'employee.removed' => OperationRealtimeEffect.reload,
     _ => OperationRealtimeEffect.none,
   };
 
@@ -68,6 +76,11 @@ class OperationRealtimeEvent {
   /// adivinar (evento de otro salón, entidad ausente o campo inválido).
   HallLayout? applyGeometry(HallLayout layout) {
     if (layout.hall.id != hallId) return null;
+    const geometry = {'x', 'y', 'width', 'height', 'rotation'};
+    final supported = kind == 'table.updated'
+        ? {...geometry, 'identifier'}
+        : geometry;
+    if (fields.keys.any((key) => !supported.contains(key))) return null;
     final id = entityId;
     if (id == null) return null;
     if (kind == 'table.updated') {
@@ -143,6 +156,6 @@ class OperationRealtimeEvent {
   double? _pickDouble(Map<String, dynamic> fields, String key, double current) {
     if (!fields.containsKey(key)) return current;
     final value = fields[key];
-    return value is num ? value.toDouble() : null;
+    return value is num && value.isFinite ? value.toDouble() : null;
   }
 }

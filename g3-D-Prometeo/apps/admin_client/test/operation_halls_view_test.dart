@@ -88,6 +88,13 @@ class _FakeOperationApi extends OperationApi {
   }
 
   @override
+  Future<HallVersions> versions(int hallId) async => HallVersions(
+    hallId: hallId,
+    layoutVersion: layouts[hallId]!.layoutVersion,
+    permissionsVersion: layouts[hallId]!.permissionsVersion,
+  );
+
+  @override
   Future<HallSummary> createHall(String name) async {
     createCalls++;
     createdName = name;
@@ -123,6 +130,8 @@ class _FakeOperationApi extends OperationApi {
       layouts = {
         ...layouts,
         hallId: HallLayout(
+          layoutVersion: layout.layoutVersion,
+          permissionsVersion: layout.permissionsVersion,
           hall: updated,
           tables: layout.tables,
           walls: layout.walls,
@@ -274,7 +283,7 @@ class _FakeOperationApi extends OperationApi {
         height: height ?? base.height,
         rotation: rotation ?? base.rotation,
       ),
-      layoutVersion: 9,
+      layoutVersion: 5,
     );
   }
 }
@@ -283,6 +292,8 @@ HallSummary _hall(int id, String name, {bool hidden = false}) =>
     HallSummary(id: id, name: name, hidden: hidden);
 
 HallLayout _layout() => HallLayout(
+  layoutVersion: 4,
+  permissionsVersion: 2,
   hall: _hall(7, 'Salón principal'),
   tables: const [
     HallTable(
@@ -397,7 +408,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('operation-hall-7')));
     await tester.pumpAndSettle();
 
-    expect(find.text('No se pudo cargar el layout.'), findsOneWidget);
+    expect(find.text('No se pudo sincronizar el salón.'), findsOneWidget);
     expect(find.byKey(const ValueKey('operation-layout')), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('operation-layout-retry')));
@@ -479,7 +490,7 @@ void main() {
     expect(api.lastWidth, isNull);
     expect(api.lastHeight, isNull);
     expect(api.lastRotation, isNull);
-    expect(api.lastVersion, isNull);
+    expect(api.lastVersion, 4);
     expect(api.layoutCalls, 1);
     expect(api.hallsCalls, 1);
     expect(find.byKey(const ValueKey('geometry-dialog')), findsNothing);
@@ -556,7 +567,7 @@ void main() {
     expect(api.lastRotation, isNull);
     expect(find.byKey(const ValueKey('geometry-dialog')), findsNothing);
     expect(find.textContaining('250×10'), findsOneWidget);
-    expect(find.text('Versión: 9'), findsOneWidget);
+    expect(find.text('Versión: 5'), findsOneWidget);
     expect(api.layoutCalls, 1);
   });
 

@@ -20,6 +20,8 @@ class HallSummary {
 
 class HallLayout {
   const HallLayout({
+    required this.layoutVersion,
+    required this.permissionsVersion,
     required this.hall,
     required this.tables,
     required this.walls,
@@ -27,6 +29,8 @@ class HallLayout {
   });
 
   factory HallLayout.fromJson(Map<String, dynamic> json) => HallLayout(
+    layoutVersion: _positiveVersion(json, 'layoutVersion'),
+    permissionsVersion: _positiveVersion(json, 'permissionsVersion'),
     hall: HallSummary.fromJson(_object(json['hall'])),
     tables: List.unmodifiable(
       _listField(
@@ -49,12 +53,16 @@ class HallLayout {
   );
 
   final HallSummary hall;
+  final int layoutVersion;
+  final int permissionsVersion;
   final List<HallTable> tables;
   final List<HallWall> walls;
   final List<HallGroup> groups;
 
   /// Replaces one table by id, keeping the rest of the layout untouched.
   HallLayout withTable(HallTable table) => HallLayout(
+    layoutVersion: layoutVersion,
+    permissionsVersion: permissionsVersion,
     hall: hall,
     tables: List.unmodifiable(
       tables.map((value) => value.id == table.id ? table : value),
@@ -65,6 +73,8 @@ class HallLayout {
 
   /// Replaces one wall by id, keeping the rest of the layout untouched.
   HallLayout withWall(HallWall wall) => HallLayout(
+    layoutVersion: layoutVersion,
+    permissionsVersion: permissionsVersion,
     hall: hall,
     tables: tables,
     walls: List.unmodifiable(
@@ -72,6 +82,39 @@ class HallLayout {
     ),
     groups: groups,
   );
+
+  HallLayout atVersion(int version) => HallLayout(
+    hall: hall,
+    tables: tables,
+    walls: walls,
+    groups: groups,
+    layoutVersion: version,
+    permissionsVersion: permissionsVersion,
+  );
+}
+
+class HallVersions {
+  const HallVersions({
+    required this.hallId,
+    required this.layoutVersion,
+    required this.permissionsVersion,
+  });
+
+  factory HallVersions.fromJson(Map<String, dynamic> json) => HallVersions(
+    hallId: _positiveVersion(json, 'hallId'),
+    layoutVersion: _positiveVersion(json, 'layoutVersion'),
+    permissionsVersion: _positiveVersion(json, 'permissionsVersion'),
+  );
+
+  final int hallId;
+  final int layoutVersion;
+  final int permissionsVersion;
+}
+
+int _positiveVersion(Map<String, dynamic> json, String key) {
+  final value = _intField(json, key);
+  if (value <= 0) throw _invalidResponse();
+  return value;
 }
 
 class HallTable {

@@ -110,8 +110,63 @@ void main() {
     );
   });
 
+  test(
+    'versions requests the hall route with fresh DPoP and typed versions',
+    () async {
+      responseBody = {
+        'hallId': 7,
+        'layoutVersion': 12,
+        'permissionsVersion': 3,
+      };
+      final api = OperationApi(token: token, identity: identity);
+      final versions = await api.versions(7);
+      expect(versions.hallId, 7);
+      expect(versions.layoutVersion, 12);
+      expect(versions.permissionsVersion, 3);
+      final first = requests.last.headers['DPoP'];
+      await api.versions(7);
+      expect(requests.last.url.path, '/api/v1/operation/halls/7/versions');
+      expect(requests.last.method, 'GET');
+      expect(requests.last.headers['Authorization'], 'DPoP $token');
+      expect(requests.last.headers['DPoP'], isNot(first));
+      expect(
+        dpopClaims(requests.last)['htu'],
+        'https://localhost:8443/api/v1/operation/halls/7/versions',
+      );
+    },
+  );
+
+  test('versions rejects an inconsistent hall id', () async {
+    responseBody = {'hallId': 8, 'layoutVersion': 12, 'permissionsVersion': 3};
+    await expectLater(
+      OperationApi(token: token, identity: identity).versions(7),
+      throwsA(isA<OperationApiException>()),
+    );
+  });
+
+  for (final code in [403, 404]) {
+    test('versions preserves HTTP $code and its domain error', () async {
+      status = code;
+      responseBody = {
+        'error': code == 403 ? 'HALL_FORBIDDEN' : 'HALL_NOT_FOUND',
+      };
+      await expectLater(
+        OperationApi(token: token, identity: identity).versions(7),
+        throwsA(
+          isA<OperationApiException>().having(
+            (error) => error.statusCode,
+            'status',
+            code,
+          ),
+        ),
+      );
+    });
+  }
+
   test('layout parses hall, tables, walls and groups', () async {
     responseBody = {
+      'layoutVersion': 7,
+      'permissionsVersion': 2,
       'hall': {'id': 7, 'name': 'Salón principal', 'hidden': false},
       'tables': [
         {
@@ -171,6 +226,8 @@ void main() {
 
   test('layout accepts empty collections', () async {
     responseBody = {
+      'layoutVersion': 1,
+      'permissionsVersion': 1,
       'hall': {'id': 1, 'name': 'Vacío', 'hidden': true},
       'tables': <Object>[],
       'walls': <Object>[],
@@ -303,7 +360,9 @@ void main() {
       ];
 
       for (final payload in cases) {
-        responseBody = payload;
+        responseBody = payload is Map<String, dynamic>
+            ? {'layoutVersion': 7, 'permissionsVersion': 2, ...payload}
+            : payload;
         await expectLater(
           OperationApi(token: token, identity: identity).layout(1),
           throwsA(

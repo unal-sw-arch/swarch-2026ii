@@ -6,6 +6,8 @@ HallSummary _hall(int id) =>
     HallSummary(id: id, name: 'Salón $id', hidden: false);
 
 HallLayout _layout() => HallLayout(
+  layoutVersion: 7,
+  permissionsVersion: 2,
   hall: _hall(7),
   tables: const [
     HallTable(
@@ -27,7 +29,7 @@ HallLayout _layout() => HallLayout(
 );
 
 OperationRealtimeEvent? _parse(Map<String, Object?> json) =>
-    OperationRealtimeEvent.tryParse(json);
+    OperationRealtimeEvent.tryParse({'permissionsVersion': 2, ...json});
 
 void main() {
   test('parses the operation envelope and classifies each kind', () {
@@ -67,7 +69,7 @@ void main() {
     for (final kind in ['hall.hidden', 'employee.removed']) {
       expect(
         _parse({'kind': kind, 'hallId': 7, 'layoutVersion': 8})!.effect,
-        OperationRealtimeEffect.clearSelection,
+        OperationRealtimeEffect.reload,
         reason: kind,
       );
     }
@@ -95,6 +97,17 @@ void main() {
       isNull,
     );
     expect(_parse({'kind': 3, 'hallId': 7, 'layoutVersion': 8}), isNull);
+    for (final version in [null, 0, -1, '2']) {
+      expect(
+        OperationRealtimeEvent.tryParse({
+          'kind': 'employee.removed',
+          'hallId': 7,
+          'layoutVersion': 8,
+          'permissionsVersion': version,
+        }),
+        isNull,
+      );
+    }
   });
 
   test('applies partial table geometry keeping untouched fields', () {
