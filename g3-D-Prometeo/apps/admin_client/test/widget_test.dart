@@ -518,6 +518,8 @@ void main() {
         home: AdminDashboard(
           strings: AppStrings.fromLocale(const Locale('en')),
           onLogout: () {},
+          loadEmployees: (_) async => const [],
+          loadEmployeeHalls: (_) async => const [],
         ),
       ),
     );

@@ -58,7 +58,9 @@ Tokens Bearer anteriores o sin clave no se restauran. Red/5xx conservan sesión 
 permiten reintento; 401/403 o rol/expiración rechazados la eliminan.
 Logout elimina clave y token aun sin conexión.
 
-**Límite:** no se migran ni simulan catálogo, salones, métricas, empleados,
-historial o tiempo real del dashboard; sus pantallas no prueban backend nuevo.
+**Límite:** el tiempo real del dashboard ya usa el WSS de operación con DPoP y
+suscripciones por salón; el realtime no reenvía eventos de catálogo, por lo que
+esos cambios se reparan por HTTPS. Catálogo, salones, métricas, empleados e
+historial conservan sus pantallas y no acreditan aquí integración real.
 Dockerfile requiere contexto `apps/`, incluidos ambos clientes y `packages/device_auth`:
 `docker build -f apps/admin_client/Dockerfile apps`.

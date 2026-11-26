@@ -10,6 +10,15 @@ El arranque no hace un chequeo de salud previo: el login real valida el servidor
 `reports_api/` expone las lecturas de resumen y ventas cerradas del dominio
 reportes (`/api/v1/reports/summary` y `/sales`) con la misma sesión DPoP; solo
 transporte y modelos estrictos, sin UI ni estado de aplicación.
+`admin_realtime.dart` traduce el WSS de operación al mensaje que consume el
+dashboard. Al arrancar carga los salones visibles con `OperationApi.halls()`,
+conecta con `RealtimeClient` (cabeceras DPoP, sin Bearer) y se suscribe a cada
+salón. Reconecta con backoff 1, 2, 4, 8, 16 y 30 s; cada intento firma una prueba
+DPoP nueva y un `4401` cancela los reintentos. `refreshHalls()` vuelve a leer la
+lista y suscribe altas o cancela bajas/ocultos. No existe una suscripción
+administrativa única ni un canal global de salones: el alta de un salón fuera de
+las suscripciones solo se descubre al arrancar, reconectar o llamar a
+`refreshHalls()`.
 La implementación compartida de seguridad está en `apps/packages/device_auth`,
-sin importar servicios del operativo. APIs de otros dominios y WebSocket siguen
-pendientes de migración: sus cabeceras anteriores no se usan en identidad.
+sin importar servicios del operativo. Las APIs administrativas usan la sesión
+DPoP de `adminIdentity`; no quedan rutas realtime con token Bearer.

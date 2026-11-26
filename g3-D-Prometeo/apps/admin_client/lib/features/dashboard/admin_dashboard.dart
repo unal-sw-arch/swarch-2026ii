@@ -65,6 +65,9 @@ class AdminDashboard extends StatefulWidget {
     this.adminName = 'Admin User',
     this.sessionToken = '',
     this.loadActivities = getAdminActivities,
+    this.loadEmployees = getEmployees,
+    this.loadEmployeeHalls = getEmployeeRooms,
+    this.realtime,
   });
 
   final AppStrings strings;
@@ -72,6 +75,11 @@ class AdminDashboard extends StatefulWidget {
   final String adminName;
   final String sessionToken;
   final LoadAdminActivities loadActivities;
+  final LoadEmployees loadEmployees;
+  final LoadEmployeeHalls loadEmployeeHalls;
+
+  /// Solo para pruebas; por defecto el dashboard crea su servicio realtime.
+  final AdminRealtimeService? realtime;
 
   @override
   State<AdminDashboard> createState() => _AdminDashboardState();
@@ -92,12 +100,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
   @override
   void initState() {
     super.initState();
-    _realtime = AdminRealtimeService(widget.sessionToken);
+    _realtime = widget.realtime ?? AdminRealtimeService(widget.sessionToken);
     _realtimeSubscription = _realtime.messages.listen((message) {
       if (!mounted) return;
-      if (message.type == 'realtime.resync-required') {
-        if (message.changesActivity) unawaited(_reloadActivities());
-      } else if (message.type == 'activity.created') {
+      if (message.type == 'activity.created') {
         final raw = message.payload['activity'];
         if (raw is Map) {
           _activityPatchRevision++;
@@ -105,29 +111,23 @@ class _AdminDashboardState extends State<AdminDashboard> {
             AdminActivity.fromJson(Map<String, dynamic>.from(raw)),
           ]);
         }
+      } else if (message.changesActivity) {
+        unawaited(_reloadActivities());
       }
-      final resync = message.type == 'realtime.resync-required';
-      final catalogSection =
-          _section == _AdminSection.menus ||
-          _section == _AdminSection.ingredients;
       if (message.changesDashboard) {
         setState(() => _dashboardRevision++);
       }
-      if (_section == _AdminSection.overview) return;
-      if (catalogSection && !message.changesCatalog) {
+      // La vista de operación abre su propio WSS y controla su estado en vivo;
+      // el dashboard no la remonta con cada evento ni duplica su suscripción.
+      if (_section == _AdminSection.overview ||
+          _section == _AdminSection.operationReads) {
         return;
       }
-      if ((resync &&
-              (!catalogSection ||
-                  message.staleResources.contains('catalog'))) ||
-          message.type.startsWith('catalog.') ||
-          message.type == 'hall.layout.changed' ||
-          message.type == 'hall.catalog.changed' ||
-          message.type == 'hall.orders.changed' ||
-          (message.type == 'dashboard.changed' &&
-              _section == _AdminSection.operationReads) ||
-          message.type.startsWith('halls.') ||
-          message.type.startsWith('employee.')) {
+      final catalogSection =
+          _section == _AdminSection.menus ||
+          _section == _AdminSection.ingredients;
+      if (catalogSection && !message.changesCatalog) return;
+      if (message.changesCatalog || message.type.startsWith('employee.')) {
         setState(() => _sectionRevision++);
       }
     });
@@ -249,6 +249,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
       _AdminSection.employees => EmployeesPage(
         spanish: _es,
         token: widget.sessionToken,
+        loadEmployees: widget.loadEmployees,
+        loadHalls: widget.loadEmployeeHalls,
       ),
       _AdminSection.operationReads => OperationHallsView(
         spanish: _es,

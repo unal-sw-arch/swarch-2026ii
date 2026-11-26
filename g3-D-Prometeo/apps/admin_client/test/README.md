@@ -26,7 +26,14 @@ duplicados, respuestas antiguas, permisos independientes, recuperación acotada,
 polling a 30 s, reconexión y cancelación. `operation_halls_realtime_test.dart`
 verifica su integración visual, 403/404, suspensión de permisos, reparación tras
 reconexión, backoff exacto y DPoP nuevo por handshake. `realtime_api_test.dart`
-también descarta sockets que llegan después de `dispose`.
+también descarta sockets que llegan después de `dispose`. `admin_realtime_test.dart`
+prueba con socket, reloj y `OperationApi` falsos el arranque del dashboard
+realtime: salones visibles, conexión DPoP, una suscripción por salón, mapeo de
+eventos y `changes*`, `refreshHalls()` con altas y ocultos, reconexión
+1/2/4/8/16/30 s con prueba DPoP nueva, `4401`, fallo de autenticación y
+`dispose`. `admin_dashboard_realtime_test.dart` comprueba que el dashboard
+recarga actividades con pedidos y no con eventos estructurales, y que libera el
+servicio al desmontarse.
 `orders_api_test.dart` cubre además pagos (`payments`, `totalPaid`, `remaining`),
 `payOrder`, `orderHistory` con `limit` y los errores `PAYMENT_EXCEEDS_TOTAL`;
 `orders_controller_test.dart` cubre pagos parciales, cierre al cubrir,
