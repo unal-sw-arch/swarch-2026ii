@@ -58,5 +58,6 @@ flutter run \
 - Sin snapshot inicial, replay, exactly-once, orden global ni buffering de
   eventos. Un evento puede perderse; el servidor evalúa permisos al suscribir.
 - Solo nativo (`dart:io`); no se compila para web con este transporte.
-- Sin UI ni integración en features; este incremento solo aporta y prueba el
-  transporte. La aceptación de UI queda pendiente.
+- La vista de operación lo consume mediante
+  `features/operation_reads/parts/realtime_controller.dart`; este transporte
+  sigue sin UI propia y admite inyectar una instancia para pruebas.

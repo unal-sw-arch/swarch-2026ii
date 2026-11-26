@@ -20,11 +20,22 @@ id.
   permisos en el cliente.
 - Navegación: sección «Operación» del panel lateral; la vista permite editar
   geometría con los `PATCH` parciales aprobados.
+- `parts/realtime_controller.dart`: conecta `RealtimeClient` al elegir salón,
+  cambia la suscripción con la selección y la cierra al salir. No reconecta
+  solo; `retry()` reintenta tras un fallo y un cierre `4401` pide volver a
+  iniciar sesión sin cerrar la app.
+- `parts/realtime_events.dart`: interpreta el envelope de operación. Aplica
+  `table.updated`/`wall.updated` en memoria con la `layoutVersion` del evento;
+  altas, bajas y enlaces de grupos recargan el layout por HTTPS. `hall.hidden` y
+  `employee.removed` limpian la selección.
+- `parts/realtime_banner.dart`: aviso discreto (sin toast) con reintento manual.
 
 Los salones ocultos se marcan con el indicador «Oculto»; los errores de lista,
 layout, creación, visibilidad y asignaciones son reintentables. Tras crear u
 ocultar/mostrar se recargan los salones y el layout seleccionado; tras asignar
 o quitar se recarga la lista de asignaciones. `HALL_FORBIDDEN`,
 `ADMIN_REQUIRED`, `HALL_NOT_FOUND`, `HALL_EXISTS`, `TABLE_NOT_FOUND`,
-`WALL_NOT_FOUND`, validación, conflictos y 503 tienen mensajes propios.
-Pendiente: eventos, WSS e historial.
+`WALL_NOT_FOUND`, validación, conflictos y 503 tienen mensajes propios. Si el
+WSS falla, la vista sigue operando por HTTPS y ofrece reintentar; la
+recuperación de eventos perdidos es una recarga HTTPS.
+Pendiente: historial.

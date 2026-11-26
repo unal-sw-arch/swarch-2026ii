@@ -1,7 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../services/operation_api/operation_api.dart';
+import '../../services/realtime_api/realtime_api.dart';
 import 'parts/geometry_edit_dialog.dart';
+import 'parts/realtime_banner.dart';
+import 'parts/realtime_controller.dart';
+import 'parts/realtime_events.dart';
 
 const _ink = Color(0xFF222326);
 const _muted = Color(0xFF7A7D82);
@@ -23,6 +29,7 @@ class OperationHallsView extends StatefulWidget {
     required this.token,
     required this.spanish,
     this.api,
+    this.realtime,
   });
 
   final String token;
@@ -30,6 +37,9 @@ class OperationHallsView extends StatefulWidget {
 
   /// Solo para pruebas; por defecto usa la identidad única del cliente.
   final OperationApi? api;
+
+  /// Solo para pruebas; por defecto el cliente crea su `RealtimeClient`.
+  final RealtimeClient? realtime;
 
   @override
   State<OperationHallsView> createState() => _OperationHallsViewState();
@@ -47,12 +57,30 @@ class _OperationHallsViewState extends State<OperationHallsView> {
   String? _layoutError;
   int _layoutRequest = 0;
   int? _layoutVersion;
+  late final OperationRealtimeController _realtime;
+  String? _selectionNotice;
 
   bool get _es => widget.spanish;
 
   @override
+  void dispose() {
+    unawaited(_realtime.dispose());
+    super.dispose();
+  }
+
+  @override
   void initState() {
     super.initState();
+    _realtime = OperationRealtimeController(
+      token: widget.token,
+      client: widget.realtime,
+      onEvent: _onRealtimeEvent,
+      onSubscribed: _onRealtimeSubscribed,
+      onSelectionLost: () => _clearSelectionFromRealtime(_selectionLostMessage),
+      onState: () {
+        if (mounted) setState(() {});
+      },
+    );
     _loadHalls();
   }
 
@@ -67,6 +95,7 @@ class _OperationHallsViewState extends State<OperationHallsView> {
       final selected = _selected;
       final kept =
           selected != null && halls.any((hall) => hall.id == selected.id);
+      if (!kept) _realtime.clearSelection();
       setState(() {
         _halls = halls;
         _loadingHalls = false;
@@ -76,6 +105,7 @@ class _OperationHallsViewState extends State<OperationHallsView> {
           _layoutError = null;
           _layoutVersion = null;
           _loadingLayout = false;
+          _selectionNotice = null;
         }
       });
     } on Object catch (error) {
@@ -100,7 +130,9 @@ class _OperationHallsViewState extends State<OperationHallsView> {
       _layoutError = null;
       _layoutVersion = null;
       _loadingLayout = true;
+      _selectionNotice = null;
     });
+    _realtime.select(hall.id);
     try {
       final layout = await _api.layout(hall.id);
       if (!mounted || request != _layoutRequest) return;
@@ -125,6 +157,110 @@ class _OperationHallsViewState extends State<OperationHallsView> {
   void _retryLayout() {
     final hall = _selected;
     if (hall != null) _select(hall);
+  }
+
+  void _onRealtimeSubscribed(int hallId, int layoutVersion) {
+    if (!mounted || _selected?.id != hallId) return;
+    setState(() => _layoutVersion = layoutVersion);
+  }
+
+  void _onRealtimeEvent(OperationRealtimeEvent event) {
+    if (!mounted) return;
+    final selected = _selected;
+    if (selected == null || event.hallId != selected.id) return;
+    switch (event.effect) {
+      case OperationRealtimeEffect.geometry:
+        final layout = _layout;
+        final updated = layout == null ? null : event.applyGeometry(layout);
+        if (updated == null) {
+          _reloadLayoutFromRealtime(event.layoutVersion);
+          return;
+        }
+        setState(() {
+          _layout = updated;
+          _layoutVersion = event.layoutVersion;
+        });
+      case OperationRealtimeEffect.reload:
+        _reloadLayoutFromRealtime(event.layoutVersion);
+      case OperationRealtimeEffect.clearSelection:
+        _clearSelectionFromRealtime(_selectionLostMessage);
+      case OperationRealtimeEffect.none:
+        break;
+    }
+  }
+
+  void _reloadLayoutFromRealtime(int layoutVersion) {
+    setState(() => _layoutVersion = layoutVersion);
+    unawaited(_refreshLayoutFromRealtime());
+  }
+
+  Future<void> _refreshLayoutFromRealtime() async {
+    final hall = _selected;
+    if (hall == null) return;
+    final request = ++_layoutRequest;
+    try {
+      final layout = await _api.layout(hall.id);
+      if (!mounted || request != _layoutRequest || _selected?.id != hall.id) {
+        return;
+      }
+      setState(() {
+        _layout = layout;
+        _layoutError = null;
+        _loadingLayout = false;
+      });
+    } on Object catch (error) {
+      if (!mounted || request != _layoutRequest || _selected?.id != hall.id) {
+        return;
+      }
+      setState(() {
+        _loadingLayout = false;
+        if (_layout == null) {
+          _layoutError = _message(
+            error,
+            _es
+                ? 'No se pudo actualizar el layout.'
+                : 'The layout could not be refreshed.',
+          );
+        }
+      });
+    }
+  }
+
+  void _clearSelectionFromRealtime(String notice) {
+    if (!mounted) return;
+    _layoutRequest++;
+    setState(() {
+      _selected = null;
+      _layout = null;
+      _layoutError = null;
+      _layoutVersion = null;
+      _loadingLayout = false;
+      _selectionNotice = notice;
+    });
+    _realtime.clearSelection();
+  }
+
+  String get _selectionLostMessage => _es
+      ? 'El salón ya no está disponible. Se ha cerrado la selección.'
+      : 'The hall is no longer available. The selection was cleared.';
+
+  String? get _realtimeNotice {
+    final notice = _realtime.notice;
+    if (notice == null) return _selectionNotice;
+    return switch (notice) {
+      OperationRealtimeNotice.transportFailure =>
+        _es
+            ? 'Sin actualizaciones en vivo; los datos siguen disponibles por HTTPS.'
+            : 'No live updates; data remains available over HTTPS.',
+      OperationRealtimeNotice.subscriptionUnavailable =>
+        _es
+            ? 'El tiempo real no está disponible en este salón; los datos siguen por HTTPS.'
+            : 'Realtime is unavailable for this hall; data remains over HTTPS.',
+      OperationRealtimeNotice.authentication =>
+        _es
+            ? 'La sesión no es válida. Vuelve a iniciar sesión.'
+            : 'The session is invalid. Sign in again.',
+    };
   }
 
   Future<void> _editTable(HallTable table) async {
@@ -304,6 +440,14 @@ class _OperationHallsViewState extends State<OperationHallsView> {
       children: [
         _header(),
         const SizedBox(height: 20),
+        if (_realtimeNotice != null) ...[
+          OperationRealtimeBanner(
+            message: _realtimeNotice!,
+            retryLabel: _es ? 'Reintentar' : 'Retry',
+            onRetry: _realtime.canRetry ? _realtime.retry : null,
+          ),
+          const SizedBox(height: 12),
+        ],
         ..._hallsContent(),
         const SizedBox(height: 24),
         _layoutContent(),
