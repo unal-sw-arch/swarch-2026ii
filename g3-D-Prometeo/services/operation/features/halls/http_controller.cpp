@@ -583,8 +583,7 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             int order_id = required_id(match[1].str(), "ORDER_NOT_FOUND");
             authorize_order(proof, order_id);
             auto command = parse_payment(json_body(request));
-            auto change = orders_.pay(order_id, command.method, command.amount,
-                proof.user_id);
+            auto change = orders_.pay(order_id, command, proof.user_id);
             publish_order(change, change.order.status == OrderStatus::Closed
                 ? "order.closed" : "order.payment_added");
             record_activity(proof, "Pedidos", change.order.status == OrderStatus::Closed
@@ -603,12 +602,60 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             authorize_order(proof, order_id);
             auto command = parse_close(optional_json_body(request),
                 !request->body().empty());
-            auto change = orders_.close(order_id, proof.user_id, command.payment_method);
+            auto change = orders_.close(order_id, proof.user_id, command);
             if (change.effective) {
                 publish_order(change, "order.closed");
                 record_activity(proof, "Pedidos", "Pedido " +
                     std::to_string(order_id) + " cerrado", change.order.hall_id);
             }
+            Json::Value body;
+            body["order"] = order_json(change.order);
+            return response(200, body);
+        }
+        if (verb == "POST" &&
+            std::regex_match(path, match,
+                std::regex(R"(/api/v1/operation/orders/([^/]+)/accounts)"))) {
+            int order_id = required_id(match[1].str(), "ORDER_NOT_FOUND");
+            authorize_order(proof, order_id);
+            auto command = parse_create_account(json_body(request));
+            auto change = orders_.create_account(order_id, command, proof.user_id);
+            publish_order(change, "order.accounts_changed");
+            record_activity(proof, "Pedidos", "Cuenta " +
+                account_kind_text(command.kind) + " creada en el pedido " +
+                std::to_string(order_id), change.order.hall_id);
+            Json::Value body;
+            body["order"] = order_json(change.order);
+            return response(200, body);
+        }
+        if (verb == "DELETE" &&
+            std::regex_match(path, match,
+                std::regex(R"(/api/v1/operation/orders/([^/]+)/accounts/([^/]+))"))) {
+            int order_id = required_id(match[1].str(), "ORDER_NOT_FOUND");
+            int account_id = required_id(match[2].str(), "ACCOUNT_NOT_FOUND");
+            authorize_order(proof, order_id);
+            auto change = orders_.delete_account(order_id, account_id, proof.user_id);
+            publish_order(change, "order.accounts_changed");
+            record_activity(proof, "Pedidos", "Cuenta " + std::to_string(account_id) +
+                " eliminada del pedido " + std::to_string(order_id),
+                change.order.hall_id);
+            Json::Value body;
+            body["order"] = order_json(change.order);
+            return response(200, body);
+        }
+        if (verb == "POST" &&
+            std::regex_match(path, match,
+                std::regex(R"(/api/v1/operation/orders/([^/]+)/accounts/([^/]+)/pay)"))) {
+            int order_id = required_id(match[1].str(), "ORDER_NOT_FOUND");
+            int account_id = required_id(match[2].str(), "ACCOUNT_NOT_FOUND");
+            authorize_order(proof, order_id);
+            auto command = parse_account_payment(json_body(request));
+            auto change = orders_.pay_account(order_id, account_id, command,
+                proof.user_id);
+            publish_order(change, change.order.status == OrderStatus::Closed
+                ? "order.closed" : "order.account_paid");
+            record_activity(proof, "Pedidos", "Cuenta " + std::to_string(account_id) +
+                " cobrada en el pedido " + std::to_string(order_id),
+                change.order.hall_id);
             Json::Value body;
             body["order"] = order_json(change.order);
             return response(200, body);

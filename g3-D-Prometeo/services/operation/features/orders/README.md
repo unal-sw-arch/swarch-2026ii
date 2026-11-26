@@ -54,3 +54,34 @@
   `/orders/history/summary` es exclusivo de administrador y cuenta todos los
   pedidos del salón por estado.
 - Sin propina, devoluciones, desglose por productos ni change en v1.1.
+
+## Cuentas divididas, propina y cambio (v1.2)
+
+- `order_accounts` divide un pedido en cuentas `products` (asignaciones de
+  línea y cantidad entera) o `amount` (importe exacto sin producto). La suma de
+  subtotales nunca supera el total del pedido; `unassigned` es lo que falta.
+- `POST /orders/{id}/accounts` acepta `{kind:"products",items:[...]}` o
+  `{kind:"amount",amount}`. La propina no forma parte del alta: viaja en el
+  cobro de la cuenta (`/accounts/{id}/pay`).
+- Una cuenta de productos solo asigna unidades disponibles (descontando todas
+  las cuentas, pagadas o no). Una cuenta `amount` exige importe positivo.
+- Mientras el pedido tenga cuentas, añadir, cambiar o quitar líneas responde
+  409 `ACCOUNTS_EXIST`; entregar y trasladar siguen permitidos.
+- `DELETE /orders/{id}/accounts/{accountId}` solo borra cuentas `open` y
+  devuelve el snapshot 200; una cuenta pagada responde 409 `ACCOUNT_PAID`.
+- `POST /orders/{id}/accounts/{accountId}/pay` cobra el subtotal completo de la
+  cuenta. Efectivo admite `tendered` opcional y devuelve `change`; tarjeta y
+  transferencia exigen importe exacto. La propina del pago no cubre el total.
+- El pago de la última cuenta cierra el pedido solo si `totalPaid == total`;
+  si no, publica `order.account_paid`. `close` con cuentas exige todas pagadas
+  (`ACCOUNTS_OPEN`) y `accountsTotal == total` (`ACCOUNTS_INCOMPLETE`) y nunca
+  crea un pago nuevo.
+- En pedidos sin cuentas, `payments` y `close` aceptan `tip?` y `tendered?`.
+  Un pago directo con cuentas existentes responde 409 `ACCOUNTS_REQUIRED`.
+  El sobrepago solo se representa en efectivo mediante `tendered`; `amount`
+  sigue limitado por `PAYMENT_EXCEEDS_TOTAL`.
+- `totalPaid` suma solo importes aplicados; `totalTip` suma las propinas y el
+  cambio no es venta ni propina. `payments` expone `accountId`, `tip`,
+  `tendered` y `change`.
+- La migración `0006` añade cuentas, asignaciones y los metadatos de pago con
+  `tip=0`, `account_id=NULL` y `tendered/change=NULL` para pagos previos.

@@ -17,14 +17,41 @@ struct OrderItem {
     int delivered_quantity;
 };
 
-// One collected payment. `amount` is always positive; the sum for an order can
-// never exceed its total.
+enum class AccountKind { Products, Amount };
+enum class AccountStatus { Open, Paid };
+
+// One whole-unit assignment of an order line to a split account.
+struct AccountItem {
+    int order_item_id;
+    int quantity;
+};
+
+// A split account. Product accounts derive their subtotal from `items`; amount
+// accounts carry `amount` and have no assignments. The subtotal is derived,
+// never stored, and never includes the tip (which belongs to the payment).
+struct OrderAccount {
+    int id;
+    AccountKind kind = AccountKind::Products;
+    std::optional<long long> amount;
+    std::vector<AccountItem> items;
+    AccountStatus status = AccountStatus::Open;
+    std::optional<std::string> paid_at;
+};
+
+// One collected payment. `amount` is the part applied to the order total; it is
+// always positive and the sum for an order can never exceed its total. `tip` is
+// reported separately and never covers the total. `tendered` is the cash
+// amount handed over and `change` the difference returned.
 struct OrderPayment {
     int id;
     std::string method;
     long long amount;
     int created_by;
     std::string created_at;
+    std::optional<int> account_id;
+    long long tip = 0;
+    std::optional<long long> tendered;
+    std::optional<long long> change;
 };
 
 // Open and closed orders share one shape. `total`, `totalPaid` and `remaining`
@@ -42,6 +69,7 @@ struct Order {
     std::optional<int> closed_by;
     std::optional<std::string> payment_method;
     std::vector<OrderItem> items;
+    std::vector<OrderAccount> accounts;
     std::vector<OrderPayment> payments;
     long long version = 1;
 };
@@ -93,6 +121,17 @@ struct OrderHistorySummary {
 
 std::string order_status_text(OrderStatus status);
 std::optional<OrderStatus> parse_order_status(const std::string& text);
+std::string account_kind_text(AccountKind kind);
+std::optional<AccountKind> parse_account_kind(const std::string& text);
+std::string account_status_text(AccountStatus status);
+// Products: sum unitValue*quantity of its assignments. Amount: the imported
+// amount. Never includes tip.
+long long account_subtotal(const Order& order, const OrderAccount& account);
+long long order_accounts_total(const Order& order);
+// total - accountsTotal: the part of the order not yet assigned to an account.
+long long order_unassigned(const Order& order);
+// Sum of every payment tip; tips never reduce `remaining`.
+long long order_total_tip(const Order& order);
 // History query `status`: empty/closed means closed orders; all means every
 // status; waiting/eating select open orders. Anything else is a validation
 // error. Nullopt represents the `all` filter.
@@ -125,13 +164,29 @@ int parse_delivery_quantity(const Json::Value& body);
 int parse_transfer_table(const Json::Value& body);
 struct CloseCommand {
     std::optional<std::string> payment_method;
+    long long tip = 0;
+    std::optional<long long> tendered;
 };
 CloseCommand parse_close(const Json::Value& body, bool has_body);
 struct PaymentCommand {
     std::string method;
     long long amount;
+    long long tip = 0;
+    std::optional<long long> tendered;
 };
 PaymentCommand parse_payment(const Json::Value& body);
+struct CreateAccountCommand {
+    AccountKind kind = AccountKind::Products;
+    std::vector<AccountItem> items;
+    std::optional<long long> amount;
+};
+CreateAccountCommand parse_create_account(const Json::Value& body);
+struct AccountPaymentCommand {
+    std::string method;
+    long long tip = 0;
+    std::optional<long long> tendered;
+};
+AccountPaymentCommand parse_account_payment(const Json::Value& body);
 // Query `limit` for the recent history: integer 1..200. The caller applies the
 // default of 50 when the parameter is absent.
 int parse_history_limit(const std::string& raw);

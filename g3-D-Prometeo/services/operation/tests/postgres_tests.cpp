@@ -725,11 +725,11 @@ int main() {
         rejects([&] { order_repo.transfer(first_order.order.id, 9999999); },
             404, "TABLE_NOT_FOUND");
 
-        auto closed = order_repo.close(first_order.order.id, 9, "cash");
+        auto closed = order_repo.close(first_order.order.id, 9, CloseCommand{"cash"});
         check(closed.effective && closed.order.status == OrderStatus::Closed &&
             closed.order.closed_at.has_value() && closed.order.closed_by == 9 &&
             closed.order.payment_method == "cash" && closed.orders_version == 11);
-        auto close_again = order_repo.close(first_order.order.id, 9, "card");
+        auto close_again = order_repo.close(first_order.order.id, 9, CloseCommand{"card"});
         check(!close_again.effective && close_again.orders_version == 11);
         check(close_again.order.payment_method == "cash");
         rejects([&] { order_repo.add_item(first_order.order.id, 900001, 1); },
@@ -797,10 +797,10 @@ int main() {
             order_total_paid(pay_lines.order) == 0 &&
             order_remaining(pay_lines.order) == 6000 &&
             pay_lines.orders_version == 3);
-        rejects([&] { order_repo.pay(pay_order.order.id, "cash", 0, 7); },
+        rejects([&] { order_repo.pay(pay_order.order.id, PaymentCommand{"cash", 0}, 7); },
             422, "VALIDATION_ERROR");
 
-        auto partial = order_repo.pay(pay_order.order.id, "cash", 2000, 7);
+        auto partial = order_repo.pay(pay_order.order.id, PaymentCommand{"cash", 2000}, 7);
         check(partial.effective && partial.orders_version == 4);
         check(partial.order.payments.size() == 1 &&
             partial.order.payments[0].method == "cash" &&
@@ -815,11 +815,11 @@ int main() {
         check(partial_snapshot.has_value() && partial_snapshot->orders.size() == 1 &&
             partial_snapshot->orders[0].payments.size() == 1 &&
             order_remaining(partial_snapshot->orders[0]) == 4000);
-        rejects([&] { order_repo.pay(pay_order.order.id, "cash", 4001, 7); },
+        rejects([&] { order_repo.pay(pay_order.order.id, PaymentCommand{"cash", 4001}, 7); },
             422, "PAYMENT_EXCEEDS_TOTAL");
         check(hall_state(db, pay_hall.id).orders_version == 4);
 
-        auto exact = order_repo.close(pay_order.order.id, 9, "card");
+        auto exact = order_repo.close(pay_order.order.id, 9, CloseCommand{"card"});
         check(exact.effective && exact.orders_version == 5);
         check(exact.order.status == OrderStatus::Closed &&
             exact.order.closed_by == 9 && exact.order.payment_method == "card" &&
@@ -830,9 +830,9 @@ int main() {
             exact.order.payments[1].created_by == 9);
         check(order_total_paid(exact.order) == 6000 &&
             order_remaining(exact.order) == 0);
-        rejects([&] { order_repo.pay(pay_order.order.id, "cash", 1, 7); },
+        rejects([&] { order_repo.pay(pay_order.order.id, PaymentCommand{"cash", 1}, 7); },
             409, "ORDER_CLOSED");
-        auto payment_close_again = order_repo.close(pay_order.order.id, 7, "cash");
+        auto payment_close_again = order_repo.close(pay_order.order.id, 7, CloseCommand{"cash"});
         check(!payment_close_again.effective &&
             payment_close_again.orders_version == 5 &&
             payment_close_again.order.payment_method == "card");
@@ -847,7 +847,7 @@ int main() {
             auto history_order = order_repo.create_external_order(pay_hall.id,
                 customer, 7);
             order_repo.add_item(history_order.order.id, 910001, 1);
-            auto history_closed = order_repo.close(history_order.order.id, 7, "cash");
+            auto history_closed = order_repo.close(history_order.order.id, 7, CloseCommand{"cash"});
             check(history_closed.effective &&
                 history_closed.order.status == OrderStatus::Closed &&
                 order_remaining(history_closed.order) == 0 &&
@@ -886,7 +886,7 @@ int main() {
             ++payment_ready;
             while (payment_ready.load() < 2) std::this_thread::yield();
             try {
-                order_repo.pay(payment_race_order.order.id, "cash", 4000, 7);
+                order_repo.pay(payment_race_order.order.id, PaymentCommand{"cash", 4000}, 7);
                 return "paid";
             } catch (const AuthError& error) { return error.what(); }
         };
@@ -909,7 +909,7 @@ int main() {
             "FROM public.order_payments WHERE order_id=$1",
             {number(payment_race_order.order.id)});
         check(text(race_sum, 0, 0) == "4000");
-        auto race_close = order_repo.close(payment_race_order.order.id, 7, "cash");
+        auto race_close = order_repo.close(payment_race_order.order.id, 7, CloseCommand{"cash"});
         check(race_close.effective && race_close.order.status == OrderStatus::Closed &&
             race_close.order.payments.size() == 2 &&
             order_total_paid(race_close.order) == 6000 &&
@@ -932,7 +932,7 @@ int main() {
             zero_order.orders_version == 2 &&
             order_total(zero_order.order) == 0 &&
             order_remaining(zero_order.order) == 0);
-        auto zero_closed = order_repo.close(zero_order.order.id, 7, std::nullopt);
+        auto zero_closed = order_repo.close(zero_order.order.id, 7, CloseCommand{});
         check(zero_closed.effective && zero_closed.orders_version == 3);
         check(zero_closed.order.status == OrderStatus::Closed &&
             zero_closed.order.closed_by == 7 &&
@@ -940,7 +940,7 @@ int main() {
             zero_closed.order.payments.empty() &&
             order_total_paid(zero_closed.order) == 0 &&
             order_remaining(zero_closed.order) == 0);
-        auto zero_again = order_repo.close(zero_order.order.id, 7, std::nullopt);
+        auto zero_again = order_repo.close(zero_order.order.id, 7, CloseCommand{});
         check(!zero_again.effective && zero_again.orders_version == 3);
         auto zero_snapshot = order_repo.orders_snapshot(7, zero_hall.id);
         check(zero_snapshot.has_value() && zero_snapshot->orders.empty());
@@ -990,6 +990,11 @@ int main() {
             legacy->order.payments[0].amount == 6000 &&
             legacy->order.payments[0].created_by == 9 &&
             legacy->order.payments[0].created_at == *legacy->order.closed_at);
+        check(!legacy->order.payments[0].account_id.has_value() &&
+            legacy->order.payments[0].tip == 0 &&
+            !legacy->order.payments[0].tendered.has_value() &&
+            !legacy->order.payments[0].change.has_value() &&
+            order_total_tip(legacy->order) == 0);
         check(order_total_paid(legacy->order) == 6000 &&
             order_remaining(legacy->order) == 0);
         backfill_legacy(db);
@@ -1026,6 +1031,199 @@ int main() {
             7, legacy_hall.id, OrderStatus::Closed, 50);
         check(closed_history.has_value() && closed_history->orders.size() == 1 &&
             closed_history->orders[0].id == legacy_order);
+
+        // Orders v1.2: split accounts, tips, change and their PostgreSQL
+        // constraints. Every account command bumps orders_version once.
+        auto split_hall = repo.create_hall("Orders Split");
+        auto split_table = repo.create_table(split_hall.id, {"ST", 0, 0, 80, 80, 0});
+        projection.upsert({920001, "Plato", 3500, true, 1, 2, {split_hall.id}, {}});
+        auto split_order = order_repo.create_table_order(split_hall.id,
+            split_table.id, 7);
+        auto split_lines = order_repo.add_item(split_order.order.id, 920001, 2);
+        auto split_item = split_lines.order.items[0].id;
+        auto split_base = split_lines.orders_version;
+        check(order_total(split_lines.order) == 7000 && split_lines.order.accounts.empty() &&
+            order_unassigned(split_lines.order) == 7000);
+
+        auto product_account = order_repo.create_account(split_order.order.id,
+            CreateAccountCommand{AccountKind::Products, {{split_item, 1}}, std::nullopt}, 7);
+        check(product_account.effective && product_account.orders_version == split_base + 1);
+        check(product_account.order.accounts.size() == 1 &&
+            product_account.order.accounts[0].kind == AccountKind::Products &&
+            product_account.order.accounts[0].items.size() == 1 &&
+            product_account.order.accounts[0].items[0].quantity == 1);
+        check(order_accounts_total(product_account.order) == 3500 &&
+            order_unassigned(product_account.order) == 3500 &&
+            order_total_tip(product_account.order) == 0);
+        auto product_account_id = product_account.order.accounts[0].id;
+        rejects([&] { order_repo.create_account(split_order.order.id,
+            CreateAccountCommand{AccountKind::Products, {{split_item, 2}}, std::nullopt}, 7); },
+            422, "VALIDATION_ERROR");
+        rejects([&] { order_repo.create_account(split_order.order.id,
+            CreateAccountCommand{AccountKind::Amount, {}, 4000}, 7); },
+            422, "VALIDATION_ERROR");
+        rejects([&] { order_repo.add_item(split_order.order.id, 920001, 1); },
+            409, "ACCOUNTS_EXIST");
+        rejects([&] { order_repo.update_item_quantity(split_order.order.id, split_item, 1); },
+            409, "ACCOUNTS_EXIST");
+        rejects([&] { order_repo.remove_item(split_order.order.id, split_item); },
+            409, "ACCOUNTS_EXIST");
+
+        auto second_product = order_repo.create_account(split_order.order.id,
+            CreateAccountCommand{AccountKind::Products, {{split_item, 1}}, std::nullopt}, 7);
+        check(order_accounts_total(second_product.order) == 7000 &&
+            order_unassigned(second_product.order) == 0);
+        auto second_account_id = second_product.order.accounts[1].id;
+
+        auto account_paid = order_repo.pay_account(split_order.order.id,
+            product_account_id, AccountPaymentCommand{"cash", 500, 5000}, 7);
+        check(account_paid.effective && account_paid.order.status == OrderStatus::Waiting);
+        check(account_paid.order.accounts[0].status == AccountStatus::Paid &&
+            account_paid.order.accounts[0].paid_at.has_value() &&
+            account_paid.order.accounts[1].status == AccountStatus::Open);
+        check(order_total_paid(account_paid.order) == 3500 &&
+            order_remaining(account_paid.order) == 3500 &&
+            order_total_tip(account_paid.order) == 500);
+        check(account_paid.order.payments.size() == 1 &&
+            account_paid.order.payments[0].account_id == product_account_id &&
+            account_paid.order.payments[0].amount == 3500 &&
+            account_paid.order.payments[0].tip == 500 &&
+            account_paid.order.payments[0].tendered == 5000 &&
+            account_paid.order.payments[0].change == 1000);
+        rejects([&] { order_repo.delete_account(split_order.order.id,
+            product_account_id, 7); }, 409, "ACCOUNT_PAID");
+        auto account_snapshot = order_repo.orders_snapshot(7, split_hall.id);
+        check(account_snapshot.has_value() && account_snapshot->orders.size() == 1 &&
+            account_snapshot->orders[0].accounts.size() == 2 &&
+            account_snapshot->orders[0].payments.size() == 1 &&
+            order_total_tip(account_snapshot->orders[0]) == 500);
+
+        auto split_closed = order_repo.pay_account(split_order.order.id,
+            second_account_id, AccountPaymentCommand{"card", 0, std::nullopt}, 7);
+        check(split_closed.effective &&
+            split_closed.order.status == OrderStatus::Closed &&
+            split_closed.order.closed_at.has_value() &&
+            split_closed.order.payment_method == "card");
+        check(order_total_paid(split_closed.order) == 7000 &&
+            order_remaining(split_closed.order) == 0 &&
+            order_total_tip(split_closed.order) == 500 &&
+            split_closed.order.payments.size() == 2 &&
+            split_closed.order.payments[1].change == 0);
+        auto split_history = order_repo.order_history(7, split_hall.id,
+            OrderStatus::Closed, 50);
+        check(split_history.has_value() && split_history->orders.size() == 1 &&
+            split_history->orders[0].accounts.size() == 2 &&
+            split_history->orders[0].payments.size() == 2 &&
+            order_total_tip(split_history->orders[0]) == 500);
+        auto split_again = order_repo.close(split_order.order.id, 7, CloseCommand{});
+        check(!split_again.effective);
+
+        // Direct payments keep partial amounts, report tips apart and only
+        // accept cash overpayment through tendered.
+        auto tip_hall = repo.create_hall("Orders Tips");
+        auto tip_table = repo.create_table(tip_hall.id, {"TT", 0, 0, 80, 80, 0});
+        projection.upsert({920002, "Café", 3000, true, 1, 2, {tip_hall.id}, {}});
+        auto tip_order = order_repo.create_table_order(tip_hall.id, tip_table.id, 7);
+        order_repo.add_item(tip_order.order.id, 920002, 1);
+        auto tip_partial = order_repo.pay(tip_order.order.id,
+            PaymentCommand{"cash", 2000, 100, 3000}, 7);
+        check(tip_partial.order.status == OrderStatus::Waiting &&
+            order_total_paid(tip_partial.order) == 2000 &&
+            order_remaining(tip_partial.order) == 1000 &&
+            order_total_tip(tip_partial.order) == 100);
+        check(tip_partial.order.payments[0].change == 900 &&
+            tip_partial.order.payments[0].tendered == 3000);
+        rejects([&] { order_repo.create_account(tip_order.order.id,
+            CreateAccountCommand{AccountKind::Amount, {}, 1000}, 7); },
+            409, "ORDER_HAS_PAYMENTS");
+        rejects([&] { order_repo.pay(tip_order.order.id,
+            PaymentCommand{"card", 1000, 100, 1050}, 7); },
+            422, "VALIDATION_ERROR");
+        auto tip_closed = order_repo.close(tip_order.order.id, 7,
+            CloseCommand{"card", 100, 1100});
+        check(tip_closed.effective && tip_closed.order.status == OrderStatus::Closed &&
+            order_total_paid(tip_closed.order) == 3000 &&
+            order_total_tip(tip_closed.order) == 200 &&
+            tip_closed.order.payments[1].change == 0 &&
+            tip_closed.order.payments[1].tendered == 1100);
+
+        // Incomplete splits stay open until an amount account covers the
+        // remainder; close never creates a new payment.
+        auto incomplete_hall = repo.create_hall("Orders Incomplete");
+        auto incomplete_table = repo.create_table(incomplete_hall.id,
+            {"IT", 0, 0, 80, 80, 0});
+        auto incomplete_order = order_repo.create_table_order(incomplete_hall.id,
+            incomplete_table.id, 7);
+        projection.upsert({920003, "Café", 3000, true, 1, 2, {incomplete_hall.id}, {}});
+        order_repo.add_item(incomplete_order.order.id, 920003, 1);
+        auto amount_account = order_repo.create_account(incomplete_order.order.id,
+            CreateAccountCommand{AccountKind::Amount, {}, 1000}, 7);
+        auto amount_account_id = amount_account.order.accounts[0].id;
+        rejects([&] { order_repo.close(incomplete_order.order.id, 7, CloseCommand{}); },
+            409, "ACCOUNTS_OPEN");
+        auto amount_paid = order_repo.pay_account(incomplete_order.order.id,
+            amount_account_id, AccountPaymentCommand{"cash", 0, std::nullopt}, 7);
+        check(amount_paid.order.status == OrderStatus::Waiting &&
+            order_total_paid(amount_paid.order) == 1000 &&
+            order_remaining(amount_paid.order) == 2000);
+        rejects([&] { order_repo.close(incomplete_order.order.id, 7, CloseCommand{}); },
+            422, "ACCOUNTS_INCOMPLETE");
+        auto remainder = order_repo.create_account(incomplete_order.order.id,
+            CreateAccountCommand{AccountKind::Amount, {}, 2000}, 7);
+        auto remainder_id = remainder.order.accounts[1].id;
+        auto completed = order_repo.pay_account(incomplete_order.order.id,
+            remainder_id, AccountPaymentCommand{"transfer", 0, std::nullopt}, 7);
+        check(completed.order.status == OrderStatus::Closed &&
+            order_total_paid(completed.order) == 3000 &&
+            order_remaining(completed.order) == 0);
+        rejects([&] { order_repo.create_account(completed.order.id,
+            CreateAccountCommand{AccountKind::Amount, {}, 1}, 7); },
+            409, "ORDER_CLOSED");
+
+        // Deleting an open account releases its assignments; a deleted
+        // account with a payment cannot happen because paid accounts are
+        // rejected before the delete.
+        auto delete_hall = repo.create_hall("Orders Delete Account");
+        auto delete_table = repo.create_table(delete_hall.id, {"DT", 0, 0, 80, 80, 0});
+        auto delete_order = order_repo.create_table_order(delete_hall.id,
+            delete_table.id, 7);
+        projection.upsert({920004, "Café", 3000, true, 1, 2, {delete_hall.id}, {}});
+        auto delete_lines = order_repo.add_item(delete_order.order.id, 920004, 1);
+        auto delete_item = delete_lines.order.items[0].id;
+        auto delete_account = order_repo.create_account(delete_order.order.id,
+            CreateAccountCommand{AccountKind::Products, {{delete_item, 1}}, std::nullopt}, 7);
+        auto delete_account_id = delete_account.order.accounts[0].id;
+        auto delete_base = delete_account.orders_version;
+        rejects([&] { order_repo.delete_account(delete_order.order.id, 999999, 7); },
+            404, "ACCOUNT_NOT_FOUND");
+        auto deleted_account = order_repo.delete_account(delete_order.order.id,
+            delete_account_id, 7);
+        check(deleted_account.effective &&
+            deleted_account.orders_version == delete_base + 1 &&
+            deleted_account.order.accounts.empty() &&
+            order_unassigned(deleted_account.order) == 3000);
+
+        // Migration 0006 constraints: kind coherence, whole positive units and
+        // a payment account that exists.
+        rejects([&] { db.query("INSERT INTO public.order_accounts"
+            "(order_id,kind,amount,status,created_by) "
+            "VALUES($1,'products',1,'open',7)", {number(delete_order.order.id)}); },
+            503, "DATABASE_UNAVAILABLE");
+        auto constraint_account = insert(db, "INSERT INTO public.order_accounts"
+            "(order_id,kind,amount,status,created_by) "
+            "VALUES($1,'amount',100,'open',7)", {number(delete_order.order.id)});
+        rejects([&] { db.query("INSERT INTO public.order_account_items"
+            "(account_id,order_item_id,quantity) VALUES($1,$2,0)",
+            {number(constraint_account), number(delete_item)}); },
+            503, "DATABASE_UNAVAILABLE");
+        auto constraint_rows = db.query("SELECT kind,amount,status,paid_at "
+            "FROM public.order_accounts WHERE id=$1", {number(constraint_account)});
+        check(text(constraint_rows, 0, 0) == "amount" &&
+            text(constraint_rows, 0, 1) == "100" &&
+            text(constraint_rows, 0, 2) == "open" &&
+            PQgetisnull(constraint_rows.get(), 0, 3));
+        db.query("DELETE FROM public.order_accounts WHERE id=$1",
+            {number(constraint_account)});
 
         // Activity log persistence: the insert assigns id and created_at, and
         // reads are newest first. Identity is denormalized, with no FK.

@@ -20,10 +20,13 @@ public:
     OrderChange deliver(int order_id, int item_id, int quantity) override;
     OrderChange deliver_all(int order_id) override;
     OrderChange transfer(int order_id, int table_id) override;
-    OrderChange pay(int order_id, const std::string& method,
-        long long amount, int user_id) override;
-    OrderChange close(int order_id, int user_id,
-        const std::optional<std::string>& payment_method) override;
+    OrderChange pay(int order_id, const PaymentCommand& command, int user_id) override;
+    OrderChange close(int order_id, int user_id, const CloseCommand& command) override;
+    OrderChange create_account(int order_id, const CreateAccountCommand& command,
+        int user_id) override;
+    OrderChange delete_account(int order_id, int account_id, int user_id) override;
+    OrderChange pay_account(int order_id, int account_id,
+        const AccountPaymentCommand& command, int user_id) override;
 private:
     std::string conninfo_;
 };

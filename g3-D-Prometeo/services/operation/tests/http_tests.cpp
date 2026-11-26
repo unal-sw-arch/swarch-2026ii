@@ -314,10 +314,19 @@ public:
     OrderChange deliver(int, int, int) override { throw AuthError(503, "DATABASE_UNAVAILABLE"); }
     OrderChange deliver_all(int) override { throw AuthError(503, "DATABASE_UNAVAILABLE"); }
     OrderChange transfer(int, int) override { throw AuthError(503, "DATABASE_UNAVAILABLE"); }
-    OrderChange pay(int, const std::string&, long long, int) override {
+    OrderChange pay(int, const PaymentCommand&, int) override {
         throw AuthError(503, "DATABASE_UNAVAILABLE");
     }
-    OrderChange close(int, int, const std::optional<std::string>&) override {
+    OrderChange close(int, int, const CloseCommand&) override {
+        throw AuthError(503, "DATABASE_UNAVAILABLE");
+    }
+    OrderChange create_account(int, const CreateAccountCommand&, int) override {
+        throw AuthError(503, "DATABASE_UNAVAILABLE");
+    }
+    OrderChange delete_account(int, int, int) override {
+        throw AuthError(503, "DATABASE_UNAVAILABLE");
+    }
+    OrderChange pay_account(int, int, const AccountPaymentCommand&, int) override {
         throw AuthError(503, "DATABASE_UNAVAILABLE");
     }
 };

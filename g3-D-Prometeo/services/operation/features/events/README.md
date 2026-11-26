@@ -35,6 +35,8 @@ Tipos y `fields`:
 | `order.delivered` | id de pedido | `{order:<snapshot completo>}` |
 | `order.transferred` | id de pedido | `{order:<snapshot completo>}` |
 | `order.payment_added` | id de pedido | `{order:<snapshot completo>}` |
+| `order.accounts_changed` | id de pedido | `{order:<snapshot completo>}` |
+| `order.account_paid` | id de pedido | `{order:<snapshot completo>}` |
 | `order.closed` | id de pedido | `{order:<snapshot completo>}` |
 
 Las versiones son las del salón tras el COMMIT. `layoutVersion` sube con la

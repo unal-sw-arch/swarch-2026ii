@@ -18,7 +18,8 @@ const std::set<std::string> kinds{
     "group.member_added", "group.member_removed",
     "order.created", "order.item_added", "order.item_updated",
     "order.item_removed", "order.delivered", "order.transferred",
-    "order.payment_added", "order.closed"};
+    "order.payment_added", "order.closed",
+    "order.accounts_changed", "order.account_paid"};
 }
 int main() {
     try {

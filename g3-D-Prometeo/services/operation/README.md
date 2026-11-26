@@ -69,6 +69,9 @@ solo se registra el fallo de publicación.
 | POST `/api/v1/operation/orders/{id}/transfer` | admin, waiter | 200 trasladar a mesa libre |
 | POST `/api/v1/operation/orders/{id}/payments` | admin, waiter | 200 pago parcial o total; cierra al cubrir |
 | POST `/api/v1/operation/orders/{id}/close` | admin, waiter | 200 cobrar el resto/cerrar; idempotente sin pendiente |
+| POST `/api/v1/operation/orders/{id}/accounts` | admin, waiter | 200 alta de cuenta por productos o importe |
+| DELETE `/api/v1/operation/orders/{id}/accounts/{accountId}` | admin, waiter | 200 borrar cuenta abierta y devolver snapshot |
+| POST `/api/v1/operation/orders/{id}/accounts/{accountId}/pay` | admin, waiter | 200 cobrar cuenta completa, propina y cambio |
 | POST `/api/v1/operation/halls` | admin | 201 alta de salón |
 | PATCH `/api/v1/operation/halls/{id}` | admin | 200 ocultar/desocultar |
 | POST `/api/v1/operation/halls/{id}/employees` | admin | 204 asignar mesero |
@@ -126,6 +129,20 @@ anteriores a v1.1.
 devuelve los conteos `waiting`, `eating` y `closed` de todos los pedidos del
 salón; un salón inexistente responde 404 `HALL_NOT_FOUND`. Todos los pagos y el cierre se ejecutan en una transacción que bloquea
 hall, pedido y pagos, con un único `ordersVersion++` y un único evento.
+
+Cuentas divididas v1.2: un pedido abierto sin pagos directos puede dividirse en
+cuentas por productos (línea y cantidad entera) o por importe exacto. La suma de
+subtotales no supera el total y `unassigned` muestra el resto. Con cuentas,
+añadir/cambiar/quitar líneas responde 409 `ACCOUNTS_EXIST`; entregar y trasladar
+siguen permitidos. El cobro de una cuenta aplica su subtotal (`totalPaid`), la
+propina se registra aparte (`totalTip`) y el efectivo puede devolver cambio
+(`tendered`/`change`); tarjeta y transferencia exigen exactitud. La última
+cuenta cierra el pedido solo si `totalPaid == total`; si falta cubrir, `close`
+responde 409 `ACCOUNTS_OPEN` o 422 `ACCOUNTS_INCOMPLETE` y no crea pagos. Los
+pagos directos aceptan `tip?`/`tendered?` y rechazan sobrepasar el aplicado con
+422 `PAYMENT_EXCEEDS_TOTAL`; con cuentas existentes responden 409
+`ACCOUNTS_REQUIRED`. `accounts_changed` y `account_paid` se añaden a la lista
+cerrada de eventos con el snapshot completo.
 
 La consulta P3-5 `GET /api/v1/operation/halls/{id}/employees` es exclusiva de
 administrador y devuelve solo ids (`{"userIds":[...]}`) ordenados de forma
