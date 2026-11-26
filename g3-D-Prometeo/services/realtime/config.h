@@ -1,6 +1,6 @@
 #pragma once
+#include "features/amqp/transport.h"
 #include "features/auth/domain.h"
-#include "features/identity/amqp_client.h"
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -19,7 +19,10 @@ struct Config {
     std::uint16_t listen_port = 8080;
     Timestamp dpop_max_age = 60;
     Timestamp replay_margin = 60;
+    // Identity status lookups and session revocation events (P2b vhost).
     std::optional<RabbitMqConfig> rabbitmq;
+    // Permission queries and operation events (operation vhost).
+    std::optional<RabbitMqConfig> operation_rabbitmq;
 };
 Config load_config(const Environment& environment);
 std::string read_file(const std::string& path);

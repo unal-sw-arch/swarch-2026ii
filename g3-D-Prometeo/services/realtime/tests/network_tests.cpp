@@ -1,5 +1,7 @@
 #include "fixtures.h"
 #include "features/auth/authenticator.h"
+#include "features/subscriptions/hub.h"
+#include "features/subscriptions/permissions.h"
 #include "features/ws/ws_controller.h"
 #include <drogon/drogon.h>
 #include <openssl/err.h>
@@ -15,6 +17,8 @@
 #include <fstream>
 #include <iostream>
 #include <thread>
+#include <utility>
+#include <vector>
 
 using namespace realtime;
 
@@ -289,6 +293,56 @@ std::uint16_t port() {
     return 18084;
 }
 
+HallPermission permission(const std::string& status, int hall, bool assigned, bool hidden,
+    int layout, int permissions) {
+    return HallPermission{"corr", status, hall, assigned, hidden, layout, permissions};
+}
+
+void expect_subscribed(const Frame& frame, int hall, int layout, int permissions) {
+    auto value = strict_json(frame.payload);
+    check(value["type"] == "subscribed" && value["hallId"] == hall &&
+          value["layoutVersion"] == layout && value["permissionsVersion"] == permissions,
+        "subscribed message: " + frame.payload);
+}
+
+void expect_unsubscribed(const Frame& frame, int hall) {
+    auto value = strict_json(frame.payload);
+    check(value["type"] == "unsubscribed" && value["hallId"] == hall,
+        "unsubscribed message: " + frame.payload);
+}
+
+void expect_error(const Frame& frame, const char* code) {
+    auto value = strict_json(frame.payload);
+    check(value["type"] == "error" && value["error"] == code,
+        "error message: " + frame.payload);
+}
+
+void expect_event(const Frame& frame, int hall) {
+    auto value = strict_json(frame.payload);
+    check(value["type"] == "event" && value["event"]["hallId"] == hall,
+        "event message: " + frame.payload);
+}
+
+OperationEvent event(int hall, const std::string& kind, int entity) {
+    OperationEvent value;
+    value.hall_id = hall;
+    value.layout_version = 9;
+    value.permissions_version = 6;
+    value.kind = kind;
+    value.entity_id = entity;
+    value.occurred_at = "2026-11-25T20:00:00Z";
+    return value;
+}
+
+struct FakePermission : PermissionClient {
+    std::optional<HallPermission> value;
+    std::vector<std::pair<int, int>> calls;
+    std::optional<HallPermission> query(int user_id, int hall_id) override {
+        calls.emplace_back(user_id, hall_id);
+        return value;
+    }
+};
+
 struct Server {
     Server(std::uint16_t listen_port, const EphemeralCertificate& certificate,
         fixture::Fixture& fixture, fixture::FakeStatus& status)
@@ -297,7 +351,7 @@ struct Server {
           replay([&] { return fixture.now; }, 60),
           authenticator(tokens, dpop, replay, status, "wss://localhost:" +
               std::to_string(listen_port), [&] { return fixture.now; }),
-          controller(std::make_shared<RealtimeController>(authenticator)) {
+          controller(std::make_shared<RealtimeController>(authenticator, permission, hub)) {
         drogon::app().setLogLevel(trantor::Logger::kError)
             .setThreadNum(2)
             .setIdleConnectionTimeout(10)
@@ -319,6 +373,8 @@ struct Server {
     DpopVerifier dpop;
     ReplayGuard replay;
     Authenticator authenticator;
+    FakePermission permission;
+    SubscriptionHub hub;
     std::shared_ptr<RealtimeController> controller;
     std::thread thread;
 };
@@ -341,6 +397,13 @@ int main() {
         Server server(listen_port, certificate, fixture, status);
         auto token = fixture.token(options);
         const auto origin = "wss://localhost:" + std::to_string(listen_port);
+        auto proof_for = [&](const std::string& access_token, std::string jti) {
+            fixture::ProofOptions proof_options;
+            proof_options.iat = fixture.now;
+            proof_options.jti = std::move(jti);
+            proof_options.htu = origin + kWsPath;
+            return fixture.proof(access_token, proof_options);
+        };
         auto proof = [&](std::string jti, std::string htu) {
             fixture::ProofOptions proof_options;
             proof_options.iat = fixture.now;
@@ -395,6 +458,93 @@ int main() {
             client.upgrade(listen_port, "DPoP " + token, replay_proof);
             check(client.expect_close() == 4401, "replayed handshake must close 4401");
             std::cout << "network: replayed handshake -> close 4401\n";
+        }
+
+        // Admin subscriptions still query for versions and ignore DENIED/hidden.
+        server.permission.value = permission("DENIED", 1, false, true, 7, 3);
+        {
+            WsClient client(listen_port, certificate.ca_file);
+            client.upgrade(listen_port, "DPoP " + token, proof_for(token, "net-sub-admin"));
+            client.send_text(R"({"type":"subscribe","hallId":1})");
+            expect_subscribed(client.expect_message(), 1, 7, 3);
+            check(server.permission.calls.back() == std::make_pair(1, 1),
+                "permission query uses session user and hall");
+            server.hub.publish(event(1, "table.updated", 5));
+            expect_event(client.expect_message(), 1);
+            server.hub.publish(event(3, "table.updated", 5));
+            client.send_text(R"({"type":"unsubscribe","hallId":1})");
+            expect_unsubscribed(client.expect_message(), 1);
+            client.send_text(R"({"type":"unsubscribe","hallId":1})");
+            expect_unsubscribed(client.expect_message(), 1);
+            client.send_text(R"({"type":"ping"})");
+            check(client.expect_message().payload == R"({"type":"pong"})",
+                "unsubscribe is idempotent and stops events");
+            client.send_text(R"({"type":"subscribe","hallId":1})");
+            expect_subscribed(client.expect_message(), 1, 7, 3);
+            server.hub.publish(event(1, "hall.hidden", 1));
+            expect_error(client.expect_message(), "HALL_FORBIDDEN");
+            client.send_text(R"({"type":"ping"})");
+            check(client.expect_message().payload == R"({"type":"pong"})",
+                "hall.hidden does not close the WSS");
+            std::cout << "network: subscribe/event/unsubscribe/hall.hidden\n";
+        }
+        // Revocation closes exactly the matching sid with 4401.
+        {
+            WsClient client(listen_port, certificate.ca_file);
+            client.upgrade(listen_port, "DPoP " + token, proof_for(token, "net-revoke"));
+            client.send_text(R"({"type":"subscribe","hallId":1})");
+            expect_subscribed(client.expect_message(), 1, 7, 3);
+            server.hub.revoke("not-the-sid");
+            client.send_text(R"({"type":"ping"})");
+            check(client.expect_message().payload == R"({"type":"pong"})",
+                "revocation of another sid keeps the socket");
+            server.hub.revoke(options.sid);
+            check(client.expect_close() == 4401, "revocation closes 4401");
+            std::cout << "network: revocation closes matching sid 4401\n";
+        }
+
+        fixture::TokenOptions waiter;
+        waiter.aud = "operational";
+        waiter.role = "waiter";
+        waiter.username = "waiter";
+        waiter.full_name = "Waiter";
+        waiter.iat = fixture.now;
+        waiter.expires = fixture.now + 43200;
+        waiter.sid = base64url(std::string(32, '\x05'));
+        status.value = fixture::active_session(fixture, waiter);
+        if (status.value) status.value->expires_at = waiter.expires;
+        auto waiter_token = fixture.token(waiter);
+
+        server.permission.value = permission("AUTHORIZED", 2, true, false, 11, 4);
+        {
+            WsClient client(listen_port, certificate.ca_file);
+            client.upgrade(listen_port, "DPoP " + waiter_token,
+                proof_for(waiter_token, "net-waiter-assigned"));
+            client.send_text(R"({"type":"subscribe","hallId":2})");
+            expect_subscribed(client.expect_message(), 2, 11, 4);
+            server.hub.publish(event(2, "employee.removed", 1));
+            expect_error(client.expect_message(), "HALL_FORBIDDEN");
+            client.send_text(R"({"type":"ping"})");
+            check(client.expect_message().payload == R"({"type":"pong"})",
+                "employee.removed keeps the WSS open");
+            std::cout << "network: waiter assigned subscribes, removal -> HALL_FORBIDDEN\n";
+        }
+        {
+            WsClient client(listen_port, certificate.ca_file);
+            client.upgrade(listen_port, "DPoP " + waiter_token,
+                proof_for(waiter_token, "net-waiter-denied"));
+            server.permission.value = permission("DENIED", 3, false, false, 0, 0);
+            client.send_text(R"({"type":"subscribe","hallId":3})");
+            expect_error(client.expect_message(), "HALL_FORBIDDEN");
+            server.permission.value = permission("AUTHORIZED", 3, true, true, 1, 1);
+            client.send_text(R"({"type":"subscribe","hallId":3})");
+            expect_error(client.expect_message(), "HALL_FORBIDDEN");
+            server.permission.value.reset();
+            client.send_text(R"({"type":"subscribe","hallId":3})");
+            expect_error(client.expect_message(), "UNAVAILABLE");
+            client.send_text(R"({"type":"subscribe","hallId":0})");
+            expect_error(client.expect_message(), "INVALID_MESSAGE");
+            std::cout << "network: waiter denied/hidden/unavailable rejections\n";
         }
         std::cout << "network passed\n";
     } catch (const std::exception& error) {

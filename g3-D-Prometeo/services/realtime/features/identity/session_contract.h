@@ -15,7 +15,4 @@ struct SessionReply {
 // Parses a P2b reply. Throws std::invalid_argument on malformed content,
 // unknown statuses, mismatched correlation or unexpected fields.
 SessionReply parse_session_reply(const std::string& body, const std::string& expected_correlation);
-
-// 16 CSPRNG bytes encoded as unpadded base64url (22 characters).
-std::string new_correlation_id();
 }

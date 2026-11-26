@@ -41,7 +41,7 @@ int main() {
         auto config = load(minimal());
         check(config.listen_address == "0.0.0.0" && config.listen_port == 8080 &&
               config.dpop_max_age == 60 && config.replay_margin == 60 &&
-              !config.rabbitmq, "defaults");
+              !config.rabbitmq && !config.operation_rabbitmq, "defaults");
 
         auto values = minimal();
         values["REALTIME_LISTEN_ADDRESS"] = "127.0.0.1";
@@ -52,10 +52,17 @@ int main() {
         values["REALTIME_RABBITMQ_USER"] = "prometeo_p2b_client";
         values["REALTIME_RABBITMQ_PASSWORD"] = "secret";
         values["REALTIME_RABBITMQ_TLS_CA"] = "ca.pem";
+        values["REALTIME_OPERATION_RABBITMQ_URL"] =
+            "amqps://rabbitmq:5671/prometeo-operation-lab";
+        values["REALTIME_OPERATION_RABBITMQ_USER"] = "prometeo_operation_realtime";
+        values["REALTIME_OPERATION_RABBITMQ_PASSWORD"] = "operation-secret";
+        values["REALTIME_OPERATION_RABBITMQ_TLS_CA"] = "ca.pem";
         config = load(values);
         check(config.listen_address == "127.0.0.1" && config.listen_port == 9443 &&
               config.dpop_max_age == 120 && config.replay_margin == 30 &&
-              config.rabbitmq && config.rabbitmq->user == "prometeo_p2b_client",
+              config.rabbitmq && config.rabbitmq->user == "prometeo_p2b_client" &&
+              config.operation_rabbitmq &&
+              config.operation_rabbitmq->user == "prometeo_operation_realtime",
               "explicit values");
 
         for (const auto* name : {"REALTIME_TLS_CERT_FILE", "REALTIME_TLS_KEY_FILE",
@@ -107,6 +114,47 @@ int main() {
         conflict["REALTIME_RABBITMQ_PASSWORD"] = "secret";
         conflict["REALTIME_RABBITMQ_TLS_CA"] = "ca.pem";
         reject(conflict, "conflicting AMQP credentials must fail");
+
+        auto operation_partial = minimal();
+        operation_partial["REALTIME_OPERATION_RABBITMQ_URL"] =
+            "amqps://rabbitmq:5671/prometeo-operation-lab";
+        reject(operation_partial, "partial operation AMQP configuration must fail");
+
+        auto operation_insecure = minimal();
+        operation_insecure["REALTIME_OPERATION_RABBITMQ_URL"] =
+            "amqp://rabbitmq:5672/prometeo-operation-lab";
+        operation_insecure["REALTIME_OPERATION_RABBITMQ_USER"] = "user";
+        operation_insecure["REALTIME_OPERATION_RABBITMQ_PASSWORD"] = "secret";
+        operation_insecure["REALTIME_OPERATION_RABBITMQ_TLS_CA"] = "ca.pem";
+        reject(operation_insecure, "non-TLS operation AMQP URL must fail");
+
+        auto operation_conflict = minimal();
+        operation_conflict["REALTIME_OPERATION_RABBITMQ_URL"] =
+            "amqps://other:secret@rabbitmq:5671/prometeo-operation-lab";
+        operation_conflict["REALTIME_OPERATION_RABBITMQ_USER"] = "user";
+        operation_conflict["REALTIME_OPERATION_RABBITMQ_PASSWORD"] = "secret";
+        operation_conflict["REALTIME_OPERATION_RABBITMQ_TLS_CA"] = "ca.pem";
+        reject(operation_conflict, "conflicting operation AMQP credentials must fail");
+
+        auto identity_only = minimal();
+        identity_only["REALTIME_RABBITMQ_URL"] = "amqps://rabbitmq:5671/prometeo-p2b-lab";
+        identity_only["REALTIME_RABBITMQ_USER"] = "prometeo_p2b_client";
+        identity_only["REALTIME_RABBITMQ_PASSWORD"] = "secret";
+        identity_only["REALTIME_RABBITMQ_TLS_CA"] = "ca.pem";
+        config = load(identity_only);
+        check(config.rabbitmq && !config.operation_rabbitmq,
+            "identity/revocation AMQP can be enabled alone");
+
+        auto operation_only = minimal();
+        operation_only["REALTIME_OPERATION_RABBITMQ_URL"] =
+            "amqps://rabbitmq:5671/prometeo-operation-lab";
+        operation_only["REALTIME_OPERATION_RABBITMQ_USER"] =
+            "prometeo_operation_realtime";
+        operation_only["REALTIME_OPERATION_RABBITMQ_PASSWORD"] = "secret";
+        operation_only["REALTIME_OPERATION_RABBITMQ_TLS_CA"] = "ca.pem";
+        config = load(operation_only);
+        check(!config.rabbitmq && config.operation_rabbitmq,
+            "operation AMQP group can be parsed independently");
 
         auto directory = "/tmp/realtime-config-" + std::to_string(getpid());
         std::filesystem::create_directories(directory);

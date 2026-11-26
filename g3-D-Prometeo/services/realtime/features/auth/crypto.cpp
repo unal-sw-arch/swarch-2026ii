@@ -2,6 +2,7 @@
 #include <jwt-cpp/traits/open-source-parsers-jsoncpp/defaults.h>
 #include <openssl/core_names.h>
 #include <openssl/pem.h>
+#include <openssl/rand.h>
 #include <algorithm>
 #include <stdexcept>
 
@@ -67,6 +68,12 @@ std::string sha256url(std::string_view value) {
     unsigned int size = 0;
     require(EVP_Digest(value.data(), value.size(), digest, &size, EVP_sha256(), nullptr) == 1);
     return base64url({reinterpret_cast<const char*>(digest), size});
+}
+
+std::string new_correlation_id() {
+    unsigned char bytes[16];
+    require(RAND_bytes(bytes, sizeof(bytes)) == 1);
+    return base64url({reinterpret_cast<const char*>(bytes), sizeof(bytes)});
 }
 
 std::string json_compact(const Json::Value& value) {

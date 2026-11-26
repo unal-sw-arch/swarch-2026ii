@@ -1,0 +1,24 @@
+# Realtime — operation
+
+## Alcance
+
+Consume eventos de operación y valida su envelope para enrutarlos a las
+conexiones WSS suscritas. No publica eventos ni conoce reglas de negocio.
+
+## Puntos de entrada
+
+- `events.h/.cpp`: parseo estricto del envelope de siete campos, lista cerrada
+  de 15 `kind`, mensaje WSS `{"type":"event","event":{...}}` y reglas de
+  retirada para `hall.hidden`/`employee.removed`.
+- `event_consumer.h/.cpp`: hilo propio con TLS, prefetch 1, ack manual y cola
+  exclusiva `prometeo.operation.realtime.<instancia>` ligada a
+  `prometeo.operation.events` con `prometeo.operation.hall.*`. No declara
+  exchanges, no reintenta ni reconecta.
+
+## Límites
+
+- La entrega es de mejor esfuerzo: sin replay, sin exactly-once y con eventos
+  perdidos si el broker o la conexión fallan.
+- Una suscripción nueva no recibe eventos anteriores; debe reconstruirse por
+  HTTPS.
+- El fallo de este consumidor no detiene handshakes ni consultas de permisos.

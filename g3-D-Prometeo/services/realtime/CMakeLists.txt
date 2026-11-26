@@ -29,7 +29,13 @@ add_library(realtime_core
   features/auth/replay_guard.cpp
   features/auth/authenticator.cpp
   features/identity/session_contract.cpp
-  features/identity/session_status.cpp)
+  features/identity/session_status.cpp
+  features/identity/revocation_contract.cpp
+  features/operation/events.cpp
+  features/subscriptions/permissions.cpp
+  features/subscriptions/contract.cpp
+  features/subscriptions/hub.cpp
+  features/ws/messages.cpp)
 target_include_directories(realtime_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${JWT_CPP_INCLUDE_DIR})
 target_link_libraries(realtime_core PUBLIC Drogon::Drogon OpenSSL::Crypto)
 target_compile_options(realtime_core PRIVATE -Wall -Wextra -Wpedantic)
@@ -47,10 +53,18 @@ if(BUILD_TESTING)
   add_executable(realtime_identity_contract_tests tests/identity_contract_tests.cpp)
   target_link_libraries(realtime_identity_contract_tests PRIVATE realtime_core)
   add_test(NAME realtime_identity_contract COMMAND realtime_identity_contract_tests)
+
+  add_executable(realtime_subscription_tests tests/subscription_tests.cpp)
+  target_link_libraries(realtime_subscription_tests PRIVATE realtime_core)
+  add_test(NAME realtime_subscriptions COMMAND realtime_subscription_tests)
 endif()
 
 add_library(realtime_runtime config.cpp
+  features/amqp/transport.cpp
   features/identity/amqp_client.cpp
+  features/identity/revocation_consumer.cpp
+  features/operation/event_consumer.cpp
+  features/subscriptions/permissions_amqp.cpp
   features/ws/ws_controller.cpp)
 target_link_libraries(realtime_runtime PUBLIC realtime_core rabbitmq-static OpenSSL::SSL)
 target_compile_options(realtime_runtime PRIVATE -Wall -Wextra -Wpedantic)

@@ -11,6 +11,8 @@ using Key = std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)>;
 std::string base64url(std::string_view bytes);
 std::string unbase64url(const std::string& value);
 std::string sha256url(std::string_view value);
+// 16 CSPRNG bytes encoded as unpadded base64url (22 characters).
+std::string new_correlation_id();
 std::string json_compact(const Json::Value& value);
 Json::Value strict_json(const std::string& value);
 Key read_private_key(const std::string& pem);

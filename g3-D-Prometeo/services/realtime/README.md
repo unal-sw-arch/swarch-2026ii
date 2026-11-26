@@ -1,13 +1,14 @@
-# Realtime (P5a)
+# Realtime (P5a/P5d)
 
-Servicio C++/Drogon de tiempo real. Este incremento implementa **solo** el
-contrato de transporte WSS, handshake con DPoP, anti-replay local y los mensajes
-técnicos `ping`/`pong`/`error`. No implementa suscripciones, eventos de negocio
-ni autorización por salón.
+Servicio C++/Drogon de tiempo real. Implementa el transporte WSS, el handshake
+con DPoP, anti-replay local, la consulta de sesión a identidad, las
+suscripciones por salón con permisos de operación y el consumo de eventos de
+operación y revocaciones de sesión.
 
 Contrato normativo: [`docs/contratos/realtime.md`](../../docs/contratos/realtime.md).
 Decisiones: [0004](../../docs/arquitectura/decisiones/0004_eventos_sesiones_y_operacion_minima.md).
 Consulta de sesión: [identidad](../../docs/contratos/identidad.md#consulta-de-estado-amqp-p2b-laboratorio-verificado).
+Permisos y eventos: [operación](../../docs/contratos/operacion.md).
 
 ## Alcance y límites
 
@@ -20,12 +21,22 @@ Consulta de sesión: [identidad](../../docs/contratos/identidad.md#consulta-de-e
   pierde al reiniciar y es por instancia.
 - Consulta de estado de sesión a identidad por AMQP P2b; solo `ACTIVE` permite
   el uso de la conexión.
-- Sin identidad/RabbitMQ accesibles no se autoriza nada; se cierra 4401.
-- Sin datos de negocio, suscripciones, replay de eventos, exactly-once,
-  revocación inmediata ni cierre por logout.
+- `subscribe`/`unsubscribe` por salón (máximo 100 por conexión) y envío de
+  eventos de un salón suscrito. El admin siempre se autoriza; el mesero exige
+  `AUTHORIZED`, `assigned=true` y `hidden=false`. Sin respuesta de operación no
+  se autoriza.
+- Consumo de eventos de operación y de revocaciones de sesión en hilos
+  independientes con TLS, prefetch 1, ack manual y sin reconexión.
+- Sin identidad/RabbitMQ accesibles no se autoriza nada; se cierra 4401. Sin la
+  configuración de operación, el servicio arranca pero toda suscripción falla
+  con `UNAVAILABLE` y no consume eventos ni revocaciones.
+- Sin snapshot inicial, replay de eventos, exactly-once, revocación inmediata
+  ni registro multi-instancia. `employee.assigned`/`hall.shown` no autorizan por
+  sí solos.
 - En Compose se activa con el perfil `realtime` y publica solo loopback
   `127.0.0.1:${REALTIME_HTTPS_PORT:-9443}:8443`; el listener del contenedor es
-  `8443` y no se publica por la interfaz LAN.
+  `8443` y no se publica por la interfaz LAN. La integración de las nuevas
+  variables `REALTIME_OPERATION_RABBITMQ_*` en Compose queda pendiente.
 
 ## Estructura
 
@@ -34,9 +45,12 @@ Consulta de sesión: [identidad](../../docs/contratos/identidad.md#consulta-de-e
 | `main.cpp` | Composición, configuración, listener TLS y arranque Drogon. |
 | `config.*` | Validación de variables `REALTIME_*`. |
 | `features/auth/` | JWT, DPoP, replay y orquestación del handshake. |
-| `features/identity/` | Contrato P2b y cliente AMQP de estado de sesión. |
-| `features/ws/` | Controlador WebSocket, cierre y mensajes técnicos. |
-| `tests/` | Seguridad, replay, contrato, configuración y WSS real. |
+| `features/amqp/` | Transporte AMQP 0-9-1/TLS compartido. |
+| `features/identity/` | Contrato P2b, consulta de sesión y revocaciones. |
+| `features/operation/` | Envelope y consumidor de eventos de operación. |
+| `features/subscriptions/` | Permisos por salón, contrato RPC y registro WSS. |
+| `features/ws/` | Controlador WebSocket, mensajes, cierre y enrutado. |
+| `tests/` | Seguridad, replay, contratos, suscripciones, configuración y WSS real. |
 
 ## Configuración
 
@@ -48,18 +62,28 @@ Opcionales: `REALTIME_LISTEN_ADDRESS` (`0.0.0.0`),
 `REALTIME_LISTEN_PORT` (`8080`), `REALTIME_DPOP_MAX_AGE_SECONDS` (`60`),
 `REALTIME_REPLAY_MARGIN_SECONDS` (`60`).
 
-AMQP es todo o nada: `REALTIME_RABBITMQ_URL`, `REALTIME_RABBITMQ_USER`,
-`REALTIME_RABBITMQ_PASSWORD`, `REALTIME_RABBITMQ_TLS_CA`. Sin ellas el servicio
-arranca en modo deshabilitado y rechaza todos los handshakes, sin autorizar.
+AMQP es todo o nada por grupo:
 
-En Compose las cuatro variables se toman de
+- `REALTIME_RABBITMQ_URL`, `REALTIME_RABBITMQ_USER`,
+  `REALTIME_RABBITMQ_PASSWORD`, `REALTIME_RABBITMQ_TLS_CA`: estado de sesión y
+  revocaciones en el vhost P2b.
+- `REALTIME_OPERATION_RABBITMQ_URL`, `REALTIME_OPERATION_RABBITMQ_USER`,
+  `REALTIME_OPERATION_RABBITMQ_PASSWORD`, `REALTIME_OPERATION_RABBITMQ_TLS_CA`:
+  consulta de permisos y eventos en el vhost de operación.
+
+Sin el grupo P2b el servicio arranca en modo sin identidad y rechaza todos los
+handshakes. Sin el grupo de operación, los handshakes P2b siguen funcionando
+pero las suscripciones responden `UNAVAILABLE` y no se consumen eventos ni
+revocaciones: P5d se habilita como un todo. No hay modo de autorización por
+ausencia.
+
+En Compose las variables P2b se toman de
 `<PROMETEO_LOCAL_DIR>/rabbitmq/services.env`, la CA se monta en
 `/run/tls-rabbitmq/ca.crt` y el certificado del listener en
 `/run/tls/realtime.crt`/`.key` (SAN `realtime` y `localhost`). Se usa el usuario
 P2b **client**: su ACL permite escribir el exchange request y leer la cola
-reply, que es exactamente el patrón de esta consulta; el usuario worker no
-tiene lectura sobre la cola reply. `REALTIME_PUBLIC_ORIGIN` debe coincidir con
-`wss://localhost:<REALTIME_HTTPS_PORT>`.
+reply. El perfil de evento/permisos requiere el usuario
+`prometeo_operation_realtime` (P5b), pero Compose todavía no inyecta ese grupo.
 
 La tabla completa y los límites están en el [contrato](../../docs/contratos/realtime.md#configuración-realtime_).
 
@@ -78,16 +102,11 @@ ctest --test-dir build --output-on-failure
 
 En un entorno con red, el `Dockerfile` fija Drogon, jwt-cpp y rabbitmq-c por
 commit, igual que identidad/catálogo. CTest incluye `realtime_network`, que
-levanta un listener TLS con certificado efímero y un cliente de identidad
-inyectado.
+levanta un listener TLS con certificado efímero, un cliente de identidad y un
+cliente de permisos inyectados, y comprueba suscripción autorizada/denegada,
+evento recibido, `unsubscribe` y cierre `4401` por revocación.
 
-El E2E real aislado sí se ejecutó en este incremento con el stack Compose,
-login HTTPS/DPoP real de admin y mesero, P2b real contra identidad y RabbitMQ,
-handshake/ping-pong, rechazos 4401 (credenciales ausentes, prueba inválida,
-replay, token en query, logout e identidad/RabbitMQ detenidos) y restauración.
-Evidencia fuera del repositorio: `/tmp/opencode/p5-integration/run-c702114b3107/`.
-Límite observado: las respuestas P2b que llegan después de un timeout quedan en
-la cola reply compartida; una consulta posterior puede consumir primero esa
-respuesta obsoleta y fallar hasta que la cola se vacíe. El servicio no la
-purga; el arnés de restauración la drena explícitamente. La multiplexación y la
-recuperación automática de la cola compartida siguen pendientes.
+El E2E real aislado de P5a sí se ejecutó en el incremento de integración. El
+consumo AMQP real de eventos y revocaciones de P5d **no se ha verificado aquí**;
+debe probarse en la integración de stack. Las pruebas brokerless no sustituyen
+esa aceptación.

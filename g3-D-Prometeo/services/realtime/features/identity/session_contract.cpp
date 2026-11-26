@@ -1,6 +1,5 @@
 #include "session_contract.h"
 #include "features/auth/crypto.h"
-#include <openssl/rand.h>
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
@@ -60,12 +59,5 @@ SessionReply parse_session_reply(const std::string& body, const std::string& exp
         status == "UNAVAILABLE");
     require(json.size() == 2);
     return reply;
-}
-
-std::string new_correlation_id() {
-    unsigned char bytes[16];
-    if (RAND_bytes(bytes, sizeof(bytes)) != 1)
-        throw std::runtime_error("CSPRNG unavailable");
-    return base64url({reinterpret_cast<const char*>(bytes), sizeof(bytes)});
 }
 }

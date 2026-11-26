@@ -1,0 +1,81 @@
+#include "events.h"
+#include "features/auth/crypto.h"
+#include <algorithm>
+#include <array>
+#include <limits>
+#include <regex>
+#include <stdexcept>
+
+namespace realtime {
+namespace {
+void require(bool value) {
+    if (!value) throw std::invalid_argument("invalid operation event");
+}
+
+int integer_field(const Json::Value& body, const char* name, int minimum) {
+    const auto& value = body[name];
+    require((value.type() == Json::intValue || value.type() == Json::uintValue) &&
+        value.isInt64());
+    auto number = value.asInt64();
+    require(number >= minimum && number <= std::numeric_limits<int>::max());
+    return static_cast<int>(number);
+}
+
+std::string string_field(const Json::Value& body, const char* name) {
+    require(body[name].isString());
+    auto value = body[name].asString();
+    require(!value.empty() && value.find('\0') == std::string::npos);
+    return value;
+}
+
+bool known_kind(const std::string& kind) {
+    static const std::array<const char*, 15> kinds{
+        "hall.created", "hall.hidden", "hall.shown", "employee.assigned",
+        "employee.removed", "table.created", "table.updated", "table.deleted",
+        "wall.created", "wall.updated", "wall.deleted", "group.created",
+        "group.deleted", "group.member_added", "group.member_removed"};
+    return std::any_of(kinds.begin(), kinds.end(),
+        [&kind](const char* candidate) { return kind == candidate; });
+}
+}
+
+OperationEvent parse_operation_event(const std::string& body) {
+    auto json = strict_json(body);
+    require(json.isObject() && json.size() == 7);
+    OperationEvent event;
+    event.hall_id = integer_field(json, "hallId", 1);
+    event.layout_version = integer_field(json, "layoutVersion", 0);
+    event.permissions_version = integer_field(json, "permissionsVersion", 0);
+    event.kind = string_field(json, "kind");
+    require(known_kind(event.kind));
+    event.entity_id = integer_field(json, "entityId", 1);
+    require(json.isMember("fields") &&
+        (json["fields"].isNull() || json["fields"].isObject()));
+    event.fields = json["fields"];
+    event.occurred_at = string_field(json, "occurredAt");
+    static const std::regex timestamp(
+        R"(^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$)");
+    require(std::regex_match(event.occurred_at, timestamp));
+    return event;
+}
+
+std::string event_message(const OperationEvent& event) {
+    Json::Value envelope(Json::objectValue);
+    envelope["hallId"] = event.hall_id;
+    envelope["layoutVersion"] = event.layout_version;
+    envelope["permissionsVersion"] = event.permissions_version;
+    envelope["kind"] = event.kind;
+    envelope["entityId"] = event.entity_id;
+    envelope["fields"] = event.fields;
+    envelope["occurredAt"] = event.occurred_at;
+    Json::Value message(Json::objectValue);
+    message["type"] = "event";
+    message["event"] = envelope;
+    return json_compact(message);
+}
+
+bool event_forbids_subscription(const OperationEvent& event, int user_id) {
+    if (event.kind == "hall.hidden") return true;
+    return event.kind == "employee.removed" && event.entity_id == user_id;
+}
+}

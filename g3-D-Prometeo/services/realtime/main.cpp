@@ -4,7 +4,12 @@
 #include "features/auth/replay_guard.h"
 #include "features/auth/tokens.h"
 #include "features/identity/amqp_client.h"
+#include "features/identity/revocation_consumer.h"
 #include "features/identity/session_status.h"
+#include "features/operation/event_consumer.h"
+#include "features/subscriptions/hub.h"
+#include "features/subscriptions/permissions.h"
+#include "features/subscriptions/permissions_amqp.h"
 #include "features/ws/ws_controller.h"
 #include <chrono>
 #include <cstdlib>
@@ -36,15 +41,47 @@ int main() {
             sessions = std::make_unique<realtime::AmqpSessionStatusClient>(
                 *config.rabbitmq, clock);
         } else {
-            // Configuration is disableable: without AMQP no session can become
-            // ACTIVE, so every handshake is rejected instead of authorized.
+            // Without AMQP no session can become ACTIVE, so every handshake is
+            // rejected instead of authorized.
             std::cerr << "Realtime identity validation disabled: all handshakes will close 4401\n";
             sessions = std::make_unique<realtime::DisabledSessionStatusClient>();
         }
 
+        std::unique_ptr<realtime::PermissionClient> permissions;
+        if (config.operation_rabbitmq) {
+            realtime::read_file(config.operation_rabbitmq->tls_ca);
+            permissions = std::make_unique<realtime::AmqpPermissionClient>(
+                *config.operation_rabbitmq);
+        } else {
+            std::cerr << "Realtime operation permissions disabled: subscriptions fail UNAVAILABLE\n";
+            permissions = std::make_unique<realtime::DisabledPermissionClient>();
+        }
+
         realtime::Authenticator authenticator(tokens, dpop, replay, *sessions,
             config.ws_origin, clock);
-        auto controller = std::make_shared<realtime::RealtimeController>(authenticator);
+        realtime::SubscriptionHub hub;
+        auto controller = std::make_shared<realtime::RealtimeController>(
+            authenticator, *permissions, hub);
+
+        std::unique_ptr<realtime::OperationEventSource> events;
+        if (config.operation_rabbitmq) {
+            events = std::make_unique<realtime::AmqpOperationEventSource>(
+                *config.operation_rabbitmq, realtime::operation_queue_name(),
+                [&hub](realtime::OperationEvent event) { hub.publish(event); });
+            events->start();
+        }
+        std::unique_ptr<realtime::RevocationSource> revocations;
+        if (config.rabbitmq && config.operation_rabbitmq) {
+            revocations = std::make_unique<realtime::AmqpRevocationSource>(
+                *config.rabbitmq,
+                [&hub](std::string sid) { hub.revoke(sid); });
+            revocations->start();
+        } else {
+            // P5d is enabled as a whole by the operation AMQP group. Without it
+            // the service behaves like P5a: no events and no revocation consumer.
+            std::cerr << "Realtime subscriptions/events/revocation disabled\n";
+        }
+
         drogon::app().setLogLevel(trantor::Logger::kWarn)
             .setThreadNum(4).setClientMaxBodySize(16384).setClientMaxMemoryBodySize(16384)
             .setClientMaxWebSocketMessageSize(4096)
@@ -60,4 +97,5 @@ int main() {
         std::cerr << "Realtime startup failed: check configuration and readable TLS/JWT files\n";
         return 1;
     }
+    return 0;
 }
