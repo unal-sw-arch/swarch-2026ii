@@ -67,8 +67,8 @@ host: HTTPS 8443 y realtime loopback 9443** (`--port` configura el primero).
 Los servicios REST, PostgreSQL, RabbitMQ y MongoDB no publican puertos.
 Volúmenes nuevos `prometeologin_identity_cluster_data`,
 `prometeologin_rabbitmq_data` y `prometeologin_reports_data`; no se usan ni
-eliminan `wrangler-state`, `mongo-data` ni recursos previos. No ejecutar
-`down --volumes`, `prune` ni `--remove-orphans` como parte de este recorrido.
+eliminan recursos previos conservados. No ejecutar `down --volumes`, `prune` ni
+`--remove-orphans` como parte de este recorrido.
 
 **El arranque del stack queda pendiente de autorización e integración por el
 coordinador**; construir una imagen o renderizar Compose no acredita login real.

@@ -306,9 +306,10 @@ pruebas unitarias.
 
 Resultado de este worker: build `prometeo-identity-p2b2-final:local` y CTest
 exit 0 (**6 aprobadas y 1 omitida**, PostgreSQL sin opt-in), unitario AMQP
-ejecutado además con `--network none` exit 0; `npm run cloud:typecheck` y
-`npm test` exit 0 (**13/13**); Flutter analyze sin issues y Flutter test exit 0
-en admin (**47/47**) y operativo (**39/39**). Logs individuales y resumen:
+ejecutado además con `--network none` exit 0. Los históricos
+`npm run cloud:typecheck` y `npm test` (**13/13**) se retiraron con el backend
+Cloudflare/D1 y no son comandos vigentes; Flutter analyze sin issues y Flutter
+test exit 0 en admin (**47/47**) y operativo (**39/39**). Logs individuales y resumen:
 `/tmp/opencode/p2b2/results.json`. Solo se crearon imágenes de compilación
 y contenedores efímeros de pruebas, sin brokers, servicios, puertos, redes
 dedicadas, bases ni volúmenes nuevos; no se tocaron recursos anteriores.
