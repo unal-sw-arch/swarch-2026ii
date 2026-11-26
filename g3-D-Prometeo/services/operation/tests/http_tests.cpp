@@ -270,6 +270,7 @@ public:
     std::optional<OrdersSnapshot> orders_snapshot(int, int) override { return std::nullopt; }
     std::optional<HallProducts> products_for_hall(int, int) override { return std::nullopt; }
     std::optional<OrderWithHall> order_with_hall(int, int) override { return std::nullopt; }
+    std::optional<OrderHistory> order_history(int, int, int) override { return std::nullopt; }
     OrderChange create_table_order(int, int, int) override { throw AuthError(503, "DATABASE_UNAVAILABLE"); }
     OrderChange create_external_order(int, const std::optional<std::string>&, int) override {
         throw AuthError(503, "DATABASE_UNAVAILABLE");
@@ -280,6 +281,9 @@ public:
     OrderChange deliver(int, int, int) override { throw AuthError(503, "DATABASE_UNAVAILABLE"); }
     OrderChange deliver_all(int) override { throw AuthError(503, "DATABASE_UNAVAILABLE"); }
     OrderChange transfer(int, int) override { throw AuthError(503, "DATABASE_UNAVAILABLE"); }
+    OrderChange pay(int, const std::string&, long long, int) override {
+        throw AuthError(503, "DATABASE_UNAVAILABLE");
+    }
     OrderChange close(int, int, const std::optional<std::string>&) override {
         throw AuthError(503, "DATABASE_UNAVAILABLE");
     }

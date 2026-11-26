@@ -64,7 +64,7 @@ public:
     std::vector<CatalogProduct> products{{5, "Café", 3500, true, 1, 2, {1, 2}, "x"},
         {6, "Té", 2000, true, 1, 2, {2}, "x"},
         {7, "Agua", 1000, false, 1, 2, {1}, "x"}};
-    int next_order = 1, next_item = 100;
+    int next_order = 1, next_item = 100, next_payment = 1;
     long long version(int hall_id) const {
         for (const auto& hall : halls)
             if (hall.id == hall_id) return hall.orders_version;
@@ -121,6 +121,23 @@ public:
         auto* order = find(order_id);
         if (!order) return std::nullopt;
         return OrderWithHall{hall(order->hall_id), *order};
+    }
+    std::optional<OrderHistory> order_history(int, int hall_id, int limit) override {
+        OrderHistory history;
+        try { history.hall = hall(hall_id); }
+        catch (const AuthError&) { return std::nullopt; }
+        for (const auto& order : orders)
+            if (order.hall_id == hall_id && order.status == OrderStatus::Closed)
+                history.orders.push_back(order);
+        std::sort(history.orders.begin(), history.orders.end(),
+            [](const Order& left, const Order& right) {
+                if (left.closed_at != right.closed_at)
+                    return left.closed_at > right.closed_at;
+                return left.id > right.id;
+            });
+        if (static_cast<int>(history.orders.size()) > limit)
+            history.orders.resize(static_cast<std::size_t>(limit));
+        return history;
     }
     OrderChange create_table_order(int hall_id, int table_id, int user_id) override {
         (void)hall(hall_id);
@@ -228,11 +245,33 @@ public:
         order->table_id = table_id;
         return change(order_id, true);
     }
+    OrderChange pay(int order_id, const std::string& method,
+        long long amount, int user_id) override {
+        auto* order = open(order_id);
+        auto remaining = order_remaining(*order);
+        if (amount < 1) throw AuthError(422, "VALIDATION_ERROR");
+        if (amount > remaining) throw AuthError(422, "PAYMENT_EXCEEDS_TOTAL");
+        order->payments.push_back({next_payment++, method, amount, user_id,
+            "2026-11-26T13:00:00Z"});
+        if (amount == remaining) {
+            order->status = OrderStatus::Closed;
+            order->closed_at = "2026-11-26T13:00:00Z";
+            order->closed_by = user_id;
+            order->payment_method = method;
+        }
+        return change(order_id, true);
+    }
     OrderChange close(int order_id, int user_id,
         const std::optional<std::string>& payment_method) override {
         auto* order = find(order_id);
         if (!order) throw AuthError(404, "ORDER_NOT_FOUND");
         if (order->status == OrderStatus::Closed) return change(order_id, false);
+        auto remaining = order_remaining(*order);
+        if (remaining > 0) {
+            if (!payment_method) throw AuthError(422, "PAYMENT_METHOD_REQUIRED");
+            order->payments.push_back({next_payment++, *payment_method, remaining,
+                user_id, "2026-11-26T13:00:00Z"});
+        }
         order->status = OrderStatus::Closed;
         order->closed_at = "2026-11-26T13:00:00Z";
         order->closed_by = user_id;
@@ -395,10 +434,15 @@ int main() {
         check(orders.version(1) == before_transfer && publisher.events.size() == events_before);
         expect_error(controller.handle(request(session, waiter, base + "/transfer",
             drogon::Post, "POST", R"({"tableId":32})")), 409, "TABLE_OCCUPIED");
-        // Free the second table and transfer between tables.
+        // Free the second table and transfer between tables. A v1.1 close with
+        // no pending amount is idempotent, so the occupied order gets a line
+        // and pays it before closing.
+        expect_ok(controller.handle(request(session, waiter,
+            "/api/v1/operation/orders/" + std::to_string(occupied_id) + "/items",
+            drogon::Post, "POST", R"({"productId":5,"quantity":1})")), 200);
         expect_ok(controller.handle(request(session, waiter,
             "/api/v1/operation/orders/" + std::to_string(occupied_id) + "/close",
-            drogon::Post, "POST")), 200);
+            drogon::Post, "POST", R"({"paymentMethod":"cash"})")), 200);
         auto moved = controller.handle(request(session, waiter, base + "/transfer",
             drogon::Post, "POST", R"({"tableId":32})"));
         expect_ok(moved, 200);
@@ -415,6 +459,10 @@ int main() {
         check((*closed->getJsonObject())["order"]["status"] == "closed");
         check((*closed->getJsonObject())["order"]["closedBy"].asInt() == 7);
         check((*closed->getJsonObject())["order"]["paymentMethod"] == "cash");
+        check((*closed->getJsonObject())["order"]["payments"].size() == 1);
+        check((*closed->getJsonObject())["order"]["totalPaid"].asInt64() ==
+            (*closed->getJsonObject())["order"]["total"].asInt64());
+        check((*closed->getJsonObject())["order"]["remaining"].asInt64() == 0);
         check(orders.version(1) == closing_version + 1);
         check(publisher.events.back()["kind"] == "order.closed");
         auto closed_events = publisher.events.size();
@@ -456,6 +504,202 @@ int main() {
         expect_error(controller.handle(request(session, admin,
             "/api/v1/operation/orders/999/items", drogon::Post, "POST",
             R"({"productId":5,"quantity":1})")), 404, "ORDER_NOT_FOUND");
+
+        // Cobro v1.1: partial payments, automatic close and event selection.
+        auto payments_base = orders.version(1);
+        auto payment_order = controller.handle(request(session, waiter,
+            "/api/v1/operation/halls/1/orders", drogon::Post, "POST",
+            R"({"external":true,"customerName":"Pagos"})"));
+        expect_ok(payment_order, 201);
+        auto payment_id = (*payment_order->getJsonObject())["order"]["id"].asInt();
+        auto payment_path = "/api/v1/operation/orders/" + std::to_string(payment_id);
+        expect_ok(controller.handle(request(session, waiter, payment_path + "/items",
+            drogon::Post, "POST", R"({"productId":5,"quantity":1})")), 200);
+        expect_ok(controller.handle(request(session, waiter, payment_path + "/items",
+            drogon::Post, "POST", R"({"productId":5,"quantity":1})")), 200);
+        check(orders.version(1) == payments_base + 3);
+        auto partial_base = orders.version(1);
+        auto partial_events = publisher.events.size();
+        auto partial_payment = controller.handle(request(session, waiter,
+            payment_path + "/payments", drogon::Post, "POST",
+            R"({"method":"cash","amount":2000})"));
+        expect_ok(partial_payment, 200);
+        auto partial_order = (*partial_payment->getJsonObject())["order"];
+        check(partial_order["status"] == "waiting");
+        check(partial_order["total"].asInt64() == 7000 &&
+            partial_order["totalPaid"].asInt64() == 2000 &&
+            partial_order["remaining"].asInt64() == 5000);
+        check(partial_order["payments"].size() == 1 &&
+            partial_order["payments"][0]["method"] == "cash" &&
+            partial_order["payments"][0]["amount"].asInt64() == 2000 &&
+            partial_order["payments"][0]["createdBy"].asInt() == 7);
+        check(orders.version(1) == partial_base + 1 &&
+            publisher.events.size() == partial_events + 1);
+        check(publisher.events.back()["kind"] == "order.payment_added" &&
+            publisher.events.back()["entityId"].asInt() == payment_id &&
+            publisher.events.back()["ordersVersion"].asInt64() == partial_base + 1 &&
+            publisher.events.back()["fields"]["order"]["payments"].size() == 1);
+
+        auto after_partial = orders.version(1);
+        auto after_partial_events = publisher.events.size();
+        expect_error(controller.handle(request(session, waiter,
+            payment_path + "/payments", drogon::Post, "POST",
+            R"({"method":"cash","amount":5001})")), 422, "PAYMENT_EXCEEDS_TOTAL");
+        expect_error(controller.handle(request(session, waiter,
+            payment_path + "/payments", drogon::Post, "POST",
+            R"({"method":"cash","amount":0})")), 400, "INVALID_JSON");
+        expect_error(controller.handle(request(session, waiter,
+            payment_path + "/payments", drogon::Post, "POST",
+            R"({"method":"","amount":1})")), 400, "VALIDATION_ERROR");
+        check(orders.version(1) == after_partial &&
+            publisher.events.size() == after_partial_events);
+
+        auto completing = controller.handle(request(session, waiter,
+            payment_path + "/payments", drogon::Post, "POST",
+            R"({"method":"card","amount":5000})"));
+        expect_ok(completing, 200);
+        auto paid_order = (*completing->getJsonObject())["order"];
+        check(paid_order["status"] == "closed" &&
+            paid_order["totalPaid"].asInt64() == 7000 &&
+            paid_order["remaining"].asInt64() == 0 &&
+            paid_order["paymentMethod"] == "card");
+        check(paid_order["payments"].size() == 2 &&
+            paid_order["payments"][1]["amount"].asInt64() == 5000);
+        check(publisher.events.back()["kind"] == "order.closed" &&
+            publisher.events.back()["fields"]["order"]["payments"].size() == 2);
+        expect_error(controller.handle(request(session, waiter,
+            payment_path + "/payments", drogon::Post, "POST",
+            R"({"method":"cash","amount":1})")), 409, "ORDER_CLOSED");
+        auto paid_events = publisher.events.size();
+        auto paid_version = orders.version(1);
+        expect_ok(controller.handle(request(session, waiter, payment_path + "/close",
+            drogon::Post, "POST")), 200);
+        check(orders.version(1) == paid_version &&
+            publisher.events.size() == paid_events);
+
+        // Close pays the remainder, requires a method only when there is a
+        // pending amount, and is idempotent once closed.
+        auto close_order = controller.handle(request(session, waiter,
+            "/api/v1/operation/halls/1/orders", drogon::Post, "POST",
+            R"({"external":true,"customerName":"Cierre"})"));
+        expect_ok(close_order, 201);
+        auto close_id = (*close_order->getJsonObject())["order"]["id"].asInt();
+        auto close_path = "/api/v1/operation/orders/" + std::to_string(close_id);
+        expect_ok(controller.handle(request(session, waiter, close_path + "/items",
+            drogon::Post, "POST", R"({"productId":5,"quantity":1})")), 200);
+        auto close_base = orders.version(1);
+        auto close_events_before = publisher.events.size();
+        expect_error(controller.handle(request(session, waiter, close_path + "/close",
+            drogon::Post, "POST")), 422, "PAYMENT_METHOD_REQUIRED");
+        check(orders.version(1) == close_base &&
+            publisher.events.size() == close_events_before);
+        auto remainder = controller.handle(request(session, waiter, close_path + "/close",
+            drogon::Post, "POST", R"({"paymentMethod":"cash"})"));
+        expect_ok(remainder, 200);
+        auto remainder_order = (*remainder->getJsonObject())["order"];
+        check(remainder_order["status"] == "closed" &&
+            remainder_order["totalPaid"].asInt64() == 3500 &&
+            remainder_order["remaining"].asInt64() == 0 &&
+            remainder_order["payments"].size() == 1 &&
+            remainder_order["payments"][0]["amount"].asInt64() == 3500);
+        check(orders.version(1) == close_base + 1 &&
+            publisher.events.back()["kind"] == "order.closed");
+        auto remainder_events = publisher.events.size();
+        auto remainder_version = orders.version(1);
+        expect_ok(controller.handle(request(session, waiter, close_path + "/close",
+            drogon::Post, "POST", R"({"paymentMethod":"card"})")), 200);
+        check(orders.version(1) == remainder_version &&
+            publisher.events.size() == remainder_events);
+
+        // An open zero-total order counts as fully paid when closed: it
+        // closes, frees its table, bumps the version and publishes
+        // order.closed. Closing it again is the idempotent no-op.
+        auto empty_order = controller.handle(request(session, waiter,
+            "/api/v1/operation/halls/1/tables/31/orders", drogon::Post, "POST"));
+        expect_ok(empty_order, 201);
+        auto empty_id = (*empty_order->getJsonObject())["order"]["id"].asInt();
+        check((*empty_order->getJsonObject())["order"]["total"].asInt64() == 0 &&
+            (*empty_order->getJsonObject())["order"]["totalPaid"].asInt64() == 0 &&
+            (*empty_order->getJsonObject())["order"]["remaining"].asInt64() == 0);
+        auto empty_path = "/api/v1/operation/orders/" + std::to_string(empty_id);
+        auto empty_version = orders.version(1);
+        auto empty_events = publisher.events.size();
+        auto empty_close = controller.handle(request(session, waiter,
+            empty_path + "/close", drogon::Post, "POST"));
+        expect_ok(empty_close, 200);
+        auto empty_closed = (*empty_close->getJsonObject())["order"];
+        check(empty_closed["status"] == "closed" &&
+            empty_closed["closedBy"].asInt() == 7 &&
+            empty_closed["totalPaid"].asInt64() == 0 &&
+            empty_closed["remaining"].asInt64() == 0 &&
+            empty_closed["payments"].empty());
+        check(orders.version(1) == empty_version + 1 &&
+            publisher.events.size() == empty_events + 1);
+        check(publisher.events.back()["kind"] == "order.closed" &&
+            publisher.events.back()["entityId"].asInt() == empty_id &&
+            publisher.events.back()["fields"]["order"]["status"] == "closed");
+        auto empty_again = controller.handle(request(session, waiter,
+            empty_path + "/close", drogon::Post, "POST"));
+        expect_ok(empty_again, 200);
+        check(orders.version(1) == empty_version + 1 &&
+            publisher.events.size() == empty_events + 1);
+        auto empty_freed = controller.handle(request(session, waiter,
+            "/api/v1/operation/halls/1/tables/31/orders", drogon::Post, "POST"));
+        expect_ok(empty_freed, 201);
+        check((*empty_freed->getJsonObject())["order"]["id"].asInt() != empty_id);
+
+        // Recent history: closed orders newest first, limit 1..200 and the
+        // same visibility rule as the open snapshot.
+        orders.products.push_back({8, "Plato", 1000, true, 1, 2, {3}, "x"});
+        int newest_history_id = 0;
+        for (int index = 0; index < 3; ++index) {
+            auto created = controller.handle(request(session, admin,
+                "/api/v1/operation/halls/3/orders", drogon::Post, "POST",
+                R"({"external":true})"));
+            expect_ok(created, 201);
+            auto id = (*created->getJsonObject())["order"]["id"].asInt();
+            newest_history_id = std::max(newest_history_id, id);
+            expect_ok(controller.handle(request(session, admin,
+                "/api/v1/operation/orders/" + std::to_string(id) + "/items",
+                drogon::Post, "POST", R"({"productId":8,"quantity":1})")), 200);
+            expect_ok(controller.handle(request(session, admin,
+                "/api/v1/operation/orders/" + std::to_string(id) + "/close",
+                drogon::Post, "POST", R"({"paymentMethod":"cash"})")), 200);
+        }
+        auto history = controller.handle(request(session, admin,
+            "/api/v1/operation/halls/3/orders/history", drogon::Get, "GET"));
+        expect_ok(history, 200);
+        auto history_body = *history->getJsonObject();
+        check(history_body["hallId"].asInt() == 3 &&
+            history_body["orders"].size() == 3);
+        check(history_body["orders"][0]["id"].asInt() == newest_history_id);
+        check(history_body["orders"][0]["status"] == "closed" &&
+            history_body["orders"][0]["remaining"].asInt64() == 0 &&
+            history_body["orders"][0]["payments"].size() == 1);
+        check(history_body["orders"][0]["id"].asInt() >
+            history_body["orders"][1]["id"].asInt() &&
+            history_body["orders"][1]["id"].asInt() >
+            history_body["orders"][2]["id"].asInt());
+        auto limited_request = request(session, admin,
+            "/api/v1/operation/halls/3/orders/history", drogon::Get, "GET");
+        limited_request->setQueryParameter("limit", "2");
+        auto limited_history = controller.handle(limited_request);
+        expect_ok(limited_history, 200);
+        check((*limited_history->getJsonObject())["orders"].size() == 2 &&
+            (*limited_history->getJsonObject())["orders"][0]["id"].asInt() ==
+                newest_history_id);
+        for (const auto* bad : {"0", "201", "abc"}) {
+            auto invalid_request = request(session, admin,
+                "/api/v1/operation/halls/3/orders/history", drogon::Get, "GET");
+            invalid_request->setQueryParameter("limit", bad);
+            expect_error(controller.handle(invalid_request), 400, "VALIDATION_ERROR");
+        }
+        expect_error(controller.handle(request(session, waiter,
+            "/api/v1/operation/halls/3/orders/history", drogon::Get, "GET")),
+            403, "HALL_FORBIDDEN");
+        expect_error(controller.handle(request(session, admin,
+            "/api/v1/operation/halls/999/orders/history", drogon::Get, "GET")),
+            404, "HALL_NOT_FOUND");
 
         // Versions includes ordersVersion for the hall (the split fake mirrors
         // the authoritative value produced by the order repository).

@@ -2,6 +2,7 @@
 #include "features/halls/postgres.h"
 #include "features/halls/repository.h"
 #include <charconv>
+#include <map>
 #include <optional>
 namespace operation {
 namespace {
@@ -87,12 +88,34 @@ std::vector<OrderItem> read_items(Database& db, int order_id) {
     return items;
 }
 
+std::vector<OrderPayment> read_payments(Database& db, int order_id) {
+    auto result = db.query("SELECT id,method,amount,created_by,"
+        "to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') "
+        "FROM public.order_payments WHERE order_id=$1 ORDER BY id",
+        {number(order_id)});
+    std::vector<OrderPayment> payments;
+    for (int row = 0; row < PQntuples(result.get()); ++row)
+        payments.push_back({integer(result, row, 0), text(result, row, 1),
+            big_integer(result, row, 2), integer(result, row, 3),
+            text(result, row, 4)});
+    return payments;
+}
+
+// Payments of one order are locked after the hall and the order itself, the
+// same order every other order command follows. The hall lock serializes the
+// inserts, so two concurrent payments can never both pass the remaining check.
+void lock_payments(Database& db, int order_id) {
+    db.query("SELECT id FROM public.order_payments WHERE order_id=$1 FOR UPDATE",
+        {number(order_id)});
+}
+
 std::optional<Order> read_order(Database& db, int order_id) {
     auto result = db.query("SELECT " + order_columns() +
         " FROM public.orders o WHERE o.id=$1", {number(order_id)});
     if (PQntuples(result.get()) == 0) return std::nullopt;
     auto order = read_order_row(result, 0);
     order.items = read_items(db, order.id);
+    order.payments = read_payments(db, order.id);
     return order;
 }
 
@@ -211,6 +234,23 @@ std::optional<OrdersSnapshot> PostgresOrders::orders_snapshot(int user_id, int h
             integer(items, row, 2), text(items, row, 3), big_integer(items, row, 4),
             integer(items, row, 5), integer(items, row, 6)});
     }
+    // Partial payments are part of the open snapshot too, ordered by id.
+    auto payments = db.query("SELECT p.order_id,p.id,p.method,p.amount,p.created_by,"
+        "to_char(p.created_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') "
+        "FROM public.order_payments p JOIN public.orders o ON o.id=p.order_id "
+        "WHERE o.hall_id=$1 AND o.closed_at IS NULL ORDER BY p.order_id,p.id",
+        {number(hall_id)});
+    index = 0;
+    for (int row = 0; row < PQntuples(payments.get()); ++row) {
+        auto order_id = integer(payments, row, 0);
+        while (index < snapshot.orders.size() && snapshot.orders[index].id < order_id)
+            ++index;
+        if (index >= snapshot.orders.size() || snapshot.orders[index].id != order_id)
+            continue;
+        snapshot.orders[index].payments.push_back({integer(payments, row, 1),
+            text(payments, row, 2), big_integer(payments, row, 3),
+            integer(payments, row, 4), text(payments, row, 5)});
+    }
     db.query("COMMIT");
     return snapshot;
 }
@@ -259,6 +299,59 @@ std::optional<OrderWithHall> PostgresOrders::order_with_hall(int user_id, int or
     }
     db.query("COMMIT");
     return OrderWithHall{read_hall(hall, 0), *order};
+}
+
+std::optional<OrderHistory> PostgresOrders::order_history(
+    int user_id, int hall_id, int limit) {
+    Database db(conninfo_);
+    db.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    auto hall = db.query(hall_summary_sql() + " WHERE h.id=$2",
+        {number(user_id), number(hall_id)});
+    if (PQntuples(hall.get()) == 0) {
+        db.query("COMMIT");
+        return std::nullopt;
+    }
+    OrderHistory history;
+    history.hall = read_hall(hall, 0);
+    auto orders = db.query("SELECT " + order_columns() +
+        " FROM public.orders o WHERE o.hall_id=$1 AND o.closed_at IS NOT NULL "
+        "ORDER BY o.closed_at DESC,o.id DESC LIMIT $2",
+        {number(hall_id), number(limit)});
+    std::map<int, std::size_t> positions;
+    for (int row = 0; row < PQntuples(orders.get()); ++row) {
+        history.orders.push_back(read_order_row(orders, row));
+        positions[history.orders.back().id] = history.orders.size() - 1;
+    }
+    if (!history.orders.empty()) {
+        auto items = db.query("SELECT i.order_id,i.id,i.product_id,i.product_name,"
+            "i.unit_value,i.quantity,i.delivered_quantity FROM public.order_items i "
+            "WHERE i.order_id IN (SELECT id FROM public.orders WHERE hall_id=$1 "
+            "AND closed_at IS NOT NULL ORDER BY closed_at DESC,id DESC LIMIT $2) "
+            "ORDER BY i.order_id,i.id", {number(hall_id), number(limit)});
+        for (int row = 0; row < PQntuples(items.get()); ++row) {
+            auto found = positions.find(integer(items, row, 0));
+            if (found == positions.end()) continue;
+            history.orders[found->second].items.push_back({integer(items, row, 1),
+                integer(items, row, 2), text(items, row, 3),
+                big_integer(items, row, 4), integer(items, row, 5),
+                integer(items, row, 6)});
+        }
+        auto payments = db.query("SELECT p.order_id,p.id,p.method,p.amount,"
+            "p.created_by,to_char(p.created_at AT TIME ZONE 'UTC',"
+            "'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') FROM public.order_payments p "
+            "WHERE p.order_id IN (SELECT id FROM public.orders WHERE hall_id=$1 "
+            "AND closed_at IS NOT NULL ORDER BY closed_at DESC,id DESC LIMIT $2) "
+            "ORDER BY p.order_id,p.id", {number(hall_id), number(limit)});
+        for (int row = 0; row < PQntuples(payments.get()); ++row) {
+            auto found = positions.find(integer(payments, row, 0));
+            if (found == positions.end()) continue;
+            history.orders[found->second].payments.push_back({integer(payments, row, 1),
+                text(payments, row, 2), big_integer(payments, row, 3),
+                integer(payments, row, 4), text(payments, row, 5)});
+        }
+    }
+    db.query("COMMIT");
+    return history;
 }
 
 OrderChange PostgresOrders::create_table_order(int hall_id, int table_id, int user_id) {
@@ -402,6 +495,35 @@ OrderChange PostgresOrders::transfer(int order_id, int table_id) {
     return finish(db, lock, order_id, true);
 }
 
+OrderChange PostgresOrders::pay(int order_id, const std::string& method,
+    long long amount, int user_id) {
+    Database db(conninfo_);
+    db.query("BEGIN");
+    auto lock = lock_open_order(db, order_id);
+    auto order = read_order(db, order_id);
+    if (!order) throw AuthError(404, "ORDER_NOT_FOUND");
+    if (order->status == OrderStatus::Closed) throw AuthError(409, "ORDER_CLOSED");
+    if (amount < 1) throw AuthError(422, "VALIDATION_ERROR");
+    lock_payments(db, order_id);
+    // The order row lock already serializes commands, but re-reading the
+    // payments after locking them keeps the sum authoritative.
+    order->payments = read_payments(db, order_id);
+    auto remaining = order_remaining(*order);
+    if (amount > remaining) throw AuthError(422, "PAYMENT_EXCEEDS_TOTAL");
+    db.query("INSERT INTO public.order_payments(order_id,method,amount,created_by) "
+        "VALUES($1,$2,$3,$4)", {number(order_id), method, std::to_string(amount),
+        number(user_id)});
+    if (amount == remaining) {
+        db.query("UPDATE public.orders SET status='closed',closed_at=now(),"
+            "closed_by=$1,payment_method=$2,version=version+1,updated_at=now() "
+            "WHERE id=$3", {number(user_id), method, number(order_id)});
+    } else {
+        db.query("UPDATE public.orders SET version=version+1,updated_at=now() "
+            "WHERE id=$1", {number(order_id)});
+    }
+    return finish(db, lock, order_id, true);
+}
+
 OrderChange PostgresOrders::close(int order_id, int user_id,
     const std::optional<std::string>& payment_method) {
     Database db(conninfo_);
@@ -411,6 +533,18 @@ OrderChange PostgresOrders::close(int order_id, int user_id,
     if (!order) throw AuthError(404, "ORDER_NOT_FOUND");
     if (order->status == OrderStatus::Closed)
         return finish(db, lock, order_id, false);
+    lock_payments(db, order_id);
+    order->payments = read_payments(db, order_id);
+    auto remaining = order_remaining(*order);
+    if (remaining > 0) {
+        if (!payment_method) throw AuthError(422, "PAYMENT_METHOD_REQUIRED");
+        db.query("INSERT INTO public.order_payments(order_id,method,amount,created_by) "
+            "VALUES($1,$2,$3,$4)", {number(order_id), *payment_method,
+            std::to_string(remaining), number(user_id)});
+    }
+    // A pending free order is paid: remaining=0 already (zero-total order or
+    // one fully covered by payments). It still closes and frees its table, so
+    // an empty order cannot keep a table occupied forever.
     db.query("UPDATE public.orders SET status='closed',closed_at=now(),closed_by=$1,"
         "payment_method=$2,version=version+1,updated_at=now() WHERE id=$3",
         {number(user_id), payment_method, number(order_id)});

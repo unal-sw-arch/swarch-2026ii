@@ -1,4 +1,5 @@
 #include "domain.h"
+#include <charconv>
 #include <initializer_list>
 namespace operation {
 namespace {
@@ -36,6 +37,11 @@ int bounded_quantity(const Json::Value& body, const char* field) {
     if (number < 1 || number > 99) throw AuthError(400, "INVALID_JSON");
     return static_cast<int>(number);
 }
+long long positive_amount(const Json::Value& value) {
+    auto number = integer_field(value);
+    if (number < 1) throw AuthError(400, "INVALID_JSON");
+    return number;
+}
 std::string text_value(const Json::Value& value, std::size_t maximum) {
     if (!value.isString()) throw AuthError(400, "INVALID_JSON");
     auto text = value.asString();
@@ -48,6 +54,15 @@ Json::Value optional_int_json(const std::optional<int>& value) {
 }
 Json::Value optional_text_json(const std::optional<std::string>& value) {
     return value ? Json::Value(*value) : Json::Value(Json::nullValue);
+}
+Json::Value payment_json(const OrderPayment& payment) {
+    Json::Value value;
+    value["id"] = payment.id;
+    value["method"] = payment.method;
+    value["amount"] = Json::Int64(payment.amount);
+    value["createdBy"] = payment.created_by;
+    value["createdAt"] = payment.created_at;
+    return value;
 }
 }  // namespace
 std::string order_status_text(OrderStatus status) {
@@ -75,6 +90,14 @@ long long order_total(const Order& order) {
     for (const auto& item : order.items) total += item.unit_value * item.quantity;
     return total;
 }
+long long order_total_paid(const Order& order) {
+    long long paid = 0;
+    for (const auto& payment : order.payments) paid += payment.amount;
+    return paid;
+}
+long long order_remaining(const Order& order) {
+    return order_total(order) - order_total_paid(order);
+}
 Json::Value order_json(const Order& order) {
     Json::Value value;
     value["id"] = order.id;
@@ -100,6 +123,11 @@ Json::Value order_json(const Order& order) {
         value["items"].append(line);
     }
     value["total"] = Json::Int64(order_total(order));
+    value["payments"] = Json::Value(Json::arrayValue);
+    for (const auto& payment : order.payments)
+        value["payments"].append(payment_json(payment));
+    value["totalPaid"] = Json::Int64(order_total_paid(order));
+    value["remaining"] = Json::Int64(order_remaining(order));
     return value;
 }
 Json::Value orders_snapshot_json(const OrdersSnapshot& snapshot) {
@@ -108,6 +136,13 @@ Json::Value orders_snapshot_json(const OrdersSnapshot& snapshot) {
     body["ordersVersion"] = Json::Int64(snapshot.orders_version);
     body["orders"] = Json::Value(Json::arrayValue);
     for (const auto& order : snapshot.orders) body["orders"].append(order_json(order));
+    return body;
+}
+Json::Value order_history_json(const OrderHistory& history) {
+    Json::Value body;
+    body["hallId"] = history.hall.id;
+    body["orders"] = Json::Value(Json::arrayValue);
+    for (const auto& order : history.orders) body["orders"].append(order_json(order));
     return body;
 }
 Json::Value product_json(const CatalogProduct& product) {
@@ -158,5 +193,17 @@ CloseCommand parse_close(const Json::Value& body, bool has_body) {
     if (!body.isMember("paymentMethod") || body["paymentMethod"].isNull())
         return {};
     return {text_value(body["paymentMethod"], 40)};
+}
+PaymentCommand parse_payment(const Json::Value& body) {
+    require_exact(body, {"method", "amount"});
+    return {text_value(body["method"], 40), positive_amount(body["amount"])};
+}
+int parse_history_limit(const std::string& raw) {
+    int limit = 0;
+    auto [end, error] = std::from_chars(raw.data(), raw.data() + raw.size(), limit);
+    if (raw.empty() || error != std::errc{} || end != raw.data() + raw.size() ||
+        limit < 1 || limit > 200)
+        throw AuthError(400, "VALIDATION_ERROR");
+    return limit;
 }
 }  // namespace operation

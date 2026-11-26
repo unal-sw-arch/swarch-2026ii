@@ -768,6 +768,229 @@ int main() {
             {number(order_race_hall.id)});
         check(text(race_orders, 0, 0) == "1");
 
+        // Orders v1.1: partial payments, exact close, table release, history
+        // and concurrent payments that never exceed the total.
+        auto pay_hall = repo.create_hall("Orders Payments");
+        auto pay_table = repo.create_table(pay_hall.id, {"PT1", 0, 0, 80, 80, 0});
+        auto pay_table_two = repo.create_table(pay_hall.id, {"PT2", 0, 0, 80, 80, 0});
+        projection.upsert({910001, "Café", 3000, true, 1, 2, {pay_hall.id}, {}});
+        auto pay_base = hall_state(db, pay_hall.id);
+        check(pay_base.orders_version == 1);
+
+        auto pay_order = order_repo.create_table_order(pay_hall.id, pay_table.id, 7);
+        check(pay_order.effective && pay_order.created &&
+            pay_order.orders_version == 2);
+        auto pay_lines = order_repo.add_item(pay_order.order.id, 910001, 2);
+        check(order_total(pay_lines.order) == 6000 &&
+            order_total_paid(pay_lines.order) == 0 &&
+            order_remaining(pay_lines.order) == 6000 &&
+            pay_lines.orders_version == 3);
+        rejects([&] { order_repo.pay(pay_order.order.id, "cash", 0, 7); },
+            422, "VALIDATION_ERROR");
+
+        auto partial = order_repo.pay(pay_order.order.id, "cash", 2000, 7);
+        check(partial.effective && partial.orders_version == 4);
+        check(partial.order.payments.size() == 1 &&
+            partial.order.payments[0].method == "cash" &&
+            partial.order.payments[0].amount == 2000 &&
+            partial.order.payments[0].created_by == 7 &&
+            !partial.order.payments[0].created_at.empty());
+        check(order_total_paid(partial.order) == 2000 &&
+            order_remaining(partial.order) == 4000);
+        check(partial.order.status == OrderStatus::Waiting &&
+            !partial.order.closed_at.has_value());
+        auto partial_snapshot = order_repo.orders_snapshot(7, pay_hall.id);
+        check(partial_snapshot.has_value() && partial_snapshot->orders.size() == 1 &&
+            partial_snapshot->orders[0].payments.size() == 1 &&
+            order_remaining(partial_snapshot->orders[0]) == 4000);
+        rejects([&] { order_repo.pay(pay_order.order.id, "cash", 4001, 7); },
+            422, "PAYMENT_EXCEEDS_TOTAL");
+        check(hall_state(db, pay_hall.id).orders_version == 4);
+
+        auto exact = order_repo.close(pay_order.order.id, 9, "card");
+        check(exact.effective && exact.orders_version == 5);
+        check(exact.order.status == OrderStatus::Closed &&
+            exact.order.closed_by == 9 && exact.order.payment_method == "card" &&
+            exact.order.closed_at.has_value());
+        check(exact.order.payments.size() == 2 &&
+            exact.order.payments[1].method == "card" &&
+            exact.order.payments[1].amount == 4000 &&
+            exact.order.payments[1].created_by == 9);
+        check(order_total_paid(exact.order) == 6000 &&
+            order_remaining(exact.order) == 0);
+        rejects([&] { order_repo.pay(pay_order.order.id, "cash", 1, 7); },
+            409, "ORDER_CLOSED");
+        auto payment_close_again = order_repo.close(pay_order.order.id, 7, "cash");
+        check(!payment_close_again.effective &&
+            payment_close_again.orders_version == 5 &&
+            payment_close_again.order.payment_method == "card");
+        auto freed_table = order_repo.create_table_order(pay_hall.id,
+            pay_table.id, 7);
+        check(freed_table.effective && freed_table.created &&
+            freed_table.order.id != pay_order.order.id &&
+            freed_table.orders_version == 6);
+
+        // History is scoped to the hall, newest first, and carries payments.
+        for (const char* customer : {"A", "B", "C"}) {
+            auto history_order = order_repo.create_external_order(pay_hall.id,
+                customer, 7);
+            order_repo.add_item(history_order.order.id, 910001, 1);
+            auto history_closed = order_repo.close(history_order.order.id, 7, "cash");
+            check(history_closed.effective &&
+                history_closed.order.status == OrderStatus::Closed &&
+                order_remaining(history_closed.order) == 0 &&
+                history_closed.order.payments.size() == 1);
+        }
+        auto history = order_repo.order_history(7, pay_hall.id, 50);
+        check(history.has_value() && history->hall.id == pay_hall.id);
+        check(history->orders.size() == 4);
+        for (std::size_t index = 0; index < history->orders.size(); ++index) {
+            check(history->orders[index].status == OrderStatus::Closed);
+            check(order_remaining(history->orders[index]) == 0);
+            check(!history->orders[index].payments.empty());
+            if (index == 0) continue;
+            const auto& newer = history->orders[index - 1];
+            const auto& older = history->orders[index];
+            check(newer.closed_at.has_value() && older.closed_at.has_value());
+            check(*newer.closed_at > *older.closed_at ||
+                (*newer.closed_at == *older.closed_at && newer.id > older.id));
+        }
+        auto limited_history = order_repo.order_history(7, pay_hall.id, 2);
+        check(limited_history.has_value() && limited_history->orders.size() == 2 &&
+            limited_history->orders[0].id == history->orders[0].id &&
+            limited_history->orders[1].id == history->orders[1].id);
+        check(!order_repo.order_history(7, 9999999, 50).has_value());
+
+        // Two concurrent payments of 4000 on a 6000 order: one is accepted and
+        // the other is rejected, so the sum never exceeds the total and only
+        // one orders_version increment happens.
+        auto payment_race_order = order_repo.create_table_order(pay_hall.id,
+            pay_table_two.id, 7);
+        auto payment_race_lines = order_repo.add_item(payment_race_order.order.id,
+            910001, 2);
+        auto payment_race_version = payment_race_lines.orders_version;
+        std::atomic<int> payment_ready{0};
+        auto concurrent_payment = [&]() -> std::string {
+            ++payment_ready;
+            while (payment_ready.load() < 2) std::this_thread::yield();
+            try {
+                order_repo.pay(payment_race_order.order.id, "cash", 4000, 7);
+                return "paid";
+            } catch (const AuthError& error) { return error.what(); }
+        };
+        auto first_payment = std::async(std::launch::async, concurrent_payment);
+        auto second_payment = std::async(std::launch::async, concurrent_payment);
+        auto first_payment_result = first_payment.get();
+        auto second_payment_result = second_payment.get();
+        check((first_payment_result == "paid") !=
+            (second_payment_result == "paid"));
+        check(first_payment_result == "PAYMENT_EXCEEDS_TOTAL" ||
+            second_payment_result == "PAYMENT_EXCEEDS_TOTAL");
+        check(hall_state(db, pay_hall.id).orders_version ==
+            payment_race_version + 1);
+        auto race_saved = order_repo.order_with_hall(7, payment_race_order.order.id);
+        check(race_saved.has_value() &&
+            order_total_paid(race_saved->order) == 4000 &&
+            order_remaining(race_saved->order) == 2000 &&
+            race_saved->order.payments.size() == 1);
+        auto race_sum = db.query("SELECT COALESCE(sum(amount),0) "
+            "FROM public.order_payments WHERE order_id=$1",
+            {number(payment_race_order.order.id)});
+        check(text(race_sum, 0, 0) == "4000");
+        auto race_close = order_repo.close(payment_race_order.order.id, 7, "cash");
+        check(race_close.effective && race_close.order.status == OrderStatus::Closed &&
+            race_close.order.payments.size() == 2 &&
+            order_total_paid(race_close.order) == 6000 &&
+            order_remaining(race_close.order) == 0 &&
+            race_close.orders_version == payment_race_version + 2);
+        auto race_freed = order_repo.create_table_order(pay_hall.id,
+            pay_table_two.id, 7);
+        check(race_freed.effective && race_freed.created &&
+            race_freed.order.id != payment_race_order.order.id &&
+            race_freed.orders_version == payment_race_version + 3);
+
+        // A zero-total table order closes as already paid (totalPaid=0,
+        // remaining=0), bumps the version, publishes through the returned
+        // change and frees its table.
+        auto zero_hall = repo.create_hall("Orders Zero Total");
+        auto zero_table = repo.create_table(zero_hall.id, {"ZT", 0, 0, 80, 80, 0});
+        auto zero_order = order_repo.create_table_order(zero_hall.id,
+            zero_table.id, 7);
+        check(zero_order.effective && zero_order.created &&
+            zero_order.orders_version == 2 &&
+            order_total(zero_order.order) == 0 &&
+            order_remaining(zero_order.order) == 0);
+        auto zero_closed = order_repo.close(zero_order.order.id, 7, std::nullopt);
+        check(zero_closed.effective && zero_closed.orders_version == 3);
+        check(zero_closed.order.status == OrderStatus::Closed &&
+            zero_closed.order.closed_by == 7 &&
+            zero_closed.order.closed_at.has_value() &&
+            zero_closed.order.payments.empty() &&
+            order_total_paid(zero_closed.order) == 0 &&
+            order_remaining(zero_closed.order) == 0);
+        auto zero_again = order_repo.close(zero_order.order.id, 7, std::nullopt);
+        check(!zero_again.effective && zero_again.orders_version == 3);
+        auto zero_snapshot = order_repo.orders_snapshot(7, zero_hall.id);
+        check(zero_snapshot.has_value() && zero_snapshot->orders.empty());
+        auto zero_history = order_repo.order_history(7, zero_hall.id, 50);
+        check(zero_history.has_value() && zero_history->orders.size() == 1 &&
+            zero_history->orders[0].id == zero_order.order.id &&
+            zero_history->orders[0].payments.empty() &&
+            order_remaining(zero_history->orders[0]) == 0);
+        auto zero_freed = order_repo.create_table_order(zero_hall.id,
+            zero_table.id, 7);
+        check(zero_freed.effective && zero_freed.created &&
+            zero_freed.order.id != zero_order.order.id &&
+            zero_freed.orders_version == 4);
+
+        // v1 closed orders had no payment rows. Migration 0004 backfills a
+        // synthetic 'legacy' payment for their total. This mirrors that
+        // statement on a row created after the migration was applied and
+        // proves it is idempotent.
+        auto legacy_hall = repo.create_hall("Orders Legacy");
+        auto legacy_table = repo.create_table(legacy_hall.id,
+            {"LT", 0, 0, 80, 80, 0});
+        auto legacy_order = insert(db, "INSERT INTO public.orders"
+            "(hall_id,table_id,external,status,opened_by,closed_at,closed_by,"
+            "payment_method) VALUES($1,$2,false,'closed',7,"
+            "now() - interval '1 hour',9,'cash')",
+            {number(legacy_hall.id), number(legacy_table.id)});
+        insert(db, "INSERT INTO public.order_items"
+            "(order_id,product_id,product_name,unit_value,quantity,"
+            "delivered_quantity) VALUES($1,910001,'Café',3000,2,2)",
+            {number(legacy_order)});
+        auto backfill_legacy = [&](Database& connection) {
+            connection.query("INSERT INTO public.order_payments"
+                "(order_id,method,amount,created_by,created_at) "
+                "SELECT o.id,'legacy',totals.total,"
+                "COALESCE(o.closed_by,o.opened_by),o.closed_at "
+                "FROM public.orders o CROSS JOIN LATERAL ("
+                "SELECT COALESCE(SUM(i.unit_value*i.quantity),0)::bigint AS total "
+                "FROM public.order_items i WHERE i.order_id=o.id) totals "
+                "WHERE o.status='closed' AND totals.total>0 AND NOT EXISTS ("
+                "SELECT 1 FROM public.order_payments p WHERE p.order_id=o.id)");
+        };
+        backfill_legacy(db);
+        auto legacy = order_repo.order_with_hall(7, legacy_order);
+        check(legacy.has_value() && legacy->order.status == OrderStatus::Closed &&
+            legacy->order.payments.size() == 1 &&
+            legacy->order.payments[0].method == "legacy" &&
+            legacy->order.payments[0].amount == 6000 &&
+            legacy->order.payments[0].created_by == 9 &&
+            legacy->order.payments[0].created_at == *legacy->order.closed_at);
+        check(order_total_paid(legacy->order) == 6000 &&
+            order_remaining(legacy->order) == 0);
+        backfill_legacy(db);
+        auto legacy_rows = db.query("SELECT count(*) FROM public.order_payments "
+            "WHERE order_id=$1", {number(legacy_order)});
+        check(text(legacy_rows, 0, 0) == "1");
+        auto legacy_history = order_repo.order_history(7, legacy_hall.id, 50);
+        check(legacy_history.has_value() &&
+            legacy_history->orders.size() == 1 &&
+            legacy_history->orders[0].id == legacy_order &&
+            legacy_history->orders[0].payments.size() == 1 &&
+            order_remaining(legacy_history->orders[0]) == 0);
+
         ValidatedProof replay{Role::Waiter, 7, "jkt", "jti", 1700000061};
         auto first = std::async(std::launch::async, [&] { return repo.consume(replay, 1700000000); });
         auto second = std::async(std::launch::async, [&] { return repo.consume(replay, 1700000000); });
@@ -778,6 +1001,6 @@ int main() {
         db.query("DELETE FROM public.dpop_replays WHERE expires_at < now()");
         std::cout << "postgres passed: layout reads, structure writes, partial geometry,"
             " hall locking, orders v1 (occupation/status/versions/snapshots),"
-            " persistent replay\n";
+            " orders v1.1 (payments/remaining/history), persistent replay\n";
     } catch (const std::exception& e) { std::cerr << e.what() << '\n'; return 1; }
 }

@@ -15,8 +15,10 @@ salón, comandos de pedido y un consumidor de la proyección de catálogo por AM
 Ambas lecturas usan `REPEATABLE READ READ ONLY`; datos, permisos y versiones
 pertenecen al mismo snapshot. No hay outbox (descartado definitivamente) ni
 replay; la reparación es HTTPS+versiones.
-No hay historial consultable, WSS ni migración automática al arrancar. Contrato:
-[`../../docs/contratos/operacion.md`](../../docs/contratos/operacion.md).
+Pedidos v1.1 añade pagos parciales, cierre por resto e historial de pedidos
+cerrados. No hay WSS ni migración automática al arrancar. Contrato:
+[`../../docs/contratos/operacion.md`](../../docs/contratos/operacion.md) y
+[`../../docs/contratos/pedidos.md`](../../docs/contratos/pedidos.md).
 
 ## Configuración requerida
 
@@ -50,6 +52,7 @@ solo se registra el fallo de publicación.
 | GET `/api/v1/operation/halls/{id}/employees` | admin | 200 `{userIds:[...]}` ordenados |
 | GET `/api/v1/operation/halls/{id}/products` | admin, waiter | 200 `{hallId,products:[...]}`; solo activos del salón |
 | GET `/api/v1/operation/halls/{id}/orders` | admin, waiter | 200 snapshot de pedidos abiertos y `ordersVersion` |
+| GET `/api/v1/operation/halls/{id}/orders/history?limit=50` | admin, waiter | 200 `{hallId,orders:[...]}` cerrados, `limit` 1..200 |
 | GET `/api/v1/operation/orders/{id}` | admin, waiter | 200 `{order:{...}}` (abierto o cerrado) |
 | POST `/api/v1/operation/halls/{id}/tables/{tableId}/orders` | admin, waiter | 201 pedido creado / 200 reutilizado |
 | POST `/api/v1/operation/halls/{id}/orders` | admin, waiter | 201 pedido externo |
@@ -59,7 +62,8 @@ solo se registra el fallo de publicación.
 | POST `/api/v1/operation/orders/{id}/items/{itemId}/deliver` | admin, waiter | 200 entregar unidades |
 | POST `/api/v1/operation/orders/{id}/deliver-all` | admin, waiter | 200 entregar todo |
 | POST `/api/v1/operation/orders/{id}/transfer` | admin, waiter | 200 trasladar a mesa libre |
-| POST `/api/v1/operation/orders/{id}/close` | admin, waiter | 200 cobrar/cerrar; idempotente |
+| POST `/api/v1/operation/orders/{id}/payments` | admin, waiter | 200 pago parcial o total; cierra al cubrir |
+| POST `/api/v1/operation/orders/{id}/close` | admin, waiter | 200 cobrar el resto/cerrar; idempotente sin pendiente |
 | POST `/api/v1/operation/halls` | admin | 201 alta de salón |
 | PATCH `/api/v1/operation/halls/{id}` | admin | 200 ocultar/desocultar |
 | POST `/api/v1/operation/halls/{id}/employees` | admin | 204 asignar mesero |
@@ -97,6 +101,20 @@ primero la fila `hall`, recalcula `waiting|eating|closed` e incrementa
 `hall.orders_version` una sola vez. No-op, conflicto o rechazo no publican ni
 incrementan versión. La proyección de productos se alimenta por AMQP y añadir
 una línea no disponible responde 422 `PRODUCT_UNAVAILABLE`.
+
+Pagos v1.1: `POST /orders/{id}/payments` acepta `{"method":"cash","amount":...}`
+y rechaza sobrepago con 422 `PAYMENT_EXCEEDS_TOTAL`; un pago parcial publica
+`order.payment_added`, el que cubre el total cierra el pedido y publica
+`order.closed`. `POST /orders/{id}/close` cobra el resto con `paymentMethod`
+obligatorio solo si hay pendiente (422 `PAYMENT_METHOD_REQUIRED`); un pedido
+abierto con `remaining=0` (incluido total 0) se cierra como pagado, libera la
+mesa y publica `order.closed`. Cerrar un pedido ya cerrado es idempotente sin
+evento. La migración `0004` rellena con un pago `legacy` los pedidos cerrados
+anteriores a v1.1.
+`GET /halls/{id}/orders/history?limit=50` lista cerrados por
+`closed_at DESC, id DESC` con la misma autorización del snapshot; `limit` es
+1..200 y por defecto 50. Todos los pagos y el cierre se ejecutan en una transacción que bloquea
+hall, pedido y pagos, con un único `ordersVersion++` y un único evento.
 
 La consulta P3-5 `GET /api/v1/operation/halls/{id}/employees` es exclusiva de
 administrador y devuelve solo ids (`{"userIds":[...]}`) ordenados de forma
@@ -213,9 +231,12 @@ OPERATION_TEST_DATABASE_URL='host=... dbname=prometeo_operation user=... sslmode
 
 Las pruebas de pedidos cubren dominio/HTTP (autorización admin/mesero, estados,
 ocupación, traslado, cierre idempotente, producto no disponible, eventos y
-`ordersVersion`), consumidor de catálogo con enlace fake (válido, mal formado y
-reconexión) y PostgreSQL opt-in (dos creaciones concurrentes sobre la misma
-mesa, mesa ocupada, cierre que libera, snapshots y versiones). Las pruebas
+`ordersVersion`), pagos v1.1 (parciales, suma, sobrepago, método obligatorio en
+`close`, idempotencia, pedido cerrado, historial y límites), consumidor de
+catálogo con enlace fake (válido, mal formado y reconexión) y PostgreSQL opt-in
+(dos creaciones concurrentes sobre la misma mesa, mesa ocupada, cierre que
+libera, pagos concurrentes que no sobrepasan el total, cierre exacto, historial
+ordenado, snapshots y versiones). Las pruebas
 PostgreSQL existentes cubren persistencia de alta, unicidad concurrente,
 ocultación lógica, idempotencia de asignaciones, incrementos de
 `permissions_version` solo ante cambios y `updated_at`. Para P3-5 cubren la

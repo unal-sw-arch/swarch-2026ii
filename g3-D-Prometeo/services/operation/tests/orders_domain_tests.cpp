@@ -25,7 +25,9 @@ int main() {
         order.opened_at = "2026-11-26T12:00:00Z";
         order.items = {{11, 5, "Café", 3500, 2, 1},
                        {12, 6, "Té", 2000, 1, 1}};
+        order.payments = {{1, "cash", 3000, 9, "2026-11-26T12:30:00Z"}};
         check(order_total(order) == 9000);
+        check(order_total_paid(order) == 3000 && order_remaining(order) == 6000);
         check(derived_order_status(order.items) == OrderStatus::Waiting);
         order.items[0].delivered_quantity = 2;
         check(derived_order_status(order.items) == OrderStatus::Eating);
@@ -39,14 +41,23 @@ int main() {
             json["items"][0]["unitValue"].asInt64() == 3500 &&
             json["items"][0]["deliveredQuantity"].asInt() == 2);
         check(json["customerName"].isNull() && json["closedAt"].isNull());
+        check(json["totalPaid"].asInt64() == 3000 && json["remaining"].asInt64() == 6000);
+        check(json["payments"].size() == 1 && json["payments"][0]["id"].asInt() == 1 &&
+            json["payments"][0]["method"] == "cash" &&
+            json["payments"][0]["amount"].asInt64() == 3000 &&
+            json["payments"][0]["createdBy"].asInt() == 9 &&
+            json["payments"][0]["createdAt"] == "2026-11-26T12:30:00Z");
 
         order.status = OrderStatus::Closed;
         order.closed_at = "2026-11-26T13:00:00Z";
         order.closed_by = 9;
         order.payment_method = "cash";
+        order.payments.push_back({2, "cash", 6000, 9, "2026-11-26T13:00:00Z"});
         auto closed = order_json(order);
         check(closed["status"] == "closed" && closed["closedBy"].asInt() == 9 &&
             closed["paymentMethod"] == "cash");
+        check(closed["totalPaid"].asInt64() == 9000 && closed["remaining"].asInt64() == 0 &&
+            closed["payments"].size() == 2);
 
         OrdersSnapshot snapshot;
         snapshot.hall = {1, "Comedor", false, true, 4};
@@ -87,6 +98,29 @@ int main() {
             R"({"paymentMethod":""})"), true); }, 400, "VALIDATION_ERROR");
         rejects([] { parse_close(strict_json(
             R"({"paymentMethod":"x","extra":1})"), true); }, 400, "INVALID_JSON");
+
+        auto payment = parse_payment(strict_json(R"({"method":"cash","amount":3500})"));
+        check(payment.method == "cash" && payment.amount == 3500);
+        for (const auto& body : {R"({})", R"({"method":"cash"})",
+                 R"({"amount":3500})", R"({"method":"cash","amount":0})",
+                 R"({"method":"cash","amount":-1})",
+                 R"({"method":"cash","amount":1.5})",
+                 R"({"method":"cash","amount":"3500"})",
+                 R"({"method":1,"amount":3500})",
+                 R"({"method":"cash","amount":3500,"extra":1})"}) {
+            rejects([&] { parse_payment(strict_json(body)); }, 400, "INVALID_JSON");
+        }
+        rejects([] { parse_payment(strict_json(R"({"method":"","amount":1})")); },
+            400, "VALIDATION_ERROR");
+        rejects([] { parse_payment(strict_json(
+            R"({"method":"01234567890123456789012345678901234567890","amount":1})")); },
+            400, "VALIDATION_ERROR");
+
+        check(parse_history_limit("1") == 1 && parse_history_limit("50") == 50 &&
+            parse_history_limit("200") == 200);
+        for (const auto* raw : {"", "0", "201", "abc", "1.0", "-1", "1x", "999"}) {
+            rejects([&] { parse_history_limit(raw); }, 400, "VALIDATION_ERROR");
+        }
         std::cout << "orders domain passed\n";
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

@@ -34,6 +34,7 @@ Tipos y `fields`:
 | `order.item_added` / `order.item_updated` / `order.item_removed` | id de pedido | `{order:<snapshot completo>}` |
 | `order.delivered` | id de pedido | `{order:<snapshot completo>}` |
 | `order.transferred` | id de pedido | `{order:<snapshot completo>}` |
+| `order.payment_added` | id de pedido | `{order:<snapshot completo>}` |
 | `order.closed` | id de pedido | `{order:<snapshot completo>}` |
 
 Las versiones son las del salón tras el COMMIT. `layoutVersion` sube con la
@@ -41,4 +42,6 @@ estructura del layout; `permissionsVersion` con ocultación y asignaciones;
 `ordersVersion` con cada comando efectivo de pedido. Los eventos de layout
 llevan el `ordersVersion` vigente del salón. Un no-op idempotente (por ejemplo
 reutilizar un pedido de mesa, trasladar a la misma mesa o cerrar un pedido ya
-cerrado), un conflicto o una petición rechazada no publican.
+cerrado), un conflicto o una petición rechazada no publican. Un pago parcial
+publica `order.payment_added`; el pago que cubre el total y el cierre de un
+pedido abierto con `remaining=0` (incluido total 0) publican `order.closed`.

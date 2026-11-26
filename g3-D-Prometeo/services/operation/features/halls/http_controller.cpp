@@ -186,6 +186,16 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
                 if (!can_view_layout(proof, products->hall)) throw AuthError(403, "HALL_FORBIDDEN");
                 return response(200, products_json(*products));
             }
+            if (std::regex_match(path, match,
+                std::regex(R"(/api/v1/operation/halls/([^/]+)/orders/history)"))) {
+                int id = required_id(match[1].str());
+                auto raw_limit = request->getParameter("limit");
+                auto limit = raw_limit.empty() ? 50 : parse_history_limit(raw_limit);
+                auto history = orders_.order_history(proof.user_id, id, limit);
+                if (!history) throw AuthError(404, "HALL_NOT_FOUND");
+                if (!can_view_layout(proof, history->hall)) throw AuthError(403, "HALL_FORBIDDEN");
+                return response(200, order_history_json(*history));
+            }
             if (std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/orders)"))) {
                 int id = required_id(match[1].str());
                 auto snapshot = orders_.orders_snapshot(proof.user_id, id);
@@ -475,6 +485,19 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             auto table_id = parse_transfer_table(json_body(request));
             auto change = orders_.transfer(order_id, table_id);
             if (change.effective) publish_order(change, "order.transferred");
+            Json::Value body;
+            body["order"] = order_json(change.order);
+            return response(200, body);
+        }
+        if (verb == "POST" &&
+            std::regex_match(path, match, std::regex(R"(/api/v1/operation/orders/([^/]+)/payments)"))) {
+            int order_id = required_id(match[1].str(), "ORDER_NOT_FOUND");
+            authorize_order(proof, order_id);
+            auto command = parse_payment(json_body(request));
+            auto change = orders_.pay(order_id, command.method, command.amount,
+                proof.user_id);
+            publish_order(change, change.order.status == OrderStatus::Closed
+                ? "order.closed" : "order.payment_added");
             Json::Value body;
             body["order"] = order_json(change.order);
             return response(200, body);

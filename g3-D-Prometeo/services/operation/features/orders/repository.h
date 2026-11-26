@@ -29,6 +29,10 @@ public:
     // Any order (open or closed) with its hall summary, for scoped reads and
     // authorization before order-scoped commands.
     virtual std::optional<OrderWithHall> order_with_hall(int user_id, int order_id) = 0;
+    // Closed orders of one hall, newest by closed_at and id, limited to
+    // 1..200 rows. Nullopt means the hall does not exist.
+    virtual std::optional<OrderHistory> order_history(
+        int user_id, int hall_id, int limit) = 0;
     virtual OrderChange create_table_order(int hall_id, int table_id, int user_id) = 0;
     virtual OrderChange create_external_order(int hall_id,
         const std::optional<std::string>& customer_name, int user_id) = 0;
@@ -38,6 +42,13 @@ public:
     virtual OrderChange deliver(int order_id, int item_id, int quantity) = 0;
     virtual OrderChange deliver_all(int order_id) = 0;
     virtual OrderChange transfer(int order_id, int table_id) = 0;
+    // Collect one payment. The transaction locks the hall, the order and its
+    // payments; overpaying is rejected with PAYMENT_EXCEEDS_TOTAL. A payment
+    // that covers the total closes the order and frees its table.
+    virtual OrderChange pay(int order_id, const std::string& method,
+        long long amount, int user_id) = 0;
+    // Pay the remaining total with `payment_method` and close. An order that
+    // is already closed or has no pending amount is an idempotent no-op.
     virtual OrderChange close(int order_id, int user_id,
         const std::optional<std::string>& payment_method) = 0;
 };

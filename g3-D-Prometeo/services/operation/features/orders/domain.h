@@ -17,7 +17,18 @@ struct OrderItem {
     int delivered_quantity;
 };
 
-// Open and closed orders share one shape. `total` is derived, never stored.
+// One collected payment. `amount` is always positive; the sum for an order can
+// never exceed its total.
+struct OrderPayment {
+    int id;
+    std::string method;
+    long long amount;
+    int created_by;
+    std::string created_at;
+};
+
+// Open and closed orders share one shape. `total`, `totalPaid` and `remaining`
+// are derived, never stored.
 struct Order {
     int id;
     int hall_id;
@@ -31,6 +42,7 @@ struct Order {
     std::optional<int> closed_by;
     std::optional<std::string> payment_method;
     std::vector<OrderItem> items;
+    std::vector<OrderPayment> payments;
     long long version = 1;
 };
 
@@ -63,14 +75,26 @@ struct OrderWithHall {
     Order order;
 };
 
+// Closed orders of one hall, newest first by closed_at then id. Carries the
+// hall summary so the transport applies the same authorization as snapshots.
+struct OrderHistory {
+    Hall hall;
+    std::vector<Order> orders;
+};
+
 std::string order_status_text(OrderStatus status);
 std::optional<OrderStatus> parse_order_status(const std::string& text);
 // waiting while any unit is pending (an empty order is waiting, not eating);
 // eating when every unit is delivered and the order is still open.
 OrderStatus derived_order_status(const std::vector<OrderItem>& items);
 long long order_total(const Order& order);
+long long order_total_paid(const Order& order);
+// total - totalPaid. The service never stores a payment that overpays, so this
+// is never negative for persisted orders.
+long long order_remaining(const Order& order);
 Json::Value order_json(const Order& order);
 Json::Value orders_snapshot_json(const OrdersSnapshot& snapshot);
+Json::Value order_history_json(const OrderHistory& history);
 Json::Value product_json(const CatalogProduct& product);
 Json::Value products_json(const HallProducts& products);
 
@@ -89,4 +113,12 @@ struct CloseCommand {
     std::optional<std::string> payment_method;
 };
 CloseCommand parse_close(const Json::Value& body, bool has_body);
+struct PaymentCommand {
+    std::string method;
+    long long amount;
+};
+PaymentCommand parse_payment(const Json::Value& body);
+// Query `limit` for the recent history: integer 1..200. The caller applies the
+// default of 50 when the parameter is absent.
+int parse_history_limit(const std::string& raw);
 }  // namespace operation
