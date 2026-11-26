@@ -383,3 +383,31 @@ Mongo y Flutter) y los informes `operation-REPORT.md`, `reports-REPORT.md` y
 `admin-client-REPORT.md`. Límites: sin E2E de UI Linux de estas lecturas, sin
 índice Mongo global por `closedAt`, sin categorías en overview, sin borrado de
 historial y sin empleados/usuarios.
+
+## Resultado de empleados/usuarios P8
+
+2026-11-26. Identidad administra usuarios con baja lógica; operación solo lee
+asignaciones. Solo roles `admin`/`waiter`; sin borrado físico.
+
+| Verificación | Resultado |
+|---|---|
+| CTest identidad | **9/9**; `identity_postgres` opt-in ejecutada aparte con migración 0004 |
+| CTest operación | **13/13**; integraciones PostgreSQL ejecutadas aparte |
+| Gateway `config-test` | **15/15**; preflight/upstream `/api/v1/identity` |
+| `flutter analyze --no-pub`, admin | Sin incidencias |
+| `flutter test --no-pub`, admin | **249 aprobadas**, 3 opt-in omitidas |
+| `flutter analyze --no-pub`, operativo | Sin incidencias |
+| `flutter test --no-pub`, operativo | **160 aprobadas** |
+| `npm run cloud:typecheck` | Exit 0 |
+| `npm test` | 13/13 |
+
+Identidad expone listado, alta, edición y baja lógica; el login solo consulta
+usuarios activos. La baja y el cambio de rol revocan todas las sesiones en la
+misma transacción. Auto-baja y último admin devuelven 409. Operación expone
+`GET /employees` agrupado por usuario. El cliente compone ambas lecturas y
+aplica asignaciones por diferencia.
+
+Evidencia: `/tmp/opencode/p8-employees/` y los informes `backend-REPORT.md` y
+`admin-client-REPORT.md`. Límites: sin evento realtime de baja/rol, sin E2E
+HTTPS real de empleados, sin concurrencia de dos procesos reales y sin
+reactivación desde la UI.

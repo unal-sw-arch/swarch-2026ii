@@ -52,6 +52,7 @@ documento.
 | GET `/api/v1/operation/halls/{id}/orders` | admin, waiter | 200 `{hallId:int,ordersVersion:int,orders:[...]}` |
 | GET `/api/v1/operation/halls/{id}/orders/history/summary` | admin | 200 `{hallId,waiting,eating,closed}` |
 | GET `/api/v1/operation/activities?limit=100` | admin | 200 `{activities:[...]}` por `createdAt` y `id` descendente |
+| GET `/api/v1/operation/employees` | admin | 200 `{employees:[{userId,hallIds:[...]}]}` |
 | POST `/api/v1/operation/halls` | admin | 201 `{id,name,hidden:false}` |
 | PATCH `/api/v1/operation/halls/{id}` | admin | 200 `{id,name,hidden}` |
 | POST `/api/v1/operation/halls/{id}/employees` | admin | 204 sin cuerpo |
@@ -298,6 +299,12 @@ datos de identidad, porque las bases siguen separadas. Un mesero válido recibe
 403 `ADMIN_REQUIRED`; salón inexistente o id mal formado: 404
 `HALL_NOT_FOUND`. Las altas y bajas usan los `POST`/`DELETE` de asignación ya
 documentados y son idempotentes.
+
+`GET /api/v1/operation/employees` (solo admin) devuelve
+`{employees:[{userId,hallIds:[...]}]}` con ids ordenados y únicos; agrupa
+`employee_halls` sin consultar identidad. Es de solo lectura y no añade nombres.
+El cliente compone esta lectura con el listado de identidad para mostrar
+empleados y salones.
 
 ## Permisos y semántica de lectura
 

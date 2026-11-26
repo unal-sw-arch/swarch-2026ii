@@ -12,11 +12,12 @@ implementados, revisados y commiteados. P3–P6 están implementados por partes;
 recuperación por snapshot versionado, su E2E de dos clientes y **pedidos v1.1**
 (catálogo→operación→realtime→clientes, cobro parcial e historial) están
 commiteados y verificados; reportes/MongoDB, la UI Linux renderizada de
-operación, la UI administrativa de reportes y las lecturas administrativas
-(historial, actividades, overview en Bogota) también están implementadas y
-verificadas. Quedan la aceptación formal completa, empleados, migración de
-salones/layout legacy, borrado de historial, propina/cuentas divididas, Android,
-multi-instancia, respaldo y migración del backend anterior. **Outbox
+operación, la UI administrativa de reportes, las lecturas administrativas
+(historial, actividades, overview en Bogota) y los empleados con baja lógica
+también están implementados y verificados. Quedan la aceptación formal completa,
+migración de salones/layout legacy, borrado de historial, propina/cuentas
+divididas, Android, multi-instancia, respaldo y migración del backend anterior.
+**Outbox
 está descartado definitivamente y la revocación global de JWT queda fuera de
 alcance.** Consultar hashes vigentes con `git log` sobre las rutas afectadas.**
 Leer primero `AGENTS.md`, `CONTRIBUTING.md`, cargar `ub-mode` y revisar
@@ -228,18 +229,19 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
 - [x] Lecturas administrativas P7: historial filtrable y resumen, actividades
   de operación y overview de reportes en America/Bogota; dashboard e historial
   admin de solo lectura, sin borrado.
-- [ ] Empleados/usuarios: solo mesero/admin, baja lógica y asignaciones; requiere
-  tocar identidad y sesiones.
+- [x] Empleados/usuarios P8: solo mesero/admin, baja lógica con revocación de
+  sesiones, auto-baja/último admin, asignaciones por diferencia y UI con
+  activo/inactivo.
 - [ ] Salones/layout: migrar la pantalla legacy a `/api/v1/operation`.
 - [ ] Pedidos v1.2 autorizable: propina, cuentas divididas por productos,
-  sobrepago/change y devoluciones.
+  sobrepago/change; sin devoluciones.
 - [ ] P6: Android, aceptación formal completa y multi-instancia pendientes.
 
 **Siguiente acción vigente:** recuperación, pedidos v1.1, reportes/MongoDB, UI
-Linux, UI administrativa de reportes y lecturas administrativas P7 están
-commiteados y verificados. No repetir aceptación P1/P2a/P2b, crear servicios no
-aprobados, limpiar recursos conservados ni marcar P2/P3/P5 completos. Lo
-siguiente autorizable es empleados/usuarios, migración de salones/layout,
+Linux, UI administrativa de reportes, lecturas administrativas P7 y empleados
+P8 están commiteados y verificados. No repetir aceptación P1/P2a/P2b, crear
+servicios no aprobados, limpiar recursos conservados ni marcar P2/P3/P5
+completos. Lo siguiente autorizable es migración de salones/layout,
 propina/cuentas divididas/change, respaldo, migración/retiro, Android y
 multi-instancia. Nada de ello se infiere de este cierre. Las bitácoras inferiores conservan los estados
 históricos, no instrucciones vigentes.
@@ -1722,3 +1724,31 @@ Límites: sin E2E de UI Linux de estas lecturas, sin índice Mongo global por
 `closedAt`, sin categorías en overview, sin borrado de historial, sin
 empleados/usuarios y sin migración de la pantalla de salones/layout. El
 realtime del dashboard sigue usando el canal anterior.
+
+## Evidencia empleados/usuarios P8
+
+2026-11-26. Identidad es dueña de usuarios y sesiones; operación solo lee y
+edita asignaciones. Decisión del usuario: solo roles `admin`/`waiter`, baja
+lógica y sin borrado físico.
+
+- Identidad: `GET/POST/PATCH/DELETE /api/v1/identity/admin/employees`; migración
+  0004 `active`; login solo activos; hash scrypt compatible; auto-baja y último
+  admin protegidos; la baja y el cambio de rol revocan todas las sesiones.
+- Operación: `GET /api/v1/operation/employees` admin con
+  `{userId,hallIds}` ordenado; sin nombres ni consulta a identidad.
+- Gateway: `/api/v1/identity` y `/api/v1/identity/health` con DPoP/CORS y
+  pruebas de borde.
+- Cliente admin: transporte DPoP de identidad + asignaciones, composición de
+  empleados, alta/edición por diferencia, baja lógica con limpieza, roles
+  waiter/admin y chips Activo/Inactivo.
+
+Pruebas: identidad CTest **9/9** (incluida PostgreSQL aislada con migración
+0004); operación CTest **13/13** (incluidas integraciones PostgreSQL); gateway
+config-test **15/15**; admin **249 aprobadas + 3 opt-in omitidas** y analyze
+limpio; operativo **160** y analyze limpio; `npm run cloud:typecheck` exit 0 y
+`npm test` 13/13. Evidencia: `/tmp/opencode/p8-employees/`.
+
+Límites: sin evento realtime de baja/rol; un WSS abierto puede sobrevivir hasta
+su siguiente control. El cliente compone identidad y operación; una asignación
+puede quedar parcial si falla la segunda llamada. Sin importación de usuarios
+legacy ni reactivación desde la UI.

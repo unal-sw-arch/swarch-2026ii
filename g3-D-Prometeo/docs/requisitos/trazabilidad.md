@@ -432,6 +432,24 @@ Límites: UI administrativa de reportes y overview implementados; sin filtros
 por rango de fechas en la pantalla de ventas, sin TLS Mongo interno, sin
 multi-instancia.
 
+## Empleados administrativos P8
+
+Identidad es dueña de usuarios y sesiones; operación solo lee/edita sus
+asignaciones por salón. Solo se aceptan roles `admin`/`waiter` y la baja es
+lógica (`active=false`), sin borrado físico.
+
+| Requisito | Implementación / referencia portable | Evidencia y límite |
+|---|---|---|
+| RF-001 | [`services/identity/features/employees`](../../services/identity/features/employees), migración identidad 0004, [`employees_page.dart`](../../apps/admin_client/lib/features/dashboard/employees/employees_page.dart) | Alta/edición/listado, roles cerrados, baja lógica, hash scrypt, auto-baja/último admin y revocación de sesiones; CTest identidad 9/9 e integración PostgreSQL aislada |
+| RNF-001/RNF-009 | Rutas `/api/v1/identity/admin/employees`, gateway `/api/v1/identity`, DPoP admin | `ADMIN_REQUIRED` para no admin; gateway config-test 15/15; sin cambio de login/session/logout |
+| RNF-002 | [`operation/features/halls`](../../services/operation/features/halls), `GET /api/v1/operation/employees` | Asignaciones agrupadas por usuario, solo admin, sin nombres ni consulta a identidad; PostgreSQL aislado |
+| RNF-010 | Servicio/repositorio/UI separados y READMEs propios | Pruebas unitarias, HTTP y widgets; sin E2E HTTPS real de empleados ni concurrencia de dos procesos reales |
+
+Límites: la baja/rol no publica evento realtime; un WSS abierto puede sobrevivir
+hasta su siguiente control. El cliente compone dos servicios y una asignación
+puede quedar parcial si falla la segunda llamada. Sin importación de usuarios
+legacy ni reactivación desde la UI.
+
 ## Decisiones futuras de tiempo real y operación
 
 Base histórica: catálogo `6e3115d`; P1 documentado en `25023b8`. Se conserva toda la

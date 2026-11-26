@@ -319,6 +319,34 @@ de segundos. El usuario AMQP de identidad solo puede escribir el exchange; el
 consumidor de realtime solo puede leer la cola. Sin exactly-once ni orden
 global; la revocación en base es la fuente de verdad.
 
+## Empleados administrativos (P8)
+
+Rutas nuevas solo para JWT/DPoP con rol `admin`; el gateway expone
+`/api/v1/identity` y reescribe `/api/v1/identity/health` a `/health`.
+
+| Método y ruta | Resultado |
+|---|---|
+| GET `/api/v1/identity/admin/employees` | 200 `{employees:[{id,fullName,username,role,active}]}` ordenado por `id` |
+| POST `/api/v1/identity/admin/employees` | 201 `{employee:{...}}`; 409 `USERNAME_EXISTS` |
+| PATCH `/api/v1/identity/admin/employees/{id}` | 200 `{employee:{...}}`; 404 `EMPLOYEE_NOT_FOUND` |
+| DELETE `/api/v1/identity/admin/employees/{id}` | 204; baja lógica; 404/409 |
+
+- Solo roles `waiter` y `admin`; otro valor es 422 `VALIDATION_ERROR`.
+- Alta: `fullName` 2..80, `username` normalizado 3..80, `password` 12..4096 y
+  `role`. `PATCH` admite `fullName`, `role` y/o `password`; `username` no cambia.
+- `users.active` es la baja lógica: no se borran filas, sesiones históricas ni
+  `employee_halls` de operación. El login solo busca usuarios activos.
+- La baja y cualquier cambio efectivo de `role` revocan todas las sesiones del
+  usuario en la misma transacción; un JWT anterior deja de validar en
+  identidad. La baja no publica evento realtime: un WSS ya abierto puede
+  sobrevivir hasta su siguiente control.
+- Auto-baja: 409 `SELF_DEACTIVATION`. Baja o degradación del último admin
+  activo: 409 `LAST_ADMIN`. La comprobación se serializa con advisory lock.
+- 403 `ADMIN_REQUIRED` para un usuario válido no admin.
+- La contraseña se guarda con scrypt compatible
+  `scrypt$131072$8$1$<salt>$<key>`; nunca se devuelve.
+- Sin registro público ni cambio de login/session/logout.
+
 ## Errores
 
 Para HTTPS: cuerpo `{"error":"CODIGO"}`, sin detalles internos ni credenciales.
@@ -326,9 +354,14 @@ Para HTTPS: cuerpo `{"error":"CODIGO"}`, sin detalles internos ni credenciales.
 | Estado | Código | Condición |
 |---|---|---|
 | 400 | `INVALID_JSON` | JSON inválido |
-| 422 | `VALIDATION_ERROR` | Estructura o cliente de login inválidos |
+| 422 | `VALIDATION_ERROR` | Estructura, cliente de login o empleado inválidos |
 | 401 | `INVALID_CREDENTIALS` | Usuario o contraseña incorrectos |
-| 403 | `CLIENT_NOT_ALLOWED` | Rol y cliente no coinciden |
+| 403 | `CLIENT_NOT_ALLOWED` | Rol y cliente no coinciden en login |
+| 403 | `ADMIN_REQUIRED` | Empleado válido sin rol admin en rutas administrativas |
+| 404 | `EMPLOYEE_NOT_FOUND` | Empleado inexistente o ya inactivo |
+| 409 | `USERNAME_EXISTS` | Alta con `username` duplicado |
+| 409 | `SELF_DEACTIVATION` | Un admin intenta desactivarse a sí mismo |
+| 409 | `LAST_ADMIN` | Baja/degradación del último admin activo |
 | 401 | `INVALID_SESSION` | Token inválido, expirado, destinatario incorrecto o `sid` ausente/inválido; sesión persistida ausente, revocada, expirada o no coincidente |
 | 401 | `INVALID_DPOP_PROOF` | Prueba ausente o inválida |
 | 401 | `DPOP_REPLAY` | Prueba ya utilizada |

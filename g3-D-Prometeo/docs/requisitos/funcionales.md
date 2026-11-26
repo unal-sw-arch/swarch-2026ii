@@ -6,11 +6,11 @@ Todos los requisitos de esta sección provienen de decisiones expresas del usuar
 
 - **Descripción:** el sistema objetivo tendrá únicamente los roles **mesero** y **administrador**.
 - **Prioridad:** pendiente de priorización.
-- **Estado:** aprobado — pendiente de implementación.
+- **Estado:** implementado en identidad y en el alta/edición administrativa de empleados: solo `admin` y `waiter`; la baja es lógica y los roles legacy se rechazan. La matriz fina de permisos sigue pendiente.
 - **Criterios de aceptación:**
   - El modelo de roles y las interfaces del sistema objetivo contemplan únicamente mesero y administrador.
   - La configuración del sistema objetivo no ofrece kitchen, cashier o manager como roles adicionales.
-- **Pendientes:** permisos concretos, sesiones y tratamiento de usuarios con roles anteriores: PEN-01 y PEN-06; este requisito no autoriza transformar ni borrar esos usuarios.
+- **Pendientes:** permisos concretos y tratamiento de usuarios con roles anteriores: PEN-01 y PEN-06; este requisito no autoriza transformar ni borrar esos usuarios.
 
 ## RF-002 Medios de pago combinables
 
