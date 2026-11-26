@@ -9,7 +9,8 @@ del operativo desde el administrativo; cada aplicación declara su cliente y rol
 
 - `DeviceKey`: clave EC P-256 generada con PointyCastle 4.0.0 y entropía de
   `Random.secure`; ES256/SHA-256 mediante la biblioteca (RFC 6979), firma JOSE
-  de 64 bytes `r || s`, JWK exclusivamente pública y huella RFC 7638.
+  de 64 bytes `r || s`, JWK exclusivamente pública y huella RFC 7638. Firma
+  destinos `https` y `wss` sin alterar `htu`.
 - `IdentityClient`: login, verificación/restauración y logout del
   [contrato vinculante](../../../docs/contratos/identidad.md). Construye una
   prueba nueva con `jti` aleatorio de 144 bits por solicitud y `ath` solo en
@@ -22,6 +23,11 @@ del operativo desde el administrativo; cada aplicación declara su cliente y rol
   el propietario conserva modelos y errores. Usa el mismo transporte TLS verificado.
   La operación completa comparte la cola de login/session/logout: no se entregan
   cabeceras reutilizables fuera de esa exclusión.
+- `IdentityClient.authenticationHeaders`: devuelve únicamente
+  `Authorization: DPoP <token>` y una prueba nueva para un `method`/`uri`
+  arbitrarios, sin enviar HTTP y sin exponer la clave. Lo usa el transporte WSS
+  (`htu = wss://host/api/v1/realtime`); exige que el token coincida con la
+  instalación persistida y comparte la misma exclusión y reloj.
 - `SecureSessionStorage`: un único registro versionado de clave privada y token
   en `flutter_secure_storage`, separado por namespace y ligado a origen/cliente.
   El token anterior Bearer se elimina; no existe migración sin clave.
@@ -60,6 +66,9 @@ Tests verifican criptografía pública interoperable, formato raw, huella, `ath`
 `htu`, `htm`, `iat`, `jti` nuevo, instalaciones independientes, copia de token,
 restauración tras recrear el cliente, rechazo de rol/expiración/Bearer/sin clave,
 almacenamiento atómico, namespaces, errores HTTP/red y logout sin red.
+`authentication_headers_test.dart` cubre las cabeceras WSS DPoP reutilizando la
+misma JWK y el reloj inyectado, sin enviar HTTP, y rechaza tokens ajenos u
+orígenes inseguros.
 Los tests HTTP usan `MockClient` inyectable; no sustituyen aceptación integrada
 contra Drogon/PostgreSQL/NGINX ni una prueba en dispositivos físicos.
 `resource_tls_test.dart` usa OpenSSL y un servidor HTTPS efímero de prueba para

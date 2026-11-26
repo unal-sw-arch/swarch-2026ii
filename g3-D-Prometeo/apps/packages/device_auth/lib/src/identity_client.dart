@@ -111,6 +111,30 @@ class IdentityClient {
     return _send(method, path, installation!.key, token: token, body: body);
   });
 
+  /// Fresh DPoP headers for a secure request owned by another transport.
+  ///
+  /// Reads the persisted installation so callers never copy the private key.
+  /// It signs `uri` exactly as given (HTTPS or WSS) and does not send anything.
+  Future<Map<String, String>> authenticationHeaders({
+    required String token,
+    required String method,
+    required Uri uri,
+  }) => _exclusive(() async {
+    final installation = await _read();
+    if (token.isEmpty || installation?.token != token) {
+      throw const IdentityException('INVALID_SESSION', statusCode: 401);
+    }
+    return {
+      'Authorization': 'DPoP $token',
+      'DPoP': installation!.key.proof(
+        method: method,
+        uri: uri,
+        token: token,
+        now: _now(),
+      ),
+    };
+  });
+
   Future<IdentitySession?> _verify(Installation installation) async {
     try {
       final response = await _request(

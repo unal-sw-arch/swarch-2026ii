@@ -69,8 +69,10 @@ class DeviceKey {
     String? token,
     DateTime? now,
   }) {
-    if (uri.scheme != 'https' || uri.host.isEmpty || uri.userInfo.isNotEmpty) {
-      throw const FormatException('HTTPS_REQUIRED');
+    if ((uri.scheme != 'https' && uri.scheme != 'wss') ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
+      throw const FormatException('SECURE_ORIGIN_REQUIRED');
     }
     final header = {'typ': 'dpop+jwt', 'alg': 'ES256', 'jwk': publicJwk};
     final claims = {

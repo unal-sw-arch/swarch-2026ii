@@ -85,6 +85,18 @@ void main() {
     expect(DeviceKey.generate().thumbprint, isNot(key.thumbprint));
   });
 
+  test('signs WSS targets for the realtime upgrade', () {
+    final proof = DeviceKey.generate().proof(
+      method: 'GET',
+      uri: Uri.parse('wss://localhost:9443/api/v1/realtime'),
+      token: 'token',
+    );
+    final claims = part(proof, 1);
+    expect(claims['htm'], 'GET');
+    expect(claims['htu'], 'wss://localhost:9443/api/v1/realtime');
+    expect(claims['ath'], isNotEmpty);
+  });
+
   test('rejects invalid private keys and non HTTPS targets', () {
     expect(() => DeviceKey.restore('AA'), throwsFormatException);
     expect(() => DeviceKey.generate().proof(

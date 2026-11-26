@@ -1,12 +1,14 @@
-# Tiempo real: contrato WSS, suscripciones y eventos (P5a/P5d)
+# Tiempo real: contrato WSS, suscripciones y eventos (P5a/P5d/P6d)
 
-**Estado: P5a y P5d implementados en `services/realtime/`; sin commits de este
-incremento.** Cubre transporte WSS directo, posesión DPoP en el upgrade,
-anti-replay local, consulta de estado de sesión a identidad por AMQP,
-suscripciones por salón con permisos de operación, eventos de operación y
-cierre de sockets por revocación de sesión. **No** implementa snapshot inicial,
-replay de eventos, exactly-once, clientes Flutter WSS ni integración de las
-nuevas variables de operación en Compose.
+**Estado: P5a y P5d implementados en `services/realtime/`; P6d implementa el
+transporte WSS nativo en ambos clientes Flutter y su E2E real opt-in. Sin
+commits de estos incrementos.** Cubre transporte WSS directo, posesión DPoP en
+el upgrade, anti-replay local, consulta de estado de sesión a identidad por
+AMQP, suscripciones por salón con permisos de operación, eventos de operación,
+cierre de sockets por revocación de sesión y un cliente Flutter de transporte
+con cabeceras DPoP. **No** implementa snapshot inicial, replay de eventos,
+exactly-once, UI de tiempo real ni integración de suscripciones en las
+features.
 
 Normativa relacionada: [decisión 0004](../arquitectura/decisiones/0004_eventos_sesiones_y_operacion_minima.md),
 [contrato de identidad](identidad.md) y [arquitectura de tiempo real](../arquitectura/tiempo_real.md).
@@ -218,6 +220,42 @@ Realtime consume el exchange existente
 - `employee.assigned` y `hall.shown` se reenvían si ya había suscripción, pero
   **no** crean una suscripción nueva ni autorizan por sí solos.
 
+## Cliente Flutter/WSS (P6d)
+
+Ambos clientes incluyen un transporte nativo en
+`lib/services/realtime_api/` (cliente, modelos, errores y README). No contiene
+UI ni estado de aplicación y no añade dependencias.
+
+- `RealtimeClient.connect(token)` obtiene cabeceras nuevas con
+  `IdentityClient.authenticationHeaders`, que reutiliza la clave y el reloj de
+  la instalación y devuelve solo `Authorization: DPoP <JWT>` y `DPoP: <prueba>`.
+  Después abre `GET /api/v1/realtime` con `dart:io WebSocket.connect`. La prueba
+  firma `htm=GET` y `htu = wss://<host>/api/v1/realtime`; el token no se envía
+  en la URL ni en query.
+- El origen se lee de `REALTIME_PUBLIC_ORIGIN` (por defecto
+  `wss://localhost:9443`) y se valida como `wss`, sin path, query, fragmento ni
+  credenciales. El cliente administrativo usa `adminIdentity` y el operativo
+  `clientIdentity`, sin duplicar almacén ni sesión.
+- TLS conserva la verificación: si se compila `PROMETEO_CA_CERT_BASE64`, el
+  socket usa un `HttpClient` con esa CA explícita; nunca se desactiva la
+  validación.
+- `subscribe(hallId)` y `unsubscribe(hallId)` envían exactamente
+  `{"type":"subscribe","hallId":N}` y `{"type":"unsubscribe","hallId":N}`. Las
+  confirmaciones llegan como `subscribed`/`unsubscribed`; no hay espera
+  bloqueante dentro del método.
+- El parser es estricto: solo acepta `subscribed`, `unsubscribed`, `event`,
+  `error` y el `pong` del contrato, con claves y tipos exactos, texto máximo de
+  4096 bytes y sin marcos binarios. Una violación produce un
+  `RealtimeProtocolException` tipado y no cierra el socket; el cliente no envía
+  `ping` propio.
+- Los cierres se propagan como `RealtimeClose` con `code`, `reason` y
+  `RealtimeCloseKind`: `4401` es `authentication`, `4403` `forbidden`, `4408`
+  `timeout`, `1012` `restart`, `1000`/`1001` normal y el resto `transport`.
+- **Límites del cliente:** no reconecta, no re-suscribe, no hace heartbeat ni
+  buffering, y no integra las suscripciones en las features. Es solo nativo
+  (`dart:io`), no web. La recuperación de eventos perdidos sigue siendo una
+  recarga HTTPS, fuera de este transporte.
+
 ## Revocación de sesión (P5d)
 
 Realtime consume la cola preprovisionada del vhost P2b con las mismas cuatro
@@ -281,10 +319,10 @@ faltar otra o ser inválida impide arrancar. La matriz de disponibilidad es:
 P5d se habilita como un todo con el grupo de operación: sin él, el servicio se
 comporta como P5a aunque P2b esté presente.
 
-**Límites de configuración:** Compose y `scripts/local` todavía no generan las
-cuatro variables `REALTIME_OPERATION_RABBITMQ_*`; el perfil `realtime` existente
-arranca con suscripciones deshabilitadas. La integración de stack de P5d queda
-pendiente.
+**Límites de configuración:** Compose y `scripts/local` ya generan las cuatro
+variables `REALTIME_OPERATION_RABBITMQ_*` y `services.env` las inyecta; el
+perfil `realtime` habilita suscripciones, eventos y revocaciones cuando ese
+archivo está presente. Sin él, arranca degradado y rechaza handshakes.
 
 ## Límites explícitos
 
@@ -309,8 +347,9 @@ pendiente.
   consulta posterior.
 - La consulta de permisos puede ocupar el hilo de Drogon hasta 5 s; no hay cola
   de trabajos ni deadline global.
-- Sin clientes Flutter WSS, sin integración de las nuevas variables en Compose
-  y sin aceptación real de eventos/revocaciones en este incremento.
+- Sin UI ni integración de suscripciones en las features. El transporte Flutter
+  no reconecta, no re-suscribe, no hace heartbeat ni buffering y es solo nativo
+  (`dart:io`); no se compila para web. No hay aceptación de UI real.
 
 ## Verificación realizada
 
@@ -334,9 +373,18 @@ pendiente.
 - Mutaciones de prueba sobre la decisión, el límite, el enrutado y la
   comparación de `sid` hacen fallar las pruebas correspondientes; la evidencia
   está fuera del repositorio.
-- El consumo AMQP real de eventos y revocaciones no se ha ejecutado en este
-  incremento. Debe probarse en la integración de stack con broker y servicios
-  reales; las pruebas brokerless no lo sustituyen.
+- El consumo AMQP real de eventos y revocaciones se ejecutó en la integración
+  P5d con broker y servicios reales; las pruebas brokerless no lo sustituyen.
+- P6d ejecutó `flutter analyze --no-pub` sin incidencias en ambos clientes y en
+  `device_auth`; los unitarios nuevos cubren cabeceras WSS DPoP sin red,
+  mensajes estrictos, `subscribe`/`unsubscribe`, errores tipados y cierres
+  `4401`/transporte. El rojo/verde está en la evidencia externa.
+- El E2E real opt-in de P6d levantó un stack Compose aislado (solo loopback) con
+  login real admin y mesero, WSS, `subscribed`, una edición de geometría por
+  HTTPS con `OperationApi` que produjo `table.updated`, `HALL_FORBIDDEN` para un
+  salón no asignado sin cerrar el socket y logout real con cierre `4401`. No
+  usó UI, keystore físico ni red externa; la evidencia está en
+  `/tmp/opencode/p6d/`.
 
 ## Integración local
 
@@ -348,9 +396,10 @@ rechaza todos los handshakes con 4401. La provisión P2b y la de eventos de
 operación se ejecutan con sus scripts; el orden está en
 `scripts/local/README.md`.
 
-P5d añade dos grupos AMQP independientes, pero **este incremento no modifica
-Compose, `.env.example` ni los scripts de preparación** (fuera de sus archivos
-permitidos). Por tanto, el stack local actual solo aporta el grupo P2b y las
-suscripciones quedan en `UNAVAILABLE` hasta que un incremento de integración
-genere `REALTIME_OPERATION_RABBITMQ_*` con el usuario
-`prometeo_operation_realtime`.
+P5d añade dos grupos AMQP independientes y el stack local ya genera
+`REALTIME_OPERATION_RABBITMQ_*` con el usuario `prometeo_operation_realtime`
+mediante `scripts/local/prepare_dev.py` y los provisionadores. Con
+`services.env` presente se habilitan permisos, eventos y revocaciones; sin ese
+archivo, realtime arranca degradado y rechaza handshakes con `4401`. El E2E de
+P6d usó ese stack real y aislado; no se modificaron Compose ni los scripts en
+ese incremento.
