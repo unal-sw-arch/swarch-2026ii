@@ -96,6 +96,36 @@ int main() {
             env[name] = "";
         config = load();
         if (config.rabbitmq || !config.permissions_rabbitmq) return 1;
+        // Catalog projection consumer: all four variables or none, independent
+        // from the publisher and permissions consumer.
+        if (config.catalog_rabbitmq) return 1;
+        env["OPERATION_CATALOG_RABBITMQ_URL"] =
+            "amqps://rabbitmq:5671/prometeo-operation-lab";
+        {
+            bool rejected = false;
+            try { load(); } catch (const std::invalid_argument&) { rejected = true; }
+            if (!rejected) return 1;
+        }
+        env["OPERATION_CATALOG_RABBITMQ_USER"] = "prometeo_operation_catalog";
+        env["OPERATION_CATALOG_RABBITMQ_PASSWORD"] = "0123456789abcdef0123456789abcdef";
+        env["OPERATION_CATALOG_RABBITMQ_TLS_CA"] = "/run/tls-rabbitmq/ca.crt";
+        config = load();
+        if (!config.catalog_rabbitmq ||
+            config.catalog_rabbitmq->user != "prometeo_operation_catalog" ||
+            config.catalog_rabbitmq->tls_ca != "/run/tls-rabbitmq/ca.crt") return 1;
+        for (const auto& [name, value] : std::vector<std::pair<std::string, std::string>>{
+                 {"OPERATION_CATALOG_RABBITMQ_URL", "amqp://rabbitmq:5671"},
+                 {"OPERATION_CATALOG_RABBITMQ_URL", ""},
+                 {"OPERATION_CATALOG_RABBITMQ_USER", ""},
+                 {"OPERATION_CATALOG_RABBITMQ_PASSWORD", ""},
+                 {"OPERATION_CATALOG_RABBITMQ_TLS_CA", ""}}) {
+            auto previous = env[name];
+            env[name] = value;
+            bool rejected = false;
+            try { load(); } catch (const std::invalid_argument&) { rejected = true; }
+            if (!rejected) return 1;
+            env[name] = previous;
+        }
         std::cout << "config passed\n";
     } catch (const std::exception& e) { std::cerr << e.what() << '\n'; return 1; }
 }

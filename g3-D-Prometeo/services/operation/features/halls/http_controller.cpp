@@ -2,6 +2,7 @@
 #include "domain.h"
 #include "../auth/crypto.h"
 #include "../events/domain.h"
+#include "../orders/domain.h"
 #include <algorithm>
 #include <cctype>
 #include <charconv>
@@ -102,11 +103,11 @@ void HttpController::authorize_layout_edit(const ValidatedProof& principal, int 
     if (!can_edit_layout(principal, *hall)) throw AuthError(403, "HALL_FORBIDDEN");
 }
 void HttpController::publish(int hall_id, long long layout_version,
-    long long permissions_version, const std::string& kind,
-    std::optional<int> entity_id, Json::Value fields) {
+    long long permissions_version, long long orders_version,
+    const std::string& kind, std::optional<int> entity_id, Json::Value fields) {
     try {
         events_.publish(operation_event(hall_id, layout_version, permissions_version,
-            kind, entity_id, fields, clock_()));
+            orders_version, kind, entity_id, fields, clock_()));
     } catch (const std::exception&) {
         // Publishing is best effort after COMMIT: log without secrets, keep
         // the committed change and the client response, never retry.
@@ -114,6 +115,30 @@ void HttpController::publish(int hall_id, long long layout_version,
                      "(no automatic retry)\n";
     }
 }
+void HttpController::authorize_hall_view(const ValidatedProof& principal, int hall_id) {
+    if (principal.role == Role::Admin) return;
+    auto hall = repository_.hall_for_user(principal.user_id, hall_id);
+    if (!hall) throw AuthError(404, "HALL_NOT_FOUND");
+    if (!can_view_layout(principal, *hall)) throw AuthError(403, "HALL_FORBIDDEN");
+}
+void HttpController::authorize_order(const ValidatedProof& principal, int order_id) {
+    if (principal.role == Role::Admin) return;
+    auto found = orders_.order_with_hall(principal.user_id, order_id);
+    if (!found) throw AuthError(404, "ORDER_NOT_FOUND");
+    if (!can_view_layout(principal, found->hall)) throw AuthError(403, "HALL_FORBIDDEN");
+}
+void HttpController::publish_order(const OrderChange& change, const std::string& kind) {
+    Json::Value fields;
+    fields["order"] = order_json(change.order);
+    publish(change.order.hall_id, change.layout_version, change.permissions_version,
+        change.orders_version, kind, change.order.id, fields);
+}
+namespace {
+Json::Value optional_json_body(const drogon::HttpRequestPtr& request) {
+    if (request->body().empty()) return Json::Value(Json::nullValue);
+    return json_body(request);
+}
+}  // namespace
 drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& request) {
     try {
         auto path = request->path(), verb = method(request);
@@ -154,6 +179,29 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
                 if (!can_view_layout(proof, layout->hall)) throw AuthError(403, "HALL_FORBIDDEN");
                 return response(200, layout_json(*layout));
             }
+            if (std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/products)"))) {
+                int id = required_id(match[1].str());
+                auto products = orders_.products_for_hall(proof.user_id, id);
+                if (!products) throw AuthError(404, "HALL_NOT_FOUND");
+                if (!can_view_layout(proof, products->hall)) throw AuthError(403, "HALL_FORBIDDEN");
+                return response(200, products_json(*products));
+            }
+            if (std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/orders)"))) {
+                int id = required_id(match[1].str());
+                auto snapshot = orders_.orders_snapshot(proof.user_id, id);
+                if (!snapshot) throw AuthError(404, "HALL_NOT_FOUND");
+                if (!can_view_layout(proof, snapshot->hall)) throw AuthError(403, "HALL_FORBIDDEN");
+                return response(200, orders_snapshot_json(*snapshot));
+            }
+            if (std::regex_match(path, match, std::regex(R"(/api/v1/operation/orders/([^/]+))"))) {
+                int id = required_id(match[1].str(), "ORDER_NOT_FOUND");
+                auto found = orders_.order_with_hall(proof.user_id, id);
+                if (!found) throw AuthError(404, "ORDER_NOT_FOUND");
+                if (!can_view_layout(proof, found->hall)) throw AuthError(403, "HALL_FORBIDDEN");
+                Json::Value body;
+                body["order"] = order_json(found->order);
+                return response(200, body);
+            }
         }
         // Writes are checked after the replay was consumed, so a rejected
         // request still spends its jti, exactly like catalog mutations.
@@ -164,7 +212,7 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             Json::Value fields;
             fields["name"] = change.name;
             publish(change.id, change.layout_version, change.permissions_version,
-                "hall.created", std::nullopt, fields);
+                change.orders_version, "hall.created", std::nullopt, fields);
             return response(201, hall_json(change));
         }
         if (verb == "PATCH" &&
@@ -178,6 +226,7 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
                 Json::Value fields;
                 fields["hidden"] = change->hidden;
                 publish(id, change->layout_version, change->permissions_version,
+                    change->orders_version,
                     change->hidden ? "hall.hidden" : "hall.shown", std::nullopt, fields);
             }
             return response(200, hall_json(*change));
@@ -193,7 +242,7 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             if (!update) throw AuthError(404, "TABLE_NOT_FOUND");
             if (update->effective)
                 publish(id, update->layout_version, update->permissions_version,
-                    "table.updated", table_id,
+                    update->orders_version, "table.updated", table_id,
                     selected_fields(table_json(update->table), update->changed));
             return response(200, table_update_json(update->table, update->layout_version));
         }
@@ -208,7 +257,7 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             if (!update) throw AuthError(404, "WALL_NOT_FOUND");
             if (update->effective)
                 publish(id, update->layout_version, update->permissions_version,
-                    "wall.updated", wall_id,
+                    update->orders_version, "wall.updated", wall_id,
                     selected_fields(wall_json(update->wall), update->changed));
             return response(200, wall_update_json(update->wall, update->layout_version));
         }
@@ -220,7 +269,8 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             auto change = repository_.assign_employee(id, user_id);
             if (change.effective)
                 publish(id, change.layout_version, change.permissions_version,
-                    "employee.assigned", user_id, Json::Value(Json::nullValue));
+                    change.orders_version, "employee.assigned", user_id,
+                    Json::Value(Json::nullValue));
             return response(204);
         }
         if (verb == "DELETE" &&
@@ -231,7 +281,8 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             auto change = repository_.remove_employee(id, user_id);
             if (change.effective)
                 publish(id, change.layout_version, change.permissions_version,
-                    "employee.removed", user_id, Json::Value(Json::nullValue));
+                    change.orders_version, "employee.removed", user_id,
+                    Json::Value(Json::nullValue));
             return response(204);
         }
         if (verb == "POST" &&
@@ -240,7 +291,8 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             int id = required_id(match[1].str());
             auto change = repository_.create_table(id, parse_create_table(json_body(request)));
             publish(id, change.layout_version, change.permissions_version,
-                "table.created", change.id, without_id(table_json(change)));
+                change.orders_version, "table.created", change.id,
+                without_id(table_json(change)));
             return response(201, table_json(change));
         }
         if (verb == "DELETE" &&
@@ -250,7 +302,8 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             int table_id = required_id(match[2].str(), "TABLE_NOT_FOUND");
             auto change = repository_.delete_table(id, table_id);
             publish(id, change.layout_version, change.permissions_version,
-                "table.deleted", change.entity_id, Json::Value(Json::nullValue));
+                change.orders_version, "table.deleted", change.entity_id,
+                Json::Value(Json::nullValue));
             return response(204);
         }
         if (verb == "POST" &&
@@ -259,7 +312,8 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             int id = required_id(match[1].str());
             auto change = repository_.create_wall(id, parse_create_wall(json_body(request)));
             publish(id, change.layout_version, change.permissions_version,
-                "wall.created", change.id, without_id(wall_json(change)));
+                change.orders_version, "wall.created", change.id,
+                without_id(wall_json(change)));
             return response(201, wall_json(change));
         }
         if (verb == "DELETE" &&
@@ -269,7 +323,8 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             int wall_id = required_id(match[2].str(), "WALL_NOT_FOUND");
             auto change = repository_.delete_wall(id, wall_id);
             publish(id, change.layout_version, change.permissions_version,
-                "wall.deleted", change.entity_id, Json::Value(Json::nullValue));
+                change.orders_version, "wall.deleted", change.entity_id,
+                Json::Value(Json::nullValue));
             return response(204);
         }
         if (verb == "POST" &&
@@ -280,7 +335,7 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             Json::Value fields;
             fields["visibleIdentifier"] = change.visible_identifier;
             publish(id, change.layout_version, change.permissions_version,
-                "group.created", change.id, fields);
+                change.orders_version, "group.created", change.id, fields);
             return response(201, group_json(change));
         }
         if (verb == "DELETE" &&
@@ -290,7 +345,8 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             int group_id = required_id(match[2].str(), "GROUP_NOT_FOUND");
             auto change = repository_.delete_group(id, group_id);
             publish(id, change.layout_version, change.permissions_version,
-                "group.deleted", change.entity_id, Json::Value(Json::nullValue));
+                change.orders_version, "group.deleted", change.entity_id,
+                Json::Value(Json::nullValue));
             return response(204);
         }
         if (verb == "POST" &&
@@ -305,7 +361,8 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
                 Json::Value fields;
                 fields["tableId"] = table_id;
                 publish(id, change.layout_version, change.permissions_version,
-                    "group.member_added", change.entity_id, fields);
+                    change.orders_version, "group.member_added", change.entity_id,
+                    fields);
             }
             return response(204);
         }
@@ -322,9 +379,117 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
                 Json::Value fields;
                 fields["tableId"] = table_id;
                 publish(id, change.layout_version, change.permissions_version,
-                    "group.member_removed", change.entity_id, fields);
+                    change.orders_version, "group.member_removed", change.entity_id,
+                    fields);
             }
             return response(204);
+        }
+        if (verb == "POST" &&
+            std::regex_match(path, match,
+                std::regex(R"(/api/v1/operation/halls/([^/]+)/tables/([^/]+)/orders)"))) {
+            int hall_id = required_id(match[1].str());
+            int table_id = required_id(match[2].str(), "TABLE_NOT_FOUND");
+            authorize_hall_view(proof, hall_id);
+            if (!request->body().empty())
+                if (!json_body(request).empty()) throw AuthError(400, "INVALID_JSON");
+            auto change = orders_.create_table_order(hall_id, table_id, proof.user_id);
+            if (change.effective) publish_order(change, "order.created");
+            Json::Value body;
+            body["order"] = order_json(change.order);
+            return response(change.created ? 201 : 200, body);
+        }
+        if (verb == "POST" &&
+            std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/orders)"))) {
+            int hall_id = required_id(match[1].str());
+            authorize_hall_view(proof, hall_id);
+            auto customer = parse_create_external(json_body(request));
+            auto change = orders_.create_external_order(hall_id, customer, proof.user_id);
+            publish_order(change, "order.created");
+            Json::Value body;
+            body["order"] = order_json(change.order);
+            return response(201, body);
+        }
+        if (verb == "POST" &&
+            std::regex_match(path, match, std::regex(R"(/api/v1/operation/orders/([^/]+)/items)"))) {
+            int order_id = required_id(match[1].str(), "ORDER_NOT_FOUND");
+            authorize_order(proof, order_id);
+            auto command = parse_add_item(json_body(request));
+            auto change = orders_.add_item(order_id, command.product_id, command.quantity);
+            publish_order(change, "order.item_added");
+            Json::Value body;
+            body["order"] = order_json(change.order);
+            return response(200, body);
+        }
+        if (verb == "PATCH" &&
+            std::regex_match(path, match,
+                std::regex(R"(/api/v1/operation/orders/([^/]+)/items/([^/]+))"))) {
+            int order_id = required_id(match[1].str(), "ORDER_NOT_FOUND");
+            int item_id = required_id(match[2].str(), "ITEM_NOT_FOUND");
+            authorize_order(proof, order_id);
+            auto quantity = parse_item_quantity(json_body(request));
+            auto change = orders_.update_item_quantity(order_id, item_id, quantity);
+            if (change.effective) publish_order(change, "order.item_updated");
+            Json::Value body;
+            body["order"] = order_json(change.order);
+            return response(200, body);
+        }
+        if (verb == "DELETE" &&
+            std::regex_match(path, match,
+                std::regex(R"(/api/v1/operation/orders/([^/]+)/items/([^/]+))"))) {
+            int order_id = required_id(match[1].str(), "ORDER_NOT_FOUND");
+            int item_id = required_id(match[2].str(), "ITEM_NOT_FOUND");
+            authorize_order(proof, order_id);
+            auto change = orders_.remove_item(order_id, item_id);
+            publish_order(change, "order.item_removed");
+            Json::Value body;
+            body["order"] = order_json(change.order);
+            return response(200, body);
+        }
+        if (verb == "POST" &&
+            std::regex_match(path, match,
+                std::regex(R"(/api/v1/operation/orders/([^/]+)/items/([^/]+)/deliver)"))) {
+            int order_id = required_id(match[1].str(), "ORDER_NOT_FOUND");
+            int item_id = required_id(match[2].str(), "ITEM_NOT_FOUND");
+            authorize_order(proof, order_id);
+            auto quantity = parse_delivery_quantity(json_body(request));
+            auto change = orders_.deliver(order_id, item_id, quantity);
+            publish_order(change, "order.delivered");
+            Json::Value body;
+            body["order"] = order_json(change.order);
+            return response(200, body);
+        }
+        if (verb == "POST" &&
+            std::regex_match(path, match, std::regex(R"(/api/v1/operation/orders/([^/]+)/deliver-all)"))) {
+            int order_id = required_id(match[1].str(), "ORDER_NOT_FOUND");
+            authorize_order(proof, order_id);
+            auto change = orders_.deliver_all(order_id);
+            if (change.effective) publish_order(change, "order.delivered");
+            Json::Value body;
+            body["order"] = order_json(change.order);
+            return response(200, body);
+        }
+        if (verb == "POST" &&
+            std::regex_match(path, match, std::regex(R"(/api/v1/operation/orders/([^/]+)/transfer)"))) {
+            int order_id = required_id(match[1].str(), "ORDER_NOT_FOUND");
+            authorize_order(proof, order_id);
+            auto table_id = parse_transfer_table(json_body(request));
+            auto change = orders_.transfer(order_id, table_id);
+            if (change.effective) publish_order(change, "order.transferred");
+            Json::Value body;
+            body["order"] = order_json(change.order);
+            return response(200, body);
+        }
+        if (verb == "POST" &&
+            std::regex_match(path, match, std::regex(R"(/api/v1/operation/orders/([^/]+)/close)"))) {
+            int order_id = required_id(match[1].str(), "ORDER_NOT_FOUND");
+            authorize_order(proof, order_id);
+            auto command = parse_close(optional_json_body(request),
+                !request->body().empty());
+            auto change = orders_.close(order_id, proof.user_id, command.payment_method);
+            if (change.effective) publish_order(change, "order.closed");
+            Json::Value body;
+            body["order"] = order_json(change.order);
+            return response(200, body);
         }
         return error_response(404, "NOT_FOUND");
     } catch (const AuthError& e) { return error_response(e.status, e.what()); }

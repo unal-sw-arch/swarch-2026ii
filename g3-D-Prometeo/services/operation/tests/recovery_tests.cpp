@@ -1,4 +1,5 @@
 #include "features/halls/http_controller.h"
+#include "features/orders/postgres.h"
 #include "fixtures.h"
 #include <cstdlib>
 #include <future>
@@ -25,6 +26,7 @@ int main() {
     try {
         fixture::Session session;
         PostgresRepository repository(url);
+        PostgresOrders orders(url);
         const auto hall = repository.create_hall("recovery-" + sha256url(session.public_key()));
         repository.assign_employee(hall.id, 7);
         const auto table = repository.create_table(hall.id, {"T1", 1, 2, 80, 60, 0});
@@ -33,7 +35,7 @@ int main() {
             "https://example.test", [&] { return session.now; }, 60);
         WorkerPool pool(1, 1);
         NoEvents events;
-        HttpController controller(security, repository, pool,
+        HttpController controller(security, repository, orders, pool,
             [&] { return session.now; }, events);
         const auto admin = session.token();
         const auto waiter = session.token("waiter", "operational", 7);
@@ -86,10 +88,11 @@ int main() {
         auto get = request(admin, "/versions");
         auto versions = controller.handle(get);
         check(versions->statusCode() == drogon::k200OK &&
-            versions->getJsonObject()->size() == 3 &&
+            versions->getJsonObject()->size() == 4 &&
             (*versions->getJsonObject())["hallId"] == hall.id &&
             (*versions->getJsonObject())["layoutVersion"].asInt64() == current.layout_version &&
-            (*versions->getJsonObject())["permissionsVersion"].asInt64() == current.permissions_version,
+            (*versions->getJsonObject())["permissionsVersion"].asInt64() == current.permissions_version &&
+            (*versions->getJsonObject())["ordersVersion"].asInt64() == current.orders_version,
             "admin versions includes hidden hall and exact current versions");
         check(controller.handle(get)->statusCode() == drogon::k401Unauthorized,
             "versions shares persistent DPoP replay protection");

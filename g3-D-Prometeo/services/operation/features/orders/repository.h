@@ -1,0 +1,44 @@
+#pragma once
+#include "domain.h"
+#include <optional>
+#include <string>
+namespace operation {
+// Result of a committed order command. `effective` is false for an idempotent
+// no-op (reused table order, transfer to the same table, close of a closed
+// order or a delivery with nothing pending); no event is published then.
+struct OrderChange {
+    Order order;
+    long long layout_version = 1;
+    long long permissions_version = 1;
+    long long orders_version = 1;
+    bool effective = true;
+    bool created = false;
+};
+
+// Persistence port for orders and the catalog projection read model. The
+// controller decides authorization from the Hall summary; every mutation
+// re-checks existence and occupancy inside one transaction.
+class OrdersRepository {
+public:
+    virtual ~OrdersRepository() = default;
+    // Open orders and the hall summary in one consistent snapshot.
+    virtual std::optional<OrdersSnapshot> orders_snapshot(int user_id, int hall_id) = 0;
+    // Active products whose effective hall list contains this hall, ordered by
+    // name and id, plus the hall summary for authorization.
+    virtual std::optional<HallProducts> products_for_hall(int user_id, int hall_id) = 0;
+    // Any order (open or closed) with its hall summary, for scoped reads and
+    // authorization before order-scoped commands.
+    virtual std::optional<OrderWithHall> order_with_hall(int user_id, int order_id) = 0;
+    virtual OrderChange create_table_order(int hall_id, int table_id, int user_id) = 0;
+    virtual OrderChange create_external_order(int hall_id,
+        const std::optional<std::string>& customer_name, int user_id) = 0;
+    virtual OrderChange add_item(int order_id, int product_id, int quantity) = 0;
+    virtual OrderChange update_item_quantity(int order_id, int item_id, int quantity) = 0;
+    virtual OrderChange remove_item(int order_id, int item_id) = 0;
+    virtual OrderChange deliver(int order_id, int item_id, int quantity) = 0;
+    virtual OrderChange deliver_all(int order_id) = 0;
+    virtual OrderChange transfer(int order_id, int table_id) = 0;
+    virtual OrderChange close(int order_id, int user_id,
+        const std::optional<std::string>& payment_method) = 0;
+};
+}  // namespace operation

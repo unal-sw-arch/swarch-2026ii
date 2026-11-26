@@ -265,6 +265,25 @@ public:
         return WallUpdate{next, layout_version(hall_id), 1, changed, changed_fields};
     }
 };
+class NullOrders final : public OrdersRepository {
+public:
+    std::optional<OrdersSnapshot> orders_snapshot(int, int) override { return std::nullopt; }
+    std::optional<HallProducts> products_for_hall(int, int) override { return std::nullopt; }
+    std::optional<OrderWithHall> order_with_hall(int, int) override { return std::nullopt; }
+    OrderChange create_table_order(int, int, int) override { throw AuthError(503, "DATABASE_UNAVAILABLE"); }
+    OrderChange create_external_order(int, const std::optional<std::string>&, int) override {
+        throw AuthError(503, "DATABASE_UNAVAILABLE");
+    }
+    OrderChange add_item(int, int, int) override { throw AuthError(503, "DATABASE_UNAVAILABLE"); }
+    OrderChange update_item_quantity(int, int, int) override { throw AuthError(503, "DATABASE_UNAVAILABLE"); }
+    OrderChange remove_item(int, int) override { throw AuthError(503, "DATABASE_UNAVAILABLE"); }
+    OrderChange deliver(int, int, int) override { throw AuthError(503, "DATABASE_UNAVAILABLE"); }
+    OrderChange deliver_all(int) override { throw AuthError(503, "DATABASE_UNAVAILABLE"); }
+    OrderChange transfer(int, int) override { throw AuthError(503, "DATABASE_UNAVAILABLE"); }
+    OrderChange close(int, int, const std::optional<std::string>&) override {
+        throw AuthError(503, "DATABASE_UNAVAILABLE");
+    }
+};
 class FakePublisher final : public EventPublisher {
 public:
     std::vector<Json::Value> events;
@@ -313,11 +332,13 @@ int main() {
     try {
         fixture::Session session;
         FakeRepository repo;
+        NullOrders orders;
         FakePublisher publisher;
         WorkerPool workers(1, 1);
         Security security(session.public_key(), "test", "issuer", "https://example.test",
             [&] { return session.now; }, 60);
-        HttpController controller(security, repo, workers, [&] { return session.now; }, publisher);
+        HttpController controller(security, repo, orders, workers,
+            [&] { return session.now; }, publisher);
         auto request = drogon::HttpRequest::newHttpRequest();
         request->setPath("/health");
         auto response = controller.handle(request);
@@ -357,10 +378,11 @@ int main() {
             (*response->getJsonObject())["permissionsVersion"].asInt64() != 4)
             throw std::runtime_error("layout lacks consistent versions");
         response = controller.handle(authenticated(session, waiter_token, "/api/v1/operation/halls/1/versions"));
-        if (status(response) != 200 || response->getJsonObject()->size() != 3 ||
+        if (status(response) != 200 || response->getJsonObject()->size() != 4 ||
             (*response->getJsonObject())["hallId"] != 1 ||
             (*response->getJsonObject())["layoutVersion"].asInt64() != 12 ||
-            (*response->getJsonObject())["permissionsVersion"].asInt64() != 4)
+            (*response->getJsonObject())["permissionsVersion"].asInt64() != 4 ||
+            (*response->getJsonObject())["ordersVersion"].asInt64() != 1)
             throw std::runtime_error("versions read contract");
         Layout hidden{repo.stored[1], {}, {}, {}};
         repo.stored_layout = hidden;

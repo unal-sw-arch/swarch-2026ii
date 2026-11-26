@@ -8,13 +8,14 @@ y grupos, y enlaces mesa-grupo; P4a añade comandos parciales de geometría de
 mesas y paredes con serialización por salón; P4-events publica eventos de
 operación por RabbitMQ después del COMMIT. El mesero asignado a un salón visible
 también edita geometría; el resto de escrituras son exclusivas de administrador.
-La recuperación añade `layoutVersion` y `permissionsVersion` al layout y
-`GET /api/v1/operation/halls/{id}/versions` con igual autorización. Ambas
-lecturas usan `REPEATABLE READ READ ONLY`; datos, permisos y versiones del
-layout pertenecen al mismo snapshot. No hay outbox (descartado definitivamente)
-ni replay; la reparación es HTTPS+versiones.
-No hay pedidos, historial, WSS ni migración automática al
-arrancar. Contrato:
+La recuperación añade `layoutVersion`, `permissionsVersion` y `ordersVersion` al
+layout/versiones y `GET /api/v1/operation/halls/{id}/versions` con igual
+autorización. Pedidos v1 añade snapshots de pedidos abiertos y productos del
+salón, comandos de pedido y un consumidor de la proyección de catálogo por AMQP.
+Ambas lecturas usan `REPEATABLE READ READ ONLY`; datos, permisos y versiones
+pertenecen al mismo snapshot. No hay outbox (descartado definitivamente) ni
+replay; la reparación es HTTPS+versiones.
+No hay historial consultable, WSS ni migración automática al arrancar. Contrato:
 [`../../docs/contratos/operacion.md`](../../docs/contratos/operacion.md).
 
 ## Configuración requerida
@@ -29,6 +30,7 @@ arrancar. Contrato:
 | `DPOP_MAX_AGE_SECONDS` | Opcional, 60 por defecto, rango 1..3600, sin tolerancia de futuro |
 | `OPERATION_RABBITMQ_URL` / `_USER` / `_PASSWORD` / `_TLS_CA` | Opcionales en conjunto: si falta alguna, todas son obligatorias. URL `amqps://host:5671/<vhost>` con vhost `prometeo-operation-lab`; CA legible por el proceso |
 | `OPERATION_PERMISSIONS_RABBITMQ_URL` / `_USER` / `_PASSWORD` / `_TLS_CA` | Opcionales en conjunto e independientes del publicador: habilitan el consumidor P5b de permisos; usuario `prometeo_operation_service`. Si faltan las cuatro, solo se deshabilita ese consumidor |
+| `OPERATION_CATALOG_RABBITMQ_URL` / `_USER` / `_PASSWORD` / `_TLS_CA` | Opcionales en conjunto e independientes: habilitan el consumidor de la proyección de catálogo (`prometeo.operation.catalog.q`). Si faltan, la proyección queda vacía y añadir líneas falla cerrado con 422 `PRODUCT_UNAVAILABLE` |
 
 Sin secretos por defecto. No se imprime conninfo, tokens, cuerpos ni excepciones
 de bibliotecas. Configuración inválida impide abrir el listener. Rol técnico de
@@ -46,6 +48,18 @@ solo se registra el fallo de publicación.
 | GET `/api/v1/operation/halls` | admin, waiter | Lista filtrada por rol |
 | GET `/api/v1/operation/halls/{id}/layout` | admin, waiter | Layout del salón |
 | GET `/api/v1/operation/halls/{id}/employees` | admin | 200 `{userIds:[...]}` ordenados |
+| GET `/api/v1/operation/halls/{id}/products` | admin, waiter | 200 `{hallId,products:[...]}`; solo activos del salón |
+| GET `/api/v1/operation/halls/{id}/orders` | admin, waiter | 200 snapshot de pedidos abiertos y `ordersVersion` |
+| GET `/api/v1/operation/orders/{id}` | admin, waiter | 200 `{order:{...}}` (abierto o cerrado) |
+| POST `/api/v1/operation/halls/{id}/tables/{tableId}/orders` | admin, waiter | 201 pedido creado / 200 reutilizado |
+| POST `/api/v1/operation/halls/{id}/orders` | admin, waiter | 201 pedido externo |
+| POST `/api/v1/operation/orders/{id}/items` | admin, waiter | 200 añadir línea |
+| PATCH `/api/v1/operation/orders/{id}/items/{itemId}` | admin, waiter | 200 cambiar cantidad |
+| DELETE `/api/v1/operation/orders/{id}/items/{itemId}` | admin, waiter | 200 quitar línea |
+| POST `/api/v1/operation/orders/{id}/items/{itemId}/deliver` | admin, waiter | 200 entregar unidades |
+| POST `/api/v1/operation/orders/{id}/deliver-all` | admin, waiter | 200 entregar todo |
+| POST `/api/v1/operation/orders/{id}/transfer` | admin, waiter | 200 trasladar a mesa libre |
+| POST `/api/v1/operation/orders/{id}/close` | admin, waiter | 200 cobrar/cerrar; idempotente |
 | POST `/api/v1/operation/halls` | admin | 201 alta de salón |
 | PATCH `/api/v1/operation/halls/{id}` | admin | 200 ocultar/desocultar |
 | POST `/api/v1/operation/halls/{id}/employees` | admin | 204 asignar mesero |
@@ -63,16 +77,26 @@ solo se registra el fallo de publicación.
 | GET `/health` | sin auth | Probe de base |
 
 Las escrituras exigen `Content-Type: application/json` y cuerpo estricto. Un
-`waiter` válido recibe 403 `ADMIN_REQUIRED` en toda escritura salvo los dos
-comandos parciales de geometría P4c: ahí puede editar solo un salón asignado en
-`employee_halls` y no oculto. Si el salón no existe responde 404
-`HALL_NOT_FOUND`; si existe pero no está asignado u oculto, 403
-`HALL_FORBIDDEN`. El administrador conserva el acceso a cualquier salón. La
-visibilidad se consulta justo antes del comando y la regla es pura; el mismo
-`UPDATE` transaccional de P4a se ejecuta después. Una desasignación u ocultación
-simultánea se aplica en la siguiente petición, no revoca la ya autorizada.
-JWT/DPoP inválidos siguen dando 401. El replay DPoP se consume antes de
-comprobar rol, permiso o cuerpo, igual que en catálogo.
+`waiter` válido recibe 403 `ADMIN_REQUIRED` en las escrituras de estructura y
+salón, salvo los dos comandos parciales de geometría P4c y los comandos de
+pedidos: ahí puede operar solo en un salón asignado en `employee_halls` y no
+oculto. Si el salón no existe responde 404 `HALL_NOT_FOUND`; si existe pero no
+está asignado u oculto, 403 `HALL_FORBIDDEN`. El administrador conserva el
+acceso a cualquier salón. La visibilidad se consulta justo antes del comando y
+la regla es pura; el `UPDATE` transaccional se ejecuta después. Una
+desasignación u ocultación simultánea se aplica en la siguiente petición, no
+revoca la ya autorizada. JWT/DPoP inválidos siguen dando 401. El replay DPoP se
+consume antes de comprobar rol, permiso o cuerpo, igual que en catálogo.
+
+Los pedidos v1 se documentan en detalle en
+[`features/orders/README.md`](features/orders/README.md). La creación sobre una
+mesa libre devuelve 201 y ocupa la mesa; sobre una mesa con pedido abierto
+devuelve 200 con el mismo pedido sin incrementar `ordersVersion`. Cada comando
+efectivo (alta externa, línea, cantidad, entrega, traslado o cierre) bloquea
+primero la fila `hall`, recalcula `waiting|eating|closed` e incrementa
+`hall.orders_version` una sola vez. No-op, conflicto o rechazo no publican ni
+incrementan versión. La proyección de productos se alimenta por AMQP y añadir
+una línea no disponible responde 422 `PRODUCT_UNAVAILABLE`.
 
 La consulta P3-5 `GET /api/v1/operation/halls/{id}/employees` es exclusiva de
 administrador y devuelve solo ids (`{"userIds":[...]}`) ordenados de forma
@@ -103,12 +127,15 @@ topic durable `prometeo.operation.events` del vhost `prometeo-operation-lab`,
 con routing key `prometeo.operation.hall.<hallId>`:
 
 ```json
-{"hallId":7,"layoutVersion":4,"permissionsVersion":2,"kind":"table.updated",
- "entityId":42,"fields":{"x":12.5},"occurredAt":"2026-11-25T18:00:00Z"}
+{"hallId":7,"layoutVersion":4,"permissionsVersion":2,"ordersVersion":9,
+ "kind":"table.updated","entityId":42,"fields":{"x":12.5},
+ "occurredAt":"2026-11-25T18:00:00Z"}
 ```
 
 `kind` pertenece a la lista cerrada documentada en
-[`features/events/README.md`](features/events/README.md). `fields` contiene solo
+[`features/events/README.md`](features/events/README.md), que incluye los siete
+`order.*`. En ellos `entityId` es el `orderId` y `fields` contiene
+`{"order":<pedido completo>}` con la misma forma que el snapshot. `fields` contiene solo
 la geometría/identificador creado o las propiedades cambiadas por un `PATCH`;
 en bajas y eventos de empleado puede ser `null`. `entityId` identifica mesa,
 pared o grupo y es el `userId` en `employee.*`; en `hall.created`,
@@ -184,7 +211,12 @@ OPERATION_TEST_DATABASE_URL='host=... dbname=prometeo_operation user=... sslmode
   ctest --test-dir build -R operation_postgres --output-on-failure
 ```
 
-Las pruebas PostgreSQL cubren persistencia de alta, unicidad concurrente,
+Las pruebas de pedidos cubren dominio/HTTP (autorización admin/mesero, estados,
+ocupación, traslado, cierre idempotente, producto no disponible, eventos y
+`ordersVersion`), consumidor de catálogo con enlace fake (válido, mal formado y
+reconexión) y PostgreSQL opt-in (dos creaciones concurrentes sobre la misma
+mesa, mesa ocupada, cierre que libera, snapshots y versiones). Las pruebas
+PostgreSQL existentes cubren persistencia de alta, unicidad concurrente,
 ocultación lógica, idempotencia de asignaciones, incrementos de
 `permissions_version` solo ante cambios y `updated_at`. Para P3-5 cubren la
 lectura de asignaciones ordenadas por id, el scoping por salón y la distinción

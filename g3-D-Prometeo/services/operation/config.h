@@ -10,6 +10,8 @@ struct Config {
     // P5b-contract permission consumer. Independent from the event publisher:
     // the service consumes requests and publishes replies with another user.
     std::optional<RabbitMqConfig> permissions_rabbitmq;
+    // Catalog projection consumer. Independent from both other AMQP users.
+    std::optional<RabbitMqConfig> catalog_rabbitmq;
 };
 Config load_config(const Environment& env);
 std::string read_file(const std::string& path);

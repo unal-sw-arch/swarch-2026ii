@@ -1,6 +1,8 @@
 #include "features/halls/repository.h"
 #include "features/halls/postgres.h"
 #include "features/permissions/postgres_repository.h"
+#include "features/orders/postgres.h"
+#include "features/catalog/projection.h"
 #include "features/auth/crypto.h"
 #include <algorithm>
 #include <atomic>
@@ -31,16 +33,17 @@ bool listed(const std::vector<Hall>& halls, int id, bool hidden, bool assigned) 
     return found != halls.end() && found->hidden == hidden && found->assigned == assigned;
 }
 struct HallState {
-    long long layout_version, permissions_version;
+    long long layout_version, permissions_version, orders_version;
     bool hidden;
     std::string updated_at;
 };
 HallState hall_state(Database& db, int id) {
     auto result = db.query("SELECT layout_version,permissions_version,"
-        "(hidden_at IS NOT NULL),updated_at::text FROM public.hall WHERE id=$1", {number(id)});
+        "(hidden_at IS NOT NULL),updated_at::text,orders_version "
+        "FROM public.hall WHERE id=$1", {number(id)});
     check(PQntuples(result.get()) == 1);
     return {std::stoll(text(result, 0, 0)), std::stoll(text(result, 0, 1)),
-        boolean(result, 0, 2), text(result, 0, 3)};
+        std::stoll(text(result, 0, 4)), boolean(result, 0, 2), text(result, 0, 3)};
 }
 bool assigned(Database& db, int hall_id, int user_id) {
     auto result = db.query("SELECT 1 FROM public.employee_halls "
@@ -627,6 +630,144 @@ int main() {
         check(created_layout.has_value() && created_layout->tables.size() == 2);
         check(created_layout->tables[0].x == 42);
 
+        // Orders v1: occupation, status derivation, items, transfer, close,
+        // one orders_version increment per effective command and snapshots.
+        PostgresOrders order_repo(conninfo);
+        PostgresCatalogProjection projection(conninfo);
+        auto order_hall = repo.create_hall("Orders Sala");
+        auto order_table = repo.create_table(order_hall.id, {"OT1", 0, 0, 80, 80, 0});
+        auto order_table_two = repo.create_table(order_hall.id, {"OT2", 0, 0, 80, 80, 0});
+        projection.upsert({900001, "Café", 3500, true, 1, 2, {order_hall.id}, {}});
+        projection.upsert({900002, "Agua", 1000, false, 1, 2, {order_hall.id}, {}});
+        projection.upsert({900003, "Té", 2000, true, 1, 2, {other}, {}});
+        auto order_base = hall_state(db, order_hall.id);
+        check(order_base.orders_version == 1);
+
+        auto first_order = order_repo.create_table_order(order_hall.id, order_table.id, 7);
+        check(first_order.effective && first_order.created);
+        check(first_order.order.table_id == order_table.id && !first_order.order.external);
+        check(first_order.order.status == OrderStatus::Waiting);
+        check(first_order.order.opened_by == 7);
+        check(first_order.orders_version == 2);
+        check(hall_state(db, order_hall.id).orders_version == 2);
+        auto reopened = order_repo.create_table_order(order_hall.id, order_table.id, 9);
+        check(!reopened.effective && !reopened.created &&
+            reopened.order.id == first_order.order.id);
+        check(reopened.orders_version == 2 &&
+            hall_state(db, order_hall.id).orders_version == 2);
+        rejects([&] { order_repo.create_table_order(order_hall.id, 9999999, 7); },
+            404, "TABLE_NOT_FOUND");
+        rejects([&] { order_repo.create_table_order(9999999, order_table.id, 7); },
+            404, "HALL_NOT_FOUND");
+
+        auto with_item = order_repo.add_item(first_order.order.id, 900001, 2);
+        check(with_item.order.status == OrderStatus::Waiting);
+        check(with_item.order.items.size() == 1 &&
+            with_item.order.items[0].product_name == "Café" &&
+            with_item.order.items[0].unit_value == 3500 &&
+            with_item.order.items[0].quantity == 2);
+        check(order_total(with_item.order) == 7000 && with_item.orders_version == 3);
+        rejects([&] { order_repo.add_item(first_order.order.id, 900002, 1); },
+            422, "PRODUCT_UNAVAILABLE");
+        rejects([&] { order_repo.add_item(first_order.order.id, 900003, 1); },
+            422, "PRODUCT_UNAVAILABLE");
+        check(hall_state(db, order_hall.id).orders_version == 3);
+        auto item_id = with_item.order.items[0].id;
+        auto updated = order_repo.update_item_quantity(first_order.order.id, item_id, 3);
+        check(updated.order.items[0].quantity == 3 && updated.orders_version == 4);
+        auto same = order_repo.update_item_quantity(first_order.order.id, item_id, 3);
+        check(!same.effective && same.orders_version == 4);
+        auto delivered = order_repo.deliver(first_order.order.id, item_id, 1);
+        check(delivered.order.status == OrderStatus::Waiting &&
+            delivered.order.items[0].delivered_quantity == 1 &&
+            delivered.orders_version == 5);
+        rejects([&] { order_repo.deliver(first_order.order.id, item_id, 3); },
+            422, "INVALID_DELIVERY");
+        rejects([&] { order_repo.remove_item(first_order.order.id, item_id); },
+            409, "ITEM_ALREADY_DELIVERED");
+        auto eating = order_repo.deliver_all(first_order.order.id);
+        check(eating.effective && eating.order.status == OrderStatus::Eating &&
+            eating.orders_version == 6);
+        auto no_delivery = order_repo.deliver_all(first_order.order.id);
+        check(!no_delivery.effective && no_delivery.orders_version == 6);
+        auto second_line = order_repo.add_item(first_order.order.id, 900001, 1);
+        check(second_line.order.status == OrderStatus::Waiting &&
+            second_line.orders_version == 7);
+        auto removed = order_repo.remove_item(first_order.order.id,
+            second_line.order.items.back().id);
+        check(removed.effective && removed.order.status == OrderStatus::Eating &&
+            removed.orders_version == 8);
+        rejects([&] { order_repo.remove_item(first_order.order.id, 9999999); },
+            404, "ITEM_NOT_FOUND");
+
+        auto transferred = order_repo.transfer(first_order.order.id, order_table_two.id);
+        check(transferred.effective && transferred.order.table_id == order_table_two.id &&
+            transferred.orders_version == 9);
+        auto same_transfer = order_repo.transfer(first_order.order.id, order_table_two.id);
+        check(!same_transfer.effective && same_transfer.orders_version == 9);
+        auto occupying = order_repo.create_table_order(order_hall.id, order_table.id, 7);
+        check(occupying.effective && occupying.created &&
+            occupying.orders_version == 10);
+        rejects([&] { order_repo.transfer(occupying.order.id, order_table_two.id); },
+            409, "TABLE_OCCUPIED");
+        rejects([&] { order_repo.transfer(first_order.order.id, 9999999); },
+            404, "TABLE_NOT_FOUND");
+
+        auto closed = order_repo.close(first_order.order.id, 9, "cash");
+        check(closed.effective && closed.order.status == OrderStatus::Closed &&
+            closed.order.closed_at.has_value() && closed.order.closed_by == 9 &&
+            closed.order.payment_method == "cash" && closed.orders_version == 11);
+        auto close_again = order_repo.close(first_order.order.id, 9, "card");
+        check(!close_again.effective && close_again.orders_version == 11);
+        check(close_again.order.payment_method == "cash");
+        rejects([&] { order_repo.add_item(first_order.order.id, 900001, 1); },
+            409, "ORDER_CLOSED");
+        auto freed = order_repo.create_table_order(order_hall.id, order_table_two.id, 7);
+        check(freed.effective && freed.created && freed.orders_version == 12);
+
+        auto snapshot = order_repo.orders_snapshot(7, order_hall.id);
+        check(snapshot.has_value() && snapshot->hall.id == order_hall.id &&
+            snapshot->orders_version == 12);
+        check(snapshot->orders.size() == 2);
+        check(snapshot->orders[0].id == occupying.order.id ||
+            snapshot->orders[1].id == occupying.order.id);
+        auto products = order_repo.products_for_hall(7, order_hall.id);
+        check(products.has_value() && products->products.size() == 1 &&
+            products->products[0].id == 900001);
+        auto single_order = order_repo.order_with_hall(7, first_order.order.id);
+        check(single_order.has_value() &&
+            single_order->order.status == OrderStatus::Closed &&
+            single_order->order.id == first_order.order.id);
+        check(!order_repo.order_with_hall(7, 9999999).has_value());
+        check(hall_state(db, order_hall.id).orders_version == 12);
+
+        // Two concurrent creations on the same free table never create two
+        // orders: the hall lock serializes them and the loser reuses the order.
+        auto order_race_hall = repo.create_hall("Orders Race");
+        auto order_race_table = repo.create_table(order_race_hall.id,
+            {"ORT", 0, 0, 1, 1, 0});
+        std::atomic<int> order_ready{0};
+        auto create_first = std::async(std::launch::async, [&] {
+            ++order_ready;
+            while (order_ready.load() < 2) std::this_thread::yield();
+            return order_repo.create_table_order(order_race_hall.id,
+                order_race_table.id, 7);
+        });
+        auto create_second = std::async(std::launch::async, [&] {
+            ++order_ready;
+            while (order_ready.load() < 2) std::this_thread::yield();
+            return order_repo.create_table_order(order_race_hall.id,
+                order_race_table.id, 7);
+        });
+        auto race_first = create_first.get(), race_second = create_second.get();
+        check(race_first.order.id == race_second.order.id);
+        check(race_first.created != race_second.created);
+        check(hall_state(db, order_race_hall.id).orders_version == 2);
+        auto race_orders = db.query("SELECT count(*) FROM public.orders "
+            "WHERE hall_id=$1 AND closed_at IS NULL",
+            {number(order_race_hall.id)});
+        check(text(race_orders, 0, 0) == "1");
+
         ValidatedProof replay{Role::Waiter, 7, "jkt", "jti", 1700000061};
         auto first = std::async(std::launch::async, [&] { return repo.consume(replay, 1700000000); });
         auto second = std::async(std::launch::async, [&] { return repo.consume(replay, 1700000000); });
@@ -636,6 +777,7 @@ int main() {
         check(restarted.consume({Role::Waiter, 7, "jkt", "jti2", 1700000122}, 1700000061));
         db.query("DELETE FROM public.dpop_replays WHERE expires_at < now()");
         std::cout << "postgres passed: layout reads, structure writes, partial geometry,"
-            " hall locking, persistent replay\n";
+            " hall locking, orders v1 (occupation/status/versions/snapshots),"
+            " persistent replay\n";
     } catch (const std::exception& e) { std::cerr << e.what() << '\n'; return 1; }
 }

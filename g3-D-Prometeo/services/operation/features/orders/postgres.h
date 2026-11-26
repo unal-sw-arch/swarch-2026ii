@@ -1,0 +1,25 @@
+#pragma once
+#include "repository.h"
+#include <string>
+namespace operation {
+class PostgresOrders final : public OrdersRepository {
+public:
+    explicit PostgresOrders(std::string conninfo);
+    std::optional<OrdersSnapshot> orders_snapshot(int user_id, int hall_id) override;
+    std::optional<HallProducts> products_for_hall(int user_id, int hall_id) override;
+    std::optional<OrderWithHall> order_with_hall(int user_id, int order_id) override;
+    OrderChange create_table_order(int hall_id, int table_id, int user_id) override;
+    OrderChange create_external_order(int hall_id,
+        const std::optional<std::string>& customer_name, int user_id) override;
+    OrderChange add_item(int order_id, int product_id, int quantity) override;
+    OrderChange update_item_quantity(int order_id, int item_id, int quantity) override;
+    OrderChange remove_item(int order_id, int item_id) override;
+    OrderChange deliver(int order_id, int item_id, int quantity) override;
+    OrderChange deliver_all(int order_id) override;
+    OrderChange transfer(int order_id, int table_id) override;
+    OrderChange close(int order_id, int user_id,
+        const std::optional<std::string>& payment_method) override;
+private:
+    std::string conninfo_;
+};
+}  // namespace operation

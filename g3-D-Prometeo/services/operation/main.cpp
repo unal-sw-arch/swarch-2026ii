@@ -1,5 +1,8 @@
 #include "config.h"
 #include "features/halls/http_controller.h"
+#include "features/catalog/amqp_consumer.h"
+#include "features/catalog/projection.h"
+#include "features/orders/postgres.h"
 #include "features/permissions/amqp_consumer.h"
 #include <chrono>
 #include <cstdlib>
@@ -18,6 +21,7 @@ int main() {
         operation::Security security(operation::read_file(config.public_key_file), config.key_id, config.issuer,
             config.public_origin, clock, config.dpop_max_age);
         operation::PostgresRepository repository(config.database_url);
+        operation::PostgresOrders orders(config.database_url);
         operation::NullEventPublisher disabled_events;
         std::unique_ptr<operation::AmqpEventPublisher> amqp_events;
         operation::EventPublisher* events = &disabled_events;
@@ -32,8 +36,17 @@ int main() {
             permissions = std::make_unique<operation::PermissionAmqpTransport>(
                 *config.permissions_rabbitmq, config.database_url);
         }
+        std::unique_ptr<operation::PostgresCatalogProjection> catalog_projection;
+        std::unique_ptr<operation::CatalogConsumer> catalog_consumer;
+        if (config.catalog_rabbitmq) {
+            operation::read_file(config.catalog_rabbitmq->tls_ca);
+            catalog_projection = std::make_unique<operation::PostgresCatalogProjection>(
+                config.database_url);
+            catalog_consumer = std::make_unique<operation::CatalogConsumer>(
+                *config.catalog_rabbitmq, *catalog_projection);
+        }
         operation::WorkerPool workers(2, 32);
-        operation::HttpController controller(security, repository, workers, clock, *events);
+        operation::HttpController controller(security, repository, orders, workers, clock, *events);
         controller.register_routes();
         drogon::app().setLogLevel(trantor::Logger::kWarn)
             .setThreadNum(2).setClientMaxBodySize(65536).setClientMaxMemoryBodySize(65536)

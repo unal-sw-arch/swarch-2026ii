@@ -86,9 +86,10 @@ bool boolean(const Result& result, int row, int column) {
     throw AuthError(503, "DATABASE_UNAVAILABLE");
 }
 namespace {
+long long big_integer(const Result& result, int row, int column);
 Hall read_hall(const Result& result, int row) {
     return {integer(result, row, 0), text(result, row, 1),
-        boolean(result, row, 2), boolean(result, row, 3)};
+        boolean(result, row, 2), boolean(result, row, 3), big_integer(result, row, 6)};
 }
 Table read_table(const Result& result, int row) {
     return {integer(result, row, 0), text(result, row, 1), decimal(result, row, 2),
@@ -99,23 +100,22 @@ Wall read_wall(const Result& result, int row) {
     return {integer(result, row, 0), decimal(result, row, 1), decimal(result, row, 2),
         decimal(result, row, 3), decimal(result, row, 4), decimal(result, row, 5)};
 }
-long long big_integer(const Result& result, int row, int column);
 long long touch_layout(Database& db, int hall_id) {
     auto result = db.query("UPDATE public.hall SET layout_version=layout_version+1,"
         "updated_at=now() WHERE id=$1 RETURNING layout_version", {number(hall_id)});
     return big_integer(result, 0, 0);
 }
 struct HallLock {
-    long long layout_version, permissions_version;
+    long long layout_version, permissions_version, orders_version;
 };
 // Every hall mutation takes this lock before touching an entity. A single
 // global order (hall, then entity) prevents 40P01 cycles between geometry
 // commands and structural writes.
 HallLock lock_hall(Database& db, int hall_id) {
-    auto hall = db.query("SELECT layout_version,permissions_version "
+    auto hall = db.query("SELECT layout_version,permissions_version,orders_version "
         "FROM public.hall WHERE id=$1 FOR UPDATE", {number(hall_id)});
     if (PQntuples(hall.get()) == 0) throw AuthError(404, "HALL_NOT_FOUND");
-    return {big_integer(hall, 0, 0), big_integer(hall, 0, 1)};
+    return {big_integer(hall, 0, 0), big_integer(hall, 0, 1), big_integer(hall, 0, 2)};
 }
 bool changed(double next, double current) { return next != current; }
 std::vector<std::string> changed_geometry(const Table& next, const Table& current) {
@@ -147,8 +147,8 @@ long long big_integer(const Result& result, int row, int column) {
 std::string hall_summary_sql() {
     return "SELECT h.id,h.name,(h.hidden_at IS NOT NULL),"
         "EXISTS(SELECT 1 FROM public.employee_halls e "
-        "WHERE e.hall_id=h.id AND e.user_id=$1),h.layout_version,h.permissions_version "
-        "FROM public.hall h";
+        "WHERE e.hall_id=h.id AND e.user_id=$1),h.layout_version,h.permissions_version,"
+        "h.orders_version FROM public.hall h";
 }
 }  // namespace
 std::optional<Layout> read_layout(Database& db, int user_id, int hall_id,
@@ -159,6 +159,7 @@ std::optional<Layout> read_layout(Database& db, int user_id, int hall_id,
     layout.hall = read_hall(hall, 0);
     layout.layout_version = big_integer(hall, 0, 4);
     layout.permissions_version = big_integer(hall, 0, 5);
+    layout.orders_version = big_integer(hall, 0, 6);
     if (snapshot_read) snapshot_read();
     auto tables = db.query(
         "SELECT id,identifier,x,y,width,height,rotation FROM public.hall_tables "
@@ -240,7 +241,8 @@ std::optional<HallVersions> PostgresRepository::versions(int user_id, int hall_i
     std::optional<HallVersions> versions;
     if (PQntuples(result.get()) != 0)
         versions = HallVersions{read_hall(result, 0),
-            big_integer(result, 0, 4), big_integer(result, 0, 5)};
+            big_integer(result, 0, 4), big_integer(result, 0, 5),
+            big_integer(result, 0, 6)};
     db.query("COMMIT");
     return versions;
 }
@@ -248,7 +250,7 @@ HallChange PostgresRepository::create_hall(const std::string& name) {
     Database db(conninfo_);
     try {
         auto result = db.query("INSERT INTO public.hall(name) VALUES($1) "
-            "RETURNING id,name,(hidden_at IS NOT NULL),false", {name});
+            "RETURNING id,name,(hidden_at IS NOT NULL),false,1,1,1", {name});
         return HallChange{read_hall(result, 0), 1, 1};
     } catch (const DatabaseError& error) {
         if (error.state == "23505") throw AuthError(409, "HALL_EXISTS");
@@ -259,8 +261,8 @@ std::optional<HallChange> PostgresRepository::update_hall_hidden(int hall_id, bo
     Database db(conninfo_);
     db.query("BEGIN");
     auto current = db.query("SELECT id,name,(hidden_at IS NOT NULL),false,"
-        "layout_version,permissions_version FROM public.hall WHERE id=$1 FOR UPDATE",
-        {number(hall_id)});
+        "layout_version,permissions_version,orders_version FROM public.hall "
+        "WHERE id=$1 FOR UPDATE", {number(hall_id)});
     if (PQntuples(current.get()) == 0) {
         db.query("COMMIT");
         return std::nullopt;
@@ -274,7 +276,7 @@ std::optional<HallChange> PostgresRepository::update_hall_hidden(int hall_id, bo
             "hidden_at=CASE WHEN $2::boolean THEN now() ELSE NULL END,"
             "permissions_version=permissions_version+1,updated_at=now() "
             "WHERE id=$1 RETURNING id,name,(hidden_at IS NOT NULL),false,"
-            "layout_version,permissions_version",
+            "layout_version,permissions_version,orders_version",
             {number(hall_id), hidden ? "true" : "false"});
         hall = read_hall(updated, 0);
         layout_version = big_integer(updated, 0, 4);
@@ -298,7 +300,8 @@ EmployeeChange PostgresRepository::assign_employee(int hall_id, int user_id) {
         lock.permissions_version = big_integer(version, 0, 0);
     }
     db.query("COMMIT");
-    return EmployeeChange{effective, lock.layout_version, lock.permissions_version};
+    return EmployeeChange{effective, lock.layout_version, lock.permissions_version,
+        lock.orders_version};
 }
 EmployeeChange PostgresRepository::remove_employee(int hall_id, int user_id) {
     Database db(conninfo_);
@@ -314,7 +317,8 @@ EmployeeChange PostgresRepository::remove_employee(int hall_id, int user_id) {
         lock.permissions_version = big_integer(version, 0, 0);
     }
     db.query("COMMIT");
-    return EmployeeChange{effective, lock.layout_version, lock.permissions_version};
+    return EmployeeChange{effective, lock.layout_version, lock.permissions_version,
+        lock.orders_version};
 }
 std::optional<std::vector<int>> PostgresRepository::employee_ids(int hall_id) {
     Database db(conninfo_);
@@ -349,7 +353,8 @@ TableChange PostgresRepository::create_table(int hall_id, const TableDraft& draf
         auto table = read_table(result, 0);
         auto version = touch_layout(db, hall_id);
         db.query("COMMIT");
-        return TableChange{table, version, lock.permissions_version};
+        return TableChange{table, version, lock.permissions_version, true,
+            lock.orders_version};
     } catch (const DatabaseError& error) {
         if (error.state == "23505") throw AuthError(409, "TABLE_EXISTS");
         throw;
@@ -366,7 +371,8 @@ EntityChange PostgresRepository::delete_table(int hall_id, int table_id) {
         if (PQntuples(removed.get()) == 0) throw AuthError(404, "TABLE_NOT_FOUND");
         auto version = touch_layout(db, hall_id);
         db.query("COMMIT");
-        return EntityChange{table_id, version, lock.permissions_version, true};
+        return EntityChange{table_id, version, lock.permissions_version, true,
+            lock.orders_version};
     } catch (const DatabaseError& error) {
         if (error.state == "23503") throw AuthError(409, "RESOURCE_IN_USE");
         throw;
@@ -384,7 +390,8 @@ WallChange PostgresRepository::create_wall(int hall_id, const WallDraft& draft) 
     auto wall = read_wall(result, 0);
     auto version = touch_layout(db, hall_id);
     db.query("COMMIT");
-    return WallChange{wall, version, lock.permissions_version};
+    return WallChange{wall, version, lock.permissions_version, true,
+        lock.orders_version};
 }
 EntityChange PostgresRepository::delete_wall(int hall_id, int wall_id) {
     Database db(conninfo_);
@@ -395,7 +402,8 @@ EntityChange PostgresRepository::delete_wall(int hall_id, int wall_id) {
     if (PQntuples(removed.get()) == 0) throw AuthError(404, "WALL_NOT_FOUND");
     auto version = touch_layout(db, hall_id);
     db.query("COMMIT");
-    return EntityChange{wall_id, version, lock.permissions_version, true};
+    return EntityChange{wall_id, version, lock.permissions_version, true,
+        lock.orders_version};
 }
 GroupChange PostgresRepository::create_group(int hall_id, const std::string& visible_identifier) {
     Database db(conninfo_);
@@ -408,7 +416,8 @@ GroupChange PostgresRepository::create_group(int hall_id, const std::string& vis
         Group group{integer(result, 0, 0), text(result, 0, 1), {}};
         auto version = touch_layout(db, hall_id);
         db.query("COMMIT");
-        return GroupChange{group, version, lock.permissions_version};
+        return GroupChange{group, version, lock.permissions_version,
+            lock.orders_version};
     } catch (const DatabaseError& error) {
         if (error.state == "23505") throw AuthError(409, "GROUP_EXISTS");
         throw;
@@ -426,7 +435,8 @@ EntityChange PostgresRepository::delete_group(int hall_id, int group_id) {
         {number(group_id), number(hall_id)});
     auto version = touch_layout(db, hall_id);
     db.query("COMMIT");
-    return EntityChange{group_id, version, lock.permissions_version, true};
+    return EntityChange{group_id, version, lock.permissions_version, true,
+        lock.orders_version};
 }
 EntityChange PostgresRepository::add_table_to_group(int hall_id, int group_id, int table_id) {
     Database db(conninfo_);
@@ -445,7 +455,8 @@ EntityChange PostgresRepository::add_table_to_group(int hall_id, int group_id, i
         bool effective = PQntuples(inserted.get()) == 1;
         auto version = effective ? touch_layout(db, hall_id) : lock.layout_version;
         db.query("COMMIT");
-        return EntityChange{group_id, version, lock.permissions_version, effective};
+        return EntityChange{group_id, version, lock.permissions_version, effective,
+            lock.orders_version};
     } catch (const DatabaseError& error) {
         if (error.state == "23505") throw AuthError(409, "RESOURCE_IN_USE");
         throw;
@@ -464,7 +475,8 @@ EntityChange PostgresRepository::remove_table_from_group(int hall_id, int group_
     bool effective = PQntuples(removed.get()) == 1;
     auto version = effective ? touch_layout(db, hall_id) : lock.layout_version;
     db.query("COMMIT");
-    return EntityChange{group_id, version, lock.permissions_version, effective};
+    return EntityChange{group_id, version, lock.permissions_version, effective,
+        lock.orders_version};
 }
 std::optional<TableUpdate> PostgresRepository::update_table_geometry(
     int hall_id, int table_id, const GeometryPatch& patch) {
@@ -499,7 +511,7 @@ std::optional<TableUpdate> PostgresRepository::update_table_geometry(
     }
     db.query("COMMIT");
     return TableUpdate{current, layout_version, lock.permissions_version, effective,
-        std::move(changed)};
+        std::move(changed), lock.orders_version};
 }
 std::optional<WallUpdate> PostgresRepository::update_wall_geometry(
     int hall_id, int wall_id, const GeometryPatch& patch) {
@@ -531,6 +543,6 @@ std::optional<WallUpdate> PostgresRepository::update_wall_geometry(
     }
     db.query("COMMIT");
     return WallUpdate{current, layout_version, lock.permissions_version, effective,
-        std::move(changed)};
+        std::move(changed), lock.orders_version};
 }
 }  // namespace operation

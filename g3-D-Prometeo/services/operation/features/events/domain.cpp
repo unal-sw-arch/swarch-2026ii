@@ -4,13 +4,16 @@
 #include <ctime>
 namespace operation {
 namespace {
-const std::array<const char*, 15> kinds{
+const std::array<const char*, 22> kinds{
     "hall.created", "hall.hidden", "hall.shown",
     "employee.assigned", "employee.removed",
     "table.created", "table.updated", "table.deleted",
     "wall.created", "wall.updated", "wall.deleted",
     "group.created", "group.deleted",
-    "group.member_added", "group.member_removed"};
+    "group.member_added", "group.member_removed",
+    "order.created", "order.item_added", "order.item_updated",
+    "order.item_removed", "order.delivered", "order.transferred",
+    "order.closed"};
 bool supported(const std::string& kind) {
     return std::any_of(kinds.begin(), kinds.end(),
         [&](const char* candidate) { return kind == candidate; });
@@ -30,13 +33,15 @@ std::string rfc3339_utc(Timestamp occurred_at) {
     return buffer.data();
 }
 Json::Value operation_event(int hall_id, long long layout_version,
-    long long permissions_version, const std::string& kind,
-    std::optional<int> entity_id, const Json::Value& fields, Timestamp occurred_at) {
+    long long permissions_version, long long orders_version,
+    const std::string& kind, std::optional<int> entity_id,
+    const Json::Value& fields, Timestamp occurred_at) {
     if (!supported(kind)) throw std::invalid_argument("unknown operation event kind");
     Json::Value event(Json::objectValue);
     event["hallId"] = hall_id;
     event["layoutVersion"] = Json::Value(static_cast<Json::Int64>(layout_version));
     event["permissionsVersion"] = Json::Value(static_cast<Json::Int64>(permissions_version));
+    event["ordersVersion"] = Json::Value(static_cast<Json::Int64>(orders_version));
     event["kind"] = kind;
     event["entityId"] = entity_id ? Json::Value(*entity_id) : Json::Value(Json::nullValue);
     event["fields"] = fields;

@@ -17,7 +17,7 @@ int main() {
             "0123456789abcdef0123456789abcdef", "/tmp/opencode/p4-events/missing-ca.crt"});
         Json::Value fields;
         fields["x"] = 1;
-        auto event = operation_event(1, 2, 1, "table.updated", 3, fields, 1700000000);
+        auto event = operation_event(1, 2, 1, 1, "table.updated", 3, fields, 1700000000);
         publisher.publish(event);
         publisher.publish(event);
         std::cout << "publisher passed\n";

@@ -1,8 +1,8 @@
 # Feature eventos de operación (P4-events)
 
 - `domain`: envelope JSON neutral a la persistencia con `hallId`,
-  `layoutVersion`, `permissionsVersion`, `kind`, `entityId`, `fields` y
-  `occurredAt` RFC3339 UTC. La lista de `kind` es cerrada.
+  `layoutVersion`, `permissionsVersion`, `ordersVersion`, `kind`, `entityId`,
+  `fields` y `occurredAt` RFC3339 UTC. La lista de `kind` es cerrada.
 - `publisher`: puerto `EventPublisher` y publicador AMQP de mejor esfuerzo.
   El controlador publica después del COMMIT y solo si la mutación fue efectiva.
 - `amqp_publisher`: conexión AMQP 0-9-1/TLS con CA y hostname verificados,
@@ -30,7 +30,15 @@ Tipos y `fields`:
 | `group.created` | id de grupo | `{visibleIdentifier}` |
 | `group.deleted` | id de grupo | null |
 | `group.member_added` / `group.member_removed` | id de grupo | `{tableId}` |
+| `order.created` | id de pedido | `{order:<snapshot completo>}` |
+| `order.item_added` / `order.item_updated` / `order.item_removed` | id de pedido | `{order:<snapshot completo>}` |
+| `order.delivered` | id de pedido | `{order:<snapshot completo>}` |
+| `order.transferred` | id de pedido | `{order:<snapshot completo>}` |
+| `order.closed` | id de pedido | `{order:<snapshot completo>}` |
 
 Las versiones son las del salón tras el COMMIT. `layoutVersion` sube con la
-estructura del layout; `permissionsVersion` con ocultación y asignaciones. Un
-no-op idempotente, un conflicto o una petición rechazada no publican.
+estructura del layout; `permissionsVersion` con ocultación y asignaciones;
+`ordersVersion` con cada comando efectivo de pedido. Los eventos de layout
+llevan el `ordersVersion` vigente del salón. Un no-op idempotente (por ejemplo
+reutilizar un pedido de mesa, trasladar a la misma mesa o cerrar un pedido ya
+cerrado), un conflicto o una petición rechazada no publican.

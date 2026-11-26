@@ -23,7 +23,8 @@ FetchContent_Declare(rabbitmq_c
 FetchContent_MakeAvailable(rabbitmq_c)
 
 add_library(operation_core features/auth/crypto.cpp features/auth/security.cpp
-  features/halls/domain.cpp features/events/domain.cpp features/permissions/domain.cpp)
+  features/halls/domain.cpp features/events/domain.cpp features/permissions/domain.cpp
+  features/orders/domain.cpp features/catalog/domain.cpp)
 target_include_directories(operation_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${JWT_CPP_INCLUDE_DIR})
 target_link_libraries(operation_core PUBLIC Drogon::Drogon OpenSSL::Crypto)
 target_compile_options(operation_core PRIVATE -Wall -Wextra -Wpedantic)
@@ -44,9 +45,20 @@ if(BUILD_TESTING)
   add_executable(operation_permissions_tests tests/permissions_tests.cpp)
   target_link_libraries(operation_permissions_tests PRIVATE operation_runtime)
   add_test(NAME operation_permissions COMMAND operation_permissions_tests)
+  add_executable(operation_orders_domain_tests tests/orders_domain_tests.cpp)
+  target_link_libraries(operation_orders_domain_tests PRIVATE operation_core)
+  add_test(NAME operation_orders_domain COMMAND operation_orders_domain_tests)
+  add_executable(operation_catalog_consumer_tests tests/catalog_consumer_tests.cpp)
+  target_link_libraries(operation_catalog_consumer_tests PRIVATE operation_runtime)
+  add_test(NAME operation_catalog_consumer COMMAND operation_catalog_consumer_tests)
+  add_executable(operation_orders_http_tests tests/orders_http_tests.cpp)
+  target_link_libraries(operation_orders_http_tests PRIVATE operation_runtime)
+  add_test(NAME operation_orders_http COMMAND operation_orders_http_tests)
 endif()
 add_library(operation_runtime config.cpp worker_pool.cpp features/halls/postgres.cpp
   features/halls/http_controller.cpp features/events/amqp_publisher.cpp
+  features/orders/postgres.cpp features/catalog/projection.cpp
+  features/catalog/amqp_consumer.cpp
   features/permissions/postgres_repository.cpp features/permissions/amqp_consumer.cpp)
 target_link_libraries(operation_runtime PUBLIC operation_core PostgreSQL::PostgreSQL
   rabbitmq-static OpenSSL::SSL)

@@ -10,6 +10,7 @@ struct Hall {
     std::string name;
     bool hidden;
     bool assigned;  // Present in employee_halls for the authenticated user.
+    long long orders_version = 1;
 };
 struct Table {
     int id;
@@ -40,11 +41,13 @@ struct Layout {
     std::vector<Group> groups;
     long long layout_version = 1;
     long long permissions_version = 1;
+    long long orders_version = 1;
 };
 struct HallVersions {
     Hall hall;
     long long layout_version;
     long long permissions_version;
+    long long orders_version = 1;
 };
 Json::Value versions_json(const HallVersions& versions);
 // Partial geometry command: only the sent fields change. The optional client

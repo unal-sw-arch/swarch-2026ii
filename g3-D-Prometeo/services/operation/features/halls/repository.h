@@ -10,44 +10,54 @@ namespace operation {
 struct HallChange : Hall {
     HallChange(Hall value, long long layout, long long permissions, bool changed = true)
         : Hall(std::move(value)), layout_version(layout),
-          permissions_version(permissions), effective(changed) {}
+          permissions_version(permissions), effective(changed),
+          orders_version(Hall::orders_version) {}
     long long layout_version;
     long long permissions_version;
     bool effective;
+    long long orders_version;
 };
 struct EmployeeChange {
     bool effective;
     long long layout_version;
     long long permissions_version;
+    long long orders_version = 1;
 };
 struct TableChange : Table {
-    TableChange(Table value, long long layout, long long permissions, bool changed = true)
+    TableChange(Table value, long long layout, long long permissions, bool changed = true,
+                long long orders = 1)
         : Table(std::move(value)), layout_version(layout),
-          permissions_version(permissions), effective(changed) {}
+          permissions_version(permissions), effective(changed), orders_version(orders) {}
     long long layout_version;
     long long permissions_version;
     bool effective;
+    long long orders_version;
 };
 struct WallChange : Wall {
-    WallChange(Wall value, long long layout, long long permissions, bool changed = true)
+    WallChange(Wall value, long long layout, long long permissions, bool changed = true,
+               long long orders = 1)
         : Wall(std::move(value)), layout_version(layout),
-          permissions_version(permissions), effective(changed) {}
+          permissions_version(permissions), effective(changed), orders_version(orders) {}
     long long layout_version;
     long long permissions_version;
     bool effective;
+    long long orders_version;
 };
 struct GroupChange : Group {
-    GroupChange(Group value, long long layout, long long permissions)
+    GroupChange(Group value, long long layout, long long permissions,
+                long long orders = 1)
         : Group(std::move(value)), layout_version(layout),
-          permissions_version(permissions) {}
+          permissions_version(permissions), orders_version(orders) {}
     long long layout_version;
     long long permissions_version;
+    long long orders_version;
 };
 struct EntityChange {
     int entity_id;
     long long layout_version;
     long long permissions_version;
     bool effective;
+    long long orders_version = 1;
 };
 struct TableUpdate {
     Table table;
@@ -56,6 +66,7 @@ struct TableUpdate {
     bool effective = true;
     // Geometry properties actually changed by this command, in canonical order.
     std::vector<std::string> changed;
+    long long orders_version = 1;
 };
 struct WallUpdate {
     Wall wall;
@@ -63,6 +74,7 @@ struct WallUpdate {
     long long permissions_version;
     bool effective = true;
     std::vector<std::string> changed;
+    long long orders_version = 1;
 };
 // Persistence port. It returns raw halls for the user; permission filtering is
 // a pure domain rule so it can be tested without a database. Every mutation

@@ -15,7 +15,10 @@ const std::set<std::string> kinds{
     "table.created", "table.updated", "table.deleted",
     "wall.created", "wall.updated", "wall.deleted",
     "group.created", "group.deleted",
-    "group.member_added", "group.member_removed"};
+    "group.member_added", "group.member_removed",
+    "order.created", "order.item_added", "order.item_updated",
+    "order.item_removed", "order.delivered", "order.transferred",
+    "order.closed"};
 }
 int main() {
     try {
@@ -25,8 +28,9 @@ int main() {
         Json::Value fields;
         fields["x"] = 12.5;
         fields["y"] = 20;
-        auto event = operation_event(7, 4, 3, "table.updated", 42, fields, 1700000000);
-        check(event.isObject() && event.size() == 7);
+        auto event = operation_event(7, 4, 3, 9, "table.updated", 42, fields, 1700000000);
+        check(event.isObject() && event.size() == 8);
+        check(event["ordersVersion"].asInt64() == 9 && event["ordersVersion"].asInt64() > 0);
         check(event["hallId"].asInt() == 7);
         check(event["layoutVersion"].asInt64() == 4);
         check(event["permissionsVersion"].asInt64() == 3);
@@ -37,7 +41,7 @@ int main() {
         check(event["fields"].size() == 2);
         check(event["occurredAt"] == "2023-11-14T22:13:20Z");
 
-        auto empty = operation_event(8, 1, 1, "hall.created", std::nullopt,
+        auto empty = operation_event(8, 1, 1, 1, "hall.created", std::nullopt,
             Json::Value(Json::nullValue), 0);
         check(empty["entityId"].isNull());
         check(empty["fields"].isNull());
@@ -47,13 +51,13 @@ int main() {
         check(supported.size() == kinds.size());
         check(std::set<std::string>(supported.begin(), supported.end()) == kinds);
         for (const auto& kind : supported) {
-            auto value = operation_event(1, 1, 1, kind, std::nullopt,
+            auto value = operation_event(1, 1, 1, 1, kind, std::nullopt,
                 Json::Value(Json::nullValue), 0);
             check(value["kind"].asString() == kind);
         }
         bool rejected = false;
         try {
-            operation_event(1, 1, 1, "table.moved", std::nullopt,
+            operation_event(1, 1, 1, 1, "table.moved", std::nullopt,
                 Json::Value(Json::nullValue), 0);
         } catch (const std::invalid_argument&) { rejected = true; }
         check(rejected);
