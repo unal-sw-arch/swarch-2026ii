@@ -192,7 +192,12 @@ class OrdersController extends ChangeNotifier {
   ///
   /// Cada petición invalida la anterior; una respuesta de otra selección o
   /// generación nunca se adopta.
-  Future<void> history({int limit = 50}) async {
+  Future<void> history({
+    int limit = 50,
+    DateTime? from,
+    DateTime? to,
+    String? paymentMethod,
+  }) async {
     final id = hallId;
     if (_disposed || id == null || _permissionBarrier || _stopped) return;
     final generation = _generation;
@@ -201,7 +206,13 @@ class OrdersController extends ChangeNotifier {
     _historyError = null;
     _notify();
     try {
-      final result = await api.orderHistory(id, limit: limit);
+      final result = await api.orderHistory(
+        id,
+        limit: limit,
+        from: from,
+        to: to,
+        paymentMethod: paymentMethod,
+      );
       if (!_current(generation) || request != _historyRequest || hallId != id) {
         return;
       }

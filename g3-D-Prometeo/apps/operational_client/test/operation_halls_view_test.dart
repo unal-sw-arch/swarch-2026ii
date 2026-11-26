@@ -79,6 +79,18 @@ class _FakeOperationApi extends OperationApi {
   int externalOrderCalls = 0;
   int addItemCalls = 0;
   int quantityUpdateCalls = 0;
+  int batchCalls = 0;
+  int noteUpdateCalls = 0;
+  int undoDeliveryCalls = 0;
+  int? lastUndoItemId;
+  String? lastNote;
+  String? lastSpecifications;
+  List<int> lastRemovedIngredientIds = const [];
+  int? lastParentItemId;
+  List<OrderItemBatchEntry> lastBatchItems = const [];
+  String? lastBatchDescription;
+  OperationApiException? undoError;
+  OperationApiException? noteError;
   int removeItemCalls = 0;
   int deliverItemCalls = 0;
   int deliverAllCalls = 0;
@@ -172,9 +184,15 @@ class _FakeOperationApi extends OperationApi {
   Future<OperationOrder> addOrderItem(
     int orderId,
     int productId,
-    int quantity,
-  ) async {
+    int quantity, {
+    String? specifications,
+    List<int> removedIngredientIds = const [],
+    int? parentItemId,
+  }) async {
     addItemCalls++;
+    lastSpecifications = specifications;
+    lastRemovedIngredientIds = removedIngredientIds;
+    lastParentItemId = parentItemId;
     final order = openOrders.firstWhere((value) => value.id == orderId);
     final product = hallProducts.firstWhere((value) => value.id == productId);
     final item = OrderItem(
@@ -184,6 +202,11 @@ class _FakeOperationApi extends OperationApi {
       unitValue: product.value,
       quantity: quantity,
       deliveredQuantity: 0,
+      specifications: specifications,
+      parentOrderItemId: parentItemId,
+      removedIngredientIds: removedIngredientIds,
+      categoryName: product.categoryName,
+      categorySpecial: product.categorySpecial,
     );
     final updated = _copy(
       order,
@@ -192,6 +215,163 @@ class _FakeOperationApi extends OperationApi {
           if (value.id != item.id) value,
         item,
       ],
+    );
+    _setOrder(updated);
+    return updated;
+  }
+
+  @override
+  Future<OperationOrder> addOrderItemsBatch(
+    int orderId,
+    List<OrderItemBatchEntry> items, {
+    String? description,
+    bool clearDescription = false,
+  }) async {
+    batchCalls++;
+    lastBatchItems = List.unmodifiable(items);
+    lastBatchDescription = description;
+    final order = openOrders.firstWhere((value) => value.id == orderId);
+    final added = <OrderItem>[];
+    for (var index = 0; index < items.length; index++) {
+      final entry = items[index];
+      final product = hallProducts.firstWhere(
+        (value) => value.id == entry.productId,
+      );
+      final parent = entry.parentIndex == null
+          ? null
+          : added[entry.parentIndex!];
+      added.add(
+        OrderItem(
+          id: order.items.length + added.length + 1,
+          productId: product.id,
+          name: product.name,
+          unitValue: product.value,
+          quantity: entry.quantity,
+          deliveredQuantity: 0,
+          specifications: entry.specifications,
+          parentOrderItemId: parent?.id,
+          removedIngredientIds: entry.removedIngredientIds,
+          categoryName: product.categoryName,
+          categorySpecial: product.categorySpecial,
+        ),
+      );
+    }
+    final updated = _copy(
+      order,
+      description: description,
+      clearDescription: clearDescription,
+      items: [...order.items, ...added],
+    );
+    _setOrder(updated);
+    return updated;
+  }
+
+  @override
+  Future<OperationOrder> updateOrderItem(
+    int orderId,
+    int itemId, {
+    int? quantity,
+    String? specifications,
+    bool clearSpecifications = false,
+    List<int>? removedIngredientIds,
+    int? parentItemId,
+    bool clearParent = false,
+  }) async {
+    quantityUpdateCalls++;
+    lastQuantity = quantity;
+    lastSpecifications = specifications;
+    lastRemovedIngredientIds = removedIngredientIds ?? const [];
+    lastParentItemId = parentItemId;
+    if (quantityError != null) {
+      final failure = quantityError!;
+      quantityError = null;
+      throw failure;
+    }
+    final order = openOrders.firstWhere((value) => value.id == orderId);
+    final updated = _copy(
+      order,
+      items: [
+        for (final item in order.items)
+          if (item.id == itemId)
+            OrderItem(
+              id: item.id,
+              productId: item.productId,
+              name: item.name,
+              unitValue: item.unitValue,
+              quantity: quantity ?? item.quantity,
+              deliveredQuantity: item.deliveredQuantity,
+              specifications: clearSpecifications
+                  ? null
+                  : (specifications ?? item.specifications),
+              parentOrderItemId: clearParent
+                  ? null
+                  : (parentItemId ?? item.parentOrderItemId),
+              removedIngredientIds:
+                  removedIngredientIds ?? item.removedIngredientIds,
+              categoryName: item.categoryName,
+              categorySpecial: item.categorySpecial,
+            )
+          else
+            item,
+      ],
+    );
+    _setOrder(updated);
+    return updated;
+  }
+
+  @override
+  Future<OperationOrder> undoDelivery(int orderId, int itemId) async {
+    undoDeliveryCalls++;
+    lastUndoItemId = itemId;
+    if (undoError != null) {
+      final failure = undoError!;
+      undoError = null;
+      throw failure;
+    }
+    final order = openOrders.firstWhere((value) => value.id == orderId);
+    final updated = _copy(
+      order,
+      items: [
+        for (final item in order.items)
+          if (item.id == itemId)
+            OrderItem(
+              id: item.id,
+              productId: item.productId,
+              name: item.name,
+              unitValue: item.unitValue,
+              quantity: item.quantity,
+              deliveredQuantity: item.deliveredQuantity - 1,
+              specifications: item.specifications,
+              parentOrderItemId: item.parentOrderItemId,
+              removedIngredientIds: item.removedIngredientIds,
+              categoryName: item.categoryName,
+              categorySpecial: item.categorySpecial,
+            )
+          else
+            item,
+      ],
+    );
+    _setOrder(updated);
+    return updated;
+  }
+
+  @override
+  Future<OperationOrder> updateOrderDescription(
+    int orderId,
+    String? description,
+  ) async {
+    noteUpdateCalls++;
+    lastNote = description;
+    if (noteError != null) {
+      final failure = noteError!;
+      noteError = null;
+      throw failure;
+    }
+    final order = openOrders.firstWhere((value) => value.id == orderId);
+    final updated = _copy(
+      order,
+      description: description,
+      clearDescription: description == null,
     );
     _setOrder(updated);
     return updated;
@@ -313,10 +493,23 @@ class _FakeOperationApi extends OperationApi {
     return updated;
   }
 
+  DateTime? lastHistoryFrom;
+  DateTime? lastHistoryTo;
+  String? lastHistoryMethod;
+
   @override
-  Future<OrderHistory> orderHistory(int hallId, {int limit = 50}) async {
+  Future<OrderHistory> orderHistory(
+    int hallId, {
+    int limit = 50,
+    DateTime? from,
+    DateTime? to,
+    String? paymentMethod,
+  }) async {
     historyCalls++;
     lastHistoryLimit = limit;
+    lastHistoryFrom = from;
+    lastHistoryTo = to;
+    lastHistoryMethod = paymentMethod;
     if (historyError != null) throw historyError!;
     return OrderHistory(
       hallId: hallId,
@@ -548,6 +741,8 @@ class _FakeOperationApi extends OperationApi {
     List<OrderPayment>? payments,
     OrderStatus? status,
     DateTime? closedAt,
+    String? description,
+    bool clearDescription = false,
   }) {
     final nextItems = items ?? order.items;
     final nextAccounts = accounts ?? order.accounts;
@@ -571,6 +766,7 @@ class _FakeOperationApi extends OperationApi {
       tableId: tableId ?? order.tableId,
       external: external ?? order.external,
       customerName: order.customerName,
+      description: clearDescription ? null : (description ?? order.description),
       status: status ?? order.status,
       openedBy: order.openedBy,
       openedAt: order.openedAt,
@@ -823,6 +1019,86 @@ OperationOrder _openOrder({int delivered = 0}) => OperationOrder(
   remaining: 7000,
   totalTip: 0,
 );
+
+HallProduct _product({
+  int id = 5,
+  String name = 'Café',
+  int value = 3500,
+  String? description,
+  String categoryName = 'Bebidas',
+  bool categorySpecial = false,
+  List<ProductIngredient> ingredients = const [],
+}) => HallProduct(
+  id: id,
+  name: name,
+  value: value,
+  description: description,
+  categoryName: categoryName,
+  categorySpecial: categorySpecial,
+  ingredients: ingredients,
+);
+
+OperationOrder _orderWithLines(
+  List<OrderItem> items, {
+  int id = 100,
+  OrderStatus status = OrderStatus.waiting,
+}) {
+  final total = items.fold<int>(
+    0,
+    (sum, item) => sum + item.unitValue * item.quantity,
+  );
+  return OperationOrder(
+    id: id,
+    hallId: 7,
+    tableId: 11,
+    external: false,
+    customerName: null,
+    status: status,
+    openedBy: 7,
+    openedAt: DateTime.utc(2026, 11, 25, 12),
+    closedAt: status == OrderStatus.closed
+        ? DateTime.utc(2026, 11, 25, 13)
+        : null,
+    items: items,
+    total: total,
+    accounts: const [],
+    accountsTotal: 0,
+    unassigned: status == OrderStatus.closed ? 0 : total,
+    payments: const [],
+    totalPaid: 0,
+    remaining: total,
+    totalTip: 0,
+  );
+}
+
+List<OrderItem> _parentChildOrder() => const [
+  OrderItem(
+    id: 1,
+    productId: 5,
+    name: 'Café',
+    unitValue: 3500,
+    quantity: 2,
+    deliveredQuantity: 1,
+  ),
+  OrderItem(
+    id: 2,
+    productId: 5,
+    name: 'Café',
+    unitValue: 3500,
+    quantity: 1,
+    deliveredQuantity: 0,
+  ),
+  OrderItem(
+    id: 3,
+    productId: 6,
+    name: 'Extra',
+    unitValue: 500,
+    quantity: 1,
+    deliveredQuantity: 0,
+    parentOrderItemId: 1,
+    categorySpecial: true,
+  ),
+];
 
 OperationOrder _orderWithAccount() => OperationOrder(
   id: 100,
@@ -2020,6 +2296,262 @@ void main() {
     expect(find.textContaining('250×10'), findsOneWidget);
     expect(find.text('Versión: 5'), findsOneWidget);
     expect(api.layoutCalls, 1);
+  });
+
+  testWidgets('edits the general order note from the panel', (tester) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      openOrders: [_openOrder()],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('order-note')),
+      '  Junto a la ventana  ',
+    );
+    await _tapKey(tester, 'order-note-save');
+
+    expect(api.noteUpdateCalls, 1);
+    expect(api.lastNote, 'Junto a la ventana');
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('order-note')))
+          .controller!
+          .text,
+      'Junto a la ventana',
+    );
+  });
+
+  testWidgets('adds a line with note and only the product ingredients', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      openOrders: [_openOrder()],
+      hallProducts: [
+        _product(
+          id: 5,
+          name: 'Café',
+          description: 'Café de origen',
+          categoryName: 'Bebidas',
+          ingredients: const [
+            ProductIngredient(id: 2, name: 'Leche'),
+            ProductIngredient(id: 3, name: 'Azúcar'),
+          ],
+        ),
+      ],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+
+    await _tapKey(tester, 'order-add-100');
+    expect(
+      find.byKey(const ValueKey('orders-products-dialog')),
+      findsOneWidget,
+    );
+    expect(find.text('Café de origen'), findsOneWidget);
+    expect(find.text('Categoría: Bebidas'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('order-item-note-new')),
+      'Sin sal',
+    );
+    await tester.enterText(find.byKey(const ValueKey('orders-quantity')), '2');
+    await tester.tap(find.byKey(const ValueKey('order-ingredient-5-2')));
+    await tester.pump();
+    await _tapKey(tester, 'orders-add-submit');
+
+    expect(api.addItemCalls, 1);
+    expect(api.lastSpecifications, 'Sin sal');
+    expect(api.lastRemovedIngredientIds, [2]);
+    expect(api.lastParentItemId, isNull);
+    expect(find.byKey(const ValueKey('orders-products-dialog')), findsNothing);
+  });
+
+  testWidgets('requires a parent for a special product', (tester) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      openOrders: [_openOrder()],
+      hallProducts: [
+        _product(id: 5, name: 'Café'),
+        _product(id: 6, name: 'Extra queso', categorySpecial: true),
+      ],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+
+    await _tapKey(tester, 'order-add-100');
+    await tester.tap(find.byKey(const ValueKey('orders-product-6')));
+    await tester.pump();
+    await _tapKey(tester, 'orders-add-submit');
+
+    expect(
+      find.text('Un producto especial debe colgar de una línea padre.'),
+      findsOneWidget,
+    );
+    expect(api.addItemCalls, 0);
+  });
+
+  testWidgets('composer keeps a local draft, undoes and submits a batch', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      openOrders: [_openOrder()],
+      hallProducts: [_product(id: 5, name: 'Café')],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+
+    await _tapKey(tester, 'order-add-batch');
+    expect(find.byKey(const ValueKey('order-composer')), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('order-composer-note')),
+      'Ventana',
+    );
+
+    await _tapKey(tester, 'order-composer-add-line');
+    expect(find.byKey(const ValueKey('order-composer-line-0')), findsOneWidget);
+    await _tapKey(tester, 'order-composer-add-line');
+    expect(find.byKey(const ValueKey('order-composer-line-1')), findsOneWidget);
+
+    await _tapKey(tester, 'order-composer-undo');
+    expect(find.byKey(const ValueKey('order-composer-line-1')), findsNothing);
+    expect(find.byKey(const ValueKey('order-composer-line-0')), findsOneWidget);
+
+    await _tapKey(tester, 'order-composer-submit');
+    expect(api.batchCalls, 1);
+    expect(api.lastBatchDescription, 'Ventana');
+    expect(api.lastBatchItems, hasLength(1));
+    expect(api.lastBatchItems.single.productId, 5);
+    expect(api.lastBatchItems.single.quantity, 1);
+    expect(find.byKey(const ValueKey('order-composer')), findsNothing);
+  });
+
+  testWidgets('undoes one delivered unit and refreshes the snapshot', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      openOrders: [_openOrder(delivered: 1)],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+
+    expect(find.text('1/2'), findsOneWidget);
+    await _tapKey(tester, 'order-item-undo-delivery-1');
+
+    expect(api.undoDeliveryCalls, 1);
+    expect(api.lastUndoItemId, 1);
+    expect(api.ordersCalls, greaterThan(1));
+    expect(find.text('0/2'), findsOneWidget);
+  });
+
+  testWidgets('shows grouped invoice and indents child lines', (tester) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      openOrders: [_orderWithLines(_parentChildOrder())],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+
+    expect(find.byKey(const ValueKey('order-parent-3')), findsOneWidget);
+    expect(find.byKey(const ValueKey('invoice-group-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('invoice-group-1')), findsOneWidget);
+    expect(find.text('3 × Café · 10500'), findsOneWidget);
+    expect(find.text('1 × Extra · 500 · hijo de #1'), findsOneWidget);
+    expect(find.text('Total factura: 11000'), findsOneWidget);
+  });
+
+  testWidgets('history filters send UTC bounds, method and grouped sales', (
+    tester,
+  ) async {
+    final closed = _orderWithLines(
+      _parentChildOrder(),
+      id: 90,
+      status: OrderStatus.closed,
+    );
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      historyOrders: [closed],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+
+    await _tapKey(tester, 'orders-history');
+    await tester.enterText(
+      find.byKey(const ValueKey('history-from')),
+      '2026-11-26T08:00',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('history-to')),
+      '2026-11-26T16:00',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('history-method')),
+      'cash',
+    );
+    await _tapKey(tester, 'history-apply');
+
+    expect(api.lastHistoryMethod, 'cash');
+    expect(api.lastHistoryFrom, DateTime(2026, 11, 26, 8));
+    expect(api.lastHistoryTo, DateTime(2026, 11, 26, 16));
+    expect(
+      find.byKey(const ValueKey('invoice-group-history-90-0')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('history-total')), findsOneWidget);
+    expect(find.text('Total historial: 11000'), findsOneWidget);
+  });
+
+  testWidgets('translates ITEM_HAS_CHILDREN and ITEM_NOT_DELIVERED', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      openOrders: [_orderWithLines(_parentChildOrder())],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+
+    api.removeError = const OperationApiException(
+      'ITEM_HAS_CHILDREN',
+      statusCode: 409,
+    );
+    await _tapKey(tester, 'order-remove-100-1');
+    await _tapKey(tester, 'orders-remove-submit');
+    expect(
+      find.text('Quita primero las líneas hijas de este producto especial.'),
+      findsOneWidget,
+    );
+
+    api.undoError = const OperationApiException(
+      'ITEM_NOT_DELIVERED',
+      statusCode: 409,
+    );
+    await _tapKey(tester, 'orders-remove-cancel');
+    await _tapKey(tester, 'order-item-undo-delivery-1');
+    expect(
+      find.text('La línea no tiene unidades entregadas que deshacer.'),
+      findsOneWidget,
+    );
   });
 }
 

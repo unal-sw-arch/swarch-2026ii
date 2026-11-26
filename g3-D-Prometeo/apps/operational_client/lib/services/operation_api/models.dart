@@ -501,6 +501,7 @@ class OperationOrder {
     required this.totalPaid,
     required this.remaining,
     required this.totalTip,
+    this.description,
   });
 
   factory OperationOrder.fromJson(Map<String, dynamic> json) {
@@ -522,6 +523,7 @@ class OperationOrder {
         'items',
       ).map((value) => OrderItem.fromJson(_object(value))),
     );
+    _validateItemHierarchy(items);
     final total = _nonNegativeField(json, 'total');
     final computed = items.fold<int>(
       0,
@@ -596,6 +598,7 @@ class OperationOrder {
       totalPaid: totalPaid,
       remaining: remaining,
       totalTip: totalTip,
+      description: _optionalNote(json, 'description'),
     );
   }
 
@@ -604,6 +607,7 @@ class OperationOrder {
   final int? tableId;
   final bool external;
   final String? customerName;
+  final String? description;
   final OrderStatus status;
   final int openedBy;
   final DateTime openedAt;
@@ -671,6 +675,10 @@ class OrderHistory {
 }
 
 /// Línea de pedido con la copia de nombre y valor del catálogo.
+///
+/// `removedIngredientIds` solo contiene ingredientes que el producto traía.
+/// Una línea especial (`categorySpecial`) cuelga de otra línea no especial del
+/// mismo pedido mediante `parentOrderItemId`.
 class OrderItem {
   const OrderItem({
     required this.id,
@@ -679,6 +687,11 @@ class OrderItem {
     required this.unitValue,
     required this.quantity,
     required this.deliveredQuantity,
+    this.specifications,
+    this.parentOrderItemId,
+    this.removedIngredientIds = const [],
+    this.categoryName = '',
+    this.categorySpecial = false,
   });
 
   factory OrderItem.fromJson(Map<String, dynamic> json) {
@@ -688,13 +701,21 @@ class OrderItem {
     if (quantity < 1 || delivered > quantity) {
       throw _invalidResponse();
     }
+    final id = _positiveField(json, 'id');
+    final parent = _nullablePositiveField(json, 'parentOrderItemId');
+    if (parent == id) throw _invalidResponse();
     return OrderItem(
-      id: _positiveField(json, 'id'),
+      id: id,
       productId: _positiveField(json, 'productId'),
       name: _stringField(json, 'name'),
       unitValue: _nonNegativeField(json, 'unitValue'),
       quantity: quantity,
       deliveredQuantity: delivered,
+      specifications: _optionalNote(json, 'specifications'),
+      parentOrderItemId: parent,
+      removedIngredientIds: _positiveIdList(json, 'removedIngredientIds'),
+      categoryName: _compatibleString(json, 'categoryName'),
+      categorySpecial: _compatibleBool(json, 'categorySpecial'),
     );
   }
 
@@ -704,8 +725,69 @@ class OrderItem {
   final int unitValue;
   final int quantity;
   final int deliveredQuantity;
+  final String? specifications;
+  final int? parentOrderItemId;
+  final List<int> removedIngredientIds;
+  final String categoryName;
+  final bool categorySpecial;
 
   int get pendingQuantity => quantity - deliveredQuantity;
+}
+
+/// Entrada del alta por lote. `parentIndex` apunta a una entrada anterior.
+class OrderItemBatchEntry {
+  const OrderItemBatchEntry({
+    required this.productId,
+    required this.quantity,
+    this.specifications,
+    this.removedIngredientIds = const [],
+    this.parentIndex,
+  });
+
+  final int productId;
+  final int quantity;
+  final String? specifications;
+  final List<int> removedIngredientIds;
+  final int? parentIndex;
+}
+
+/// Verifica que la jerarquía padre/hijo sea coherente y sin ciclos.
+void _validateItemHierarchy(List<OrderItem> items) {
+  final byId = {for (final item in items) item.id: item};
+  if (byId.length != items.length) throw _invalidResponse();
+  for (final item in items) {
+    final parentId = item.parentOrderItemId;
+    if (item.categorySpecial && parentId == null) throw _invalidResponse();
+    if (parentId == null) continue;
+    final parent = byId[parentId];
+    if (parent == null || parent.id == item.id || parent.categorySpecial) {
+      throw _invalidResponse();
+    }
+    final seen = <int>{item.id};
+    var current = parent;
+    while (true) {
+      if (!seen.add(current.id)) throw _invalidResponse();
+      final next = current.parentOrderItemId;
+      if (next == null) break;
+      final ancestor = byId[next];
+      if (ancestor == null) throw _invalidResponse();
+      current = ancestor;
+    }
+  }
+}
+
+/// Ingrediente del catálogo que el producto permite retirar.
+class ProductIngredient {
+  const ProductIngredient({required this.id, required this.name});
+
+  factory ProductIngredient.fromJson(Map<String, dynamic> json) =>
+      ProductIngredient(
+        id: _positiveField(json, 'id'),
+        name: _stringField(json, 'name'),
+      );
+
+  final int id;
+  final String name;
 }
 
 /// Producto activo disponible en un salón según la proyección de operación.
@@ -714,17 +796,36 @@ class HallProduct {
     required this.id,
     required this.name,
     required this.value,
+    this.description,
+    this.categoryName = '',
+    this.categorySpecial = false,
+    this.ingredients = const [],
   });
 
   factory HallProduct.fromJson(Map<String, dynamic> json) => HallProduct(
     id: _positiveField(json, 'id'),
     name: _stringField(json, 'name'),
     value: _nonNegativeField(json, 'value'),
+    description: _optionalText(json, 'description'),
+    categoryName: _compatibleString(json, 'categoryName'),
+    categorySpecial: _compatibleBool(json, 'categorySpecial'),
+    ingredients: List.unmodifiable(
+      json['ingredients'] == null
+          ? const <ProductIngredient>[]
+          : _listField(
+              json,
+              'ingredients',
+            ).map((value) => ProductIngredient.fromJson(_object(value))),
+    ),
   );
 
   final int id;
   final String name;
   final int value;
+  final String? description;
+  final String categoryName;
+  final bool categorySpecial;
+  final List<ProductIngredient> ingredients;
 }
 
 /// Productos disponibles en un salón.
@@ -792,6 +893,57 @@ String? _nullableStringField(Map<String, dynamic> json, String key) {
   final value = json[key];
   if (value == null) return null;
   if (value is! String) throw _invalidResponse();
+  return value;
+}
+
+/// Texto opcional sin límite de nota (descripción de producto).
+String? _optionalText(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value == null) return null;
+  if (value is! String) throw _invalidResponse();
+  final text = value.trim();
+  return text.isEmpty ? null : text;
+}
+
+/// Nota opcional de pedido o línea: máximo 1000 caracteres, recortada.
+///
+/// Un valor ausente o nulo es válido por compatibilidad; una nota en blanco se
+/// normaliza a nulo.
+String? _optionalNote(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value == null) return null;
+  if (value is! String || value.length > 1000) throw _invalidResponse();
+  final text = value.trim();
+  if (text.isEmpty) return null;
+  return text;
+}
+
+/// Lista de ids positivos sin duplicados; ausente o nula se interpreta vacía.
+List<int> _positiveIdList(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value == null) return const [];
+  if (value is! List) throw _invalidResponse();
+  final ids = <int>{};
+  for (final entry in value) {
+    if (entry is! int || entry <= 0) throw _invalidResponse();
+    if (!ids.add(entry)) throw _invalidResponse();
+  }
+  return List.unmodifiable(ids);
+}
+
+/// Campo de texto añadido en v1.3: los snapshots anteriores lo omiten.
+String _compatibleString(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value == null) return '';
+  if (value is! String) throw _invalidResponse();
+  return value;
+}
+
+/// Campo booleano añadido en v1.3: los snapshots anteriores lo omiten.
+bool _compatibleBool(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value == null) return false;
+  if (value is! bool) throw _invalidResponse();
   return value;
 }
 

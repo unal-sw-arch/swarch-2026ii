@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../services/operation_api/operation_api.dart';
+import 'order_line_draft.dart';
 
 const _ordersInk = Color(0xFF222326);
 const _ordersError = Color(0xFFB64A4A);
@@ -96,18 +97,20 @@ class _ExternalOrderDialogState extends State<ExternalOrderDialog> {
   );
 }
 
-/// Selector de producto y cantidad 1..99 para añadir una línea.
+/// Selector de producto con nota, ingredientes retirables y padre especial.
 class ProductPickerDialog extends StatefulWidget {
   const ProductPickerDialog({
     super.key,
     required this.spanish,
     required this.products,
     required this.onSubmit,
+    this.parentOptions = const [],
   });
 
   final bool spanish;
   final List<HallProduct> products;
-  final Future<String?> Function(int productId, int quantity) onSubmit;
+  final List<OrderItem> parentOptions;
+  final Future<String?> Function(ProductLineDraft draft) onSubmit;
 
   @override
   State<ProductPickerDialog> createState() => _ProductPickerDialogState();
@@ -115,9 +118,24 @@ class ProductPickerDialog extends StatefulWidget {
 
 class _ProductPickerDialogState extends State<ProductPickerDialog> {
   final _quantity = TextEditingController(text: '1');
+  final _note = TextEditingController();
   int? _productId;
+  int? _parentId;
+  final Set<int> _removed = {};
   bool _submitting = false;
   String? _error;
+
+  HallProduct? get _product {
+    for (final product in widget.products) {
+      if (product.id == _productId) return product;
+    }
+    return null;
+  }
+
+  List<OrderItem> get _parents => [
+    for (final item in widget.parentOptions)
+      if (!item.categorySpecial) item,
+  ];
 
   @override
   void initState() {
@@ -128,13 +146,24 @@ class _ProductPickerDialogState extends State<ProductPickerDialog> {
   @override
   void dispose() {
     _quantity.dispose();
+    _note.dispose();
     super.dispose();
+  }
+
+  void _selectProduct(int? value) {
+    setState(() {
+      _productId = value;
+      _removed.clear();
+      _parentId = null;
+      _error = null;
+    });
   }
 
   Future<void> _submit() async {
     if (_submitting) return;
     final productId = _productId;
     final quantity = int.tryParse(_quantity.text.trim());
+    final product = _product;
     if (productId == null) {
       setState(
         () => _error = widget.spanish
@@ -151,11 +180,36 @@ class _ProductPickerDialogState extends State<ProductPickerDialog> {
       );
       return;
     }
+    final note = _note.text.trim();
+    if (note.length > 1000) {
+      setState(
+        () => _error = widget.spanish
+            ? 'La nota admite como máximo 1000 caracteres.'
+            : 'The note accepts at most 1000 characters.',
+      );
+      return;
+    }
+    if (product != null && product.categorySpecial && _parentId == null) {
+      setState(
+        () => _error = widget.spanish
+            ? 'Un producto especial debe colgar de una línea padre.'
+            : 'A special product must hang from a parent line.',
+      );
+      return;
+    }
     setState(() {
       _submitting = true;
       _error = null;
     });
-    final error = await widget.onSubmit(productId, quantity);
+    final error = await widget.onSubmit(
+      ProductLineDraft(
+        productId: productId,
+        quantity: quantity,
+        specifications: note.isEmpty ? null : note,
+        removedIngredientIds: List.unmodifiable(_removed),
+        parentItemId: _parentId,
+      ),
+    );
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
     if (error == null) {
       Navigator.of(context).pop();
@@ -168,73 +222,157 @@ class _ProductPickerDialogState extends State<ProductPickerDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    key: const ValueKey('orders-products-dialog'),
-    title: Text(widget.spanish ? 'Añadir producto' : 'Add product'),
-    content: SizedBox(
-      width: 360,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (widget.products.isEmpty)
-              Text(
-                widget.spanish
-                    ? 'No hay productos disponibles en este salón.'
-                    : 'No products are available in this hall.',
-              )
-            else
-              RadioGroup<int>(
-                groupValue: _productId,
-                onChanged: _submitting
-                    ? (_) {}
-                    : (value) => setState(() => _productId = value),
-                child: Column(
-                  children: [
-                    for (final product in widget.products)
-                      RadioListTile<int>(
-                        key: ValueKey('orders-product-${product.id}'),
-                        value: product.id,
-                        enabled: !_submitting,
-                        title: Text(product.name),
-                        subtitle: Text('${product.value}'),
-                        dense: true,
-                      ),
-                  ],
+  Widget build(BuildContext context) {
+    final product = _product;
+    return AlertDialog(
+      key: const ValueKey('orders-products-dialog'),
+      title: Text(widget.spanish ? 'Añadir producto' : 'Add product'),
+      content: SizedBox(
+        width: 400,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (widget.products.isEmpty)
+                Text(
+                  widget.spanish
+                      ? 'No hay productos disponibles en este salón.'
+                      : 'No products are available in this hall.',
+                )
+              else
+                RadioGroup<int>(
+                  groupValue: _productId,
+                  onChanged: _submitting ? (_) {} : _selectProduct,
+                  child: Column(
+                    children: [
+                      for (final product in widget.products)
+                        RadioListTile<int>(
+                          key: ValueKey('orders-product-${product.id}'),
+                          value: product.id,
+                          enabled: !_submitting,
+                          title: Text(product.name),
+                          subtitle: Text(
+                            '${product.value} · '
+                            '${product.categoryName.isEmpty ? (widget.spanish ? 'Sin categoría' : 'No category') : product.categoryName}'
+                            '${product.categorySpecial ? (widget.spanish ? ' · especial' : ' · special') : ''}',
+                          ),
+                          dense: true,
+                        ),
+                    ],
+                  ),
+                ),
+              if (product != null) ...[
+                const SizedBox(height: 8),
+                if (product.categoryName.isNotEmpty)
+                  Text(
+                    '${widget.spanish ? 'Categoría' : 'Category'}: '
+                    '${product.categoryName}',
+                    key: const ValueKey('order-product-category'),
+                    style: const TextStyle(color: _ordersInk),
+                  ),
+                if (product.description != null)
+                  Text(
+                    product.description!,
+                    key: const ValueKey('order-product-description'),
+                    style: const TextStyle(color: _ordersInk),
+                  ),
+              ],
+              const SizedBox(height: 8),
+              TextField(
+                key: const ValueKey('orders-quantity'),
+                controller: _quantity,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: widget.spanish ? 'Cantidad' : 'Quantity',
                 ),
               ),
-            const SizedBox(height: 8),
-            TextField(
-              key: const ValueKey('orders-quantity'),
-              controller: _quantity,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                labelText: widget.spanish ? 'Cantidad' : 'Quantity',
+              const SizedBox(height: 8),
+              TextField(
+                key: const ValueKey('order-item-note-new'),
+                controller: _note,
+                maxLength: 1000,
+                decoration: InputDecoration(
+                  labelText: widget.spanish ? 'Nota de línea' : 'Line note',
+                ),
               ),
-            ),
-            if (_error != null)
-              Text(
-                _error!,
-                key: const ValueKey('orders-products-error'),
-                style: const TextStyle(color: _ordersError),
-              ),
-          ],
+              if (product != null && product.ingredients.isNotEmpty) ...[
+                Text(
+                  widget.spanish ? 'Quitar ingredientes' : 'Remove ingredients',
+                  style: const TextStyle(
+                    color: _ordersInk,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                for (final ingredient in product.ingredients)
+                  CheckboxListTile(
+                    key: ValueKey(
+                      'order-ingredient-${product.id}-${ingredient.id}',
+                    ),
+                    value: _removed.contains(ingredient.id),
+                    dense: true,
+                    title: Text(ingredient.name),
+                    onChanged: _submitting
+                        ? null
+                        : (checked) => setState(() {
+                            if (checked ?? false) {
+                              _removed.add(ingredient.id);
+                            } else {
+                              _removed.remove(ingredient.id);
+                            }
+                          }),
+                  ),
+              ],
+              if (product != null && product.categorySpecial) ...[
+                DropdownButtonFormField<int?>(
+                  key: const ValueKey('order-parent-new'),
+                  initialValue: _parentId,
+                  decoration: InputDecoration(
+                    labelText: widget.spanish
+                        ? 'Línea padre (no especial)'
+                        : 'Parent line (not special)',
+                  ),
+                  items: [
+                    DropdownMenuItem<int?>(
+                      value: null,
+                      child: Text(widget.spanish ? 'Sin padre' : 'No parent'),
+                    ),
+                    for (final item in _parents)
+                      DropdownMenuItem<int?>(
+                        key: ValueKey('order-parent-option-${item.id}'),
+                        value: item.id,
+                        child: Text('${item.name} · ${item.quantity}'),
+                      ),
+                  ],
+                  onChanged: _submitting
+                      ? null
+                      : (value) => setState(() => _parentId = value),
+                ),
+              ],
+              if (_error != null)
+                Text(
+                  _error!,
+                  key: const ValueKey('orders-products-error'),
+                  style: const TextStyle(color: _ordersError),
+                ),
+            ],
+          ),
         ),
       ),
-    ),
-    actions: [
-      TextButton(
-        key: const ValueKey('orders-products-cancel'),
-        onPressed: _submitting ? null : () => Navigator.of(context).pop(),
-        child: Text(widget.spanish ? 'Cancelar' : 'Cancel'),
-      ),
-      FilledButton(
-        key: const ValueKey('orders-add-submit'),
-        onPressed: _submitting ? null : _submit,
-        child: Text(widget.spanish ? 'Añadir' : 'Add'),
-      ),
-    ],
-  );
+      actions: [
+        TextButton(
+          key: const ValueKey('orders-products-cancel'),
+          onPressed: _submitting ? null : () => Navigator.of(context).pop(),
+          child: Text(widget.spanish ? 'Cancelar' : 'Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('orders-add-submit'),
+          onPressed: _submitting ? null : _submit,
+          child: Text(widget.spanish ? 'Añadir' : 'Add'),
+        ),
+      ],
+    );
+  }
 }
 
 /// Traslado a una mesa libre del mismo salón.
@@ -356,20 +494,39 @@ class _TransferOrderDialogState extends State<TransferOrderDialog> {
   );
 }
 
-/// Cambio de cantidad de una línea (1..99 y nunca menor que lo entregado).
+/// Cambio de cantidad y personalización de una línea (1..99, nunca menor que
+/// lo entregado, nota de hasta 1000, ingredientes del producto y padre).
 class EditQuantityDialog extends StatefulWidget {
   const EditQuantityDialog({
     super.key,
     required this.spanish,
+    required this.itemId,
     required this.initialQuantity,
     required this.deliveredQuantity,
     required this.onSubmit,
+    this.product,
+    this.parentOptions = const [],
+    this.initialSpecifications,
+    this.initialRemovedIngredientIds = const [],
+    this.initialParentItemId,
   });
 
   final bool spanish;
+  final int itemId;
   final int initialQuantity;
   final int deliveredQuantity;
-  final Future<String?> Function(int quantity) onSubmit;
+  final HallProduct? product;
+  final List<OrderItem> parentOptions;
+  final String? initialSpecifications;
+  final List<int> initialRemovedIngredientIds;
+  final int? initialParentItemId;
+  final Future<String?> Function(
+    int quantity,
+    String? specifications,
+    List<int> removedIngredientIds,
+    int? parentItemId,
+  )
+  onSubmit;
 
   @override
   State<EditQuantityDialog> createState() => _EditQuantityDialogState();
@@ -379,12 +536,27 @@ class _EditQuantityDialogState extends State<EditQuantityDialog> {
   late final _quantity = TextEditingController(
     text: '${widget.initialQuantity}',
   );
+  late final _note = TextEditingController(text: widget.initialSpecifications);
+  late final Set<int> _removed = {...widget.initialRemovedIngredientIds};
+  int? _parentId;
   bool _submitting = false;
   String? _error;
+
+  List<OrderItem> get _parents => [
+    for (final item in widget.parentOptions)
+      if (!item.categorySpecial && item.id != widget.itemId) item,
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _parentId = widget.initialParentItemId;
+  }
 
   @override
   void dispose() {
     _quantity.dispose();
+    _note.dispose();
     super.dispose();
   }
 
@@ -417,11 +589,34 @@ class _EditQuantityDialogState extends State<EditQuantityDialog> {
       );
       return;
     }
+    final note = _note.text.trim();
+    if (note.length > 1000) {
+      setState(
+        () => _error = widget.spanish
+            ? 'La nota admite como máximo 1000 caracteres.'
+            : 'The note accepts at most 1000 characters.',
+      );
+      return;
+    }
+    final product = widget.product;
+    if (product != null && product.categorySpecial && _parentId == null) {
+      setState(
+        () => _error = widget.spanish
+            ? 'Un producto especial debe colgar de una línea padre.'
+            : 'A special product must hang from a parent line.',
+      );
+      return;
+    }
     setState(() {
       _submitting = true;
       _error = null;
     });
-    final error = await widget.onSubmit(quantity);
+    final error = await widget.onSubmit(
+      quantity,
+      note.isEmpty ? null : note,
+      List.unmodifiable(_removed),
+      _parentId,
+    );
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
     if (error == null) {
       Navigator.of(context).pop();
@@ -434,47 +629,135 @@ class _EditQuantityDialogState extends State<EditQuantityDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    key: const ValueKey('orders-quantity-dialog'),
-    title: Text(widget.spanish ? 'Cambiar cantidad' : 'Change quantity'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          '${widget.spanish ? 'Entregado' : 'Delivered'}: '
-          '${widget.deliveredQuantity}',
-          style: const TextStyle(color: _ordersInk),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          key: const ValueKey('orders-quantity-edit'),
-          controller: _quantity,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(
-            labelText: widget.spanish ? 'Cantidad (1..99)' : 'Quantity (1..99)',
+  Widget build(BuildContext context) {
+    final product = widget.product;
+    return AlertDialog(
+      key: const ValueKey('orders-quantity-dialog'),
+      title: Text(widget.spanish ? 'Editar línea' : 'Edit line'),
+      content: SizedBox(
+        width: 400,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${widget.spanish ? 'Entregado' : 'Delivered'}: '
+                '${widget.deliveredQuantity}',
+                style: const TextStyle(color: _ordersInk),
+              ),
+              if (product != null) ...[
+                if (product.categoryName.isNotEmpty)
+                  Text(
+                    '${widget.spanish ? 'Categoría' : 'Category'}: '
+                    '${product.categoryName}',
+                    key: const ValueKey('order-item-category'),
+                    style: const TextStyle(color: _ordersInk),
+                  ),
+                if (product.description != null)
+                  Text(
+                    product.description!,
+                    key: const ValueKey('order-item-description'),
+                    style: const TextStyle(color: _ordersInk),
+                  ),
+              ],
+              const SizedBox(height: 8),
+              TextField(
+                key: const ValueKey('orders-quantity-edit'),
+                controller: _quantity,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: widget.spanish
+                      ? 'Cantidad (1..99)'
+                      : 'Quantity (1..99)',
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                key: ValueKey('order-item-note-${widget.itemId}'),
+                controller: _note,
+                maxLength: 1000,
+                decoration: InputDecoration(
+                  labelText: widget.spanish ? 'Nota de línea' : 'Line note',
+                ),
+              ),
+              if (product != null && product.ingredients.isNotEmpty) ...[
+                Text(
+                  widget.spanish ? 'Quitar ingredientes' : 'Remove ingredients',
+                  style: const TextStyle(
+                    color: _ordersInk,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                for (final ingredient in product.ingredients)
+                  CheckboxListTile(
+                    key: ValueKey(
+                      'order-ingredient-${product.id}-${ingredient.id}',
+                    ),
+                    value: _removed.contains(ingredient.id),
+                    dense: true,
+                    title: Text(ingredient.name),
+                    onChanged: _submitting
+                        ? null
+                        : (checked) => setState(() {
+                            if (checked ?? false) {
+                              _removed.add(ingredient.id);
+                            } else {
+                              _removed.remove(ingredient.id);
+                            }
+                          }),
+                  ),
+              ],
+              if (product != null && product.categorySpecial) ...[
+                DropdownButtonFormField<int?>(
+                  key: ValueKey('order-parent-${widget.itemId}'),
+                  initialValue: _parentId,
+                  decoration: InputDecoration(
+                    labelText: widget.spanish
+                        ? 'Línea padre (no especial)'
+                        : 'Parent line (not special)',
+                  ),
+                  items: [
+                    DropdownMenuItem<int?>(
+                      value: null,
+                      child: Text(widget.spanish ? 'Sin padre' : 'No parent'),
+                    ),
+                    for (final item in _parents)
+                      DropdownMenuItem<int?>(
+                        key: ValueKey('order-parent-option-${item.id}'),
+                        value: item.id,
+                        child: Text('${item.name} · ${item.quantity}'),
+                      ),
+                  ],
+                  onChanged: _submitting
+                      ? null
+                      : (value) => setState(() => _parentId = value),
+                ),
+              ],
+              if (_error != null)
+                Text(
+                  _error!,
+                  key: const ValueKey('orders-quantity-error'),
+                  style: const TextStyle(color: _ordersError),
+                ),
+            ],
           ),
         ),
-        if (_error != null)
-          Text(
-            _error!,
-            key: const ValueKey('orders-quantity-error'),
-            style: const TextStyle(color: _ordersError),
-          ),
+      ),
+      actions: [
+        TextButton(
+          key: const ValueKey('orders-quantity-cancel'),
+          onPressed: _submitting ? null : () => Navigator.of(context).pop(),
+          child: Text(widget.spanish ? 'Cancelar' : 'Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('orders-quantity-submit'),
+          onPressed: _submitting ? null : _submit,
+          child: Text(widget.spanish ? 'Guardar' : 'Save'),
+        ),
       ],
-    ),
-    actions: [
-      TextButton(
-        key: const ValueKey('orders-quantity-cancel'),
-        onPressed: _submitting ? null : () => Navigator.of(context).pop(),
-        child: Text(widget.spanish ? 'Cancelar' : 'Cancel'),
-      ),
-      FilledButton(
-        key: const ValueKey('orders-quantity-submit'),
-        onPressed: _submitting ? null : _submit,
-        child: Text(widget.spanish ? 'Guardar' : 'Save'),
-      ),
-    ],
-  );
+    );
+  }
 }
 
 /// Confirmación de borrado de una línea; el backend decide si ya se entregó.
@@ -575,6 +858,22 @@ String ordersErrorText(Object error, bool spanish) {
         return spanish
             ? 'La línea ya tiene unidades entregadas.'
             : 'The line already has delivered units.';
+      case 'ITEM_NOT_DELIVERED':
+        return spanish
+            ? 'La línea no tiene unidades entregadas que deshacer.'
+            : 'The line has no delivered units to undo.';
+      case 'ITEM_HAS_CHILDREN':
+        return spanish
+            ? 'Quita primero las líneas hijas de este producto especial.'
+            : 'Remove the child lines of this special product first.';
+      case 'INGREDIENT_NOT_IN_PRODUCT':
+        return spanish
+            ? 'Solo puedes quitar ingredientes que trae el producto.'
+            : 'You can only remove ingredients the product includes.';
+      case 'INVALID_PARENT':
+        return spanish
+            ? 'El producto especial debe colgar de una línea no especial.'
+            : 'The special product must hang from a non-special line.';
       case 'INVALID_DELIVERY':
         return spanish
             ? 'No se pueden entregar más unidades de las pedidas.'

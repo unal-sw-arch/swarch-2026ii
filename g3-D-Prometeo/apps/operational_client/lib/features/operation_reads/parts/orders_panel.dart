@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../services/operation_api/operation_api.dart';
+import 'invoice_grouping.dart';
 
 const _ordersInk = Color(0xFF222326);
 const _ordersMuted = Color(0xFF7A7D82);
@@ -24,9 +25,12 @@ class OrdersPanel extends StatelessWidget {
     required this.onExternal,
     required this.onHistory,
     required this.onAddProduct,
+    required this.onAddBatch,
+    required this.onEditNote,
     required this.onEditQuantity,
     required this.onRemoveItem,
     required this.onDeliverItem,
+    required this.onUndoDelivery,
     required this.onDeliverAll,
     required this.onTransfer,
     required this.onAccounts,
@@ -43,9 +47,12 @@ class OrdersPanel extends StatelessWidget {
   final VoidCallback onExternal;
   final VoidCallback onHistory;
   final ValueChanged<OperationOrder> onAddProduct;
+  final ValueChanged<OperationOrder> onAddBatch;
+  final Future<String?> Function(OperationOrder order, String? note) onEditNote;
   final void Function(OperationOrder order, OrderItem item) onEditQuantity;
   final void Function(OperationOrder order, OrderItem item) onRemoveItem;
   final void Function(OperationOrder order, OrderItem item) onDeliverItem;
+  final void Function(OperationOrder order, OrderItem item) onUndoDelivery;
   final ValueChanged<OperationOrder> onDeliverAll;
   final ValueChanged<OperationOrder> onTransfer;
   final ValueChanged<OperationOrder> onAccounts;
@@ -128,9 +135,12 @@ class OrdersPanel extends StatelessWidget {
                 spanish: spanish,
                 tableIdentifiers: tableIdentifiers,
                 onAddProduct: () => onAddProduct(order),
+                onAddBatch: () => onAddBatch(order),
+                onEditNote: (note) => onEditNote(order, note),
                 onEditQuantity: (item) => onEditQuantity(order, item),
                 onRemoveItem: (item) => onRemoveItem(order, item),
                 onDeliverItem: (item) => onDeliverItem(order, item),
+                onUndoDelivery: (item) => onUndoDelivery(order, item),
                 onDeliverAll: () => onDeliverAll(order),
                 onTransfer: () => onTransfer(order),
                 onAccounts: () => onAccounts(order),
@@ -170,9 +180,12 @@ class _OrderCard extends StatelessWidget {
     required this.spanish,
     required this.tableIdentifiers,
     required this.onAddProduct,
+    required this.onAddBatch,
+    required this.onEditNote,
     required this.onEditQuantity,
     required this.onRemoveItem,
     required this.onDeliverItem,
+    required this.onUndoDelivery,
     required this.onDeliverAll,
     required this.onTransfer,
     required this.onAccounts,
@@ -183,9 +196,12 @@ class _OrderCard extends StatelessWidget {
   final bool spanish;
   final Map<int, String> tableIdentifiers;
   final VoidCallback onAddProduct;
+  final VoidCallback onAddBatch;
+  final Future<String?> Function(String? note) onEditNote;
   final ValueChanged<OrderItem> onEditQuantity;
   final ValueChanged<OrderItem> onRemoveItem;
   final ValueChanged<OrderItem> onDeliverItem;
+  final ValueChanged<OrderItem> onUndoDelivery;
   final VoidCallback onDeliverAll;
   final VoidCallback onTransfer;
   final VoidCallback onAccounts;
@@ -328,45 +344,15 @@ class _OrderCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 8),
-          for (final item in order.items)
-            Row(
-              key: ValueKey('order-item-${order.id}-${item.id}'),
-              children: [
-                Expanded(
-                  child: Text(
-                    '${item.name} · ${item.quantity} × ${item.unitValue}',
-                    style: const TextStyle(color: _ordersInk),
-                  ),
-                ),
-                Text(
-                  '${item.deliveredQuantity}/${item.quantity}',
-                  key: ValueKey('order-delivered-${order.id}-${item.id}'),
-                  style: const TextStyle(color: _ordersMuted),
-                ),
-                IconButton(
-                  key: ValueKey('order-edit-${order.id}-${item.id}'),
-                  tooltip: spanish ? 'Cambiar cantidad' : 'Change quantity',
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  onPressed: order.accounts.isEmpty
-                      ? () => onEditQuantity(item)
-                      : null,
-                ),
-                IconButton(
-                  key: ValueKey('order-remove-${order.id}-${item.id}'),
-                  tooltip: spanish ? 'Quitar línea' : 'Remove line',
-                  icon: const Icon(Icons.delete_outline, size: 18),
-                  onPressed: order.accounts.isEmpty
-                      ? () => onRemoveItem(item)
-                      : null,
-                ),
-                if (item.pendingQuantity > 0)
-                  TextButton(
-                    key: ValueKey('order-deliver-${order.id}-${item.id}'),
-                    onPressed: () => onDeliverItem(item),
-                    child: Text(spanish ? 'Entregar' : 'Deliver'),
-                  ),
-              ],
-            ),
+          _OrderNoteField(
+            spanish: spanish,
+            initialNote: order.description,
+            onSubmit: onEditNote,
+          ),
+          const SizedBox(height: 8),
+          for (final item in orderedOrderItems(order)) _itemRow(item),
+          const SizedBox(height: 8),
+          _invoiceSection(),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -377,6 +363,12 @@ class _OrderCard extends StatelessWidget {
                 onPressed: order.accounts.isEmpty ? onAddProduct : null,
                 icon: const Icon(Icons.add, size: 18),
                 label: Text(spanish ? 'Añadir producto' : 'Add product'),
+              ),
+              OutlinedButton.icon(
+                key: const ValueKey('order-add-batch'),
+                onPressed: order.accounts.isEmpty ? onAddBatch : null,
+                icon: const Icon(Icons.playlist_add, size: 18),
+                label: Text(spanish ? 'Añadir por lote' : 'Add batch'),
               ),
               if (pending > 0)
                 OutlinedButton.icon(
@@ -410,4 +402,213 @@ class _OrderCard extends StatelessWidget {
       ),
     );
   }
+
+  Widget _itemRow(OrderItem item) {
+    final isChild = item.parentOrderItemId != null;
+    final details = <Widget>[
+      if (item.categoryName.isNotEmpty)
+        Text(
+          item.categoryName,
+          style: const TextStyle(color: _ordersMuted, fontSize: 12),
+        ),
+      if (item.specifications != null)
+        Text(
+          '${spanish ? 'Nota' : 'Note'}: ${item.specifications}',
+          key: ValueKey('order-item-spec-${order.id}-${item.id}'),
+          style: const TextStyle(color: _ordersMuted, fontSize: 12),
+        ),
+      if (item.removedIngredientIds.isNotEmpty)
+        Text(
+          '${spanish ? 'Sin' : 'Without'}: '
+          '${item.removedIngredientIds.join(', ')}',
+          style: const TextStyle(color: _ordersMuted, fontSize: 12),
+        ),
+    ];
+    final row = Row(
+      key: ValueKey('order-item-${order.id}-${item.id}'),
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${isChild ? '↳ ' : ''}'
+                '${item.name} · ${item.quantity} × ${item.unitValue}',
+                style: const TextStyle(color: _ordersInk),
+              ),
+              ...details,
+            ],
+          ),
+        ),
+        Text(
+          '${item.deliveredQuantity}/${item.quantity}',
+          key: ValueKey('order-delivered-${order.id}-${item.id}'),
+          style: const TextStyle(color: _ordersMuted),
+        ),
+        if (item.deliveredQuantity > 0)
+          IconButton(
+            key: ValueKey('order-item-undo-delivery-${item.id}'),
+            tooltip: spanish ? 'Deshacer entrega' : 'Undo delivery',
+            icon: const Icon(Icons.undo, size: 18),
+            onPressed: () => onUndoDelivery(item),
+          ),
+        IconButton(
+          key: ValueKey('order-edit-${order.id}-${item.id}'),
+          tooltip: spanish ? 'Editar línea' : 'Edit line',
+          icon: const Icon(Icons.edit_outlined, size: 18),
+          onPressed: order.accounts.isEmpty ? () => onEditQuantity(item) : null,
+        ),
+        IconButton(
+          key: ValueKey('order-remove-${order.id}-${item.id}'),
+          tooltip: spanish ? 'Quitar línea' : 'Remove line',
+          icon: const Icon(Icons.delete_outline, size: 18),
+          onPressed: order.accounts.isEmpty ? () => onRemoveItem(item) : null,
+        ),
+        if (item.pendingQuantity > 0)
+          TextButton(
+            key: ValueKey('order-deliver-${order.id}-${item.id}'),
+            onPressed: () => onDeliverItem(item),
+            child: Text(spanish ? 'Entregar' : 'Deliver'),
+          ),
+      ],
+    );
+    if (!isChild) return row;
+    return Padding(
+      key: ValueKey('order-parent-${item.id}'),
+      padding: const EdgeInsets.only(left: 24),
+      child: row,
+    );
+  }
+
+  Widget _invoiceSection() {
+    final groups = invoiceGroups(order);
+    if (groups.isEmpty) return const SizedBox.shrink();
+    return Container(
+      key: ValueKey('order-invoice-${order.id}'),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: _ordersLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            spanish ? 'Factura agrupada' : 'Grouped invoice',
+            style: const TextStyle(
+              color: _ordersInk,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          for (var index = 0; index < groups.length; index++)
+            Text(
+              _groupLabel(groups[index]),
+              key: ValueKey('invoice-group-$index'),
+              style: const TextStyle(color: _ordersInk),
+            ),
+          Text(
+            '${spanish ? 'Total factura' : 'Invoice total'}: '
+            '${invoiceTotal(order)}',
+            key: ValueKey('invoice-total-${order.id}'),
+            style: const TextStyle(
+              color: _ordersInk,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _groupLabel(InvoiceGroup group) {
+    final extras = <String>[
+      if (group.specifications != null) group.specifications!,
+      if (group.removedIngredientIds.isNotEmpty)
+        '${spanish ? 'sin' : 'without'} '
+            '${group.removedIngredientIds.join(', ')}',
+      if (group.parentOrderItemId != null)
+        '${spanish ? 'hijo de' : 'child of'} #${group.parentOrderItemId}',
+    ];
+    return '${group.quantity} × ${group.name} · ${group.total}'
+        '${extras.isEmpty ? '' : ' · ${extras.join(' · ')}'}';
+  }
+}
+
+/// Campo de nota general del pedido; guarda al pulsar el botón o Intro.
+class _OrderNoteField extends StatefulWidget {
+  const _OrderNoteField({
+    required this.spanish,
+    required this.initialNote,
+    required this.onSubmit,
+  });
+
+  final bool spanish;
+  final String? initialNote;
+  final Future<String?> Function(String? note) onSubmit;
+
+  @override
+  State<_OrderNoteField> createState() => _OrderNoteFieldState();
+}
+
+class _OrderNoteFieldState extends State<_OrderNoteField> {
+  late final _controller = TextEditingController(text: widget.initialNote);
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void didUpdateWidget(covariant _OrderNoteField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialNote != widget.initialNote && !_saving) {
+      _controller.text = widget.initialNote ?? '';
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    final note = _controller.text.trim();
+    if (note.length > 1000) {
+      setState(
+        () => _error = widget.spanish
+            ? 'La nota admite como máximo 1000 caracteres.'
+            : 'The note accepts at most 1000 characters.',
+      );
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final error = await widget.onSubmit(note.isEmpty ? null : note);
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _error = error;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => TextField(
+    key: const ValueKey('order-note'),
+    controller: _controller,
+    maxLength: 1000,
+    enabled: !_saving,
+    onSubmitted: (_) => _save(),
+    decoration: InputDecoration(
+      labelText: widget.spanish ? 'Nota general' : 'General note',
+      errorText: _error,
+      suffixIcon: IconButton(
+        key: const ValueKey('order-note-save'),
+        tooltip: widget.spanish ? 'Guardar nota' : 'Save note',
+        icon: const Icon(Icons.save_outlined, size: 18),
+        onPressed: _saving ? null : _save,
+      ),
+    ),
+  );
 }

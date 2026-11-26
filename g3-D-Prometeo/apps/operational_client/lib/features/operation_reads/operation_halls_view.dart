@@ -8,7 +8,9 @@ import 'parts/account_mutation.dart';
 import 'parts/accounts_dialog.dart';
 import 'parts/geometry_edit_dialog.dart';
 import 'parts/hall_recovery.dart';
+import 'parts/order_composer_dialog.dart';
 import 'parts/order_history_dialog.dart';
+import 'parts/order_line_draft.dart';
 import 'parts/orders_controller.dart';
 import 'parts/orders_dialogs.dart';
 import 'parts/orders_panel.dart';
@@ -475,19 +477,62 @@ class _OperationHallsViewState extends State<OperationHallsView>
       builder: (_) => ProductPickerDialog(
         spanish: _es,
         products: _orders.products,
-        onSubmit: (productId, quantity) =>
-            _addOrderItem(order, productId, quantity),
+        parentOptions: order.items,
+        onSubmit: (draft) => _addOrderItem(order, draft),
       ),
     );
   }
 
   Future<String?> _addOrderItem(
     OperationOrder order,
-    int productId,
-    int quantity,
+    ProductLineDraft draft,
   ) async {
     try {
-      final updated = await _api.addOrderItem(order.id, productId, quantity);
+      final updated = await _api.addOrderItem(
+        order.id,
+        draft.productId,
+        draft.quantity,
+        specifications: draft.specifications,
+        removedIngredientIds: draft.removedIngredientIds,
+        parentItemId: draft.parentItemId,
+      );
+      if (!mounted) return null;
+      _orders.applyMutation(updated);
+      return null;
+    } on Object catch (error) {
+      return _orderError(error);
+    }
+  }
+
+  Future<void> _openComposer(OperationOrder order) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => OrderComposerDialog(
+        spanish: _es,
+        products: _orders.products,
+        initialDescription: order.description,
+        onSubmit: (description, clearDescription, items) async {
+          try {
+            final updated = await _api.addOrderItemsBatch(
+              order.id,
+              items,
+              description: description,
+              clearDescription: clearDescription,
+            );
+            if (!mounted) return null;
+            _orders.applyMutation(updated);
+            return null;
+          } on Object catch (error) {
+            return _orderError(error);
+          }
+        },
+      ),
+    );
+  }
+
+  Future<String?> _editNote(OperationOrder order, String? note) async {
+    try {
+      final updated = await _api.updateOrderDescription(order.id, note);
       if (!mounted) return null;
       _orders.applyMutation(updated);
       return null;
@@ -497,18 +542,38 @@ class _OperationHallsViewState extends State<OperationHallsView>
   }
 
   Future<void> _editQuantity(OperationOrder order, OrderItem item) async {
+    HallProduct? product;
+    for (final candidate in _orders.products) {
+      if (candidate.id == item.productId) {
+        product = candidate;
+        break;
+      }
+    }
     await showDialog<void>(
       context: context,
       builder: (_) => EditQuantityDialog(
         spanish: _es,
+        itemId: item.id,
         initialQuantity: item.quantity,
         deliveredQuantity: item.deliveredQuantity,
-        onSubmit: (quantity) async {
+        product: product,
+        parentOptions: order.items,
+        initialSpecifications: item.specifications,
+        initialRemovedIngredientIds: item.removedIngredientIds,
+        initialParentItemId: item.parentOrderItemId,
+        onSubmit: (quantity, specifications, removed, parentItemId) async {
           try {
-            final updated = await _api.updateOrderItemQuantity(
+            final updated = await _api.updateOrderItem(
               order.id,
               item.id,
-              quantity,
+              quantity: quantity,
+              specifications: specifications,
+              clearSpecifications: specifications == null,
+              removedIngredientIds: removed,
+              parentItemId: parentItemId,
+              clearParent:
+                  parentItemId == null &&
+                  (item.parentOrderItemId != null || item.categorySpecial),
             );
             if (!mounted) return null;
             _orders.applyMutation(updated);
@@ -546,6 +611,17 @@ class _OperationHallsViewState extends State<OperationHallsView>
       final updated = await _api.deliverOrderItem(order.id, item.id, 1);
       if (!mounted) return;
       _orders.applyMutation(updated);
+    } on Object catch (error) {
+      _notifyOrderError(error);
+    }
+  }
+
+  Future<void> _undoDelivery(OperationOrder order, OrderItem item) async {
+    try {
+      final updated = await _api.undoDelivery(order.id, item.id);
+      if (!mounted) return;
+      _orders.applyMutation(updated);
+      await _orders.refresh();
     } on Object catch (error) {
       _notifyOrderError(error);
     }
@@ -855,9 +931,12 @@ class _OperationHallsViewState extends State<OperationHallsView>
     onExternal: _createExternalOrder,
     onHistory: () => unawaited(_openHistory()),
     onAddProduct: (order) => unawaited(_showProducts(order)),
+    onAddBatch: (order) => unawaited(_openComposer(order)),
+    onEditNote: _editNote,
     onEditQuantity: (order, item) => unawaited(_editQuantity(order, item)),
     onRemoveItem: (order, item) => unawaited(_removeItem(order, item)),
     onDeliverItem: (order, item) => unawaited(_deliverItem(order, item)),
+    onUndoDelivery: (order, item) => unawaited(_undoDelivery(order, item)),
     onDeliverAll: (order) => unawaited(_deliverAll(order)),
     onTransfer: (order) => unawaited(_transfer(order)),
     onAccounts: (order) => unawaited(_manageAccounts(order)),

@@ -16,6 +16,9 @@ class FakeOrdersApi extends OperationApi {
   int productCalls = 0;
   int historyCalls = 0;
   int lastHistoryLimit = 0;
+  DateTime? lastHistoryFrom;
+  DateTime? lastHistoryTo;
+  String? lastHistoryMethod;
 
   @override
   Future<OrderSnapshot> orders(int hallId) {
@@ -34,9 +37,18 @@ class FakeOrdersApi extends OperationApi {
   }
 
   @override
-  Future<OrderHistory> orderHistory(int hallId, {int limit = 50}) {
+  Future<OrderHistory> orderHistory(
+    int hallId, {
+    int limit = 50,
+    DateTime? from,
+    DateTime? to,
+    String? paymentMethod,
+  }) {
     historyCalls++;
     lastHistoryLimit = limit;
+    lastHistoryFrom = from;
+    lastHistoryTo = to;
+    lastHistoryMethod = paymentMethod;
     final request = Completer<OrderHistory>();
     historyRequests.add(request);
     return request.future;

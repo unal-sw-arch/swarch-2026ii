@@ -39,16 +39,40 @@ pedidos. No contiene UI ni estado de aplicación.
   - Compatibilidad con respuestas anteriores: si faltan `accounts` se usa una
     lista vacía, `accountsTotal` 0, `unassigned == total` y `totalTip` la suma
     de las propinas presentes (`0` si tampoco existen).
-- `orderHistory(hallId, {limit = 50})`: `OrderHistory(hallId, orders)` con
-  pedidos cerrados ordenados por el servidor; exige `limit` 1..200 y el `hallId`
-  solicitado. Cada pedido incluye su lista de pagos y `remaining == 0`.
+- `orderHistory(hallId, {limit = 50, from, to, paymentMethod})`:
+  `OrderHistory(hallId, orders)` con pedidos cerrados ordenados por el
+  servidor; exige `limit` 1..200, `from < to` y método de 1..40. `from` y `to`
+  se envían como RFC3339 UTC (`toUtc().toIso8601String()`) y el servidor aplica
+  `[from, to)`. Cada pedido incluye pagos, líneas personalizadas y
+  `remaining == 0`.
 - `products(hallId)`: `HallProductSnapshot(hallId, products)` con
-  `HallProduct(id, name, value)`. El contrato de pedidos solo fija la ruta y el
-  filtro; si la respuesta incluye `hallId` debe coincidir con el solicitado.
+  `HallProduct(id, name, value, description?, categoryName, categorySpecial,
+  ingredients)`. `ProductIngredient` expone `id` y `name`. Los snapshots
+  anteriores sin esos campos se aceptan con `description == null`,
+  `categoryName == ''`, `categorySpecial == false` e `ingredients == []`; un
+  campo presente con otro tipo falla con `INVALID_RESPONSE`. El contrato solo
+  fija la ruta y el filtro; si la respuesta incluye `hallId` debe coincidir.
+- Pedidos v1.3: `OperationOrder.description?` (nota general de hasta 1000,
+  recortada) y `OrderItem` con `specifications?`, `parentOrderItemId?`,
+  `removedIngredientIds`, `categoryName` y `categorySpecial`. Se valida que los
+  ids de ingrediente sean positivos y únicos, que el padre exista en el mismo
+  pedido, no sea la propia línea ni otra línea especial, y que no haya ciclos.
+  Una línea `categorySpecial` exige padre. Los snapshots antiguos que omiten
+  estos campos se interpretan con nota nula, sin padre, sin ingredientes y
+  categoría vacía/no especial.
 - Comandos de pedido: `createTableOrder`, `createExternalOrder`,
-  `addOrderItem`, `updateOrderItemQuantity`, `removeOrderItem`,
-  `deliverOrderItem`, `deliverAll`, `transferOrder`, `payOrder`, `closeOrder`,
-  `createOrderAccount`, `deleteOrderAccount` y `payOrderAccount`.
+  `addOrderItem` (con `specifications`, `removedIngredientIds` y
+  `parentItemId`), `addOrderItemsBatch`,
+  `updateOrderItem`/`updateOrderItemQuantity`, `removeOrderItem`,
+  `deliverOrderItem`, `deliverAll`, `undoDelivery`, `transferOrder`, `payOrder`,
+  `closeOrder`, `createOrderAccount`, `deleteOrderAccount` y `payOrderAccount`.
+  `addOrderItemsBatch(orderId, items, {description, clearDescription})` exige al
+  menos una entrada; `parentIndex` debe apuntar a una entrada anterior.
+  `updateOrderItem` envía solo los campos presentes y permite limpiar nota o
+  padre con `clearSpecifications`/`clearParent`. `undoDelivery` resta una
+  unidad y recarga el snapshot en la vista. `updateOrderDescription` usa
+  `PATCH /orders/{id}` con `description` nula para limpiar la nota; el contrato
+  P13 no detalla esa ruta, así que la vista la trata como pendiente de backend.
   Devuelven el `OperationOrder` completo de `{"order":{...}}`; crear mesa/externo
   acepta `200` y `201` y conserva los códigos de error HTTP del servidor.
   `payOrder(orderId, method, amount, {tip, tendered})` registra un pago parcial

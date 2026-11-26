@@ -1681,4 +1681,494 @@ void main() {
       ),
     );
   });
+
+  Map<String, Object?> itemJson({
+    int id = 21,
+    int productId = 5,
+    String name = 'Café',
+    int unitValue = 3500,
+    int quantity = 1,
+    int delivered = 0,
+    String? specifications,
+    int? parentOrderItemId,
+    List<int> removedIngredientIds = const [],
+    String categoryName = 'Bebidas',
+    bool categorySpecial = false,
+  }) => {
+    'id': id,
+    'productId': productId,
+    'name': name,
+    'unitValue': unitValue,
+    'quantity': quantity,
+    'deliveredQuantity': delivered,
+    'specifications': specifications,
+    'parentOrderItemId': parentOrderItemId,
+    'removedIngredientIds': removedIngredientIds,
+    'categoryName': categoryName,
+    'categorySpecial': categorySpecial,
+  };
+
+  Map<String, Object?> orderWithItems(
+    List<Map<String, Object?>> items, {
+    String? description,
+  }) {
+    final total = items.fold<int>(
+      0,
+      (sum, item) =>
+          sum + (item['unitValue']! as int) * (item['quantity']! as int),
+    );
+    return {
+      ...orderJson(quantity: 1),
+      'description': description,
+      'items': items,
+      'total': total,
+      'unassigned': total,
+      'remaining': total,
+    };
+  }
+
+  test(
+    'products parse description, category, special flag and ingredients',
+    () async {
+      responseBody = {
+        'hallId': 7,
+        'products': [
+          {
+            'id': 5,
+            'name': 'Café',
+            'value': 3500,
+            'description': '  Con leche  ',
+            'categoryName': 'Bebidas calientes',
+            'categorySpecial': true,
+            'ingredients': [
+              {'id': 2, 'name': 'Leche'},
+              {'id': 3, 'name': 'Azúcar'},
+            ],
+          },
+        ],
+      };
+      final product = (await OperationApi(
+        token: token,
+        identity: identity,
+      ).products(7)).products.single;
+      expect(product.description, 'Con leche');
+      expect(product.categoryName, 'Bebidas calientes');
+      expect(product.categorySpecial, isTrue);
+      expect(product.ingredients.map((value) => '${value.id}:${value.name}'), [
+        '2:Leche',
+        '3:Azúcar',
+      ]);
+    },
+  );
+
+  test(
+    'products accept old snapshots and reject malformed customization',
+    () async {
+      responseBody = {
+        'hallId': 7,
+        'products': [
+          {'id': 5, 'name': 'Café', 'value': 3500},
+        ],
+      };
+      final old = (await OperationApi(
+        token: token,
+        identity: identity,
+      ).products(7)).products.single;
+      expect(old.description, isNull);
+      expect(old.categoryName, isEmpty);
+      expect(old.categorySpecial, isFalse);
+      expect(old.ingredients, isEmpty);
+
+      final api = OperationApi(token: token, identity: identity);
+      final valid = {
+        'id': 5,
+        'name': 'Café',
+        'value': 3500,
+        'description': 'Con leche',
+        'categoryName': 'Bebidas',
+        'categorySpecial': false,
+        'ingredients': [
+          {'id': 2, 'name': 'Leche'},
+        ],
+      };
+      final cases = <Object?>[
+        {
+          'hallId': 7,
+          'products': [
+            {...valid, 'description': 7},
+          ],
+        },
+        {
+          'hallId': 7,
+          'products': [
+            {...valid, 'categoryName': 3},
+          ],
+        },
+        {
+          'hallId': 7,
+          'products': [
+            {...valid, 'categorySpecial': 'yes'},
+          ],
+        },
+        {
+          'hallId': 7,
+          'products': [
+            {
+              ...valid,
+              'ingredients': [
+                {'id': 0, 'name': 'Leche'},
+              ],
+            },
+          ],
+        },
+        {
+          'hallId': 7,
+          'products': [
+            {
+              ...valid,
+              'ingredients': [
+                {'id': 2, 'name': 9},
+              ],
+            },
+          ],
+        },
+      ];
+      for (final payload in cases) {
+        responseBody = payload;
+        await expectLater(
+          api.products(7),
+          throwsA(
+            isA<OperationApiException>().having(
+              (error) => error.code,
+              'code',
+              'INVALID_RESPONSE',
+            ),
+          ),
+        );
+      }
+    },
+  );
+
+  test('orders parse note, line customization and parent hierarchy', () async {
+    responseBody = {
+      'hallId': 7,
+      'ordersVersion': 1,
+      'orders': [
+        orderWithItems([
+          itemJson(id: 21, quantity: 2, specifications: 'Sin hielo'),
+          itemJson(
+            id: 22,
+            productId: 6,
+            name: 'Extra queso',
+            unitValue: 500,
+            parentOrderItemId: 21,
+            removedIngredientIds: [3],
+            categorySpecial: true,
+          ),
+        ], description: '  Mesa junto a la ventana '),
+      ],
+    };
+    final order = (await OperationApi(
+      token: token,
+      identity: identity,
+    ).orders(7)).orders.single;
+    expect(order.description, 'Mesa junto a la ventana');
+    expect(order.items.first.specifications, 'Sin hielo');
+    expect(order.items.first.removedIngredientIds, isEmpty);
+    expect(order.items.last.parentOrderItemId, 21);
+    expect(order.items.last.removedIngredientIds, [3]);
+    expect(order.items.last.categorySpecial, isTrue);
+  });
+
+  test('orders accept old snapshots without v1.3 line fields', () async {
+    responseBody = {
+      'hallId': 7,
+      'ordersVersion': 1,
+      'orders': [orderJson()],
+    };
+    final order = (await OperationApi(
+      token: token,
+      identity: identity,
+    ).orders(7)).orders.single;
+    expect(order.description, isNull);
+    final item = order.items.single;
+    expect(item.specifications, isNull);
+    expect(item.parentOrderItemId, isNull);
+    expect(item.removedIngredientIds, isEmpty);
+    expect(item.categoryName, isEmpty);
+    expect(item.categorySpecial, isFalse);
+  });
+
+  test('orders reject malformed or incoherent customization', () async {
+    final api = OperationApi(token: token, identity: identity);
+    final parent = itemJson(id: 21);
+    final special = itemJson(
+      id: 22,
+      productId: 6,
+      parentOrderItemId: 21,
+      categorySpecial: true,
+    );
+    final cases = <Object?>[
+      {
+        'hallId': 7,
+        'ordersVersion': 1,
+        'orders': [
+          orderWithItems([
+            {...parent, 'specifications': 'x' * 1001},
+          ]),
+        ],
+      },
+      {
+        'hallId': 7,
+        'ordersVersion': 1,
+        'orders': [
+          orderWithItems([
+            {
+              ...parent,
+              'removedIngredientIds': [3, 3],
+            },
+          ]),
+        ],
+      },
+      {
+        'hallId': 7,
+        'ordersVersion': 1,
+        'orders': [
+          orderWithItems([
+            {
+              ...parent,
+              'removedIngredientIds': [0],
+            },
+          ]),
+        ],
+      },
+      {
+        'hallId': 7,
+        'ordersVersion': 1,
+        'orders': [
+          orderWithItems([
+            {...special, 'parentOrderItemId': 999},
+          ]),
+        ],
+      },
+      {
+        'hallId': 7,
+        'ordersVersion': 1,
+        'orders': [
+          orderWithItems([
+            {...special, 'parentOrderItemId': null},
+          ]),
+        ],
+      },
+      {
+        'hallId': 7,
+        'ordersVersion': 1,
+        'orders': [
+          orderWithItems([
+            {...parent, 'categorySpecial': true},
+            {...special, 'parentOrderItemId': 21},
+          ]),
+        ],
+      },
+      {
+        'hallId': 7,
+        'ordersVersion': 1,
+        'orders': [
+          orderWithItems([
+            {...parent, 'parentOrderItemId': 22},
+            {...special, 'parentOrderItemId': 21},
+          ]),
+        ],
+      },
+    ];
+    for (final payload in cases) {
+      responseBody = payload;
+      await expectLater(
+        api.orders(7),
+        throwsA(
+          isA<OperationApiException>().having(
+            (error) => error.code,
+            'code',
+            'INVALID_RESPONSE',
+          ),
+        ),
+      );
+    }
+  });
+
+  test('addOrderItem sends note, removed ingredients and parent', () async {
+    responseBody = orderEnvelope();
+    final api = OperationApi(token: token, identity: identity);
+    await api.addOrderItem(
+      7,
+      6,
+      2,
+      specifications: '  Sin sal  ',
+      removedIngredientIds: const [3, 2],
+      parentItemId: 21,
+    );
+    expect(requests.last.method, 'POST');
+    expect(requests.last.url.path, '/api/v1/operation/orders/7/items');
+    expect(requestBody(requests.last), {
+      'productId': 6,
+      'quantity': 2,
+      'specifications': 'Sin sal',
+      'removedIngredientIds': [3, 2],
+      'parentItemId': 21,
+    });
+
+    await api.addOrderItem(7, 5, 1, specifications: '   ');
+    expect(requestBody(requests.last), {'productId': 5, 'quantity': 1});
+  });
+
+  test('addOrderItemsBatch sends the atomic batch with parentIndex', () async {
+    responseBody = orderEnvelope();
+    final api = OperationApi(token: token, identity: identity);
+    await api.addOrderItemsBatch(7, const [
+      OrderItemBatchEntry(
+        productId: 5,
+        quantity: 2,
+        specifications: 'Sin hielo',
+      ),
+      OrderItemBatchEntry(
+        productId: 6,
+        quantity: 1,
+        removedIngredientIds: [2],
+        parentIndex: 0,
+      ),
+    ], description: '  Ventana  ');
+    expect(requests.last.method, 'POST');
+    expect(requests.last.url.path, '/api/v1/operation/orders/7/items/batch');
+    expect(requestBody(requests.last), {
+      'description': 'Ventana',
+      'items': [
+        {'productId': 5, 'quantity': 2, 'specifications': 'Sin hielo'},
+        {
+          'productId': 6,
+          'quantity': 1,
+          'removedIngredientIds': [2],
+          'parentIndex': 0,
+        },
+      ],
+    });
+  });
+
+  test('batch and line commands reject invalid local values', () async {
+    final api = OperationApi(token: token, identity: identity);
+    final before = requests.length;
+    await expectLater(api.addOrderItemsBatch(7, const []), throwsArgumentError);
+    await expectLater(
+      api.addOrderItemsBatch(7, const [
+        OrderItemBatchEntry(productId: 5, quantity: 1),
+        OrderItemBatchEntry(productId: 6, quantity: 1, parentIndex: 2),
+      ]),
+      throwsArgumentError,
+    );
+    await expectLater(
+      api.addOrderItem(7, 5, 1, specifications: 'x' * 1001),
+      throwsArgumentError,
+    );
+    await expectLater(
+      api.addOrderItem(7, 5, 1, removedIngredientIds: const [3, 3]),
+      throwsArgumentError,
+    );
+    expect(requests.length, before);
+  });
+
+  test(
+    'updateOrderItem sends only present fields and explicit clears',
+    () async {
+      responseBody = orderEnvelope();
+      final api = OperationApi(token: token, identity: identity);
+      await api.updateOrderItem(
+        7,
+        21,
+        quantity: 3,
+        specifications: 'Sin sal',
+        removedIngredientIds: const [3],
+        parentItemId: 20,
+      );
+      expect(requests.last.method, 'PATCH');
+      expect(requests.last.url.path, '/api/v1/operation/orders/7/items/21');
+      expect(requestBody(requests.last), {
+        'quantity': 3,
+        'specifications': 'Sin sal',
+        'removedIngredientIds': [3],
+        'parentItemId': 20,
+      });
+
+      await api.updateOrderItem(
+        7,
+        21,
+        clearSpecifications: true,
+        clearParent: true,
+        removedIngredientIds: const [],
+      );
+      expect(requestBody(requests.last), {
+        'specifications': null,
+        'removedIngredientIds': <Object?>[],
+        'parentItemId': null,
+      });
+
+      await expectLater(api.updateOrderItem(7, 21), throwsArgumentError);
+    },
+  );
+
+  test('undoDelivery and order note use their dedicated routes', () async {
+    responseBody = orderEnvelope();
+    final api = OperationApi(token: token, identity: identity);
+    await api.undoDelivery(7, 21);
+    expect(requests.last.method, 'POST');
+    expect(
+      requests.last.url.path,
+      '/api/v1/operation/orders/7/items/21/undo-delivery',
+    );
+    expect(requests.last.body, isEmpty);
+
+    await api.updateOrderDescription(7, '  Ventana  ');
+    expect(requests.last.method, 'PATCH');
+    expect(requests.last.url.path, '/api/v1/operation/orders/7');
+    expect(requestBody(requests.last), {'description': 'Ventana'});
+
+    await api.updateOrderDescription(7, null);
+    expect(requestBody(requests.last), {'description': null});
+  });
+
+  test('orderHistory sends UTC bounds and payment method', () async {
+    final closed = orderJson(
+      status: 'closed',
+      closedAt: '2026-11-26T13:00:00Z',
+      delivered: 2,
+      payments: [paymentJson(amount: 7000)],
+    );
+    responseBody = {
+      'hallId': 7,
+      'orders': [closed],
+    };
+    final from = DateTime(2026, 11, 26, 8);
+    final to = DateTime(2026, 11, 26, 16);
+    final history = await OperationApi(
+      token: token,
+      identity: identity,
+    ).orderHistory(7, limit: 20, from: from, to: to, paymentMethod: ' cash ');
+    final uri = requests.last.url;
+    expect(uri.path, '/api/v1/operation/halls/7/orders/history');
+    expect(uri.queryParameters['limit'], '20');
+    expect(uri.queryParameters['from'], from.toUtc().toIso8601String());
+    expect(uri.queryParameters['to'], to.toUtc().toIso8601String());
+    expect(uri.queryParameters['paymentMethod'], 'cash');
+    expect(history.orders.single.id, 7);
+
+    final api = OperationApi(token: token, identity: identity);
+    final before = requests.length;
+    await expectLater(
+      api.orderHistory(7, from: to, to: from),
+      throwsArgumentError,
+    );
+    await expectLater(
+      api.orderHistory(7, paymentMethod: 'x' * 41),
+      throwsArgumentError,
+    );
+    expect(requests.length, before);
+  });
 }

@@ -32,20 +32,37 @@ la vista solo traduce su error.
   anteriores; `clearHistory` la descarta. `dispose` cancela timers y descarta
   resultados pendientes.
 - `parts/orders_panel.dart`: panel «Pedidos», pedido externo con nombre
-  opcional, historial bajo demanda, alta de producto con cantidad 1..99, cambio
-  de cantidad de una línea (1..99 y nunca menor que lo entregado), borrado de
-  línea, entrega de una unidad o de todas, traslado a mesa libre, gestión de
-  cuentas y cobro directo con importe libre hasta el restante. Cada pedido
+  opcional, historial bajo demanda, nota general editable (`order-note`),
+  alta de producto con cantidad 1..99, nota de línea, ingredientes retirables
+  del producto y padre para productos especiales, editor por lote
+  (`order-add-batch`), cambio de cantidad y personalización de una línea (1..99
+  y nunca menor que lo entregado), borrado de línea, entrega de una unidad o de
+  todas, deshacer entrega por línea (`order-item-undo-delivery-<id>`), traslado
+  a mesa libre, gestión de cuentas y cobro directo con importe libre hasta el
+  restante. Las líneas hijas se muestran indentadas bajo su padre
+  (`order-parent-<id>`) y la factura agrupada (`invoice-group-*`) suma líneas
+  idénticas por producto, nota, ingredientes retirados y padre. Cada pedido
   muestra pagado, restante, `accountsTotal`, `unassigned`, `totalTip`, las
   cuentas con su subtotal/estado/propina y los pagos con propina y cambio. Si el
   pedido tiene cuentas, se deshabilitan el cobro directo y las mutaciones de
   líneas que el backend bloquea (`ACCOUNTS_EXIST`); la entrega y el traslado
   siguen disponibles. Los diálogos validan localmente y muestran el error del
-  backend (`ITEM_ALREADY_DELIVERED`, `INVALID_DELIVERY`,
-  `PAYMENT_EXCEEDS_TOTAL`, `PAYMENT_METHOD_REQUIRED`, `ORDER_CLOSED`,
-  `ACCOUNT_NOT_FOUND`, `ACCOUNT_PAID`, `ACCOUNTS_OPEN`, `ACCOUNTS_INCOMPLETE`,
+  backend (`ITEM_ALREADY_DELIVERED`, `ITEM_NOT_DELIVERED`,
+  `ITEM_HAS_CHILDREN`, `INVALID_DELIVERY`, `PAYMENT_EXCEEDS_TOTAL`,
+  `PAYMENT_METHOD_REQUIRED`, `ORDER_CLOSED`, `ACCOUNT_NOT_FOUND`,
+  `ACCOUNT_PAID`, `ACCOUNTS_OPEN`, `ACCOUNTS_INCOMPLETE`,
   `ORDER_HAS_PAYMENTS`, ...). Cada mesa del layout tiene un botón para crear o
   abrir su pedido.
+- `parts/order_line_draft.dart`: borrador de línea (`ProductLineDraft`) y
+  `DraftProductLine` con producto, cantidad, nota, ingredientes retirados y
+  padre, compartido por el alta individual y el editor por lote.
+- `parts/order_composer_dialog.dart`: `OrderComposerDialog` mantiene un borrador
+  local de varias líneas, permite quitar o **Deshacer** (`order-composer-undo`)
+  antes de enviar y usa `addOrderItemsBatch`/`items/batch`; el índice de padre
+  apunta a una línea anterior del mismo lote.
+- `parts/invoice_grouping.dart`: `orderedOrderItems` coloca cada padre antes de
+  sus hijos y `invoiceGroups` agrupa por producto, especificaciones,
+  ingredientes retirados y padre, con cantidad y total agregados.
 - `parts/orders_dialogs.dart`: diálogos de pedido externo, producto, cambio de
   cantidad, borrado de línea y traslado. El borrado confirma la acción y deja que
   el backend rechace una línea ya entregada para mostrar su error.
@@ -71,7 +88,10 @@ la vista solo traduce su error.
 - `parts/account_mutation.dart`: resultado tipado (`order` o `error`) de las
   mutaciones de cuenta para que los diálogos conserven el pedido actualizado.
 - `parts/order_history_dialog.dart`: lista los pedidos cerrados recientes con su
-  total, pagado y pagos; muestra el error del backend y permite reintentar.
+  total, pagado, factura agrupada y pagos; filtra por rango horario
+  (`history-from`, `history-to`) y método de pago (`history-method`),
+  convirtiendo los límites locales a UTC antes de enviarlos; muestra el total
+  agrupado del historial, el error del backend y permite reintentar.
 - Navegación: botón «Salones (solo lectura)» en la barra de la pantalla de
   salones asignados; el texto del botón no cambia en este incremento.
 - `parts/realtime_controller.dart`: conecta `RealtimeClient` al elegir salón,

@@ -38,9 +38,10 @@ autorizada. Logout borra ambos incluso sin conexión.
 
 **Límite:** la operación vigente vive en `features/operation_reads` y consume
 `services/operation_api` y `services/realtime_api`. La UI y el transporte legacy
-de `features/rooms` se retiraron; las capacidades que no forman parte del
-contrato de pedidos v1 (ingredientes/notas/productos especiales, deshacer
-entrega e historial filtrable por hora o medio) no están reimplementadas. Las
-pruebas no acreditan E2E real.
+de `features/rooms` se retiraron. El incremento P14 añade notas, ingredientes y
+productos especiales, editor por lote, deshacer entrega, factura agrupada e
+historial filtrable por hora y medio de pago. La nota general usa
+`PATCH /orders/{id}`, ruta que el contrato P13 no detalla y queda pendiente de
+confirmación en backend. Las pruebas no acreditan E2E real.
 El Dockerfile web ahora requiere contexto `apps/`:
 `docker build -f apps/operational_client/Dockerfile apps`.
