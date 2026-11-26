@@ -1,6 +1,5 @@
 # Aplicaciones
 
-- `cloud_api`: código de origen del backend cloud, pendiente de retirada; no participa en el Compose del nuevo login.
 - `operational_client`: aplicación Flutter usada para operar salones y pedidos.
 - `admin_client`: aplicación Flutter de administración.
 - `packages/device_auth`: paquete compartido de criptografía, transporte HTTPS y sesión de instalación, sin UI ni imports entre clientes.

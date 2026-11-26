@@ -20,12 +20,12 @@ no están verificados. Operación ya publica eventos AMQP y el servicio realtime
 expone el handshake WSS, las suscripciones por salón, los eventos de operación y
 la revocación de sesión descritos en su contrato. Reportes, copias, UI WSS de
 los clientes y otros eventos de negocio siguen pendientes.
-Se reemplazará completamente el backend anterior, sin mantenerlo ejecutable ni diseñar una convivencia progresiva.
+El backend anterior se retiró por completo, sin mantenerlo ejecutable ni diseñar una convivencia progresiva.
 El entorno nuevo usa una base de desarrollo independiente; no importa ni borra datos anteriores.
 
-El repositorio todavía contiene los clientes Flutter y el backend Cloudflare de origen.
-Sus README describen el código existente, no una arquitectura alternativa aprobada.
-La conservación de tablas y datos es un asunto distinto de conservar el backend anterior.
+El repositorio contiene los clientes Flutter y los servicios locales del objetivo; el
+backend Cloudflare anterior ya fue retirado. La conservación de tablas y datos es un
+asunto distinto de conservar el backend anterior.
 
 ## Componentes y conectores
 
@@ -145,18 +145,11 @@ a salones ni sobrescritura de catálogo existente. Véanse la
 [decisión 0003](docs/arquitectura/decisiones/0003_catalogo_administrativo_local.md),
 [datos](docs/arquitectura/datos.md) y [evidencia](docs/development/testing.md).
 
-El backend cloud permanece como código de origen, pero el Compose ya no lo
-arranca ni lo ofrece como alternativa. Su retirada restante corresponde a
-incrementos posteriores, no a una estrategia de convivencia.
+El backend Cloudflare anterior ya no forma parte del repositorio; el Compose no
+lo arranca ni lo ofrece como alternativa. Cloudflare queda reservado para las
+copias futuras descritas arriba.
 
 ## Verificaciones del código presente
-
-Mientras permanezca el código correspondiente:
-
-```bash
-npm run cloud:typecheck
-npm test
-```
 
 En `apps/operational_client/` y `apps/admin_client/`:
 

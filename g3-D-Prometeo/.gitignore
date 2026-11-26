@@ -1,7 +1,6 @@
 node_modules/
 npm-debug.log*
 backups/
-.wrangler/
 .local/
 .env
 .env.*

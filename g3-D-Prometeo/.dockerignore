@@ -2,9 +2,6 @@
 node_modules/
 npm-debug.log*
 
-# Estado local de wrangler/miniflare (se monta como volumen, no se hornea)
-.wrangler/
-
 # Estado y secretos locales: nunca deben entrar en contextos Docker.
 .local/
 .env
@@ -19,7 +16,7 @@ npm-debug.log*
 *.sqlite-shm
 backups/
 
-# Clientes Flutter: no forman parte de la imagen del backend
+# Clientes Flutter: no forman parte de las imágenes del stack
 apps/operational_client/
 apps/admin_client/
 apps/packages/
@@ -28,9 +25,7 @@ apps/packages/
 .kiro/
 .git/
 .gitignore
-desktop.ini
 
 # Docker
-Dockerfile
 docker-compose.yml
 .dockerignore

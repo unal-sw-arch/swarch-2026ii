@@ -4,7 +4,7 @@
 
 La [arquitectura objetivo](docs/arquitectura/README.md) y la
 [decisión 0001](docs/arquitectura/decisiones/0001_arquitectura_objetivo.md)
-sustituyen la regla anterior de backend exclusivo `apps/cloud_api`.
+sustituyen la regla anterior de backend exclusivo en Cloudflare.
 El objetivo está aprobado; identidad y catálogo administrativo ya están
 implementados y probados, mientras que operación, reportes, tiempo real,
 RabbitMQ y las sesiones ampliadas siguen pendientes de incremento aprobado.
@@ -24,7 +24,7 @@ RabbitMQ y las sesiones ampliadas siguen pendientes de incremento aprobado.
 - La presencia temporal de código anterior no crea una segunda arquitectura normativa. Su retirada debe pertenecer a un incremento aprobado.
 - Conserva en lo posible estructura y tablas existentes, separadas por servicio. El [mapa de datos](docs/arquitectura/datos.md) es propuesto, no un esquema físico aprobado.
 - No confundas ausencia de conservación del backend con permiso para perder datos, borrar usuarios o alterar importes e historial.
-- D1 se modifica únicamente mediante migraciones nuevas en `database/d1/migrations`; una migración aplicada no se reescribe. Las migraciones de los nuevos almacenes también serán versionadas y revisables.
+- Las migraciones de los almacenes son versionadas y revisables; una migración aplicada no se reescribe.
 - No crees un servidor Node o una base SQLite local paralelos como atajo al objetivo. No recrees `source/backend`, mDNS, mTLS ni emparejamiento por QR sin aprobación específica.
 - No conserves aliases, parsers o dependencias de arquitecturas retiradas “por si acaso”. Git es el historial.
 - Un cliente Flutter no importa archivos del otro salvo la dependencia explícita del administrativo al operativo para reutilizar la vista en vivo.
@@ -62,7 +62,7 @@ RabbitMQ y las sesiones ampliadas siguen pendientes de incremento aprobado.
 
 1. Actualiza el README de la responsabilidad afectada, requisitos, trazabilidad y decisiones aplicables.
 2. Añade migraciones y pruebas cerca del comportamiento modificado cuando corresponda.
-3. Mientras exista el código correspondiente, ejecuta `npm run cloud:typecheck`, `npm test` y `flutter analyze`/`flutter test` en ambos clientes antes de entregar; añade las comprobaciones de componentes nuevos cuando se acuerden.
+3. Mientras exista el código correspondiente, ejecuta `flutter analyze`/`flutter test` en ambos clientes antes de entregar; añade las comprobaciones de componentes nuevos cuando se acuerden.
 4. Informa resultados aprobados, fallidos y no ejecutados, con sus bloqueos. Documentar una prueba no equivale a ejecutarla.
 5. Usa la skill `git-conventional_commit`. Un propósito por commit, con documentación y pruebas aplicables; revisa el diff y añade rutas explícitas, nunca `git add .` indiscriminadamente.
 6. La aprobación de un incremento permite sus commits locales conforme al plan, no push. Reporta hashes, propósito y verificaciones.

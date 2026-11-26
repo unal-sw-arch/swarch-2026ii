@@ -4,7 +4,7 @@
 
 - Respeta `CONTRIBUTING.md`, `docs/requisitos/` y las decisiones de `docs/arquitectura/decisiones/`.
 - La arquitectura objetivo aprobada es la de `diagrams/Components-and-connectors-view.png`: clientes Flutter, gateway NGINX, servicios locales C++/Drogon, PostgreSQL por dominio, MongoDB, RabbitMQ y WSS; Cloudflare exclusivamente para copias.
-- La regla anterior de backend exclusivo `apps/cloud_api` queda sustituida. El código existente no significa que el objetivo esté implementado.
+- La regla anterior de backend exclusivo en Cloudflare queda sustituida. El código existente no significa que el objetivo esté implementado.
 - El reemplazo es completo, sin obligación de conservar ejecutable el backend anterior ni diseñar convivencia progresiva. Esto no autoriza eliminar código, ejecutar migraciones o perder datos fuera del incremento aprobado.
 - Conserva en lo posible las tablas existentes y prepara su separación por servicio; el reparto físico y las transformaciones requieren aprobación.
 - No recrees `source/backend`, SQLite local, mDNS, mTLS ni emparejamiento QR sin autorización específica.
@@ -30,12 +30,12 @@
 - Al superar unas 500–700 líneas evalúa una separación por responsabilidad, no una división artificial. Revisa también funciones difíciles de comprender aunque el archivo sea corto.
 - Mantén nombres públicos de API y comportamiento observable durante refactors; identifica y acuerda los cambios exigidos por nuevos requisitos.
 - Acuerda contratos HTTP, eventos, autenticación, consistencia, fallos y restauración antes de implementarlos. Los asuntos aplazados no están aprobados por defecto.
-- Para D1 crea migraciones acumulativas nuevas; nunca edites una migración ya desplegada.
+- Las migraciones ya aplicadas no se reescriben; los cambios de esquema son acumulativos y versionados.
 
 ## Entrega
 
 - Actualiza README, requisitos, trazabilidad y decisiones cuando corresponda. Cada requisito lleva identificador, descripción, prioridad, estado y aceptación verificable.
-- Antes de entregar ejecuta `npm run cloud:typecheck`, `npm test`, `flutter analyze` y `flutter test` en ambos clientes mientras ese código permanezca; añade verificaciones para los componentes nuevos.
+- Antes de entregar ejecuta `flutter analyze` y `flutter test` en ambos clientes mientras ese código permanezca; añade verificaciones para los componentes nuevos.
 - Distingue pruebas aprobadas, fallidas y no ejecutadas, incluidos bloqueos de herramientas o dependencias.
 - Usa la skill `git-conventional_commit` para commits pequeños y de un propósito, con pruebas y documentación aplicables. Revisa y añade rutas explícitas, no `git add .`.
 - Solo crea commits del incremento aprobado; reporta hashes, propósito y verificaciones. No hagas squash, amend ni reescribas historial sin autorización.

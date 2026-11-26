@@ -244,7 +244,7 @@ productivos. No hay endpoint de registro ni política nueva de contraseñas.
 
 El seed genera sal aleatoria de 16 bytes y verifica cada hash antes de insertar:
 `scrypt$131072$8$1$saltBase64$keyBase64`, clave de 64 bytes y maxmem 256 MiB,
-compatible con `apps/cloud_api/domain/security/password.ts`. Las contraseñas
+formato consumido por el servidor de identidad del objetivo. Las contraseñas
 no se imprimen; solo los hashes llegan al INSERT. `ON CONFLICT(username) DO
 NOTHING` conserva id, nombre, rol y hash existentes al reejecutar. El SQL del
 seed también falla cerrado sin entorno/opt-in; no ejecutarlo directamente.
@@ -261,12 +261,12 @@ bash -n database/postgres/container/10_prometeo.sh
 ```
 
 La suite verifica validaciones y gates reales de CLI, configuración de llamadas
-psql con mocks (no SQL real), scrypt con verificación en el backend TypeScript
-original vía Node, TLS con certificados **efímeros de prueba** y OpenSSL, copia
-sin alterar el origen, permisos y selección/checksum/secuencia de migraciones,
-incluido el dominio operación.
-Los tests TLS usan `/tmp/opencode` y requieren OpenSSL; Node >= 22.13 para el
-comprobador TypeScript. No se instalan herramientas desde las pruebas.
+psql con mocks (no SQL real), scrypt con parámetros y sal aleatoria, TLS con
+certificados **efímeros de prueba** y OpenSSL, copia sin alterar el origen,
+permisos y selección/checksum/secuencia de migraciones, incluido el dominio
+operación.
+Los tests TLS usan `/tmp/opencode` y requieren OpenSSL. No se instalan
+herramientas desde las pruebas.
 
 Integración **opt-in, ya ejecutada en el clúster aislado autorizado**:
 requiere servidor/volumen nuevo de pruebas, `psql` y credenciales, desde un
