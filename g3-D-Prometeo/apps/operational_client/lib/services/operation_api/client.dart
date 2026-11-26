@@ -25,6 +25,10 @@ class OperationApi {
   Future<HallLayout> layout(int hallId) async =>
       HallLayout.fromJson(await _get('/api/v1/operation/halls/$hallId/layout'));
 
+  Future<HallVersions> versions(int hallId) async => HallVersions.fromJson(
+    await _get('/api/v1/operation/halls/$hallId/versions'),
+  );
+
   /// Envía un PATCH con solo los campos de geometría modificados.
   Future<TableGeometryUpdate> updateTableGeometry(
     int hallId,

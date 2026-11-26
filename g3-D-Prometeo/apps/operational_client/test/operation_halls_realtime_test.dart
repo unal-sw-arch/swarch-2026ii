@@ -10,6 +10,8 @@ import 'package:http/testing.dart';
 import 'package:restaurante_operational/features/operation_reads/operation_halls_view.dart';
 import 'package:restaurante_operational/services/operation_api/operation_api.dart';
 import 'package:restaurante_operational/services/realtime_api/realtime_api.dart';
+import 'package:restaurante_operational/features/operation_reads/parts/realtime_controller.dart';
+import 'support/manual_scheduler.dart';
 
 class _FakeOperationApi extends OperationApi {
   _FakeOperationApi({required this.hallsResult, required this.layouts})
@@ -19,6 +21,7 @@ class _FakeOperationApi extends OperationApi {
   final Map<int, HallLayout> layouts;
   int hallsCalls = 0;
   int layoutCalls = 0;
+  Object? versionsError;
 
   @override
   Future<List<HallSummary>> halls() async {
@@ -30,6 +33,16 @@ class _FakeOperationApi extends OperationApi {
   Future<HallLayout> layout(int hallId) async {
     layoutCalls++;
     return layouts[hallId]!;
+  }
+
+  @override
+  Future<HallVersions> versions(int hallId) async {
+    if (versionsError != null) throw versionsError!;
+    return HallVersions(
+      hallId: hallId,
+      layoutVersion: layouts[hallId]!.layoutVersion,
+      permissionsVersion: layouts[hallId]!.permissionsVersion,
+    );
   }
 }
 
@@ -44,6 +57,8 @@ class _MemoryStorage implements SessionStorage {
 }
 
 class _FakeSocket implements RealtimeSocket {
+  _FakeSocket({this.autoAcknowledge = true});
+  final bool autoAcknowledge;
   final controller = StreamController<Object?>();
   final sent = <String>[];
   @override
@@ -55,7 +70,20 @@ class _FakeSocket implements RealtimeSocket {
   Stream<Object?> get messages => controller.stream;
 
   @override
-  void send(String message) => sent.add(message);
+  void send(String message) {
+    sent.add(message);
+    final command = jsonDecode(message) as Map<String, dynamic>;
+    if (command['type'] == 'subscribe' && autoAcknowledge) {
+      receive(
+        jsonEncode({
+          'type': 'subscribed',
+          'hallId': command['hallId'],
+          'layoutVersion': 7,
+          'permissionsVersion': 2,
+        }),
+      );
+    }
+  }
 
   @override
   Future<void> close([int code = 1000, String reason = '']) async {
@@ -74,10 +102,18 @@ class _FakeSocket implements RealtimeSocket {
 }
 
 class _RealtimeHarness {
-  _RealtimeHarness({this.failuresRemaining = 0});
+  _RealtimeHarness({
+    this.failuresRemaining = 0,
+    this.token = 'test-token',
+    this.autoAcknowledge = true,
+  });
 
   int failuresRemaining;
+  final String token;
+  final bool autoAcknowledge;
   int attempts = 0;
+  final proofs = <String>[];
+  Completer<RealtimeSocket>? pendingConnection;
   _FakeSocket? socket;
   late final RealtimeClient client;
 
@@ -93,7 +129,7 @@ class _RealtimeHarness {
       httpClient: MockClient((request) async {
         return http.Response(
           jsonEncode({
-            'token': 'test-token',
+            'token': token,
             'token_type': 'DPoP',
             'expiresAt': now.add(const Duration(hours: 12)).toIso8601String(),
             'user': {
@@ -113,10 +149,15 @@ class _RealtimeHarness {
       origin: Uri.parse('wss://realtime.test:9443'),
       connector: (uri, headers, httpClient) async {
         attempts++;
+        proofs.add(headers['DPoP']!);
+        if (pendingConnection != null) return pendingConnection!.future;
         if (attempts <= failuresRemaining) {
           throw const SocketException('connection refused');
         }
-        return socket ??= _FakeSocket();
+        if (socket == null || socket!.controller.isClosed) {
+          socket = _FakeSocket(autoAcknowledge: autoAcknowledge);
+        }
+        return socket!;
       },
     );
   }
@@ -126,6 +167,8 @@ HallSummary _hall(int id) =>
     HallSummary(id: id, name: 'Salón $id', hidden: false);
 
 HallLayout _layout(int hallId) => HallLayout(
+  layoutVersion: 7,
+  permissionsVersion: 2,
   hall: _hall(hallId),
   tables: const [
     HallTable(
@@ -199,6 +242,235 @@ String _event(
 });
 
 void main() {
+  test(
+    'disposing during handshake closes the late socket without subscribing',
+    () async {
+      final harness = _RealtimeHarness()
+        ..pendingConnection = Completer<RealtimeSocket>();
+      await harness.init();
+      final clock = ManualScheduler();
+      final controller = OperationRealtimeController(
+        token: harness.token,
+        client: harness.client,
+        schedule: clock.schedule,
+      );
+      controller.select(7);
+      await flushTasks();
+      expect(harness.attempts, 1);
+      await controller.dispose();
+      final lateSocket = _FakeSocket();
+      harness.pendingConnection!.complete(lateSocket);
+      await flushTasks();
+      expect(lateSocket.closeCode, 1000);
+      expect(lateSocket.sent, isEmpty);
+      expect(harness.client.isConnected, isFalse);
+      expect(clock.activeCount, 0);
+    },
+  );
+
+  testWidgets('does not claim live before subscribed acknowledges the hall', (
+    tester,
+  ) async {
+    final api = _api();
+    final harness = _RealtimeHarness(autoAcknowledge: false);
+    await harness.init();
+    await _pump(tester, api, harness);
+    await _selectHall(tester, 7);
+    expect(find.text('Sincronizando salón…'), findsOneWidget);
+    harness.socket!.receive(
+      jsonEncode({
+        'type': 'subscribed',
+        'hallId': 7,
+        'layoutVersion': 7,
+        'permissionsVersion': 2,
+      }),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('operation-realtime-banner')),
+      findsNothing,
+    );
+  });
+
+  testWidgets(
+    'PERMISSIONS_UNAVAILABLE hides the layout and closes protected editor until revalidated',
+    (tester) async {
+      final api = _api();
+      final harness = _RealtimeHarness();
+      await harness.init();
+      await _pump(tester, api, harness);
+      await _selectHall(tester, 7);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('operation-table-edit-11')),
+      );
+      await tester.tap(find.byKey(const ValueKey('operation-table-edit-11')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('geometry-dialog')), findsOneWidget);
+      harness.socket!.receive(
+        '{"type":"error","error":"PERMISSIONS_UNAVAILABLE"}',
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('operation-layout')), findsNothing);
+      expect(find.byKey(const ValueKey('geometry-dialog')), findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('operation-layout')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('operation-realtime-banner')),
+        findsNothing,
+      );
+    },
+  );
+
+  for (final status in [403, 404]) {
+    testWidgets(
+      '/versions $status removes layout/selection and refreshes halls',
+      (tester) async {
+        final api = _api();
+        final harness = _RealtimeHarness();
+        await harness.init();
+        await _pump(tester, api, harness);
+        await _selectHall(tester, 7);
+        api.versionsError = OperationApiException(
+          'HALL_FORBIDDEN',
+          statusCode: status,
+        );
+        api.hallsResult.removeWhere((hall) => hall.id == 7);
+        await tester.pump(const Duration(seconds: 30));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('operation-layout')), findsNothing);
+        expect(find.byKey(const ValueKey('operation-hall-7')), findsNothing);
+        expect(api.hallsCalls, 2);
+        expect(
+          find.text(
+            'El salón ya no está disponible. Se ha cerrado la selección.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+  }
+
+  test(
+    'reconnect backoff is 1,2,4,8,16,30,30 and cancels on clear/dispose',
+    () async {
+      final harness = _RealtimeHarness(failuresRemaining: 100);
+      await harness.init();
+      final clock = ManualScheduler();
+      final controller = OperationRealtimeController(
+        token: harness.token,
+        client: harness.client,
+        schedule: clock.schedule,
+      );
+      controller.select(7);
+      await flushTasks();
+      expect(harness.attempts, 1);
+      for (final delay in [1, 2, 4, 8, 16, 30, 30]) {
+        final before = harness.attempts;
+        await clock.advance(Duration(milliseconds: delay * 1000 - 1));
+        expect(harness.attempts, before);
+        await clock.advance(const Duration(milliseconds: 1));
+        expect(harness.attempts, before + 1);
+      }
+      expect(
+        harness.proofs.toSet().length,
+        harness.proofs.length,
+        reason: 'Every attempt must have a fresh DPoP proof',
+      );
+      controller.clearSelection();
+      await clock.advance(const Duration(minutes: 2));
+      expect(harness.attempts, 8);
+      expect(clock.activeCount, 0);
+      await controller.dispose();
+    },
+  );
+
+  test(
+    'reconnect re-subscribes only the current hall with a fresh proof',
+    () async {
+      final harness = _RealtimeHarness();
+      await harness.init();
+      final clock = ManualScheduler();
+      final controller = OperationRealtimeController(
+        token: harness.token,
+        client: harness.client,
+        schedule: clock.schedule,
+      );
+      controller.select(7);
+      await flushTasks();
+      expect(controller.connection, OperationRealtimeConnection.live);
+      await harness.socket!.serverClose(1006);
+      await flushTasks();
+      controller.select(8);
+      await flushTasks();
+      expect(harness.attempts, 2);
+      expect(harness.socket!.sent, ['{"type":"subscribe","hallId":8}']);
+      expect(harness.proofs.toSet().length, 2);
+      await controller.dispose();
+      await clock.advance(const Duration(minutes: 2));
+      expect(harness.attempts, 2);
+    },
+  );
+
+  test(
+    '4401 is terminal and never reconnects even after retry/select',
+    () async {
+      final harness = _RealtimeHarness();
+      await harness.init();
+      final clock = ManualScheduler();
+      final controller = OperationRealtimeController(
+        token: harness.token,
+        client: harness.client,
+        schedule: clock.schedule,
+      );
+      controller.select(7);
+      await flushTasks();
+      await harness.socket!.serverClose(4401);
+      await flushTasks();
+      controller.retry();
+      controller.select(8);
+      await clock.advance(const Duration(minutes: 5));
+      expect(
+        controller.connection,
+        OperationRealtimeConnection.authenticationRequired,
+      );
+      expect(harness.attempts, 1);
+      expect(clock.activeCount, 0);
+      await controller.dispose();
+    },
+  );
+
+  test('JWT expiry stops reconnect without refreshing the session', () async {
+    final now = DateTime.utc(2026, 11, 25, 12);
+    final exp =
+        now.add(const Duration(seconds: 3)).millisecondsSinceEpoch ~/ 1000;
+    final token =
+        'e30.${base64Url.encode(utf8.encode(jsonEncode({'exp': exp}))).replaceAll('=', '')}.signature';
+    final harness = _RealtimeHarness(token: token, failuresRemaining: 100);
+    await harness.init();
+    final clock = ManualScheduler();
+    final controller = OperationRealtimeController(
+      token: token,
+      client: harness.client,
+      schedule: clock.schedule,
+      now: () => now.add(clock.elapsed),
+    );
+    controller.select(7);
+    await flushTasks();
+    await clock.advance(const Duration(seconds: 1));
+    expect(harness.attempts, 2);
+    await clock.advance(const Duration(seconds: 2));
+    expect(
+      controller.connection,
+      OperationRealtimeConnection.authenticationRequired,
+    );
+    final before = harness.attempts;
+    await clock.advance(const Duration(minutes: 5));
+    expect(harness.attempts, before);
+    expect(clock.activeCount, 0);
+    await controller.dispose();
+  });
+
   testWidgets('connects and subscribes when a hall is selected', (
     tester,
   ) async {
@@ -276,12 +548,12 @@ void main() {
     await _selectHall(tester, 7);
 
     harness.socket!.receive(
-      _event('wall.updated', version: 9, entityId: 5, fields: {'width': 250.0}),
+      _event('wall.updated', version: 8, entityId: 5, fields: {'width': 250.0}),
     );
     await tester.pumpAndSettle();
 
     expect(find.textContaining('250×10'), findsOneWidget);
-    expect(find.text('Versión: 9'), findsOneWidget);
+    expect(find.text('Versión: 8'), findsOneWidget);
     expect(api.layoutCalls, 1);
   });
 
@@ -295,6 +567,7 @@ void main() {
     await _selectHall(tester, 7);
     expect(api.layoutCalls, 1);
 
+    api.layouts[7] = _layout(7).withVersions(8, 2);
     harness.socket!.receive(
       _event('table.created', version: 8, entityId: 12, fields: {'x': 1}),
     );
@@ -302,6 +575,7 @@ void main() {
     expect(api.layoutCalls, 2);
     expect(find.text('Versión: 8'), findsOneWidget);
 
+    api.layouts[7] = _layout(7).withVersions(9, 2);
     harness.socket!.receive(_event('table.deleted', version: 9, entityId: 12));
     await tester.pumpAndSettle();
     expect(api.layoutCalls, 3);

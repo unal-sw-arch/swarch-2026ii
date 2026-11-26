@@ -8,6 +8,8 @@ import 'parts/geometry_edit_dialog.dart';
 import 'parts/realtime_banner.dart';
 import 'parts/realtime_controller.dart';
 import 'parts/realtime_events.dart';
+import 'parts/hall_recovery.dart';
+import 'parts/token_metadata.dart';
 
 const _ink = Color(0xFF222326);
 const _muted = Color(0xFF7A7D82);
@@ -45,71 +47,119 @@ class OperationHallsView extends StatefulWidget {
   State<OperationHallsView> createState() => _OperationHallsViewState();
 }
 
-class _OperationHallsViewState extends State<OperationHallsView> {
+class _OperationHallsViewState extends State<OperationHallsView>
+    with WidgetsBindingObserver {
   late final OperationApi _api =
       widget.api ?? OperationApi(token: widget.token);
   List<HallSummary> _halls = const [];
   HallSummary? _selected;
-  HallLayout? _layout;
+  HallLayout? get _layout => _recovery.layout;
   bool _loadingHalls = true;
-  bool _loadingLayout = false;
+  bool get _loadingLayout => _recovery.syncing && _layout == null;
   String? _hallsError;
-  String? _layoutError;
-  int _layoutRequest = 0;
-  int? _layoutVersion;
+  int _hallsRequest = 0;
+  String? get _layoutError => _recovery.error == null
+      ? null
+      : _message(
+          _recovery.error!,
+          _es
+              ? 'No se pudo sincronizar el salón. Reintenta.'
+              : 'Could not synchronize the hall. Retry.',
+        );
+  int? get _layoutVersion => _layout?.layoutVersion;
+  late final HallRecovery _recovery;
   late final OperationRealtimeController _realtime;
   String? _selectionNotice;
+  BuildContext? _geometryContext;
 
   bool get _es => widget.spanish;
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_realtime.dispose());
+    _recovery.dispose();
     super.dispose();
   }
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _recovery =
+        HallRecovery(
+          api: _api,
+          userId: OperationTokenMetadata.parse(widget.token).userId,
+          onSelectionLost: () =>
+              _clearSelectionFromRealtime(_selectionLostMessage),
+          onResubscribe: () => _realtime.resubscribe(),
+        )..addListener(() {
+          if (_recovery.layout == null) _closeGeometry();
+          if (mounted) setState(() {});
+        });
     _realtime = OperationRealtimeController(
       token: widget.token,
       client: widget.realtime,
-      onEvent: _onRealtimeEvent,
-      onSubscribed: _onRealtimeSubscribed,
-      onSelectionLost: () => _clearSelectionFromRealtime(_selectionLostMessage),
+      onEvent: _recovery.event,
+      onAcknowledged: _recovery.acknowledged,
+      onPermissionsUnavailable: _recovery.permissionsUnavailable,
+      onSelectionLost: _recovery.revoke,
       onState: () {
+        if (_realtime.connection != OperationRealtimeConnection.live) {
+          _recovery.disconnected();
+        }
+        if (_realtime.connection ==
+            OperationRealtimeConnection.authenticationRequired) {
+          _closeGeometry();
+          _recovery.stop();
+        }
         if (mounted) setState(() {});
       },
     );
     _loadHalls();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      _realtime.clearSelection();
+      _recovery.stop();
+      return;
+    }
+    final hall = _selected;
+    if (hall != null &&
+        _realtime.connection !=
+            OperationRealtimeConnection.authenticationRequired) {
+      _recovery.open(hall.id);
+      _realtime.select(hall.id);
+    }
+  }
+
   Future<void> _loadHalls() async {
+    final request = ++_hallsRequest;
     setState(() {
       _loadingHalls = true;
       _hallsError = null;
     });
     try {
       final halls = await _api.halls();
-      if (!mounted) return;
+      if (!mounted || request != _hallsRequest) return;
       final selected = _selected;
       final kept =
           selected != null && halls.any((hall) => hall.id == selected.id);
-      if (!kept) _realtime.clearSelection();
+      if (!kept) {
+        _realtime.clearSelection();
+        _recovery.clear();
+      }
       setState(() {
         _halls = halls;
         _loadingHalls = false;
         if (!kept) {
           _selected = null;
-          _layout = null;
-          _layoutError = null;
-          _layoutVersion = null;
-          _loadingLayout = false;
-          _selectionNotice = null;
         }
       });
     } on Object catch (error) {
-      if (!mounted) return;
+      if (!mounted || request != _hallsRequest) return;
       setState(() {
         _loadingHalls = false;
         _hallsError = _message(
@@ -123,121 +173,36 @@ class _OperationHallsViewState extends State<OperationHallsView> {
   }
 
   Future<void> _select(HallSummary hall) async {
-    final request = ++_layoutRequest;
+    if (_realtime.connection ==
+        OperationRealtimeConnection.authenticationRequired) {
+      return;
+    }
     setState(() {
       _selected = hall;
-      _layout = null;
-      _layoutError = null;
-      _layoutVersion = null;
-      _loadingLayout = true;
       _selectionNotice = null;
     });
+    _recovery.open(hall.id);
     _realtime.select(hall.id);
-    try {
-      final layout = await _api.layout(hall.id);
-      if (!mounted || request != _layoutRequest) return;
-      setState(() {
-        _layout = layout;
-        _loadingLayout = false;
-      });
-    } on Object catch (error) {
-      if (!mounted || request != _layoutRequest) return;
-      setState(() {
-        _loadingLayout = false;
-        _layoutError = _message(
-          error,
-          _es
-              ? 'No se pudo cargar el layout.'
-              : 'The layout could not be loaded.',
-        );
-      });
-    }
   }
 
   void _retryLayout() {
-    final hall = _selected;
-    if (hall != null) _select(hall);
-  }
-
-  void _onRealtimeSubscribed(int hallId, int layoutVersion) {
-    if (!mounted || _selected?.id != hallId) return;
-    setState(() => _layoutVersion = layoutVersion);
-  }
-
-  void _onRealtimeEvent(OperationRealtimeEvent event) {
-    if (!mounted) return;
-    final selected = _selected;
-    if (selected == null || event.hallId != selected.id) return;
-    switch (event.effect) {
-      case OperationRealtimeEffect.geometry:
-        final layout = _layout;
-        final updated = layout == null ? null : event.applyGeometry(layout);
-        if (updated == null) {
-          _reloadLayoutFromRealtime(event.layoutVersion);
-          return;
-        }
-        setState(() {
-          _layout = updated;
-          _layoutVersion = event.layoutVersion;
-        });
-      case OperationRealtimeEffect.reload:
-        _reloadLayoutFromRealtime(event.layoutVersion);
-      case OperationRealtimeEffect.clearSelection:
-        _clearSelectionFromRealtime(_selectionLostMessage);
-      case OperationRealtimeEffect.none:
-        break;
+    if (_realtime.connection ==
+        OperationRealtimeConnection.authenticationRequired) {
+      return;
     }
-  }
-
-  void _reloadLayoutFromRealtime(int layoutVersion) {
-    setState(() => _layoutVersion = layoutVersion);
-    unawaited(_refreshLayoutFromRealtime());
-  }
-
-  Future<void> _refreshLayoutFromRealtime() async {
-    final hall = _selected;
-    if (hall == null) return;
-    final request = ++_layoutRequest;
-    try {
-      final layout = await _api.layout(hall.id);
-      if (!mounted || request != _layoutRequest || _selected?.id != hall.id) {
-        return;
-      }
-      setState(() {
-        _layout = layout;
-        _layoutError = null;
-        _loadingLayout = false;
-      });
-    } on Object catch (error) {
-      if (!mounted || request != _layoutRequest || _selected?.id != hall.id) {
-        return;
-      }
-      setState(() {
-        _loadingLayout = false;
-        if (_layout == null) {
-          _layoutError = _message(
-            error,
-            _es
-                ? 'No se pudo actualizar el layout.'
-                : 'The layout could not be refreshed.',
-          );
-        }
-      });
-    }
+    _recovery.retry();
+    _realtime.retry();
   }
 
   void _clearSelectionFromRealtime(String notice) {
     if (!mounted) return;
-    _layoutRequest++;
+    _recovery.clear();
     setState(() {
       _selected = null;
-      _layout = null;
-      _layoutError = null;
-      _layoutVersion = null;
-      _loadingLayout = false;
       _selectionNotice = notice;
     });
     _realtime.clearSelection();
+    unawaited(_loadHalls());
   }
 
   String get _selectionLostMessage => _es
@@ -246,16 +211,26 @@ class _OperationHallsViewState extends State<OperationHallsView> {
 
   String? get _realtimeNotice {
     final notice = _realtime.notice;
-    if (notice == null) return _selectionNotice;
+    if (notice == null) {
+      if (_selected != null && !_recovery.live) {
+        return _layoutError ??
+            (_es ? 'Sincronizando salón…' : 'Synchronizing hall…');
+      }
+      return _selectionNotice;
+    }
     return switch (notice) {
       OperationRealtimeNotice.transportFailure =>
         _es
             ? 'Sin actualizaciones en vivo; los datos siguen disponibles por HTTPS.'
             : 'No live updates; data remains available over HTTPS.',
       OperationRealtimeNotice.subscriptionUnavailable =>
-        _es
-            ? 'El tiempo real no está disponible en este salón; los datos siguen por HTTPS.'
-            : 'Realtime is unavailable for this hall; data remains over HTTPS.',
+        _layout == null
+            ? (_es
+                  ? 'No se pueden confirmar los permisos. Sincronizando salón…'
+                  : 'Permissions cannot be confirmed. Synchronizing hall…')
+            : (_es
+                  ? 'El tiempo real no está disponible en este salón; los datos siguen por HTTPS.'
+                  : 'Realtime is unavailable for this hall; data remains over HTTPS.'),
       OperationRealtimeNotice.authentication =>
         _es
             ? 'La sesión no es válida. Vuelve a iniciar sesión.'
@@ -266,9 +241,8 @@ class _OperationHallsViewState extends State<OperationHallsView> {
   Future<void> _editTable(HallTable table) async {
     final layout = _layout;
     if (layout == null) return;
-    await showDialog<void>(
-      context: context,
-      builder: (_) => GeometryEditDialog(
+    await _showGeometry(
+      GeometryEditDialog(
         title: _es
             ? 'Editar mesa ${table.identifier}'
             : 'Edit table ${table.identifier}',
@@ -292,7 +266,7 @@ class _OperationHallsViewState extends State<OperationHallsView> {
               rotation: edit.rotation,
               version: _layoutVersion,
             );
-            if (!mounted) return null;
+            if (!mounted || _selected?.id != layout.hall.id) return null;
             _applyTableUpdate(update);
             return null;
           } on Object catch (error) {
@@ -306,9 +280,8 @@ class _OperationHallsViewState extends State<OperationHallsView> {
   Future<void> _editWall(HallWall wall) async {
     final layout = _layout;
     if (layout == null) return;
-    await showDialog<void>(
-      context: context,
-      builder: (_) => GeometryEditDialog(
+    await _showGeometry(
+      GeometryEditDialog(
         title: _es ? 'Editar pared #${wall.id}' : 'Edit wall #${wall.id}',
         spanish: _es,
         initial: GeometryValues(
@@ -330,7 +303,7 @@ class _OperationHallsViewState extends State<OperationHallsView> {
               rotation: edit.rotation,
               version: _layoutVersion,
             );
-            if (!mounted) return null;
+            if (!mounted || _selected?.id != layout.hall.id) return null;
             _applyWallUpdate(update);
             return null;
           } on Object catch (error) {
@@ -341,26 +314,75 @@ class _OperationHallsViewState extends State<OperationHallsView> {
     );
   }
 
+  Future<void> _showGeometry(Widget dialog) async {
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) {
+          _geometryContext = dialogContext;
+          return dialog;
+        },
+      );
+    } finally {
+      _geometryContext = null;
+    }
+  }
+
+  void _closeGeometry() {
+    final dialogContext = _geometryContext;
+    _geometryContext = null;
+    if (dialogContext != null && dialogContext.mounted) {
+      Navigator.of(dialogContext).pop();
+    }
+  }
+
   void _applyTableUpdate(TableGeometryUpdate update) {
     final layout = _layout;
     if (layout == null) return;
-    setState(() {
-      _layout = layout.withTable(update.table);
-      _layoutVersion = update.layoutVersion;
-    });
+    _recovery.mutation(
+      OperationRealtimeEvent(
+        kind: 'table.updated',
+        hallId: layout.hall.id,
+        layoutVersion: update.layoutVersion,
+        permissionsVersion: layout.permissionsVersion,
+        entityId: update.table.id,
+        fields: {
+          'x': update.table.x,
+          'y': update.table.y,
+          'width': update.table.width,
+          'height': update.table.height,
+          'rotation': update.table.rotation,
+        },
+      ),
+    );
   }
 
   void _applyWallUpdate(WallGeometryUpdate update) {
     final layout = _layout;
     if (layout == null) return;
-    setState(() {
-      _layout = layout.withWall(update.wall);
-      _layoutVersion = update.layoutVersion;
-    });
+    _recovery.mutation(
+      OperationRealtimeEvent(
+        kind: 'wall.updated',
+        hallId: layout.hall.id,
+        layoutVersion: update.layoutVersion,
+        permissionsVersion: layout.permissionsVersion,
+        entityId: update.wall.id,
+        fields: {
+          'x': update.wall.x,
+          'y': update.wall.y,
+          'width': update.wall.width,
+          'height': update.wall.height,
+          'rotation': update.wall.rotation,
+        },
+      ),
+    );
   }
 
   String _writeMessage(Object error) {
     if (error is OperationApiException) {
+      if (error.code == 'HALL_FORBIDDEN' || error.code == 'HALL_NOT_FOUND') {
+        _recovery.revoke();
+      }
       switch (error.code) {
         case 'HALL_FORBIDDEN':
           return _es
@@ -444,7 +466,12 @@ class _OperationHallsViewState extends State<OperationHallsView> {
           OperationRealtimeBanner(
             message: _realtimeNotice!,
             retryLabel: _es ? 'Reintentar' : 'Retry',
-            onRetry: _realtime.canRetry ? _realtime.retry : null,
+            onRetry:
+                _selected != null &&
+                    _realtime.connection !=
+                        OperationRealtimeConnection.authenticationRequired
+                ? _retryLayout
+                : null,
           ),
           const SizedBox(height: 12),
         ],

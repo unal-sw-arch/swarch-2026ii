@@ -104,14 +104,29 @@ final class RealtimeClient {
     } on FormatException catch (error) {
       throw RealtimeAuthenticationException(error.message);
     }
+    if (_disposed) throw const RealtimeStateException('CLIENT_DISPOSED');
 
     final RealtimeSocket socket;
+    var timedOut = false;
     try {
-      socket = await _connector(
-        endpoint,
-        headers,
-        _httpClient ??= _createHttpClient(),
-      ).timeout(connectTimeout);
+      final connecting =
+          _connector(
+            endpoint,
+            headers,
+            _httpClient ??= _createHttpClient(),
+          ).then((value) {
+            if (timedOut || _disposed) {
+              unawaited(value.close(1000, 'Obsolete connection'));
+            }
+            return value;
+          });
+      socket = await connecting.timeout(
+        connectTimeout,
+        onTimeout: () {
+          timedOut = true;
+          throw TimeoutException('Realtime connect timed out', connectTimeout);
+        },
+      );
     } on Object catch (error) {
       throw RealtimeConnectionException('$error');
     }
@@ -123,9 +138,15 @@ final class RealtimeClient {
     _socket = socket;
     _closed = false;
     _subscription = socket.messages.listen(
-      _receive,
-      onError: _socketError,
-      onDone: _socketDone,
+      (raw) {
+        if (identical(_socket, socket)) _receive(raw);
+      },
+      onError: (Object error, StackTrace trace) {
+        if (identical(_socket, socket)) _socketError(error, trace);
+      },
+      onDone: () {
+        if (identical(_socket, socket)) _socketDone();
+      },
     );
   }
 
@@ -137,6 +158,8 @@ final class RealtimeClient {
     final socket = _socket;
     _socket = null;
     if (socket == null) return;
+    await _subscription?.cancel();
+    _subscription = null;
     try {
       await socket.close(code, reason);
     } on Object {
@@ -250,6 +273,7 @@ final class RealtimeClient {
     if (!_failures.isClosed) {
       _failures.add(RealtimeConnectionException('$error'));
     }
+    unawaited(close(1000, 'Transport failure'));
   }
 
   void _socketDone() {

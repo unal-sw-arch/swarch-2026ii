@@ -6,6 +6,8 @@ HallSummary _hall(int id) =>
     HallSummary(id: id, name: 'Salón $id', hidden: false);
 
 HallLayout _layout() => HallLayout(
+  layoutVersion: 7,
+  permissionsVersion: 2,
   hall: _hall(7),
   tables: const [
     HallTable(
@@ -27,7 +29,7 @@ HallLayout _layout() => HallLayout(
 );
 
 OperationRealtimeEvent? _parse(Map<String, Object?> json) =>
-    OperationRealtimeEvent.tryParse(json);
+    OperationRealtimeEvent.tryParse({'permissionsVersion': 2, ...json});
 
 void main() {
   test('parses the operation envelope and classifies each kind', () {

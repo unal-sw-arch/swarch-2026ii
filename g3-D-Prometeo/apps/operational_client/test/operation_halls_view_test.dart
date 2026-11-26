@@ -1,7 +1,38 @@
 import 'package:flutter/material.dart';
+import 'package:device_auth/device_auth.dart';
+import 'package:http/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:restaurante_operational/features/operation_reads/operation_halls_view.dart';
 import 'package:restaurante_operational/services/operation_api/operation_api.dart';
+import 'package:restaurante_operational/services/realtime_api/realtime_api.dart';
+
+class _Storage implements SessionStorage {
+  @override
+  Future<String?> read() async => null;
+  @override
+  Future<void> write(String value) async {}
+  @override
+  Future<void> delete() async {}
+}
+
+class _OfflineIdentity extends IdentityClient {
+  _OfflineIdentity()
+    : super(
+        origin: Uri.parse('https://example.test'),
+        clientName: 'operational',
+        expectedRole: 'waiter',
+        storage: _Storage(),
+        httpClient: MockClient(
+          (_) async => throw StateError('No HTTP in widget tests'),
+        ),
+      );
+  @override
+  Future<Map<String, String>> authenticationHeaders({
+    required String token,
+    required String method,
+    required Uri uri,
+  }) async => {};
+}
 
 class _FakeOperationApi extends OperationApi {
   _FakeOperationApi({
@@ -56,6 +87,13 @@ class _FakeOperationApi extends OperationApi {
     }
     return layouts[hallId]!;
   }
+
+  @override
+  Future<HallVersions> versions(int hallId) async => HallVersions(
+    hallId: hallId,
+    layoutVersion: layouts[hallId]!.layoutVersion,
+    permissionsVersion: layouts[hallId]!.permissionsVersion,
+  );
 
   void _record(
     int hallId, {
@@ -154,7 +192,7 @@ class _FakeOperationApi extends OperationApi {
         height: height ?? base.height,
         rotation: rotation ?? base.rotation,
       ),
-      layoutVersion: 9,
+      layoutVersion: 5,
     );
   }
 }
@@ -163,6 +201,8 @@ HallSummary _hall(int id, String name, {bool hidden = false}) =>
     HallSummary(id: id, name: name, hidden: hidden);
 
 HallLayout _layout() => HallLayout(
+  layoutVersion: 4,
+  permissionsVersion: 1,
   hall: _hall(7, 'Salón principal'),
   tables: const [
     HallTable(
@@ -187,7 +227,15 @@ Future<void> _pump(WidgetTester tester, _FakeOperationApi api) async {
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
-        body: OperationHallsView(token: 'test-token', spanish: true, api: api),
+        body: OperationHallsView(
+          token: 'test-token',
+          spanish: true,
+          api: api,
+          realtime: RealtimeClient(
+            identity: _OfflineIdentity(),
+            connector: (_, _, _) async => throw StateError('Offline fixture'),
+          ),
+        ),
       ),
     ),
   );
@@ -270,20 +318,23 @@ void main() {
     final api = _FakeOperationApi(
       hallsResult: [_hall(7, 'Salón principal')],
       layouts: {7: _layout()},
-      layoutFailuresRemaining: 1,
+      layoutFailuresRemaining: 2,
     );
     await _pump(tester, api);
 
     await tester.tap(find.byKey(const ValueKey('operation-hall-7')));
     await tester.pumpAndSettle();
 
-    expect(find.text('No se pudo cargar el layout.'), findsOneWidget);
+    expect(
+      find.text('No se pudo sincronizar el salón. Reintenta.'),
+      findsWidgets,
+    );
     expect(find.byKey(const ValueKey('operation-layout')), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('operation-layout-retry')));
     await tester.pumpAndSettle();
 
-    expect(api.layoutCalls, 2);
+    expect(api.layoutCalls, 3);
     expect(find.byKey(const ValueKey('operation-layout')), findsOneWidget);
     expect(find.textContaining('M1'), findsOneWidget);
   });
@@ -359,7 +410,7 @@ void main() {
     expect(api.lastWidth, isNull);
     expect(api.lastHeight, isNull);
     expect(api.lastRotation, isNull);
-    expect(api.lastVersion, isNull);
+    expect(api.lastVersion, 4);
     expect(api.layoutCalls, 1);
     expect(api.hallsCalls, 1);
     expect(find.byKey(const ValueKey('geometry-dialog')), findsNothing);
@@ -367,7 +418,7 @@ void main() {
     expect(find.text('Versión: 5'), findsOneWidget);
   });
 
-  testWidgets('shows 403 HALL_FORBIDDEN as permission error and retries', (
+  testWidgets('403 HALL_FORBIDDEN clears protected layout and the editor', (
     tester,
   ) async {
     final api = _FakeOperationApi(
@@ -387,19 +438,13 @@ void main() {
     await _tapKey(tester, 'geometry-submit');
 
     expect(api.tableUpdateCalls, 1);
-    expect(find.byKey(const ValueKey('geometry-dialog')), findsOneWidget);
+    expect(find.byKey(const ValueKey('geometry-dialog')), findsNothing);
+    expect(find.byKey(const ValueKey('operation-layout')), findsNothing);
+    expect(api.hallsCalls, 2);
     expect(
-      find.text('No tienes permiso para editar este salón.'),
+      find.text('El salón ya no está disponible. Se ha cerrado la selección.'),
       findsOneWidget,
     );
-    expect(find.byKey(const ValueKey('operation-layout')), findsOneWidget);
-
-    await _tapKey(tester, 'geometry-retry');
-
-    expect(api.tableUpdateCalls, 2);
-    expect(find.byKey(const ValueKey('geometry-dialog')), findsNothing);
-    expect(find.textContaining('x 15'), findsOneWidget);
-    expect(find.text('Versión: 5'), findsOneWidget);
   });
 
   testWidgets('distinguishes 404 for a missing table from 403', (tester) async {
@@ -488,7 +533,7 @@ void main() {
     expect(api.lastRotation, isNull);
     expect(find.byKey(const ValueKey('geometry-dialog')), findsNothing);
     expect(find.textContaining('250×10'), findsOneWidget);
-    expect(find.text('Versión: 9'), findsOneWidget);
+    expect(find.text('Versión: 5'), findsOneWidget);
     expect(api.layoutCalls, 1);
   });
 }

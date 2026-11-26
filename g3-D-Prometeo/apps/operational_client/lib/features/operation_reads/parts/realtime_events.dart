@@ -14,6 +14,7 @@ class OperationRealtimeEvent {
     required this.kind,
     required this.hallId,
     required this.layoutVersion,
+    required this.permissionsVersion,
     this.entityId,
     this.fields = const {},
   });
@@ -23,19 +24,24 @@ class OperationRealtimeEvent {
     final kind = value['kind'];
     final hallId = value['hallId'];
     final layoutVersion = value['layoutVersion'];
+    final permissionsVersion = value['permissionsVersion'];
     if (kind is! String ||
         hallId is! int ||
         hallId <= 0 ||
         layoutVersion is! int ||
-        layoutVersion < 0) {
+        layoutVersion <= 0 ||
+        permissionsVersion is! int ||
+        permissionsVersion <= 0) {
       return null;
     }
     final entityId = value['entityId'];
     final fields = value['fields'];
+    if (fields is Map && fields.keys.any((key) => key is! String)) return null;
     return OperationRealtimeEvent(
       kind: kind,
       hallId: hallId,
       layoutVersion: layoutVersion,
+      permissionsVersion: permissionsVersion,
       entityId: entityId is int && entityId > 0 ? entityId : null,
       fields: fields is Map
           ? Map<String, dynamic>.from(fields)
@@ -46,6 +52,7 @@ class OperationRealtimeEvent {
   final String kind;
   final int hallId;
   final int layoutVersion;
+  final int permissionsVersion;
   final int? entityId;
   final Map<String, dynamic> fields;
 
@@ -86,6 +93,18 @@ class OperationRealtimeEvent {
   }
 
   HallTable? _mergeTable(HallTable base, Map<String, dynamic> fields) {
+    if (fields.keys.any(
+      (key) => !const {
+        'identifier',
+        'x',
+        'y',
+        'width',
+        'height',
+        'rotation',
+      }.contains(key),
+    )) {
+      return null;
+    }
     final identifier = _pickString(fields, 'identifier', base.identifier);
     final x = _pickDouble(fields, 'x', base.x);
     final y = _pickDouble(fields, 'y', base.y);
@@ -97,7 +116,11 @@ class OperationRealtimeEvent {
         y == null ||
         width == null ||
         height == null ||
-        rotation == null) {
+        rotation == null ||
+        width <= 0 ||
+        height <= 0 ||
+        rotation < 0 ||
+        rotation >= 360) {
       return null;
     }
     return HallTable(
@@ -112,6 +135,11 @@ class OperationRealtimeEvent {
   }
 
   HallWall? _mergeWall(HallWall base, Map<String, dynamic> fields) {
+    if (fields.keys.any(
+      (key) => !const {'x', 'y', 'width', 'height', 'rotation'}.contains(key),
+    )) {
+      return null;
+    }
     final x = _pickDouble(fields, 'x', base.x);
     final y = _pickDouble(fields, 'y', base.y);
     final width = _pickDouble(fields, 'width', base.width);
@@ -121,7 +149,11 @@ class OperationRealtimeEvent {
         y == null ||
         width == null ||
         height == null ||
-        rotation == null) {
+        rotation == null ||
+        width <= 0 ||
+        height <= 0 ||
+        rotation < 0 ||
+        rotation >= 360) {
       return null;
     }
     return HallWall(
@@ -143,6 +175,6 @@ class OperationRealtimeEvent {
   double? _pickDouble(Map<String, dynamic> fields, String key, double current) {
     if (!fields.containsKey(key)) return current;
     final value = fields[key];
-    return value is num ? value.toDouble() : null;
+    return value is num && value.isFinite ? value.toDouble() : null;
   }
 }

@@ -2,6 +2,8 @@ import 'dart:async';
 
 import '../../../services/realtime_api/realtime_api.dart';
 import 'realtime_events.dart';
+import 'recovery_scheduler.dart';
+import 'token_metadata.dart';
 
 /// Estado de la conexión en vivo que la vista muestra de forma discreta.
 enum OperationRealtimeConnection {
@@ -21,8 +23,8 @@ enum OperationRealtimeNotice {
 /// Ciclo de vida de `RealtimeClient` para la vista de operación.
 ///
 /// Conecta al seleccionar el primer salón, cambia de suscripción al cambiar de
-/// salón y cierra el cliente al liberarse. No reconecta solo: tras un fallo
-/// deja la vista en HTTPS y expone `retry()` para un reintento manual.
+/// salón y cierra el cliente al liberarse. Reconecta con backoff acotado;
+/// cada connect firma un proof nuevo con la misma identidad de instalación.
 class OperationRealtimeController {
   OperationRealtimeController({
     required this.token,
@@ -31,10 +33,24 @@ class OperationRealtimeController {
     this.onSubscribed,
     this.onState,
     this.onSelectionLost,
-  }) : _client = client ?? RealtimeClient() {
+    this.onAcknowledged,
+    this.onPermissionsUnavailable,
+    RecoveryScheduler? schedule,
+    DateTime Function()? now,
+  }) : _client = client ?? RealtimeClient(),
+       _schedule = schedule ?? scheduleRecovery,
+       _now = now ?? DateTime.now {
     _messages = _client.messages.listen(_handleMessage);
     _closes = _client.closes.listen(_handleClose);
     _failures = _client.failures.listen(_handleFailure);
+    final expires = _expiresAt(token);
+    if (expires != null) {
+      final remaining = expires.difference(_now());
+      _expiry = _schedule(
+        remaining.isNegative ? Duration.zero : remaining,
+        _failAuthentication,
+      );
+    }
   }
 
   final String token;
@@ -42,6 +58,15 @@ class OperationRealtimeController {
   final void Function(int hallId, int layoutVersion)? onSubscribed;
   final void Function()? onState;
   final void Function()? onSelectionLost;
+  final void Function(int hallId, int layoutVersion, int permissionsVersion)?
+  onAcknowledged;
+  final void Function()? onPermissionsUnavailable;
+  final RecoveryScheduler _schedule;
+  final DateTime Function() _now;
+  Timer? _reconnect;
+  Timer? _expiry;
+  int _attempt = 0;
+  bool _resubscribe = false;
 
   final RealtimeClient _client;
   late final StreamSubscription<RealtimeMessage> _messages;
@@ -67,6 +92,8 @@ class OperationRealtimeController {
   void select(int hallId) {
     if (_disposed || hallId <= 0) return;
     _desiredHallId = hallId;
+    _reconnect?.cancel();
+    _reconnect = null;
     unawaited(_sync());
   }
 
@@ -74,6 +101,8 @@ class OperationRealtimeController {
   void clearSelection() {
     if (_disposed) return;
     _desiredHallId = null;
+    _reconnect?.cancel();
+    _reconnect = null;
     final previous = _subscribedHallId;
     _subscribedHallId = null;
     if (previous != null && _client.isConnected) {
@@ -96,7 +125,19 @@ class OperationRealtimeController {
       return;
     }
     _notice = null;
+    _reconnect?.cancel();
+    _reconnect = null;
     _notify();
+    unawaited(_sync());
+  }
+
+  void resubscribe() {
+    if (_disposed || _desiredHallId == null) return;
+    _resubscribe = true;
+    if (_notice == OperationRealtimeNotice.subscriptionUnavailable) {
+      _scheduleReconnect();
+      return;
+    }
     unawaited(_sync());
   }
 
@@ -124,6 +165,11 @@ class OperationRealtimeController {
           _connection == OperationRealtimeConnection.authenticationRequired) {
         return;
       }
+      final expires = _expiresAt(token);
+      if (expires != null && !expires.isAfter(_now())) {
+        _failAuthentication();
+        return;
+      }
       if (!_client.isConnected) {
         _setState(OperationRealtimeConnection.connecting, notice: null);
         try {
@@ -136,10 +182,13 @@ class OperationRealtimeController {
           return;
         }
         if (_disposed) return;
+        if (_connection == OperationRealtimeConnection.authenticationRequired) {
+          await _client.close();
+          return;
+        }
         if (_desiredHallId != target) continue;
       }
-      if (_subscribedHallId == target) {
-        _setState(OperationRealtimeConnection.live, notice: null);
+      if (_subscribedHallId == target && !_resubscribe) {
         return;
       }
       final previous = _subscribedHallId;
@@ -152,9 +201,10 @@ class OperationRealtimeController {
         _subscribedHallId = null;
       }
       try {
+        _resubscribe = false;
         _client.subscribe(target);
         _subscribedHallId = target;
-        _setState(OperationRealtimeConnection.live, notice: null);
+        _setState(OperationRealtimeConnection.connecting, notice: null);
       } on Object {
         _failTransport();
       }
@@ -163,11 +213,20 @@ class OperationRealtimeController {
   }
 
   void _handleMessage(RealtimeMessage message) {
-    if (_disposed) return;
+    if (_disposed ||
+        _connection == OperationRealtimeConnection.authenticationRequired) {
+      return;
+    }
     switch (message) {
       case SubscribedMessage():
         if (message.hallId == _desiredHallId) {
+          _attempt = 0;
           onSubscribed?.call(message.hallId, message.layoutVersion);
+          onAcknowledged?.call(
+            message.hallId,
+            message.layoutVersion,
+            message.permissionsVersion,
+          );
           _setState(OperationRealtimeConnection.live, notice: null);
         }
       case RealtimeEventMessage():
@@ -188,12 +247,23 @@ class OperationRealtimeController {
       onSelectionLost?.call();
       return;
     }
+    if (error == 'PERMISSIONS_UNAVAILABLE') {
+      _subscribedHallId = null;
+      _setState(
+        OperationRealtimeConnection.offline,
+        notice: OperationRealtimeNotice.subscriptionUnavailable,
+      );
+      onPermissionsUnavailable?.call();
+      _scheduleReconnect();
+      return;
+    }
     if (error == 'UNAVAILABLE') {
       _subscribedHallId = null;
       _setState(
         OperationRealtimeConnection.offline,
         notice: OperationRealtimeNotice.subscriptionUnavailable,
       );
+      _scheduleReconnect();
     }
   }
 
@@ -213,20 +283,48 @@ class OperationRealtimeController {
   }
 
   void _failAuthentication() {
+    if (_disposed) return;
+    _reconnect?.cancel();
+    _reconnect = null;
+    _expiry?.cancel();
     _subscribedHallId = null;
     _setState(
       OperationRealtimeConnection.authenticationRequired,
       notice: OperationRealtimeNotice.authentication,
     );
+    unawaited(_client.close(1000, 'Authentication required'));
   }
 
   void _failTransport() {
+    if (_connection == OperationRealtimeConnection.authenticationRequired) {
+      return;
+    }
     _subscribedHallId = null;
     _setState(
       OperationRealtimeConnection.offline,
       notice: OperationRealtimeNotice.transportFailure,
     );
+    _scheduleReconnect();
   }
+
+  void _scheduleReconnect() {
+    if (_disposed ||
+        _desiredHallId == null ||
+        _reconnect != null ||
+        _connection == OperationRealtimeConnection.authenticationRequired) {
+      return;
+    }
+    const seconds = [1, 2, 4, 8, 16, 30];
+    final delay = seconds[_attempt.clamp(0, seconds.length - 1)];
+    _attempt++;
+    _reconnect = _schedule(Duration(seconds: delay), () {
+      _reconnect = null;
+      unawaited(_sync());
+    });
+  }
+
+  static DateTime? _expiresAt(String token) =>
+      OperationTokenMetadata.parse(token).expiresAt;
 
   void _setState(
     OperationRealtimeConnection connection, {
@@ -245,6 +343,8 @@ class OperationRealtimeController {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    _reconnect?.cancel();
+    _expiry?.cancel();
     _desiredHallId = null;
     await _messages.cancel();
     await _closes.cancel();

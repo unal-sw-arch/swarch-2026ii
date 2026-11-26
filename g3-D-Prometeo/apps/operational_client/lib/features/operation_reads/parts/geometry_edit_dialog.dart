@@ -169,7 +169,7 @@ class _GeometryEditDialogState extends State<GeometryEditDialog> {
       _error = null;
     });
     final error = await widget.onSubmit(edit);
-    if (!mounted) return;
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
     if (error == null) {
       Navigator.of(context).pop();
       return;

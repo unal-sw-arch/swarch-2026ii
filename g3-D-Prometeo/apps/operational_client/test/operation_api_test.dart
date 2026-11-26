@@ -107,6 +107,8 @@ void main() {
 
   test('layout parses hall, tables, walls and groups', () async {
     responseBody = {
+      'layoutVersion': 7,
+      'permissionsVersion': 2,
       'hall': {'id': 7, 'name': 'Salón principal', 'hidden': false},
       'tables': [
         {
@@ -166,6 +168,8 @@ void main() {
 
   test('layout accepts empty collections', () async {
     responseBody = {
+      'layoutVersion': 1,
+      'permissionsVersion': 1,
       'hall': {'id': 1, 'name': 'Vacío', 'hidden': true},
       'tables': <Object>[],
       'walls': <Object>[],
@@ -179,6 +183,63 @@ void main() {
     expect(layout.walls, isEmpty);
     expect(layout.groups, isEmpty);
   });
+
+  test(
+    'versions reads the typed positive versions endpoint with DPoP',
+    () async {
+      responseBody = {
+        'hallId': 7,
+        'layoutVersion': 12,
+        'permissionsVersion': 3,
+      };
+      final versions = await OperationApi(
+        token: token,
+        identity: identity,
+      ).versions(7);
+      expect(versions.hallId, 7);
+      expect(versions.layoutVersion, 12);
+      expect(versions.permissionsVersion, 3);
+      expect(requests.last.url.path, '/api/v1/operation/halls/7/versions');
+      expect(
+        dpopClaims(requests.last)['htu'],
+        'https://localhost:8443/api/v1/operation/halls/7/versions',
+      );
+    },
+  );
+
+  test(
+    'snapshot and versions reject missing/nonpositive version fields',
+    () async {
+      final api = OperationApi(token: token, identity: identity);
+      for (final bad in [null, 0, -1, '1', 1.5]) {
+        responseBody = {
+          'hallId': 7,
+          'layoutVersion': bad,
+          'permissionsVersion': 1,
+        };
+        await expectLater(
+          api.versions(7),
+          throwsA(isA<OperationApiException>()),
+        );
+        responseBody = {
+          'hall': {'id': 7, 'name': 'Hall', 'hidden': false},
+          'tables': [],
+          'walls': [],
+          'groups': [],
+          'layoutVersion': 1,
+          'permissionsVersion': bad,
+        };
+        await expectLater(api.layout(7), throwsA(isA<OperationApiException>()));
+      }
+      responseBody = {
+        'hall': {'id': 7, 'name': 'Hall', 'hidden': false},
+        'tables': [],
+        'walls': [],
+        'groups': [],
+      };
+      await expectLater(api.layout(7), throwsA(isA<OperationApiException>()));
+    },
+  );
 
   test(
     'malformed halls payloads are rejected with the typed exception',

@@ -18,3 +18,11 @@ Ahora la indisponibilidad se propaga al splash para reintentar en lugar de
 confundirse con sesión inexistente; conserva el registro seguro.
 Se añade rechazo explícito del token anterior sin clave.
 No se alteran las pruebas operativas de dominios aún pendientes del backend nuevo.
+
+`operation_recovery_test.dart` verifica snapshots y versiones HTTPS con
+completers y `support/manual_scheduler.dart`: carreras, duplicados, huecos,
+cambio de salón, 30 s sin acumular peticiones, permisos y cancelación.
+`operation_halls_realtime_test.dart` añade conector y reloj inyectados para
+backoff 1/2/4/8/16/30 s, proof nuevo, resuscripción, expiración y 4401; sus widgets
+comprueban la barrera de permisos y la retirada visible por 403/404.
+Las pruebas de recuperación no abren red ni acreditan E2E real.

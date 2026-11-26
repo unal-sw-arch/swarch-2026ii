@@ -60,4 +60,8 @@ flutter run \
 - Solo nativo (`dart:io`); no se compila para web con este transporte.
 - La vista de operación lo consume mediante
   `features/operation_reads/parts/realtime_controller.dart`; este transporte
-  sigue sin UI propia y admite inyectar una instancia para pruebas.
+  sigue sin UI propia y admite inyectar una instancia para pruebas. Ese
+  controlador sí reconecta y resuscribe con backoff; la reparación por HTTPS
+  pertenece a `parts/hall_recovery.dart`, no al transporte.
+- Se ignoran callbacks de sockets obsoletos; un conector que termina después
+  del timeout/dispose cierra su socket sin instalarlo como conexión vigente.
