@@ -43,14 +43,14 @@ Permisos y eventos: [operación](../../docs/contratos/operacion.md).
   reanuda. Una auditoría iniciada antes de la caída no levanta la suspensión.
 - El envelope de operación tiene ocho campos y exige `ordersVersion` entero
   positivo en todos los eventos, incluidos los de layout. La lista cerrada
-  incluye los siete `kind` de pedido v1 (`order.created`, `order.item_added`,
+  incluye los ocho `kind` de pedido v1.1 (`order.created`, `order.item_added`,
   `order.item_updated`, `order.item_removed`, `order.delivered`,
-  `order.transferred`, `order.closed`). Los `order.*` se enrutan por `hallId`
-  como los de layout, con `entityId` igual al id del pedido y `fields.order`
-  con el pedido completo; no añaden mensajes de protocolo ni cambian las reglas
-  de retirada por `hall.hidden`/`employee.removed`. Realtime conserva y reenvía
-  `ordersVersion` sin interpretarlo: la detección de huecos y la recarga por
-  HTTPS son del cliente.
+  `order.transferred`, `order.payment_added`, `order.closed`). Los `order.*` se
+  enrutan por `hallId` como los de layout, con `entityId` igual al id del pedido
+  y `fields.order` con el pedido completo; no añaden mensajes de protocolo ni
+  cambian las reglas de retirada por `hall.hidden`/`employee.removed`. Realtime
+  conserva y reenvía `ordersVersion` sin interpretarlo: la detección de huecos y
+  la recarga por HTTPS son del cliente.
 - Al alcanzar el `exp` del JWT se cierra la conexión con 4401 y se deja de
   reenviar eventos a esa conexión. No hay refresh.
 - Sin identidad/RabbitMQ accesibles no se autoriza nada; se cierra 4401. Sin la
@@ -174,3 +174,11 @@ retirada sin cambios. `realtime_network` abre WSS real y comprueba que un
 `order.created` llega a un admin y un mesero suscritos al mismo salón
 conservando `ordersVersion`, y que los eventos de layout siguen reenviándose con
 ese campo. Evidencia en `/tmp/opencode/orders-realtime/`, fuera del repositorio.
+
+Pagos parciales v1.1 añadieron `order.payment_added` a la lista cerrada (23
+`kind`). `realtime_subscriptions` cubre su parseo y reenvío conservando
+`payments`, `totalPaid` y `remaining`, además de la regresión de los siete
+`kind` anteriores; `realtime_network` comprueba que llega a admin y mesero
+suscritos al mismo salón. CTest **7/7** en verde con el mismo build CMake
+offline; evidencia en `/tmp/opencode/payments-realtime/`, fuera del
+repositorio.

@@ -266,7 +266,8 @@ void operation_events() {
     // Every order event parses with its order in fields and is forwarded with
     // the same ordersVersion.
     for (const auto* kind : {"order.created", "order.item_added", "order.item_updated",
-             "order.item_removed", "order.delivered", "order.transferred", "order.closed"}) {
+             "order.item_removed", "order.delivered", "order.transferred",
+             "order.payment_added", "order.closed"}) {
         auto order_event = parse_operation_event(
             std::string(R"({"hallId":2,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":21,"kind":")") +
             kind +
@@ -282,6 +283,21 @@ void operation_events() {
               order_message["event"]["fields"]["order"]["id"] == 41,
             "order event forwarded unchanged");
     }
+
+    // A partial payment event keeps the payment breakdown when forwarded.
+    auto payment_event = parse_operation_event(
+        R"({"hallId":2,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":22,"kind":"order.payment_added","entityId":41,"fields":{"order":{"id":41,"hallId":2,"tableId":3,"external":false,"customerName":null,"status":"waiting","openedBy":9,"openedAt":"2026-11-26T12:00:00Z","closedAt":null,"items":[],"total":7000,"totalPaid":3500,"remaining":3500,"payments":[{"id":7,"method":"cash","amount":3500,"createdBy":9,"createdAt":"2026-11-26T12:05:00Z"}]}},"occurredAt":"2026-11-26T12:05:01Z"})");
+    check(payment_event.kind == "order.payment_added" && payment_event.entity_id == 41 &&
+          payment_event.orders_version == 22 &&
+          payment_event.fields["order"]["totalPaid"] == 3500,
+        "payment event parsed");
+    auto payment_message = strict_json(event_message(payment_event));
+    check(payment_message["event"]["kind"] == "order.payment_added" &&
+          payment_message["event"]["ordersVersion"] == 22 &&
+          payment_message["event"]["fields"]["order"]["totalPaid"] == 3500 &&
+          payment_message["event"]["fields"]["order"]["remaining"] == 3500 &&
+          payment_message["event"]["fields"]["order"]["payments"][0]["method"] == "cash",
+        "payment event forwarded unchanged");
 
     auto reject = [](const std::string& body) {
         try {
@@ -320,7 +336,8 @@ void operation_events() {
     check(!event_forbids_subscription(event(1, "employee.assigned", 7), 7),
         "employee.assigned never authorizes");
     for (const auto* kind : {"order.created", "order.item_added", "order.item_updated",
-             "order.item_removed", "order.delivered", "order.transferred", "order.closed"})
+             "order.item_removed", "order.delivered", "order.transferred",
+             "order.payment_added", "order.closed"})
         check(!event_forbids_subscription(event(1, kind, 41), 7),
             "order events never change removal rules");
 }

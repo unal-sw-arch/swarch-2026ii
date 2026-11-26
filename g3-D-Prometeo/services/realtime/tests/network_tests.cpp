@@ -328,16 +328,18 @@ void expect_event(const Frame& frame, int hall) {
         "event message: " + frame.payload);
 }
 
-void expect_order_event(const Frame& frame, int hall, int entity, int orders) {
+Json::Value expect_order_event(const Frame& frame, const std::string& kind, int hall,
+    int entity, int orders) {
     auto value = strict_json(frame.payload);
     check(value["type"] == "event" && value["event"]["hallId"] == hall &&
-          value["event"]["kind"] == "order.created" &&
+          value["event"]["kind"] == kind &&
           value["event"]["entityId"] == entity &&
           value["event"]["ordersVersion"] == orders &&
           value["event"]["fields"]["order"]["id"] == entity &&
           value["event"]["fields"]["order"]["hallId"] == hall &&
           value["event"]["fields"]["order"]["total"] == 7000,
         "order event message: " + frame.payload);
+    return value;
 }
 
 OperationEvent event(int hall, const std::string& kind, std::optional<int> entity) {
@@ -644,9 +646,20 @@ int main() {
             auto order_event = parse_operation_event(
                 R"({"hallId":8,"layoutVersion":12,"permissionsVersion":5,"ordersVersion":21,"kind":"order.created","entityId":41,"fields":{"order":{"id":41,"hallId":8,"tableId":3,"external":false,"customerName":null,"status":"waiting","openedBy":9,"openedAt":"2026-11-26T12:00:00Z","closedAt":null,"items":[{"id":11,"productId":5,"name":"Cafe","unitValue":3500,"quantity":2,"deliveredQuantity":1}],"total":7000}},"occurredAt":"2026-11-26T12:00:01Z"})");
             server.hub.publish(order_event);
-            expect_order_event(admin.expect_message(), 8, 41, 21);
-            expect_order_event(waiter_client.expect_message(), 8, 41, 21);
+            (void)expect_order_event(admin.expect_message(), "order.created", 8, 41, 21);
+            (void)expect_order_event(waiter_client.expect_message(), "order.created", 8, 41, 21);
             std::cout << "network: order.created reaches admin and waiter over WSS\n";
+            auto payment_event = parse_operation_event(
+                R"({"hallId":8,"layoutVersion":12,"permissionsVersion":5,"ordersVersion":22,"kind":"order.payment_added","entityId":41,"fields":{"order":{"id":41,"hallId":8,"tableId":3,"external":false,"customerName":null,"status":"waiting","openedBy":9,"openedAt":"2026-11-26T12:00:00Z","closedAt":null,"items":[{"id":11,"productId":5,"name":"Cafe","unitValue":3500,"quantity":2,"deliveredQuantity":1}],"total":7000,"totalPaid":3500,"remaining":3500,"payments":[{"id":7,"method":"cash","amount":3500,"createdBy":9,"createdAt":"2026-11-26T12:05:00Z"}]}},"occurredAt":"2026-11-26T12:05:01Z"})");
+            server.hub.publish(payment_event);
+            auto admin_payment = expect_order_event(
+                admin.expect_message(), "order.payment_added", 8, 41, 22);
+            auto waiter_payment = expect_order_event(
+                waiter_client.expect_message(), "order.payment_added", 8, 41, 22);
+            check(admin_payment["event"]["fields"]["order"]["totalPaid"] == 3500 &&
+                  waiter_payment["event"]["fields"]["order"]["payments"][0]["amount"] == 3500,
+                "payment event keeps the payment breakdown");
+            std::cout << "network: order.payment_added reaches admin and waiter over WSS\n";
             status.by_sid.clear();
         }
 
