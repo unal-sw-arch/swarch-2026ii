@@ -143,9 +143,15 @@ if [[ "$dry_run" -eq 1 ]]; then
     exit 0
 fi
 
-if ! server_ready "$origin"; then
+api_host="${origin#*://}"
+api_host="${api_host%%/*}"
+api_host="${api_host%%:*}"
+if ! getent hosts "$api_host" >/dev/null 2>&1; then
+    printf 'Aviso: %s no resuelve por DNS; el cliente lo buscará por UDP en la LAN.\n' \
+        "$api_host" >&2
+elif ! server_ready "$origin"; then
     die "el servidor no responde en $origin/health. Arránquelo con:
-  docker compose --env-file .local/dev.env up --build --detach"
+  scripts/local/start_stack.sh"
 fi
 
 cd -- "$target"

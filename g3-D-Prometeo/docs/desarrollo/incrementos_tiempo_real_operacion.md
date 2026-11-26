@@ -257,6 +257,7 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
 - [x] Integration tests Linux de las pantallas nuevas (operativo y admin).
 - [x] Exposición LAN: DNS/IP en SAN, WSS directo en `0.0.0.0`, orígenes en clientes.
 - [x] Arranque único: imágenes, migraciones, provisión AMQP y `--wait` en un script.
+- [x] Descubrimiento LAN por UDP broadcast, host lógico estable y APK recompiladas.
 - [ ] P6: Android, aceptación formal completa y multi-instancia pendientes.
 - [ ] Respaldo horario PostgreSQL→D1/KV (destino futuro, sin código actual).
 

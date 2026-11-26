@@ -201,7 +201,7 @@ El script:
    migración aplicada cambió.
 4. Provisiona las cuentas/colas AMQP de identidad y operación.
 5. Levanta todo el perfil `realtime` con `--wait`: identidad, catálogo,
-   operación, reportes, MongoDB, realtime y gateway.
+   operación, reportes, MongoDB, realtime, gateway y descubrimiento LAN.
 
 Opciones: `--no-build` reutiliza imágenes; `--realtime-port` cambia el WSS;
 `--dry-run` muestra las órdenes sin tocar Docker. No imprime secretos y no
@@ -267,6 +267,22 @@ material anterior queda en `backups/`. `REALTIME_PUBLIC_ORIGIN` pasa al DNS, as�
 que **hay que reconstruir todos los clientes** con ese origen (el servicio valida
 el `htu` de DPoP contra el origen configurado) y reiniciar gateway y realtime.
 
+### Descubrimiento LAN
+
+Los clientes nativos ya no necesitan que `prometeo` resuelva por DNS. El
+servicio `discovery` (UDP `5354`, `network_mode: host`) anuncia la IP que el
+servidor usaría para responder a cada cliente; el cliente mantiene
+`https://prometeo:8443` / `wss://prometeo:9443` para TLS, SNI y DPoP y solo
+cambia el destino del socket.
+
+- Se inicia con `start_stack.sh`; no hay pasos extra.
+- Solo responde a fuentes privadas/link-local/loopback/CGNAT.
+- La IP se cachea 5 minutos y se invalida si falla una conexión.
+- Si la red bloquea broadcast o aísla clientes, no hay descubrimiento.
+- El host de `.local` y el `--dart-define` de los APK deben coincidir.
+- `run_flutter.sh` omite la comprobación HTTP si el nombre no resuelve y deja
+  que el cliente descubra; en una red con DNS sigue comprobando `/health`.
+
 Ejemplo de build Android para la LAN (sin emulador; el define viaja en el APK):
 
 ```sh
@@ -280,6 +296,7 @@ for client in operational admin; do
 done
 ```
 
+El APK incluye el descubrimiento UDP automáticamente; no hay un define extra.
 Salida: `apps/<cliente>/build/app/outputs/flutter-apk/app-release.apk`. El APK
 se firma con la clave de depuración del proyecto; para distribución real hay que
 configurar una clave de release. No usar `--no-pub` en el build de release: el
@@ -334,7 +351,9 @@ manualmente al finalizar; el script nunca modifica almacenes de confianza.
 No distribuir `private.key`, `*.key`, `private.pem` ni `dev.env`.
 
 Flutter nativo puede cargar explícitamente la CA usando el cliente implementado.
-El lanzador resuelve la URL y el certificado desde `.local/` y comprueba `/health`:
+El lanzador resuelve la URL y el certificado desde `.local/`. Si el host no
+resuelve por DNS, deja que el cliente lo descubra por UDP; si resuelve,
+comprueba `/health`:
 
 ```sh
 scripts/local/run_flutter.sh admin
@@ -363,6 +382,7 @@ navegador. No usar excepciones TLS ni callbacks permisivos.
 
 ```sh
 python3 -B -m unittest discover -s scripts/local -p 'test_*.py' -v
+PYTHONPATH=services/discovery python3 -B -m unittest discover -s services/discovery/tests -v
 docker build --target config-test --tag prometeologin-gateway:config-test api_gateway
 ```
 
@@ -379,9 +399,12 @@ RabbitMQ, los grupos `REALTIME_OPERATION_*`/`OPERATION_PERMISSIONS_*`/
 `CATALOG_*`/`OPERATION_CATALOG_*`, la publicación loopback por defecto y la
 LAN con un host no loopback. `test_run_flutter.py` cubre la interfaz de
 `run_flutter.sh`; `test_start_stack.py` cubre el arranque único con `docker` y
-`python3` sustitutos. Ninguna abre ventanas ni contacta servidores reales. Si no
-hay Docker se omiten explícitamente los de Compose. Las pruebas Docker del
-gateway se describen en su README.
+`python3` sustitutos; `services/discovery/tests` cubre el protocolo UDP. Las
+pruebas live `device_auth/test/live_discovery_test.dart` y
+`operational_client/test/live_realtime_discovery_test.dart` son opt-in con
+`PROMETEO_CA_CERT_BASE64` y usan el stack real. Ninguna suite normal abre
+ventanas ni contacta servidores reales. Si no hay Docker se omiten los de
+Compose. Las pruebas Docker del gateway se describen en su README.
 
 Estas pruebas locales no sustituyen un E2E de stack. La integración P5d ejecutó
 uno real y aislado (login admin/mesero, WSS, suscripciones, eventos AMQP,

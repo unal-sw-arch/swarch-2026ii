@@ -23,11 +23,17 @@ cliente; `services/client_auth_api.dart` adapta las respuestas a `ClientSession`
 
 ```sh
 flutter pub get
-flutter run --dart-define=RESTAURANT_API_URL=https://servidor.lan:8443
+flutter run \
+  --dart-define=RESTAURANT_API_URL=https://servidor.lan:8443 \
+  --dart-define=REALTIME_PUBLIC_ORIGIN=wss://servidor.lan:9443
 flutter analyze
 flutter test
 ```
 
+
+En nativo, si `RESTAURANT_API_URL` usa un nombre DNS como `prometeo`, el
+cliente lo descubre por UDP `5354` en la LAN y conecta a la IP anunciada sin
+cambiar el host TLS/DPoP. `localhost` e IP literales no hacen descubrimiento.
 El valor por defecto es `https://localhost:8443`. En nativo puede añadirse la CA
 PEM de desarrollo con `--dart-define=PROMETEO_CA_CERT_BASE64=<base64-del-PEM>`;
 en web debe confiarse manualmente la raíz en navegador/SO. Solo HTTPS y nunca

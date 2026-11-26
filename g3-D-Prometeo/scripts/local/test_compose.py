@@ -68,9 +68,10 @@ class ComposeTests(unittest.TestCase):
         services = self.config["services"]
         self.assertEqual(
             set(services), {"postgres", "identity", "catalog", "operation", "gateway",
-                            "rabbitmq", "realtime", "reports", "mongo"})
+                            "rabbitmq", "realtime", "reports", "mongo",
+                            "discovery"})
         for name in ("postgres", "identity", "catalog", "operation", "rabbitmq",
-                     "reports", "mongo"):
+                     "reports", "mongo", "discovery"):
             self.assertFalse(services[name].get("ports"))
         self.assertEqual(len(services["gateway"]["ports"]), 1)
         published = services["gateway"]["ports"][0]
@@ -84,6 +85,18 @@ class ComposeTests(unittest.TestCase):
         self.assertEqual(realtime["protocol"], "tcp")
         self.assertEqual(services["realtime"]["profiles"], ["realtime"])
         self.assertTrue(all("container_name" not in service for service in services.values()))
+
+    def test_discovery_uses_host_network_and_advertises_shared_origin(self):
+        discovery = self.config["services"]["discovery"]
+        self.assertEqual(discovery["network_mode"], "host")
+        self.assertNotIn("networks", discovery)
+        self.assertNotIn("ports", discovery)
+        env = discovery["environment"]
+        identity = self.config["services"]["identity"]["environment"]
+        self.assertEqual(env["PUBLIC_API_ORIGIN"], identity["PUBLIC_API_ORIGIN"])
+        self.assertEqual(env["REALTIME_PUBLIC_ORIGIN"], "wss://localhost:9443")
+        self.assertEqual(env["PROMETEO_DISCOVERY_PORT"], "5354")
+        self.assertTrue(discovery["read_only"])
 
     def test_catalog_uses_own_database_public_key_and_shared_identity_profile(self):
         catalog = self.config["services"]["catalog"]

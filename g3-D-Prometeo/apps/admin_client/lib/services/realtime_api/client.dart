@@ -8,7 +8,6 @@ const _defaultRealtimeOrigin = String.fromEnvironment(
   'REALTIME_PUBLIC_ORIGIN',
   defaultValue: 'wss://localhost:9443',
 );
-const _caCertificateBase64 = String.fromEnvironment('PROMETEO_CA_CERT_BASE64');
 
 /// Origen externo `wss://host[:puerto]`, sin path, query ni credenciales.
 Uri realtimeOrigin([String value = _defaultRealtimeOrigin]) {
@@ -276,12 +275,7 @@ final class RealtimeClient {
     if (!_closes.isClosed) _closes.add(close);
   }
 
-  HttpClient? _createHttpClient() {
-    if (_caCertificateBase64.isEmpty) return null;
-    final context = SecurityContext(withTrustedRoots: true)
-      ..setTrustedCertificatesBytes(base64.decode(_caCertificateBase64));
-    return HttpClient(context: context);
-  }
+  HttpClient? _createHttpClient() => createPrometeoHttpClient();
 }
 
 Future<RealtimeSocket> _connectWebSocket(

@@ -81,8 +81,14 @@ scripts/local/start_stack.sh
 
 El script espera a PostgreSQL/RabbitMQ, aplica migraciones pendientes, ejecuta
 la provisión AMQP idempotente y levanta identidad, catálogo, operación,
-reportes, MongoDB, realtime y gateway. `--no-build` reutiliza las imágenes ya
-construidas. Con el servidor arrancado, el cliente se lanza así:
+reportes, MongoDB, realtime, gateway y descubrimiento LAN. `--no-build` reutiliza las imágenes ya
+construidas.
+
+En la **misma red local** los clientes descubren el servidor por UDP `5354`: el
+host lógico `prometeo` se conserva para TLS/DPoP y el socket va a la IP anunciada
+por el servidor. No hace falta IP fija ni DNS del router; solo que la red permita
+broadcast. Si hay firewall, debe permitir `5354/udp` además de `8443/tcp` y
+`9443/tcp`. Con el servidor arrancado, el cliente se lanza así:
 
 ```bash
 scripts/local/run_flutter.sh admin        # o operational

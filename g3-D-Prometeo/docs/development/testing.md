@@ -507,15 +507,26 @@ probaron dispositivos físicos Android/iOS.
 - `scripts/local/start_stack.sh` arranca todo con un comando: espera
   PostgreSQL/RabbitMQ, aplica migraciones pendientes con `initialize.py`,
   provisiona AMQP y levanta el perfil `realtime` con `--wait`.
+- Descubrimiento LAN: `services/discovery` escucha UDP `5354` con
+  `network_mode: host` y anuncia la IP de la ruta hacia cada cliente. El
+  cliente conserva `prometeo` para TLS/SNI/DPoP y solo cambia el socket; cachea
+  la IP 5 minutos, la invalida al fallar y cae a DNS si no hay anuncio. No
+  descubre con `localhost`, IP literal o `PROMETEO_DISCOVERY=false`.
 
 | Verificación | Resultado |
 |---|---|
-| `test_prepare_dev` + `test_compose` + `test_run_flutter` + `test_start_stack` | **86/86** |
-| Compose renderizado con host LAN | gateway `8443→443`; realtime `0.0.0.0:9443→8443` |
+| `test_prepare_dev` + `test_compose` + `test_run_flutter` + `test_start_stack` | **87/87** |
+| `services/discovery` unitarias | **9/9** |
+| Compose renderizado con host LAN | gateway `8443→443`; realtime `0.0.0.0:9443→8443`; discovery `host` |
 | `.local` real migrado | secretos intactos, SAN realtime con `prometeo` e IP LAN |
-| Arranque único real | 9/9 contenedores arriba; gateway `/health` 200; login/sesión/halls 200 |
-| APK release | operativo 57.7 MB y admin 60.2 MB; orígenes y CA embebidos |
+| Arranque único real | **10/10** contenedores; gateway `/health` 200 |
+| Descubrimiento real sin DNS | IP `192.168.1.157`; login/sesión/halls 200 |
+| WSS real sin DNS | handshake DPoP completo con `RealtimeClient` |
+| `flutter test` device_auth | 36 aprobadas + 5 opt-in omitidas |
+| `flutter test` operativo / admin | 170 + 1 opt-in / 276 + 3 opt-in |
+| APK release con descubrimiento | operativo 57.8 MB y admin 60.3 MB |
 
-Evidencia: `/tmp/opencode/p16-lan/`. Límites: sin prueba con una segunda
-máquina/dispositivo físico; DNS y firewall los configura el operador; una CA
+Evidencia: `/tmp/opencode/p16-lan/`. Límites: sin prueba con un teléfono físico;
+redes con broadcast bloqueado o aislamiento de clientes no permiten descubrir;
+iOS exige permiso de red local; DNS/firewall los configura el operador; una CA
 pública con DNS-01 queda fuera de alcance.

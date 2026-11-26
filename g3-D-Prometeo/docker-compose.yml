@@ -370,6 +370,22 @@ services:
     networks:
       - api
 
+  # Descubrimiento LAN por UDP broadcast. Comparte la red del host para
+  # anunciar la IP de la interfaz correcta en cualquier red, sin DNS ni IP fija.
+  discovery:
+    build:
+      context: ./services/discovery
+    network_mode: host
+    user: "${PROMETEO_RUNTIME_UID:?Falta UID no root preparado}:${PROMETEO_RUNTIME_GID:?Falta GID preparado}"
+    environment:
+      PROMETEO_ENV: ${PROMETEO_ENV:?Se requiere entorno explícito}
+      PUBLIC_API_ORIGIN: ${PUBLIC_API_ORIGIN:?Falta origen HTTPS externo}
+      REALTIME_PUBLIC_ORIGIN: ${REALTIME_PUBLIC_ORIGIN:-wss://localhost:9443}
+      PROMETEO_DISCOVERY_PORT: ${PROMETEO_DISCOVERY_PORT:-5354}
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+
   # Broker AMQP 0-9-1/TLS de laboratorio. Sin puertos al host, sin management.
   # Nombre de nodo fijo para que el volumen nombrado sobreviva a recreaciones.
   rabbitmq:
