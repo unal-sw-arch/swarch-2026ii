@@ -32,6 +32,26 @@ Timestamp date(const Json::Value& object, const char* name) {
     require(time >= 0 && time <= 253402257600LL);
     return time;
 }
+std::string trimmed_claim(const Json::Value& payload, const char* name) {
+    const auto& value = payload[name];
+    if (!value.isString()) return {};
+    auto text = value.asString();
+    if (text.find('\0') != std::string::npos) return {};
+    auto first = text.find_first_not_of(" \t\r\n");
+    if (first == std::string::npos) return {};
+    auto last = text.find_last_not_of(" \t\r\n");
+    return text.substr(first, last - first + 1);
+}
+// Activity authors are informational. A token issued without fullName/username
+// must keep working, so missing or odd claims fall back to the subject instead
+// of rejecting the session.
+std::string author_name(const Json::Value& payload, int user_id) {
+    for (const char* name : {"fullName", "username"}) {
+        auto value = trimmed_claim(payload, name);
+        if (!value.empty()) return value;
+    }
+    return "Usuario #" + std::to_string(user_id);
+}
 // Only the two approved client/role pairs are accepted: admin/admin and
 // operational/waiter. Any other pairing is an invalid session.
 Role paired_role(const Json::Value& payload) {
@@ -56,7 +76,7 @@ Security::Security(std::string public_key, std::string kid, std::string issuer,
 }
 ValidatedProof Security::validate(const std::string& authorization, const std::string& proof,
     const std::string& method, const std::string& original_path) const {
-    std::string token, expected_jkt;
+    std::string token, expected_jkt, name;
     Role role = Role::Admin;
     int user_id = 0;
     try {
@@ -78,6 +98,7 @@ ValidatedProof Security::validate(const std::string& authorization, const std::s
         require(p["cnf"].isObject());
         expected_jkt = text(p["cnf"], "jkt");
         require(unbase64url(expected_jkt).size() == 32);
+        name = author_name(p, user_id);
     } catch (const std::exception&) { throw AuthError(401, "INVALID_SESSION"); }
     try {
         auto document = decode(proof);
@@ -95,7 +116,7 @@ ValidatedProof Security::validate(const std::string& authorization, const std::s
         require(text(p, "htm") == method && text(p, "htu") == origin_ + path);
         auto jti = text(p, "jti"), jkt = thumbprint(h["jwk"]);
         require(jti.size() <= 256 && jkt == expected_jkt && text(p, "ath") == sha256url(token));
-        return {role, user_id, jkt, jti, issued + max_age_ + 1};
+        return {role, user_id, name, jkt, jti, issued + max_age_ + 1};
     } catch (const std::exception&) { throw AuthError(401, "INVALID_DPOP_PROOF"); }
 }
 }  // namespace operation

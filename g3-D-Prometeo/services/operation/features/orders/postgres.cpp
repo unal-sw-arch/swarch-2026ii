@@ -302,7 +302,7 @@ std::optional<OrderWithHall> PostgresOrders::order_with_hall(int user_id, int or
 }
 
 std::optional<OrderHistory> PostgresOrders::order_history(
-    int user_id, int hall_id, int limit) {
+    int user_id, int hall_id, std::optional<OrderStatus> status, int limit) {
     Database db(conninfo_);
     db.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
     auto hall = db.query(hall_summary_sql() + " WHERE h.id=$2",
@@ -313,21 +313,29 @@ std::optional<OrderHistory> PostgresOrders::order_history(
     }
     OrderHistory history;
     history.hall = read_hall(hall, 0);
+    auto status_text = status ? order_status_text(*status) : std::string("all");
+    // Closed keeps the historical order; all and open statuses use the last
+    // known activity time so a still-open order is not hidden below closed ones.
+    auto order_by = status && *status == OrderStatus::Closed
+        ? "o.closed_at DESC,o.id DESC"
+        : "COALESCE(o.closed_at,o.opened_at) DESC,o.id DESC";
+    auto filter = " AND ($3='all' OR o.status=$3)";
     auto orders = db.query("SELECT " + order_columns() +
-        " FROM public.orders o WHERE o.hall_id=$1 AND o.closed_at IS NOT NULL "
-        "ORDER BY o.closed_at DESC,o.id DESC LIMIT $2",
-        {number(hall_id), number(limit)});
+        " FROM public.orders o WHERE o.hall_id=$1" + filter +
+        " ORDER BY " + order_by + " LIMIT $2",
+        {number(hall_id), number(limit), status_text});
     std::map<int, std::size_t> positions;
     for (int row = 0; row < PQntuples(orders.get()); ++row) {
         history.orders.push_back(read_order_row(orders, row));
         positions[history.orders.back().id] = history.orders.size() - 1;
     }
     if (!history.orders.empty()) {
-        auto items = db.query("SELECT i.order_id,i.id,i.product_id,i.product_name,"
-            "i.unit_value,i.quantity,i.delivered_quantity FROM public.order_items i "
-            "WHERE i.order_id IN (SELECT id FROM public.orders WHERE hall_id=$1 "
-            "AND closed_at IS NOT NULL ORDER BY closed_at DESC,id DESC LIMIT $2) "
-            "ORDER BY i.order_id,i.id", {number(hall_id), number(limit)});
+        auto items = db.query(std::string("SELECT i.order_id,i.id,i.product_id,"
+            "i.product_name,i.unit_value,i.quantity,i.delivered_quantity "
+            "FROM public.order_items i "
+            "WHERE i.order_id IN (SELECT o.id FROM public.orders o WHERE o.hall_id=$1") +
+            filter + " ORDER BY " + order_by + " LIMIT $2) "
+            "ORDER BY i.order_id,i.id", {number(hall_id), number(limit), status_text});
         for (int row = 0; row < PQntuples(items.get()); ++row) {
             auto found = positions.find(integer(items, row, 0));
             if (found == positions.end()) continue;
@@ -336,12 +344,12 @@ std::optional<OrderHistory> PostgresOrders::order_history(
                 big_integer(items, row, 4), integer(items, row, 5),
                 integer(items, row, 6)});
         }
-        auto payments = db.query("SELECT p.order_id,p.id,p.method,p.amount,"
+        auto payments = db.query(std::string("SELECT p.order_id,p.id,p.method,p.amount,"
             "p.created_by,to_char(p.created_at AT TIME ZONE 'UTC',"
             "'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') FROM public.order_payments p "
-            "WHERE p.order_id IN (SELECT id FROM public.orders WHERE hall_id=$1 "
-            "AND closed_at IS NOT NULL ORDER BY closed_at DESC,id DESC LIMIT $2) "
-            "ORDER BY p.order_id,p.id", {number(hall_id), number(limit)});
+            "WHERE p.order_id IN (SELECT o.id FROM public.orders o WHERE o.hall_id=$1") +
+            filter + " ORDER BY " + order_by + " LIMIT $2) "
+            "ORDER BY p.order_id,p.id", {number(hall_id), number(limit), status_text});
         for (int row = 0; row < PQntuples(payments.get()); ++row) {
             auto found = positions.find(integer(payments, row, 0));
             if (found == positions.end()) continue;
@@ -352,6 +360,24 @@ std::optional<OrderHistory> PostgresOrders::order_history(
     }
     db.query("COMMIT");
     return history;
+}
+
+std::optional<OrderHistorySummary> PostgresOrders::order_history_summary(int hall_id) {
+    Database db(conninfo_);
+    db.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    auto hall = db.query("SELECT 1 FROM public.hall WHERE id=$1", {number(hall_id)});
+    if (PQntuples(hall.get()) == 0) {
+        db.query("COMMIT");
+        return std::nullopt;
+    }
+    auto counts = db.query("SELECT count(*) FILTER (WHERE status='waiting'),"
+        "count(*) FILTER (WHERE status='eating'),"
+        "count(*) FILTER (WHERE status='closed') "
+        "FROM public.orders WHERE hall_id=$1", {number(hall_id)});
+    OrderHistorySummary summary{hall_id, integer(counts, 0, 0),
+        integer(counts, 0, 1), integer(counts, 0, 2)};
+    db.query("COMMIT");
+    return summary;
 }
 
 OrderChange PostgresOrders::create_table_order(int hall_id, int table_id, int user_id) {

@@ -70,6 +70,33 @@ int main() {
         auto waiter_proof = security.validate("DPoP " + waiter_access, proof(waiter_payload), "GET",
             "/api/v1/operation/halls");
         check(waiter_proof.role == Role::Waiter && waiter_proof.user_id == 7);
+        // Author names come from fullName, then username, then the subject. A
+        // token without either keeps working instead of failing validation.
+        auto named = [&](Json::Value full_name, Json::Value username) {
+            Json::Value cnf; cnf["jkt"] = jkt;
+            auto builder = jwt::create();
+            builder.set_type("JWT").set_key_id("test").set_issuer("issuer").set_subject("1")
+                .set_payload_claim("role", jwt::claim(Json::Value("admin")))
+                .set_payload_claim("aud", jwt::claim(Json::Value("admin")))
+                .set_payload_claim("cnf", jwt::claim(cnf));
+            if (!full_name.isNull())
+                builder.set_payload_claim("fullName", jwt::claim(full_name));
+            if (!username.isNull())
+                builder.set_payload_claim("username", jwt::claim(username));
+            return builder.set_issued_at(jwt::date(std::chrono::seconds(now)))
+                .set_expires_at(jwt::date(std::chrono::seconds(now + 43200)))
+                .sign(jwt::algorithm::rs256("", rsa));
+        };
+        auto author = [&](const std::string& access_token) {
+            auto claims = payload;
+            claims["ath"] = sha256url(access_token);
+            return security.validate("DPoP " + access_token, proof(claims), "GET",
+                "/api/v1/operation/halls").author_name;
+        };
+        check(author(named(Json::Value("Ana Pérez"), Json::Value("ana"))) == "Ana Pérez");
+        check(author(named(Json::nullValue, Json::Value("ana"))) == "ana");
+        check(author(named(Json::Value("   "), Json::Value("ana"))) == "ana");
+        check(author(named(Json::nullValue, Json::nullValue)) == "Usuario #1");
         // Query is not part of RFC 9449 htu.
         check(security.validate("DPoP " + access, valid, "GET", "/api/v1/operation/halls?q=1").jti == "unique");
         rejects([&] { security.validate("Bearer " + access, valid, "GET", "/api/v1/operation/halls"); }, "INVALID_SESSION");

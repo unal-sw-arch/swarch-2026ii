@@ -29,10 +29,15 @@ public:
     // Any order (open or closed) with its hall summary, for scoped reads and
     // authorization before order-scoped commands.
     virtual std::optional<OrderWithHall> order_with_hall(int user_id, int order_id) = 0;
-    // Closed orders of one hall, newest by closed_at and id, limited to
-    // 1..200 rows. Nullopt means the hall does not exist.
+    // Orders of one hall filtered by status, newest first. Closed uses
+    // closed_at DESC, id DESC; all/open statuses use
+    // COALESCE(closed_at, opened_at) DESC, id DESC. Nullopt means every status.
+    // Limited to 1..200 rows. Nullopt result means the hall does not exist.
     virtual std::optional<OrderHistory> order_history(
-        int user_id, int hall_id, int limit) = 0;
+        int user_id, int hall_id, std::optional<OrderStatus> status, int limit) = 0;
+    // Counts of every order of the hall by status. Nullopt means the hall does
+    // not exist.
+    virtual std::optional<OrderHistorySummary> order_history_summary(int hall_id) = 0;
     virtual OrderChange create_table_order(int hall_id, int table_id, int user_id) = 0;
     virtual OrderChange create_external_order(int hall_id,
         const std::optional<std::string>& customer_name, int user_id) = 0;

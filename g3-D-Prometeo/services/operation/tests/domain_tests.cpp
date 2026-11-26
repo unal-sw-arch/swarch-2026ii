@@ -13,7 +13,7 @@ template <class F> void rejects(F action, int status, const std::string& code) {
     throw std::runtime_error("accepted invalid input");
 }
 ValidatedProof principal(Role role, int user_id = 7) {
-    return {role, user_id, "jkt", "jti", 1700000061};
+    return {role, user_id, "Usuario #" + std::to_string(user_id), "jkt", "jti", 1700000061};
 }
 Hall hall(int id, bool hidden, bool assigned) {
     return {id, "Hall " + std::to_string(id), hidden, assigned};

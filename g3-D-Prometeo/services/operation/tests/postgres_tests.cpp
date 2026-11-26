@@ -841,7 +841,7 @@ int main() {
                 order_remaining(history_closed.order) == 0 &&
                 history_closed.order.payments.size() == 1);
         }
-        auto history = order_repo.order_history(7, pay_hall.id, 50);
+        auto history = order_repo.order_history(7, pay_hall.id, OrderStatus::Closed, 50);
         check(history.has_value() && history->hall.id == pay_hall.id);
         check(history->orders.size() == 4);
         for (std::size_t index = 0; index < history->orders.size(); ++index) {
@@ -855,11 +855,11 @@ int main() {
             check(*newer.closed_at > *older.closed_at ||
                 (*newer.closed_at == *older.closed_at && newer.id > older.id));
         }
-        auto limited_history = order_repo.order_history(7, pay_hall.id, 2);
+        auto limited_history = order_repo.order_history(7, pay_hall.id, OrderStatus::Closed, 2);
         check(limited_history.has_value() && limited_history->orders.size() == 2 &&
             limited_history->orders[0].id == history->orders[0].id &&
             limited_history->orders[1].id == history->orders[1].id);
-        check(!order_repo.order_history(7, 9999999, 50).has_value());
+        check(!order_repo.order_history(7, 9999999, OrderStatus::Closed, 50).has_value());
 
         // Two concurrent payments of 4000 on a 6000 order: one is accepted and
         // the other is rejected, so the sum never exceeds the total and only
@@ -932,7 +932,7 @@ int main() {
         check(!zero_again.effective && zero_again.orders_version == 3);
         auto zero_snapshot = order_repo.orders_snapshot(7, zero_hall.id);
         check(zero_snapshot.has_value() && zero_snapshot->orders.empty());
-        auto zero_history = order_repo.order_history(7, zero_hall.id, 50);
+        auto zero_history = order_repo.order_history(7, zero_hall.id, OrderStatus::Closed, 50);
         check(zero_history.has_value() && zero_history->orders.size() == 1 &&
             zero_history->orders[0].id == zero_order.order.id &&
             zero_history->orders[0].payments.empty() &&
@@ -984,20 +984,65 @@ int main() {
         auto legacy_rows = db.query("SELECT count(*) FROM public.order_payments "
             "WHERE order_id=$1", {number(legacy_order)});
         check(text(legacy_rows, 0, 0) == "1");
-        auto legacy_history = order_repo.order_history(7, legacy_hall.id, 50);
+        auto legacy_history = order_repo.order_history(7, legacy_hall.id, OrderStatus::Closed, 50);
         check(legacy_history.has_value() &&
             legacy_history->orders.size() == 1 &&
             legacy_history->orders[0].id == legacy_order &&
             legacy_history->orders[0].payments.size() == 1 &&
             order_remaining(legacy_history->orders[0]) == 0);
 
-        ValidatedProof replay{Role::Waiter, 7, "jkt", "jti", 1700000061};
+        // Administrative summary and history filters are additive reads over
+        // the same orders. The open order is newer than the legacy closed one.
+        auto open_order = order_repo.create_external_order(legacy_hall.id, "Open", 7);
+        check(open_order.effective && open_order.order.status == OrderStatus::Waiting);
+        auto summary = order_repo.order_history_summary(legacy_hall.id);
+        check(summary.has_value() && summary->hall_id == legacy_hall.id &&
+            summary->waiting == 1 && summary->eating == 0 && summary->closed == 1);
+        check(!order_repo.order_history_summary(9999999).has_value());
+        auto waiting_history = order_repo.order_history(
+            7, legacy_hall.id, OrderStatus::Waiting, 50);
+        check(waiting_history.has_value() && waiting_history->orders.size() == 1 &&
+            waiting_history->orders[0].id == open_order.order.id);
+        auto eating_history = order_repo.order_history(
+            7, legacy_hall.id, OrderStatus::Eating, 50);
+        check(eating_history.has_value() && eating_history->orders.empty());
+        auto all_history = order_repo.order_history(7, legacy_hall.id, std::nullopt, 50);
+        check(all_history.has_value() && all_history->orders.size() == 2 &&
+            all_history->orders[0].id == open_order.order.id &&
+            all_history->orders[1].id == legacy_order);
+        auto closed_history = order_repo.order_history(
+            7, legacy_hall.id, OrderStatus::Closed, 50);
+        check(closed_history.has_value() && closed_history->orders.size() == 1 &&
+            closed_history->orders[0].id == legacy_order);
+
+        // Activity log persistence: the insert assigns id and created_at, and
+        // reads are newest first. Identity is denormalized, with no FK.
+        check(repo.activities(100).empty());
+        repo.record_activity(Activity{0, 7, "Ana Pérez",
+            std::optional<int>(legacy_hall.id), "Salones", "Salón creado", {}});
+        repo.record_activity(Activity{0, 9, "Usuario #9", std::nullopt, "Pedidos",
+            "Pedido abierto", {}});
+        auto activities = repo.activities(100);
+        check(activities.size() == 2 &&
+            activities[0].author_id == 9 && activities[0].author_name == "Usuario #9" &&
+            !activities[0].hall_id.has_value() && activities[0].type == "Pedidos" &&
+            activities[0].modification == "Pedido abierto" &&
+            activities[0].id > activities[1].id &&
+            activities[0].created_at.size() == 20 &&
+            activities[0].created_at.ends_with("Z"));
+        check(repo.activities(1).size() == 1 &&
+            repo.activities(1)[0].id == activities[0].id);
+        auto stored_activity = db.query("SELECT count(*) FROM public.activity_log "
+            "WHERE author_id=$1 AND author_name=$2", {number(7), "Ana Pérez"});
+        check(text(stored_activity, 0, 0) == "1");
+
+        ValidatedProof replay{Role::Waiter, 7, "Usuario #7", "jkt", "jti", 1700000061};
         auto first = std::async(std::launch::async, [&] { return repo.consume(replay, 1700000000); });
         auto second = std::async(std::launch::async, [&] { return repo.consume(replay, 1700000000); });
         check(first.get() != second.get());
         PostgresRepository restarted(conninfo);
         check(!restarted.consume(replay, 1700000000));
-        check(restarted.consume({Role::Waiter, 7, "jkt", "jti2", 1700000122}, 1700000061));
+        check(restarted.consume({Role::Waiter, 7, "Usuario #7", "jkt", "jti2", 1700000122}, 1700000061));
         db.query("DELETE FROM public.dpop_replays WHERE expires_at < now()");
         std::cout << "postgres passed: layout reads, structure writes, partial geometry,"
             " hall locking, orders v1 (occupation/status/versions/snapshots),"

@@ -3,6 +3,7 @@
 #include "features/auth/domain.h"
 #include <openssl/pem.h>
 #include <jwt-cpp/traits/open-source-parsers-jsoncpp/defaults.h>
+#include <optional>
 namespace fixture {
 inline std::string private_key(bool rsa) {
     std::unique_ptr<EVP_PKEY_CTX, decltype(&EVP_PKEY_CTX_free)> ctx(
@@ -25,16 +26,23 @@ struct Session {
     operation::Timestamp now = 1700000000;
     std::string public_key() const { auto key = operation::read_private_key(rsa); return operation::public_pem(key.get()); }
     std::string token(const std::string& role = "admin", const std::string& audience = "admin",
-                      int subject = 1) const {
+                      int subject = 1,
+                      const std::optional<std::string>& full_name = std::nullopt,
+                      const std::optional<std::string>& username = std::nullopt) const {
         auto key = operation::read_private_key(ec);
         Json::Value cnf;
         cnf["jkt"] = operation::thumbprint(operation::public_jwk(key.get()));
-        return jwt::create().set_type("JWT").set_key_id("test").set_issuer("issuer")
+        auto builder = jwt::create();
+        builder.set_type("JWT").set_key_id("test").set_issuer("issuer")
             .set_subject(std::to_string(subject))
             .set_payload_claim("aud", jwt::claim(Json::Value(audience)))
             .set_payload_claim("role", jwt::claim(Json::Value(role)))
-            .set_payload_claim("cnf", jwt::claim(cnf))
-            .set_issued_at(jwt::date(std::chrono::seconds(now)))
+            .set_payload_claim("cnf", jwt::claim(cnf));
+        if (full_name)
+            builder.set_payload_claim("fullName", jwt::claim(Json::Value(*full_name)));
+        if (username)
+            builder.set_payload_claim("username", jwt::claim(Json::Value(*username)));
+        return builder.set_issued_at(jwt::date(std::chrono::seconds(now)))
             .set_expires_at(jwt::date(std::chrono::seconds(now + 43200)))
             .sign(jwt::algorithm::rs256("", rsa));
     }

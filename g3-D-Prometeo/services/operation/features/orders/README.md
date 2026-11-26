@@ -46,7 +46,11 @@
 - La migración `0004` rellena un pago sintético `legacy` por el total de los
   pedidos cerrados por la v1 anterior, para que todo pedido cerrado tenga
   `totalPaid=total` y `remaining=0`.
-- `GET /halls/{id}/orders/history?limit=50` devuelve pedidos cerrados por
-  `closed_at DESC, id DESC`, con `limit` 1..200 y la autorización del snapshot.
-  Cada pedido incluye `payments`, `totalPaid` y `remaining=0`.
+- `GET /halls/{id}/orders/history?limit=50&status=closed` devuelve los pedidos
+  filtrados por estado. `closed` (por defecto) usa `closed_at DESC, id DESC`;
+  `waiting`, `eating` y `all` usan `COALESCE(closed_at, opened_at) DESC,
+  id DESC`. `limit` es 1..200 y la autorización es la del snapshot. Cada pedido
+  incluye `payments`, `totalPaid` y `remaining`. El resumen
+  `/orders/history/summary` es exclusivo de administrador y cuenta todos los
+  pedidos del salón por estado.
 - Sin propina, devoluciones, desglose por productos ni change en v1.1.

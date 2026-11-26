@@ -79,6 +79,13 @@ std::optional<OrderStatus> parse_order_status(const std::string& text) {
     if (text == "closed") return OrderStatus::Closed;
     return std::nullopt;
 }
+std::optional<OrderStatus> parse_history_status(const std::string& text) {
+    if (text.empty() || text == "closed") return OrderStatus::Closed;
+    if (text == "all") return std::nullopt;
+    auto status = parse_order_status(text);
+    if (!status) throw AuthError(400, "VALIDATION_ERROR");
+    return status;
+}
 OrderStatus derived_order_status(const std::vector<OrderItem>& items) {
     if (items.empty()) return OrderStatus::Waiting;
     for (const auto& item : items)
@@ -143,6 +150,14 @@ Json::Value order_history_json(const OrderHistory& history) {
     body["hallId"] = history.hall.id;
     body["orders"] = Json::Value(Json::arrayValue);
     for (const auto& order : history.orders) body["orders"].append(order_json(order));
+    return body;
+}
+Json::Value order_history_summary_json(const OrderHistorySummary& summary) {
+    Json::Value body;
+    body["hallId"] = summary.hall_id;
+    body["waiting"] = summary.waiting;
+    body["eating"] = summary.eating;
+    body["closed"] = summary.closed;
     return body;
 }
 Json::Value product_json(const CatalogProduct& product) {

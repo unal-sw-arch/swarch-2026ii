@@ -545,4 +545,34 @@ std::optional<WallUpdate> PostgresRepository::update_wall_geometry(
     return WallUpdate{current, layout_version, lock.permissions_version, effective,
         std::move(changed), lock.orders_version};
 }
+void PostgresRepository::record_activity(const Activity& activity) {
+    Database db(conninfo_);
+    db.query("INSERT INTO public.activity_log"
+        "(author_id,author_name,hall_id,type,modification) VALUES($1,$2,$3,$4,$5)",
+        {number(activity.author_id), activity.author_name,
+         activity.hall_id ? std::optional<std::string>(number(*activity.hall_id))
+                          : std::nullopt,
+         activity.type, activity.modification});
+}
+std::vector<Activity> PostgresRepository::activities(int limit) {
+    Database db(conninfo_);
+    auto result = db.query("SELECT id,author_id,author_name,hall_id,type,modification,"
+        "to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') "
+        "FROM public.activity_log ORDER BY created_at DESC,id DESC LIMIT $1",
+        {number(limit)});
+    std::vector<Activity> rows;
+    rows.reserve(static_cast<std::size_t>(PQntuples(result.get())));
+    for (int row = 0; row < PQntuples(result.get()); ++row) {
+        Activity activity;
+        activity.id = big_integer(result, row, 0);
+        activity.author_id = integer(result, row, 1);
+        activity.author_name = text(result, row, 2);
+        if (!PQgetisnull(result.get(), row, 3)) activity.hall_id = integer(result, row, 3);
+        activity.type = text(result, row, 4);
+        activity.modification = text(result, row, 5);
+        activity.created_at = text(result, row, 6);
+        rows.push_back(std::move(activity));
+    }
+    return rows;
+}
 }  // namespace operation

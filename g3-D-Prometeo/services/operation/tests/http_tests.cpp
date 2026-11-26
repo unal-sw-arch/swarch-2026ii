@@ -18,7 +18,9 @@ public:
     int hall_lookups = 0, employee_reads = 0;
     int last_user = 0;
     std::map<int, long long> layout_versions;
-    bool accept = true, health = true, failure = false;
+    bool accept = true, health = true, failure = false, fail_activity = false;
+    long long next_activity_id = 1;
+    std::vector<Activity> activity_store;
     std::vector<Hall> stored;
     std::optional<Layout> stored_layout;
     std::set<std::pair<int, int>> assignments;
@@ -264,13 +266,31 @@ public:
             changed_fields.push_back("rotation");
         return WallUpdate{next, layout_version(hall_id), 1, changed, changed_fields};
     }
+    void record_activity(const Activity& activity) override {
+        if (fail_activity) throw std::runtime_error("ACTIVITY SECRET MUST NOT ESCAPE");
+        Activity stored = activity;
+        stored.id = next_activity_id++;
+        stored.created_at = "2026-11-26T12:00:00Z";
+        activity_store.push_back(stored);
+    }
+    std::vector<Activity> activities(int limit) override {
+        std::vector<Activity> rows(activity_store.rbegin(), activity_store.rend());
+        if (static_cast<int>(rows.size()) > limit)
+            rows.resize(static_cast<std::size_t>(limit));
+        return rows;
+    }
 };
 class NullOrders final : public OrdersRepository {
 public:
     std::optional<OrdersSnapshot> orders_snapshot(int, int) override { return std::nullopt; }
     std::optional<HallProducts> products_for_hall(int, int) override { return std::nullopt; }
     std::optional<OrderWithHall> order_with_hall(int, int) override { return std::nullopt; }
-    std::optional<OrderHistory> order_history(int, int, int) override { return std::nullopt; }
+    std::optional<OrderHistory> order_history(int, int, std::optional<OrderStatus>, int) override {
+        return std::nullopt;
+    }
+    std::optional<OrderHistorySummary> order_history_summary(int) override {
+        return std::nullopt;
+    }
     OrderChange create_table_order(int, int, int) override { throw AuthError(503, "DATABASE_UNAVAILABLE"); }
     OrderChange create_external_order(int, const std::optional<std::string>&, int) override {
         throw AuthError(503, "DATABASE_UNAVAILABLE");
@@ -1090,6 +1110,73 @@ int main() {
         response = controller.handle(authenticated(session, waiter_token,
             "/api/v1/operation/halls/1/walls/zero", drogon::Patch, "PATCH", R"({"x":2})"));
         expect_error(response, 404, "WALL_NOT_FOUND");
+
+        // Administrative activity log: admin-only read, newest first, JSON
+        // shape, limits and the author copied from the token claims.
+        auto author_token = session.token("admin", "admin", 1, "Ana Pérez", "ana");
+        auto activity_before = repo.activity_store.size();
+        response = controller.handle(authenticated(session, author_token,
+            "/api/v1/operation/halls", drogon::Post, "POST", R"({"name":"ConAutor"})"));
+        if (status(response) != 201) return 1;
+        auto authored_hall = (*response->getJsonObject())["id"].asInt();
+        if (repo.activity_store.size() != activity_before + 1) return 1;
+        const auto& authored = repo.activity_store.back();
+        if (authored.author_id != 1 || authored.author_name != "Ana Pérez" ||
+            authored.type != "Salones" || authored.hall_id != authored_hall ||
+            authored.modification.find("ConAutor") == std::string::npos) return 1;
+
+        response = controller.handle(authenticated(session, author_token,
+            "/api/v1/operation/activities"));
+        if (status(response) != 200) return 1;
+        auto activities_body = *response->getJsonObject();
+        auto& activities = activities_body["activities"];
+        if (!activities.isArray() ||
+            activities.size() != static_cast<Json::ArrayIndex>(repo.activity_store.size()))
+            return 1;
+        if (activities[0]["id"].asInt64() != authored.id ||
+            activities[0]["authorId"].asInt() != 1 ||
+            activities[0]["author"] != "Ana Pérez" ||
+            activities[0]["type"] != "Salones" ||
+            activities[0]["hallId"].asInt() != authored_hall ||
+            activities[0]["createdAt"] != "2026-11-26T12:00:00Z") return 1;
+        for (const auto* key : {"id", "authorId", "author", "type", "modification",
+                 "hallId", "createdAt"})
+            if (!activities[0].isMember(key)) return 1;
+        if (response->getHeader("cache-control") != "no-store") return 1;
+
+        auto limited_request = authenticated(session, author_token,
+            "/api/v1/operation/activities");
+        limited_request->setQueryParameter("limit", "1");
+        response = controller.handle(limited_request);
+        if (status(response) != 200 ||
+            (*response->getJsonObject())["activities"].size() != 1 ||
+            (*response->getJsonObject())["activities"][0]["id"].asInt64() != authored.id)
+            return 1;
+        for (const auto* bad : {"0", "101", "abc"}) {
+            auto invalid_request = authenticated(session, author_token,
+                "/api/v1/operation/activities");
+            invalid_request->setQueryParameter("limit", bad);
+            expect_error(controller.handle(invalid_request), 400, "VALIDATION_ERROR");
+        }
+        response = controller.handle(authenticated(session, waiter_token,
+            "/api/v1/operation/activities"));
+        expect_error(response, 403, "ADMIN_REQUIRED");
+
+        // A no-op stores nothing; a failing activity insert does not change
+        // the already committed mutation response or its state.
+        auto noop_before = repo.activity_store.size();
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1", drogon::Patch, "PATCH", R"({"hidden":false})"));
+        if (status(response) != 200 || repo.activity_store.size() != noop_before) return 1;
+        repo.fail_activity = true;
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1", drogon::Patch, "PATCH", R"({"hidden":true})"));
+        if (status(response) != 200 || !(*response->getJsonObject())["hidden"].asBool() ||
+            repo.activity_store.size() != noop_before) return 1;
+        repo.fail_activity = false;
+        response = controller.handle(authenticated(session, admin_token,
+            "/api/v1/operation/halls/1", drogon::Patch, "PATCH", R"({"hidden":false})"));
+        if (status(response) != 200 || repo.activity_store.size() != noop_before + 1) return 1;
 
         // A failing publisher is isolated from the committed response and is
         // never retried; the HTTP client still sees success.

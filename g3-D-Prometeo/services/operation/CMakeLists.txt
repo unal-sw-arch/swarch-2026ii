@@ -24,7 +24,8 @@ FetchContent_MakeAvailable(rabbitmq_c)
 
 add_library(operation_core features/auth/crypto.cpp features/auth/security.cpp
   features/halls/domain.cpp features/events/domain.cpp features/permissions/domain.cpp
-  features/orders/domain.cpp features/catalog/domain.cpp)
+  features/orders/domain.cpp features/catalog/domain.cpp
+  features/activities/domain.cpp)
 target_include_directories(operation_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${JWT_CPP_INCLUDE_DIR})
 target_link_libraries(operation_core PUBLIC Drogon::Drogon OpenSSL::Crypto)
 target_compile_options(operation_core PRIVATE -Wall -Wextra -Wpedantic)

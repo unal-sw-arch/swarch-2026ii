@@ -17,6 +17,9 @@ public:
     std::vector<Hall> halls_store{{1, "Comedor", false, true, 4},
         {2, "Reservado", true, true, 2}, {3, "Terraza", false, false, 1}};
     int assignments = 0;
+    long long next_activity_id = 1;
+    std::vector<Activity> activity_store;
+    bool fail_activity = false;
     bool healthy() override { return true; }
     bool consume(const ValidatedProof&, Timestamp) override { return true; }
     std::vector<Hall> halls(int) override { return halls_store; }
@@ -53,6 +56,19 @@ public:
     }
     std::optional<WallUpdate> update_wall_geometry(int, int, const GeometryPatch&) override {
         return std::nullopt;
+    }
+    void record_activity(const Activity& activity) override {
+        if (fail_activity) throw std::runtime_error("activity failure");
+        Activity stored = activity;
+        stored.id = next_activity_id++;
+        stored.created_at = "2026-11-26T12:00:00Z";
+        activity_store.push_back(stored);
+    }
+    std::vector<Activity> activities(int limit) override {
+        std::vector<Activity> rows(activity_store.rbegin(), activity_store.rend());
+        if (static_cast<int>(rows.size()) > limit)
+            rows.resize(static_cast<std::size_t>(limit));
+        return rows;
     }
 };
 class FakeOrders final : public OrdersRepository {
@@ -122,22 +138,39 @@ public:
         if (!order) return std::nullopt;
         return OrderWithHall{hall(order->hall_id), *order};
     }
-    std::optional<OrderHistory> order_history(int, int hall_id, int limit) override {
+    std::optional<OrderHistory> order_history(int, int hall_id,
+        std::optional<OrderStatus> status, int limit) override {
         OrderHistory history;
         try { history.hall = hall(hall_id); }
         catch (const AuthError&) { return std::nullopt; }
         for (const auto& order : orders)
-            if (order.hall_id == hall_id && order.status == OrderStatus::Closed)
+            if (order.hall_id == hall_id && (!status || order.status == *status))
                 history.orders.push_back(order);
         std::sort(history.orders.begin(), history.orders.end(),
-            [](const Order& left, const Order& right) {
-                if (left.closed_at != right.closed_at)
-                    return left.closed_at > right.closed_at;
+            [&](const Order& left, const Order& right) {
+                auto key = [&](const Order& order) {
+                    return status && *status == OrderStatus::Closed
+                        ? *order.closed_at
+                        : order.closed_at ? *order.closed_at : order.opened_at;
+                };
+                if (key(left) != key(right)) return key(left) > key(right);
                 return left.id > right.id;
             });
         if (static_cast<int>(history.orders.size()) > limit)
             history.orders.resize(static_cast<std::size_t>(limit));
         return history;
+    }
+    std::optional<OrderHistorySummary> order_history_summary(int hall_id) override {
+        try { (void)hall(hall_id); }
+        catch (const AuthError&) { return std::nullopt; }
+        OrderHistorySummary summary{hall_id, 0, 0, 0};
+        for (const auto& order : orders) {
+            if (order.hall_id != hall_id) continue;
+            if (order.status == OrderStatus::Waiting) ++summary.waiting;
+            else if (order.status == OrderStatus::Eating) ++summary.eating;
+            else ++summary.closed;
+        }
+        return summary;
     }
     OrderChange create_table_order(int hall_id, int table_id, int user_id) override {
         (void)hall(hall_id);
@@ -345,6 +378,7 @@ int main() {
             "/api/v1/operation/halls/999/orders", drogon::Get, "GET")), 404, "HALL_NOT_FOUND");
 
         // Create/reuse a table order: 201 then 200, one version and one event.
+        auto activities_before_create = rooms.activity_store.size();
         auto created = controller.handle(request(session, waiter,
             "/api/v1/operation/halls/1/tables/31/orders", drogon::Post, "POST"));
         expect_ok(created, 201);
@@ -352,6 +386,12 @@ int main() {
         check((*created->getJsonObject())["order"]["tableId"].asInt() == 31);
         check((*created->getJsonObject())["order"]["status"] == "waiting");
         check(orders.version(1) == 5 && publisher.events.size() == 1);
+        check(rooms.activity_store.size() == activities_before_create + 1);
+        check(rooms.activity_store.back().type == "Pedidos" &&
+            rooms.activity_store.back().hall_id == 1 &&
+            rooms.activity_store.back().author_name == "Usuario #7" &&
+            rooms.activity_store.back().modification.find(std::to_string(order_id)) !=
+                std::string::npos);
         check(publisher.events[0]["kind"] == "order.created" &&
             publisher.events[0]["entityId"].asInt() == order_id &&
             publisher.events[0]["ordersVersion"].asInt64() == 5 &&
@@ -361,6 +401,7 @@ int main() {
         expect_ok(reused, 200);
         check((*reused->getJsonObject())["order"]["id"].asInt() == order_id);
         check(orders.version(1) == 5 && publisher.events.size() == 1);
+        check(rooms.activity_store.size() == activities_before_create + 1);
 
         // External order.
         auto external = controller.handle(request(session, admin,
@@ -700,6 +741,81 @@ int main() {
         expect_error(controller.handle(request(session, admin,
             "/api/v1/operation/halls/999/orders/history", drogon::Get, "GET")),
             404, "HALL_NOT_FOUND");
+
+        // History status filter and administrative summary. Hall 3 keeps three
+        // closed orders; add one delivered (eating) external order.
+        auto eating_created = controller.handle(request(session, admin,
+            "/api/v1/operation/halls/3/orders", drogon::Post, "POST",
+            R"({"external":true,"customerName":"Cocina"})"));
+        expect_ok(eating_created, 201);
+        auto eating_id = (*eating_created->getJsonObject())["order"]["id"].asInt();
+        expect_ok(controller.handle(request(session, admin,
+            "/api/v1/operation/orders/" + std::to_string(eating_id) + "/items",
+            drogon::Post, "POST", R"({"productId":8,"quantity":1})")), 200);
+        expect_ok(controller.handle(request(session, admin,
+            "/api/v1/operation/orders/" + std::to_string(eating_id) + "/deliver-all",
+            drogon::Post, "POST")), 200);
+        check(orders.find(eating_id)->status == OrderStatus::Eating);
+
+        auto summary = controller.handle(request(session, admin,
+            "/api/v1/operation/halls/3/orders/history/summary", drogon::Get, "GET"));
+        expect_ok(summary, 200);
+        auto summary_body = *summary->getJsonObject();
+        check(summary_body["hallId"].asInt() == 3 &&
+            summary_body["waiting"].asInt() == 0 &&
+            summary_body["eating"].asInt() == 1 &&
+            summary_body["closed"].asInt() == 3);
+        expect_error(controller.handle(request(session, waiter,
+            "/api/v1/operation/halls/1/orders/history/summary", drogon::Get, "GET")),
+            403, "ADMIN_REQUIRED");
+        expect_error(controller.handle(request(session, admin,
+            "/api/v1/operation/halls/999/orders/history/summary", drogon::Get, "GET")),
+            404, "HALL_NOT_FOUND");
+        expect_error(controller.handle(request(session, admin,
+            "/api/v1/operation/halls/zero/orders/history/summary", drogon::Get, "GET")),
+            404, "HALL_NOT_FOUND");
+
+        auto filtered = [&](const std::string& status, const std::string& limit = "") {
+            auto value = request(session, admin,
+                "/api/v1/operation/halls/3/orders/history", drogon::Get, "GET");
+            value->setQueryParameter("status", status);
+            if (!limit.empty()) value->setQueryParameter("limit", limit);
+            return controller.handle(value);
+        };
+        expect_ok(filtered("closed"), 200);
+        check((*filtered("closed")->getJsonObject())["orders"].size() == 3);
+        auto eating_history = filtered("eating");
+        expect_ok(eating_history, 200);
+        check((*eating_history->getJsonObject())["orders"].size() == 1 &&
+            (*eating_history->getJsonObject())["orders"][0]["id"].asInt() == eating_id &&
+            (*eating_history->getJsonObject())["orders"][0]["status"] == "eating" &&
+            (*eating_history->getJsonObject())["orders"][0]["items"].size() == 1 &&
+            (*eating_history->getJsonObject())["orders"][0]["remaining"].asInt64() == 1000);
+        auto waiting_history = filtered("waiting");
+        expect_ok(waiting_history, 200);
+        check((*waiting_history->getJsonObject())["orders"].empty());
+        auto all_history = filtered("all");
+        expect_ok(all_history, 200);
+        auto all_orders = (*all_history->getJsonObject())["orders"];
+        check(all_orders.size() == 4 &&
+            all_orders[0]["status"] == "closed" &&
+            all_orders[3]["id"].asInt() == eating_id &&
+            all_orders[3]["status"] == "eating");
+        check(all_orders[0]["id"].asInt() > all_orders[1]["id"].asInt() &&
+            all_orders[1]["id"].asInt() > all_orders[2]["id"].asInt() &&
+            all_orders[0]["payments"].size() == 1 &&
+            all_orders[0]["totalPaid"].asInt64() == all_orders[0]["total"].asInt64());
+        auto all_limited = filtered("all", "1");
+        expect_ok(all_limited, 200);
+        check((*all_limited->getJsonObject())["orders"].size() == 1);
+        for (const auto* bad : {"pending", "ALL"})
+            expect_error(filtered(bad), 400, "VALIDATION_ERROR");
+        for (const auto* bad : {"0", "201"})
+            expect_error(filtered("all", bad), 400, "VALIDATION_ERROR");
+        auto forbidden = request(session, waiter,
+            "/api/v1/operation/halls/3/orders/history", drogon::Get, "GET");
+        forbidden->setQueryParameter("status", "all");
+        expect_error(controller.handle(forbidden), 403, "HALL_FORBIDDEN");
 
         // Versions includes ordersVersion for the hall (the split fake mirrors
         // the authoritative value produced by the order repository).

@@ -1,6 +1,7 @@
 #include "http_controller.h"
 #include "domain.h"
 #include "../auth/crypto.h"
+#include "../activities/domain.h"
 #include "../events/domain.h"
 #include "../orders/domain.h"
 #include <algorithm>
@@ -133,6 +134,19 @@ void HttpController::publish_order(const OrderChange& change, const std::string&
     publish(change.order.hall_id, change.layout_version, change.permissions_version,
         change.orders_version, kind, change.order.id, fields);
 }
+void HttpController::record_activity(const ValidatedProof& principal,
+    const std::string& type, const std::string& modification,
+    std::optional<int> hall_id) {
+    try {
+        repository_.record_activity(Activity{0, principal.user_id, principal.author_name,
+            hall_id, type, modification, {}});
+    } catch (const std::exception&) {
+        // The mutation is already committed. Keep its response and log without
+        // secrets; the activity is best effort, with no retry.
+        std::cerr << "Operation activity not recorded; database unavailable "
+                     "(no automatic retry)\n";
+    }
+}
 namespace {
 Json::Value optional_json_body(const drogon::HttpRequestPtr& request) {
     if (request->body().empty()) return Json::Value(Json::nullValue);
@@ -157,6 +171,12 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
         if (verb == "GET") {
             if (path == "/api/v1/operation/halls")
                 return response(200, listed_halls(repository_.halls(proof.user_id), proof));
+            if (path == "/api/v1/operation/activities") {
+                require_admin(proof);
+                auto raw_limit = request->getParameter("limit");
+                auto limit = raw_limit.empty() ? 100 : parse_activity_limit(raw_limit);
+                return response(200, activities_json(repository_.activities(limit)));
+            }
             std::smatch match;
             if (std::regex_match(path, match, std::regex(R"(/api/v1/operation/halls/([^/]+)/versions)"))) {
                 int id = required_id(match[1].str());
@@ -187,11 +207,20 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
                 return response(200, products_json(*products));
             }
             if (std::regex_match(path, match,
+                std::regex(R"(/api/v1/operation/halls/([^/]+)/orders/history/summary)"))) {
+                require_admin(proof);
+                int id = required_id(match[1].str());
+                auto summary = orders_.order_history_summary(id);
+                if (!summary) throw AuthError(404, "HALL_NOT_FOUND");
+                return response(200, order_history_summary_json(*summary));
+            }
+            if (std::regex_match(path, match,
                 std::regex(R"(/api/v1/operation/halls/([^/]+)/orders/history)"))) {
                 int id = required_id(match[1].str());
                 auto raw_limit = request->getParameter("limit");
                 auto limit = raw_limit.empty() ? 50 : parse_history_limit(raw_limit);
-                auto history = orders_.order_history(proof.user_id, id, limit);
+                auto status = parse_history_status(request->getParameter("status"));
+                auto history = orders_.order_history(proof.user_id, id, status, limit);
                 if (!history) throw AuthError(404, "HALL_NOT_FOUND");
                 if (!can_view_layout(proof, history->hall)) throw AuthError(403, "HALL_FORBIDDEN");
                 return response(200, order_history_json(*history));
@@ -223,6 +252,8 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             fields["name"] = change.name;
             publish(change.id, change.layout_version, change.permissions_version,
                 change.orders_version, "hall.created", std::nullopt, fields);
+            record_activity(proof, "Salones", "Salón \"" + change.name + "\" creado",
+                change.id);
             return response(201, hall_json(change));
         }
         if (verb == "PATCH" &&
@@ -238,6 +269,8 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
                 publish(id, change->layout_version, change->permissions_version,
                     change->orders_version,
                     change->hidden ? "hall.hidden" : "hall.shown", std::nullopt, fields);
+                record_activity(proof, "Salones", "Salón \"" + change->name + "\" " +
+                    (change->hidden ? "ocultado" : "mostrado"), id);
             }
             return response(200, hall_json(*change));
         }
@@ -277,10 +310,13 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             int id = required_id(match[1].str());
             auto user_id = parse_assignment_user(json_body(request));
             auto change = repository_.assign_employee(id, user_id);
-            if (change.effective)
+            if (change.effective) {
                 publish(id, change.layout_version, change.permissions_version,
                     change.orders_version, "employee.assigned", user_id,
                     Json::Value(Json::nullValue));
+                record_activity(proof, "Empleados", "Empleado " + std::to_string(user_id) +
+                    " asignado al salón " + std::to_string(id), id);
+            }
             return response(204);
         }
         if (verb == "DELETE" &&
@@ -289,10 +325,13 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             int id = required_id(match[1].str());
             int user_id = required_id(match[2].str());
             auto change = repository_.remove_employee(id, user_id);
-            if (change.effective)
+            if (change.effective) {
                 publish(id, change.layout_version, change.permissions_version,
                     change.orders_version, "employee.removed", user_id,
                     Json::Value(Json::nullValue));
+                record_activity(proof, "Empleados", "Empleado " + std::to_string(user_id) +
+                    " desasignado del salón " + std::to_string(id), id);
+            }
             return response(204);
         }
         if (verb == "POST" &&
@@ -303,6 +342,8 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             publish(id, change.layout_version, change.permissions_version,
                 change.orders_version, "table.created", change.id,
                 without_id(table_json(change)));
+            record_activity(proof, "Layout", "Mesa \"" + change.identifier +
+                "\" creada en el salón " + std::to_string(id), id);
             return response(201, table_json(change));
         }
         if (verb == "DELETE" &&
@@ -314,6 +355,8 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             publish(id, change.layout_version, change.permissions_version,
                 change.orders_version, "table.deleted", change.entity_id,
                 Json::Value(Json::nullValue));
+            record_activity(proof, "Layout", "Mesa " + std::to_string(table_id) +
+                " eliminada del salón " + std::to_string(id), id);
             return response(204);
         }
         if (verb == "POST" &&
@@ -324,6 +367,8 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             publish(id, change.layout_version, change.permissions_version,
                 change.orders_version, "wall.created", change.id,
                 without_id(wall_json(change)));
+            record_activity(proof, "Layout", "Pared " + std::to_string(change.id) +
+                " creada en el salón " + std::to_string(id), id);
             return response(201, wall_json(change));
         }
         if (verb == "DELETE" &&
@@ -335,6 +380,8 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             publish(id, change.layout_version, change.permissions_version,
                 change.orders_version, "wall.deleted", change.entity_id,
                 Json::Value(Json::nullValue));
+            record_activity(proof, "Layout", "Pared " + std::to_string(wall_id) +
+                " eliminada del salón " + std::to_string(id), id);
             return response(204);
         }
         if (verb == "POST" &&
@@ -346,6 +393,8 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             fields["visibleIdentifier"] = change.visible_identifier;
             publish(id, change.layout_version, change.permissions_version,
                 change.orders_version, "group.created", change.id, fields);
+            record_activity(proof, "Layout", "Grupo \"" + change.visible_identifier +
+                "\" creado en el salón " + std::to_string(id), id);
             return response(201, group_json(change));
         }
         if (verb == "DELETE" &&
@@ -357,6 +406,8 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             publish(id, change.layout_version, change.permissions_version,
                 change.orders_version, "group.deleted", change.entity_id,
                 Json::Value(Json::nullValue));
+            record_activity(proof, "Layout", "Grupo " + std::to_string(group_id) +
+                " eliminado del salón " + std::to_string(id), id);
             return response(204);
         }
         if (verb == "POST" &&
@@ -373,6 +424,8 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
                 publish(id, change.layout_version, change.permissions_version,
                     change.orders_version, "group.member_added", change.entity_id,
                     fields);
+                record_activity(proof, "Layout", "Mesa " + std::to_string(table_id) +
+                    " enlazada al grupo " + std::to_string(group_id), id);
             }
             return response(204);
         }
@@ -391,6 +444,8 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
                 publish(id, change.layout_version, change.permissions_version,
                     change.orders_version, "group.member_removed", change.entity_id,
                     fields);
+                record_activity(proof, "Layout", "Mesa " + std::to_string(table_id) +
+                    " desenlazada del grupo " + std::to_string(group_id), id);
             }
             return response(204);
         }
@@ -403,7 +458,12 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             if (!request->body().empty())
                 if (!json_body(request).empty()) throw AuthError(400, "INVALID_JSON");
             auto change = orders_.create_table_order(hall_id, table_id, proof.user_id);
-            if (change.effective) publish_order(change, "order.created");
+            if (change.effective) {
+                publish_order(change, "order.created");
+                record_activity(proof, "Pedidos", "Pedido " +
+                    std::to_string(change.order.id) + " creado en la mesa " +
+                    std::to_string(table_id), hall_id);
+            }
             Json::Value body;
             body["order"] = order_json(change.order);
             return response(change.created ? 201 : 200, body);
@@ -415,6 +475,8 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             auto customer = parse_create_external(json_body(request));
             auto change = orders_.create_external_order(hall_id, customer, proof.user_id);
             publish_order(change, "order.created");
+            record_activity(proof, "Pedidos", "Pedido " + std::to_string(change.order.id) +
+                " externo creado", hall_id);
             Json::Value body;
             body["order"] = order_json(change.order);
             return response(201, body);
@@ -426,6 +488,8 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             auto command = parse_add_item(json_body(request));
             auto change = orders_.add_item(order_id, command.product_id, command.quantity);
             publish_order(change, "order.item_added");
+            record_activity(proof, "Pedidos", "Línea añadida al pedido " +
+                std::to_string(order_id), change.order.hall_id);
             Json::Value body;
             body["order"] = order_json(change.order);
             return response(200, body);
@@ -438,7 +502,12 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             authorize_order(proof, order_id);
             auto quantity = parse_item_quantity(json_body(request));
             auto change = orders_.update_item_quantity(order_id, item_id, quantity);
-            if (change.effective) publish_order(change, "order.item_updated");
+            if (change.effective) {
+                publish_order(change, "order.item_updated");
+                record_activity(proof, "Pedidos", "Línea " + std::to_string(item_id) +
+                    " del pedido " + std::to_string(order_id) + " actualizada",
+                    change.order.hall_id);
+            }
             Json::Value body;
             body["order"] = order_json(change.order);
             return response(200, body);
@@ -451,6 +520,9 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             authorize_order(proof, order_id);
             auto change = orders_.remove_item(order_id, item_id);
             publish_order(change, "order.item_removed");
+            record_activity(proof, "Pedidos", "Línea " + std::to_string(item_id) +
+                " eliminada del pedido " + std::to_string(order_id),
+                change.order.hall_id);
             Json::Value body;
             body["order"] = order_json(change.order);
             return response(200, body);
@@ -464,6 +536,8 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             auto quantity = parse_delivery_quantity(json_body(request));
             auto change = orders_.deliver(order_id, item_id, quantity);
             publish_order(change, "order.delivered");
+            record_activity(proof, "Pedidos", "Entrega registrada en el pedido " +
+                std::to_string(order_id), change.order.hall_id);
             Json::Value body;
             body["order"] = order_json(change.order);
             return response(200, body);
@@ -473,7 +547,12 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             int order_id = required_id(match[1].str(), "ORDER_NOT_FOUND");
             authorize_order(proof, order_id);
             auto change = orders_.deliver_all(order_id);
-            if (change.effective) publish_order(change, "order.delivered");
+            if (change.effective) {
+                publish_order(change, "order.delivered");
+                record_activity(proof, "Pedidos", "Pedido " +
+                    std::to_string(order_id) + " entregado por completo",
+                    change.order.hall_id);
+            }
             Json::Value body;
             body["order"] = order_json(change.order);
             return response(200, body);
@@ -484,7 +563,12 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             authorize_order(proof, order_id);
             auto table_id = parse_transfer_table(json_body(request));
             auto change = orders_.transfer(order_id, table_id);
-            if (change.effective) publish_order(change, "order.transferred");
+            if (change.effective) {
+                publish_order(change, "order.transferred");
+                record_activity(proof, "Pedidos", "Pedido " +
+                    std::to_string(order_id) + " trasladado a la mesa " +
+                    std::to_string(table_id), change.order.hall_id);
+            }
             Json::Value body;
             body["order"] = order_json(change.order);
             return response(200, body);
@@ -498,6 +582,12 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
                 proof.user_id);
             publish_order(change, change.order.status == OrderStatus::Closed
                 ? "order.closed" : "order.payment_added");
+            record_activity(proof, "Pedidos", change.order.status == OrderStatus::Closed
+                ? "Pedido " + std::to_string(order_id) + " cobrado y cerrado con pago de " +
+                    std::to_string(command.amount)
+                : "Pago de " + std::to_string(command.amount) +
+                    " registrado en el pedido " + std::to_string(order_id),
+                change.order.hall_id);
             Json::Value body;
             body["order"] = order_json(change.order);
             return response(200, body);
@@ -509,7 +599,11 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             auto command = parse_close(optional_json_body(request),
                 !request->body().empty());
             auto change = orders_.close(order_id, proof.user_id, command.payment_method);
-            if (change.effective) publish_order(change, "order.closed");
+            if (change.effective) {
+                publish_order(change, "order.closed");
+                record_activity(proof, "Pedidos", "Pedido " +
+                    std::to_string(order_id) + " cerrado", change.order.hall_id);
+            }
             Json::Value body;
             body["order"] = order_json(change.order);
             return response(200, body);

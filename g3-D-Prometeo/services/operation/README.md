@@ -16,7 +16,9 @@ Ambas lecturas usan `REPEATABLE READ READ ONLY`; datos, permisos y versiones
 pertenecen al mismo snapshot. No hay outbox (descartado definitivamente) ni
 replay; la reparación es HTTPS+versiones.
 Pedidos v1.1 añade pagos parciales, cierre por resto e historial de pedidos
-cerrados. No hay WSS ni migración automática al arrancar. Contrato:
+cerrados. P7 añade historial filtrado por estado, resumen administrativo y un
+registro de actividades best-effort. No hay WSS ni migración automática al
+arrancar. Contrato:
 [`../../docs/contratos/operacion.md`](../../docs/contratos/operacion.md) y
 [`../../docs/contratos/pedidos.md`](../../docs/contratos/pedidos.md).
 
@@ -52,7 +54,9 @@ solo se registra el fallo de publicación.
 | GET `/api/v1/operation/halls/{id}/employees` | admin | 200 `{userIds:[...]}` ordenados |
 | GET `/api/v1/operation/halls/{id}/products` | admin, waiter | 200 `{hallId,products:[...]}`; solo activos del salón |
 | GET `/api/v1/operation/halls/{id}/orders` | admin, waiter | 200 snapshot de pedidos abiertos y `ordersVersion` |
-| GET `/api/v1/operation/halls/{id}/orders/history?limit=50` | admin, waiter | 200 `{hallId,orders:[...]}` cerrados, `limit` 1..200 |
+| GET `/api/v1/operation/halls/{id}/orders/history?limit=50&status=closed` | admin, waiter | 200 `{hallId,orders:[...]}` filtrados, `limit` 1..200 |
+| GET `/api/v1/operation/halls/{id}/orders/history/summary` | admin | 200 `{hallId,waiting,eating,closed}` |
+| GET `/api/v1/operation/activities?limit=100` | admin | 200 `{activities:[...]}` por `createdAt` y `id` descendente |
 | GET `/api/v1/operation/orders/{id}` | admin, waiter | 200 `{order:{...}}` (abierto o cerrado) |
 | POST `/api/v1/operation/halls/{id}/tables/{tableId}/orders` | admin, waiter | 201 pedido creado / 200 reutilizado |
 | POST `/api/v1/operation/halls/{id}/orders` | admin, waiter | 201 pedido externo |
@@ -111,9 +115,15 @@ abierto con `remaining=0` (incluido total 0) se cierra como pagado, libera la
 mesa y publica `order.closed`. Cerrar un pedido ya cerrado es idempotente sin
 evento. La migración `0004` rellena con un pago `legacy` los pedidos cerrados
 anteriores a v1.1.
-`GET /halls/{id}/orders/history?limit=50` lista cerrados por
-`closed_at DESC, id DESC` con la misma autorización del snapshot; `limit` es
-1..200 y por defecto 50. Todos los pagos y el cierre se ejecutan en una transacción que bloquea
+`GET /halls/{id}/orders/history?limit=50&status=closed` lista pedidos por
+`closed_at DESC, id DESC` cuando `status=closed` (valor por defecto) y por
+`COALESCE(closed_at, opened_at) DESC, id DESC` con `status=waiting`, `eating` o
+`all`. `limit` es 1..200 y por defecto 50; `status` inválido responde 400
+`VALIDATION_ERROR`. La autorización es la del snapshot y cada pedido conserva
+`items`, `payments`, `total`, `totalPaid` y `remaining`. El resumen
+`GET /halls/{id}/orders/history/summary` es exclusivo de administrador y
+devuelve los conteos `waiting`, `eating` y `closed` de todos los pedidos del
+salón; un salón inexistente responde 404 `HALL_NOT_FOUND`. Todos los pagos y el cierre se ejecutan en una transacción que bloquea
 hall, pedido y pagos, con un único `ordersVersion++` y un único evento.
 
 La consulta P3-5 `GET /api/v1/operation/halls/{id}/employees` es exclusiva de
@@ -137,6 +147,24 @@ estado actual sin tocar versión ni `updated_at`, y `permissions_version` no
 cambia. La respuesta es `{table|wall, layoutVersion}` y el scoping estricto
 responde 404 `HALL_NOT_FOUND` o `TABLE_NOT_FOUND`/`WALL_NOT_FOUND` sin revelar
 entidades de otro salón.
+
+## Actividades administrativas (P7)
+
+`GET /api/v1/operation/activities?limit=100` es exclusiva de administrador y
+devuelve `{"activities":[{id,authorId,author,type,modification,hallId,createdAt}]}`
+en orden `created_at DESC, id DESC`; `limit` es 1..100 y por defecto 100, y un
+valor inválido responde 400 `VALIDATION_ERROR`. `createdAt` es RFC3339 UTC.
+`author` sale de los claims `fullName` (fallback `username`, fallback
+`Usuario #<id>`); un token sin esos claims sigue siendo válido.
+
+El controlador registra una actividad después de confirmar cada mutación
+efectiva de salón, empleado, layout o pedido, con textos en español y los tipos
+`Salones`, `Empleados`, `Layout` y `Pedidos`. Un no-op, conflicto o rechazo no
+deja fila. El registro es **best-effort**: la mutación ya está confirmada, un
+fallo al insertar la actividad se captura, se registra sin secretos y no
+cambia la respuesta ni se reintenta. La migración `0005_activity_log.sql` crea
+`public.activity_log` (sin FK a identidad, que vive en otra base) y su índice
+descendente. Los `PATCH` de geometría no generan actividad en este incremento.
 
 ## Eventos de operación (P4-events)
 
@@ -236,7 +264,11 @@ ocupación, traslado, cierre idempotente, producto no disponible, eventos y
 catálogo con enlace fake (válido, mal formado y reconexión) y PostgreSQL opt-in
 (dos creaciones concurrentes sobre la misma mesa, mesa ocupada, cierre que
 libera, pagos concurrentes que no sobrepasan el total, cierre exacto, historial
-ordenado, snapshots y versiones). Las pruebas
+ordenado, snapshots y versiones). P7 añade pruebas HTTP del resumen
+`waiting/eating/closed`, los filtros y límites del historial, el registro de
+actividad efectiva frente a un no-op y el parseo de autor `fullName`/`username`/
+`Usuario #<id>`. Las pruebas PostgreSQL opt-in cubren además el resumen, los
+filtros del historial y la persistencia ordenada de `activity_log`. Las pruebas
 PostgreSQL existentes cubren persistencia de alta, unicidad concurrente,
 ocultación lógica, idempotencia de asignaciones, incrementos de
 `permissions_version` solo ante cambios y `updated_at`. Para P3-5 cubren la

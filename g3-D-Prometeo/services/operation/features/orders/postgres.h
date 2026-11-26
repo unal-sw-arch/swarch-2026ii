@@ -9,7 +9,8 @@ public:
     std::optional<HallProducts> products_for_hall(int user_id, int hall_id) override;
     std::optional<OrderWithHall> order_with_hall(int user_id, int order_id) override;
     std::optional<OrderHistory> order_history(
-        int user_id, int hall_id, int limit) override;
+        int user_id, int hall_id, std::optional<OrderStatus> status, int limit) override;
+    std::optional<OrderHistorySummary> order_history_summary(int hall_id) override;
     OrderChange create_table_order(int hall_id, int table_id, int user_id) override;
     OrderChange create_external_order(int hall_id,
         const std::optional<std::string>& customer_name, int user_id) override;

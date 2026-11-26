@@ -1,5 +1,6 @@
 #pragma once
 #include "domain.h"
+#include "../activities/domain.h"
 #include <optional>
 #include <functional>
 #include <string>
@@ -109,6 +110,11 @@ public:
         int hall_id, int table_id, const GeometryPatch& patch) = 0;
     virtual std::optional<WallUpdate> update_wall_geometry(
         int hall_id, int wall_id, const GeometryPatch& patch) = 0;
+    // Administrative activity log. Recording is best effort at the transport
+    // layer: it runs after the mutation is committed and its failure cannot
+    // change the mutation response. Reads are newest first by created_at, id.
+    virtual void record_activity(const Activity& activity) = 0;
+    virtual std::vector<Activity> activities(int limit) = 0;
 };
 class PostgresRepository final : public Repository {
 public:
@@ -139,6 +145,8 @@ public:
         int hall_id, int table_id, const GeometryPatch& patch) override;
     std::optional<WallUpdate> update_wall_geometry(
         int hall_id, int wall_id, const GeometryPatch& patch) override;
+    void record_activity(const Activity& activity) override;
+    std::vector<Activity> activities(int limit) override;
 private:
     std::string conninfo_;
     std::function<void()> snapshot_read_;

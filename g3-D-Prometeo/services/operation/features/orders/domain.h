@@ -82,8 +82,21 @@ struct OrderHistory {
     std::vector<Order> orders;
 };
 
+// Counts of every order of one hall by status. The summary is administrative
+// only and is read independently from the history rows.
+struct OrderHistorySummary {
+    int hall_id;
+    int waiting;
+    int eating;
+    int closed;
+};
+
 std::string order_status_text(OrderStatus status);
 std::optional<OrderStatus> parse_order_status(const std::string& text);
+// History query `status`: empty/closed means closed orders; all means every
+// status; waiting/eating select open orders. Anything else is a validation
+// error. Nullopt represents the `all` filter.
+std::optional<OrderStatus> parse_history_status(const std::string& text);
 // waiting while any unit is pending (an empty order is waiting, not eating);
 // eating when every unit is delivered and the order is still open.
 OrderStatus derived_order_status(const std::vector<OrderItem>& items);
@@ -95,6 +108,7 @@ long long order_remaining(const Order& order);
 Json::Value order_json(const Order& order);
 Json::Value orders_snapshot_json(const OrdersSnapshot& snapshot);
 Json::Value order_history_json(const OrderHistory& history);
+Json::Value order_history_summary_json(const OrderHistorySummary& summary);
 Json::Value product_json(const CatalogProduct& product);
 Json::Value products_json(const HallProducts& products);
 

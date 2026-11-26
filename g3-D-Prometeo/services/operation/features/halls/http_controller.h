@@ -20,6 +20,8 @@ private:
     void authorize_layout_edit(const ValidatedProof& principal, int hall_id);
     void authorize_hall_view(const ValidatedProof& principal, int hall_id);
     void authorize_order(const ValidatedProof& principal, int order_id);
+    void record_activity(const ValidatedProof& principal, const std::string& type,
+        const std::string& modification, std::optional<int> hall_id);
     void publish(int hall_id, long long layout_version, long long permissions_version,
         long long orders_version, const std::string& kind,
         std::optional<int> entity_id, Json::Value fields);
