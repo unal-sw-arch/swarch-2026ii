@@ -424,9 +424,10 @@ Drogon con `libmongoc` C, consumidor de `order.closed` y proyecciones `sales` y
 | RNF-002 | [`mongo_repository`](../../services/reports/features/reports/mongo_repository.cpp), [`infrastructure/mongo`](../../infrastructure/mongo) | Base `prometeo_reports`, usuario separado, `sales`/`daily`, upsert idempotente; sin TLS interno (red aislada) |
 | RNF-003/RNF-012 | Cola `prometeo.reports.operation.q` | Consumo exclusivo por AMQP/TLS de eventos de operación; sin HTTP entre servicios |
 | RNF-014 | Upsert por `_id=order.id` y recálculo diario | Duplicado no duplica venta; sin outbox/replay; fallo de Mongo deja mensaje sin ack |
+| RNF-001/RNF-002, UI admin | [`reports_page.dart`](../../apps/admin_client/lib/features/dashboard/reports/reports_page.dart), [`reports_api`](../../apps/admin_client/lib/services/reports_api/) | Pantalla de solo lectura con salón y día UTC, resumen y ventas cerradas, estados de carga/error/vacío; pruebas de widget y regresiones del cliente. Sin filtros por rango, exportación ni escrituras |
 
-Límites: sin UI de reportes todavía, sin filtros por rango de fechas, sin TLS
-Mongo interno, sin multi-instancia.
+Límites: UI administrativa de reportes implementada; sin filtros por rango de
+fechas, sin TLS Mongo interno, sin multi-instancia.
 
 ## Decisiones futuras de tiempo real y operación
 
@@ -437,9 +438,11 @@ catálogo conservan sus pruebas históricas; P2a añade sesiones y revocación
 solo en identidad según la sección anterior, sin operación ni WSS.
 
 RF-013/RF-014, RF-015…RF-019, RNF-003/004/012/013/014 están implementados o
-verificados en el alcance descrito; reportes/MongoDB, respaldo, migración,
-historial, UI Linux renderizada, Android y multi-instancia siguen pendientes. La
-columna describe el límite vigente, no una promesa de producción.
+verificados en el alcance descrito; respaldo, migración, historial consultable,
+Android y multi-instancia siguen pendientes. Reportes/MongoDB y la UI Linux
+renderizada de operación ya cuentan con evidencia; la UI administrativa de
+reportes se registra en la sección anterior. La columna describe el límite
+vigente, no una promesa de producción.
 
 | Requisito | Responsable objetivo | Aceptación futura / límite |
 |---|---|---|

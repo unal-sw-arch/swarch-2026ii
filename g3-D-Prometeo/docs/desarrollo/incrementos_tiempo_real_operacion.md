@@ -11,10 +11,10 @@ P2b tiene topología/provisión, adaptador y E2E real de consulta de estado
 implementados, revisados y commiteados. P3–P6 están implementados por partes; la
 recuperación por snapshot versionado, su E2E de dos clientes y **pedidos v1.1**
 (catálogo→operación→realtime→clientes, cobro parcial e historial) están
-commiteados y verificados; reportes/MongoDB y la UI Linux renderizada de
-operación también están implementados y aceptados. Quedan la aceptación formal
-completa, UI de reportes, propina/cuentas divididas, Android, multi-instancia,
-respaldo y migración del backend anterior. **Outbox
+commiteados y verificados; reportes/MongoDB, la UI Linux renderizada de
+operación y la UI administrativa de reportes también están implementados y
+verificados. Quedan la aceptación formal completa, propina/cuentas divididas,
+Android, multi-instancia, respaldo y migración del backend anterior. **Outbox
 está descartado definitivamente y la revocación global de JWT queda fuera de
 alcance.** Consultar hashes vigentes con `git log` sobre las rutas afectadas.**
 Leer primero `AGENTS.md`, `CONTRIBUTING.md`, cargar `ub-mode` y revisar
@@ -220,16 +220,19 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
   eventos `order.closed`, API y gateway; E2E evento→Mongo→resumen.
 - [x] UI Linux renderizada: integration tests opt-in de admin y operativo con
   login real, pedidos, cobro e historial; capturas y stack aislado.
+- [x] UI de reportes en cliente administrativo: transporte `reports_api`,
+  pantalla por salón/día UTC, resumen y ventas cerradas, estados y pruebas de
+  widget; sin endpoints ni reglas nuevas.
 - [ ] Pedidos v1.2 autorizable: propina, cuentas divididas por productos,
-  sobrepago/change, devoluciones y UI de reportes.
+  sobrepago/change y devoluciones.
 - [ ] P6: Android, aceptación formal completa y multi-instancia pendientes.
 
-**Siguiente acción vigente:** recuperación, pedidos v1.1, reportes/MongoDB y UI
-Linux están commiteados y verificados. No repetir aceptación P1/P2a/P2b, crear
-servicios no aprobados, limpiar recursos conservados ni marcar P2/P3/P5
-completos. Lo siguiente autorizable es propina/cuentas divididas/change, UI de
-reportes, respaldo, migración/retiro, Android y multi-instancia. Nada de ello se
-infiere de este cierre. Las bitácoras inferiores conservan los estados
+**Siguiente acción vigente:** recuperación, pedidos v1.1, reportes/MongoDB, UI
+Linux y UI administrativa de reportes están commiteados y verificados. No
+repetir aceptación P1/P2a/P2b, crear servicios no aprobados, limpiar recursos
+conservados ni marcar P2/P3/P5 completos. Lo siguiente autorizable es
+propina/cuentas divididas/change, respaldo, migración/retiro, Android y
+multi-instancia. Nada de ello se infiere de este cierre. Las bitácoras inferiores conservan los estados
 históricos, no instrucciones vigentes.
 
 ### Propuesta histórica anterior a P2a (no es la siguiente acción vigente)
@@ -1648,5 +1651,36 @@ Ambos clientes tienen `integration_test` opt-in y ejecutaron
 Evidencia: `/tmp/opencode/ui-admin/report.md` y
 `/tmp/opencode/ui-operational/report-landing.md`.
 
-Límites: UI de reportes en admin todavía no implementada; sin Android, propina,
-cuentas divididas, respaldo, migración/retiro ni multi-instancia.
+Límites: sin Android, propina, cuentas divididas, respaldo, migración/retiro ni
+multi-instancia.
+
+## Evidencia UI de reportes en cliente administrativo
+
+2026-11-26. Incremento de solo lectura completado sobre el backend de reportes
+ya implementado; no añade endpoints, reglas de negocio ni dependencias.
+
+- `apps/admin_client/lib/services/reports_api/`: transporte tipado de
+  `/api/v1/reports/summary` y `/sales` con validación local, DPoP compartido y
+  parseo estricto.
+- `apps/admin_client/lib/features/dashboard/reports/`: pantalla por salón y día
+  UTC con selector, fecha, refresco, carga paralela, descarte de respuestas
+  viejas y estados de carga/error/vacío.
+- `admin_dashboard.dart` y `parts/navigation.dart`: sección «Reportes» entre
+  «Operación» y «Empleados».
+- Resumen: pedidos, total, pagos por método, ticket promedio y productos top.
+  Ventas: mesa/externo/pedido, hora local, total, cobrado y pagos.
+
+Pruebas: `reports_api_test.dart` **10/10** y `reports_page_test.dart`
+**10/10**, incluidos renderizados sin overflow en 360x800 y 800x600.
+Regresiones: admin **217 aprobadas + 3 opt-in omitidas** y analyze limpio;
+operativo **160 aprobadas** y analyze limpio; `npm run cloud:typecheck` exit 0
+y `npm test` 13/13. Evidencia: `/tmp/opencode/reports-ui-final/`,
+`/tmp/opencode/reports-ui-transport/REPORT.md`,
+`/tmp/opencode/reports-ui-client/REPORT.md` y
+`/tmp/opencode/reports-ui-polish/REPORT.md`.
+
+Límites: pruebas de widget/headless, sin E2E de UI Linux de esta pantalla ni
+dispositivo físico. El transporte de ventas no filtra por fecha; se consultan
+las 50 ventas cerradas recientes del salón y el resumen del día UTC. Siguen
+fuera de alcance propina, cuentas divididas, sobrepago/change, devoluciones,
+exportaciones, filtros por rango y push.

@@ -186,6 +186,16 @@ también garantiza los índices de forma idempotente al primer uso.
 `prepare_dev.py` genera `REPORTS_MONGO_*` y `REPORTS_RABBITMQ_*` en
 `rabbitmq/services.env` (0600). No se imprimen secretos.
 
+## Consumo desde el cliente administrativo
+
+El cliente administrativo Flutter consume estas mismas rutas mediante
+`apps/admin_client/lib/services/reports_api/` y la pantalla
+`apps/admin_client/lib/features/dashboard/reports/`. La UI es de solo lectura:
+lista los salones con `OperationApi.halls()`, envía el día UTC visible como
+`YYYY-MM-DD` y muestra el resumen y las ventas cerradas recientes. No añade
+endpoints, campos, filtros por rango ni acciones de escritura; reutiliza
+`adminIdentity` para JWT/DPoP y no crea sesión ni clave propias.
+
 ## Límites de esta v1
 
 - Sin escrituras ni anti-replay persistente; solo lecturas autenticadas.

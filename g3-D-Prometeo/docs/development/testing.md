@@ -308,3 +308,41 @@ Solo revisión de diff, whitespace y enlaces locales de las ocho rutas
 autorizadas; no prueba de producto ni nueva ejecución funcional. Bitácora
 durable y continuación en el
 [plan](../desarrollo/incrementos_tiempo_real_operacion.md#bitácora-de-cierre-documental-p2a--2026-11-25).
+
+## Resultado de la UI administrativa de reportes
+
+2026-11-26. Incremento de solo lectura sobre el backend de reportes ya
+implementado. Modifica el transporte `reports_api`, la feature
+`features/dashboard/reports/` y el alta de la sección en el dashboard; no cambia
+contratos, backend, dependencias ni recursos.
+
+| Verificación | Resultado |
+|---|---|
+| `flutter analyze --no-pub`, `apps/admin_client` | Sin incidencias |
+| `flutter test --no-pub test/reports_api_test.dart` | 10/10 aprobadas |
+| `flutter test --no-pub test/reports_page_test.dart` | 10/10 aprobadas; incluye 360x800 y 800x600 sin overflow |
+| `flutter test --no-pub`, suite administrativa | **217 aprobadas**, 3 opt-in omitidas |
+| `flutter analyze --no-pub`, `apps/operational_client` | Sin incidencias |
+| `flutter test --no-pub`, suite operativa | **160 aprobadas** |
+| `npm run cloud:typecheck` | Exit 0 |
+| `npm test` | 13/13 |
+
+La pantalla lista salones con `OperationApi.halls()`, envía el día UTC visible
+como `YYYY-MM-DD`, carga resumen y ventas en paralelo y descarta respuestas
+viejas al cambiar salón o fecha. Cubre estados de carga, error con reintento y
+vacío; muestra pedidos, total, pagos por método, ticket promedio y productos
+top, además de las ventas cerradas recientes con hora local, total, cobrado y
+pagos. Reutiliza `adminIdentity` (DPoP) y `formatPesos`; no añade escrituras,
+filtros por rango, propina, cuentas divididas, change ni devoluciones.
+
+Evidencia: `/tmp/opencode/reports-ui-final/` (logs de análisis y suites),
+`/tmp/opencode/reports-ui-transport/REPORT.md`,
+`/tmp/opencode/reports-ui-client/REPORT.md` y
+`/tmp/opencode/reports-ui-polish/REPORT.md`.
+
+Límites: pruebas de widget/headless; no se ejecutó un E2E de UI Linux de esta
+pantalla ni se probaron dispositivos físicos. El transporte `sales` no filtra
+por fecha: la pantalla consulta las 50 ventas recientes del salón y el resumen
+del día UTC. `npm run typecheck` (tsconfig legacy de `apps/cloud_api`) falla por
+errores ajenos a este incremento; la comprobación aplicable,
+`npm run cloud:typecheck`, pasa.
