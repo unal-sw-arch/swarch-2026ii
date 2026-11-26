@@ -1,8 +1,9 @@
 # Contrato local de catálogo
 
 Incremento aprobado: lecturas y mutaciones administrativas; implementación
-`services/catalog`. Fuente de formas y errores: `apps/cloud_api/features/catalog/routes.ts`
-y `features/read_model/repository.ts`; reemplazo local, sin convivencia con D1.
+`services/catalog`. El contrato se define por los servicios locales y sus
+pruebas; el backend Cloudflare/D1 anterior fue retirado y sus rutas quedan solo
+como referencia histórica en Git.
 
 ## Transporte y autorización
 

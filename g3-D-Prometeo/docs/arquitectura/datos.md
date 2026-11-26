@@ -29,7 +29,7 @@ Las migraciones acumulativas están en `database/postgres/migrations/catalog/`:
 0001 crea catálogo/restricciones, 0002 crea replay propio y
 0003 amplía `products.value` a BIGINT con máximo 9007199254740991 y conserva
 el CHECK no negativo. Son pesos enteros, no centavos ni cambio de moneda.
-No se modifica ninguna migración D1 ni se importa el catálogo anterior.
+El esquema D1 anterior fue retirado; no se importa el catálogo anterior.
 
 Las categorías y productos pertenecen al mismo menú mediante FK compuesta
 (en D1 era validación de aplicación); árbol, posiciones, referencias y primario
@@ -89,14 +89,11 @@ historial y migración de datos anteriores siguen sin aprobación.
 
 ### Evidencia de origen
 
-- [`0001_initial_schema.sql`](../../database/d1/migrations/0001_initial_schema.sql) define las tablas iniciales y sus relaciones.
-- [`0002_cloud_sessions.sql`](../../database/d1/migrations/0002_cloud_sessions.sql) elimina las tablas anteriores de pairing y sesiones por dispositivo; no deben reactivarse copiando solo el esquema inicial.
-- [`0003_order_item_price_snapshot.sql`](../../database/d1/migrations/0003_order_item_price_snapshot.sql) y [`0008_cached_order_history.sql`](../../database/d1/migrations/0008_cached_order_history.sql) contienen snapshots de precio y totales históricos.
-- [`0010_split_order_payments.sql`](../../database/d1/migrations/0010_split_order_payments.sql) contiene cuentas y asignaciones de productos del código existente.
-- [`0012_drop_sales_metrics.sql`](../../database/d1/migrations/0012_drop_sales_metrics.sql) retira de D1 las tablas de métricas; las colecciones de origen se identifican en [`services/metrics_gateway/server.js`](../../services/metrics_gateway/server.js).
-- [`0004_realtime_coordination.sql`](../../database/d1/migrations/0004_realtime_coordination.sql) y [`0013_async_job_queue.sql`](../../database/d1/migrations/0013_async_job_queue.sql) describen mecanismos técnicos existentes, no decisiones para el nuevo backend.
-
-Esta evidencia permite preparar el mapa de datos; no convierte el código de origen en fuente normativa del objetivo.
+El backend Cloudflare/D1, sus migraciones y el gateway de métricas fueron
+retirados del árbol actual. Su contenido queda únicamente como historia de Git
+y no es una fuente normativa ni una alternativa ejecutable. El mapa de datos
+vigente se apoya en las migraciones PostgreSQL de `database/postgres` y en las
+proyecciones de `services/reports`.
 
 ## Preservación y migración por diseñar
 
@@ -158,6 +155,7 @@ Las pruebas de migración y recuperación son [propuestas pendientes de ejecuci�
 
 ## Invariante de migraciones D1
 
-Mientras exista D1, cualquier cambio de esquema se expresa mediante migraciones nuevas.
-No se edita una migración ya desplegada.
-Las migraciones existentes son evidencia acumulativa del origen; esta documentación no las modifica ni las ejecuta.
+No hay D1 ejecutable en el árbol actual. Si se implementa D1 como destino futuro
+de copias, cualquier cambio de esquema se expresará mediante migraciones nuevas;
+no se editará una migración ya desplegada. Las migraciones D1 anteriores quedan
+solo en el historial de Git y no se ejecutan.

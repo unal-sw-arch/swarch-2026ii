@@ -16,30 +16,30 @@ Todos los requisitos de esta sección provienen de decisiones expresas del usuar
 
 - **Descripción:** se podrá pagar con tarjeta, efectivo, transferencia o una mezcla de los tres, en cualquier orden.
 - **Prioridad:** pendiente de priorización.
-- **Estado:** backend v1.2 implementado: pagos parciales, cuentas por productos/importe, propina separada y cambio en efectivo; UI de cliente pendiente. Sin devoluciones.
+- **Estado:** v1.2 implementado: pagos parciales, cuentas por productos/importe, propina separada, cambio en efectivo y UI en ambos clientes. Sin devoluciones.
 - **Criterios cubiertos:** cada medio se registra por separado, se pueden combinar y una combinación conserva sus pagos individuales.
-- **Pendientes:** UI de cuentas/propina/cambio en ambos clientes, devoluciones y confirmación/duplicados de pago: PEN-02/PEN-03/PEN-05.
+- **Pendientes:** devoluciones, confirmación/duplicados de pago y E2E HTTPS real: PEN-02/PEN-03/PEN-05.
 
 ## RF-003 Cuenta por productos seleccionados
 
 - **Descripción:** la división de cuenta se hará seleccionando los productos que se van a pagar.
 - **Prioridad:** pendiente de priorización.
-- **Estado:** backend implementado: cuentas por productos con cantidad entera o por importe exacto, sin exceder el total y con cierre que exige cubrirlo. UI de cliente pendiente.
+- **Estado:** implementado: cuentas por productos con cantidad entera o por importe exacto, sin exceder el total, cierre que exige cubrirlo y UI de cuentas.
 - **Criterios de aceptación:**
   - Dado un pedido con productos distintos, se puede seleccionar un subconjunto para conformar la cuenta a pagar.
   - Antes de pagar se distinguen los productos seleccionados de los no seleccionados.
   - La cuenta presentada para ese pago corresponde a los productos seleccionados, sin incorporar automáticamente los demás.
-- **Pendientes:** UI de reparto y pago mixto de la cuenta; no se adoptan medias unidades. PEN-02/PEN-03.
+- **Pendientes:** E2E HTTPS real y confirmación/duplicados de pago; no se adoptan medias unidades. PEN-02/PEN-03.
 
 ## RF-004 Propina porcentual
 
 - **Descripción:** la interfaz ofrecerá un botón para agregar propina porcentual.
 - **Prioridad:** pendiente de priorización.
-- **Estado:** decisión tomada: porcentaje libre por cobro o importe manual, aplicado por cuenta; backend v1.2 guarda `tip` separado de ventas y reportes lo agrega aparte. UI de cliente pendiente.
+- **Estado:** implementado: porcentaje libre por cobro o importe manual, aplicado por cuenta; backend v1.2 guarda `tip` separado, reportes lo agrega aparte y la UI lo muestra.
 - **Criterios de aceptación:**
   - El flujo de pago expone un botón identificable para propina porcentual.
   - Al activarlo se presenta el porcentaje y el importe resultante según la base y el redondeo que se acuerden.
-- **Pendientes:** UI de propina porcentual/manual y su presentación en reportes; PEN-04.
+- **Pendientes:** E2E HTTPS real y aceptación formal; PEN-04.
 
 ## RF-005 Respaldo horario incremental confirmado
 
@@ -215,4 +215,4 @@ Estos comportamientos se observaron en el código anterior, pero no se incorpora
 | Historial, actividad, borrado de pedidos y métricas de ventas | `apps/cloud_api/features/admin/routes.ts:26-258` | Consultas/reportes, historial, borrados y retención |
 | Cuentas en medias unidades, límites y reglas particulares de propina | `apps/cloud_api/features/orders/routes.ts:367-545`; `features/orders/helpers.ts:245-279` dentro de cloud_api | Detalle de RF-002, RF-003 y RF-004 |
 
-Estas son fuentes de análisis para PEN-01 a PEN-11, no funcionalidades aprobadas ni propuestas de restaurar el backend anterior. El catálogo administrativo está ahora delimitado por RF-010 a RF-012, no por adopción automática de todas las rutas cloud. La pantalla existente de «Varios medios de pago» está vacía (`apps/operational_client/lib/features/rooms/multiple_payment_placeholder_page.dart:3-18`), por lo que tampoco demuestra RF-002.
+Estas son fuentes de análisis para PEN-01 a PEN-11, no funcionalidades aprobadas ni propuestas de restaurar el backend anterior. El código Cloudflare/D1 y la UI legacy de rooms fueron retirados; las rutas citadas son evidencia histórica consultable solo en Git. El catálogo administrativo está delimitado por RF-010 a RF-012 y los pedidos por el contrato v1.2 local, no por adopción automática de todas las rutas cloud.

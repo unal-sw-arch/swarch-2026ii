@@ -1,5 +1,12 @@
 # Reanudación: tiempo real y operación mínima
 
+> **Nota de retirada (2026-11-26):** el backend Cloudflare/D1, `apps/cloud_api`,
+> `services/metrics_gateway`, `database/d1`, `scripts/catalog`, Wrangler y los
+> comandos npm fueron eliminados. Las menciones a D1, `cloud:typecheck`, `npm
+> test` o rutas `apps/cloud_api` que aparecen en las bitácoras históricas de
+> este documento son registro de incrementos pasados, no código ni comandos
+> vigentes. D1/KV solo se mantiene como destino futuro de copias.
+
 ## Punto de entrada para el siguiente agente
 
 **Bases históricas: implementación hasta el catálogo `6e3115d`; documentos de
@@ -15,12 +22,13 @@ commiteados y verificados; reportes/MongoDB, la UI Linux renderizada de
 operación, la UI administrativa de reportes, las lecturas administrativas
 (historial, actividades, overview en Bogota) y los empleados con baja lógica
 también están implementados y verificados; el backend de pagos v1.2 (cuentas,
-propina separada y cambio) y la propina en reportes están implementados, con la
-UI de cliente pendiente. Quedan la aceptación formal completa, migración de
-salones/layout legacy, borrado de historial, UI de pagos, Android,
-multi-instancia, respaldo y migración del backend anterior. **Outbox
-está descartado definitivamente y la revocación global de JWT queda fuera de
-alcance.** Consultar hashes vigentes con `git log` sobre las rutas afectadas.**
+propina separada y cambio), la propina en reportes y la UI de pagos están
+implementados. La UI legacy de salones/layout y rooms se retiró, el realtime
+admin usa DPoP y el backend Cloudflare/D1 anterior ya no existe en el árbol.
+Quedan la aceptación formal completa, respaldo horario, Android y
+multi-instancia. **Outbox está descartado definitivamente y la revocación global
+de JWT queda fuera de alcance.** Consultar hashes vigentes con `git log` sobre
+las rutas afectadas.**
 Leer primero `AGENTS.md`, `CONTRIBUTING.md`, cargar `ub-mode` y revisar
 `git status` sin revertir cambios ajenos. La
 [decisión 0004](../arquitectura/decisiones/0004_eventos_sesiones_y_operacion_minima.md)
@@ -233,21 +241,24 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
 - [x] Empleados/usuarios P8: solo mesero/admin, baja lógica con revocación de
   sesiones, auto-baja/último admin, asignaciones por diferencia y UI con
   activo/inactivo.
-- [x] Pagos v1.2 backend: cuentas por productos/importe, propina por cuenta,
-  tendered/change en efectivo, eventos y propina separada en reportes. Sin
-  devoluciones.
-- [ ] UI de pagos: cuentas, propina y cambio en el cliente operativo; propina
-  en la pantalla de reportes del admin.
-- [ ] Salones/layout: migrar la pantalla legacy a `/api/v1/operation`.
+- [x] Pagos v1.2 backend y UI: cuentas por productos/importe, propina por
+  cuenta, tendered/change en efectivo, eventos y propina separada en reportes.
+  Sin devoluciones.
+- [x] Salones/layout: gestión estructural en `OperationHallsView`, Menús a
+  `OperationApi` y retirada del editor legacy; «Operación» es la única vista.
+- [x] Realtime admin: `RealtimeClient` con DPoP y suscripción por salón, sin
+  Bearer ni `subscribe-admin`.
+- [x] Retirada Cloudflare/D1: `apps/cloud_api`, `metrics_gateway`, D1, Wrangler,
+  importadores y tooling npm eliminados; datos D1 no se conservan.
 - [ ] P6: Android, aceptación formal completa y multi-instancia pendientes.
+- [ ] Respaldo horario PostgreSQL→D1/KV (destino futuro, sin código actual).
 
-**Siguiente acción vigente:** recuperación, pedidos v1.1, reportes/MongoDB, UI
-Linux, UI administrativa de reportes, lecturas administrativas P7, empleados P8
-y backend de pagos v1.2 están commiteados y verificados. No repetir aceptación
-P1/P2a/P2b, crear servicios no aprobados, limpiar recursos conservados ni
-marcar P2/P3/P5 completos. Lo siguiente autorizable es la UI de pagos, la
-migración de salones/layout, respaldo, migración/retiro, Android y
-multi-instancia. Nada de ello se infiere de este cierre. Las bitácoras inferiores conservan los estados
+**Siguiente acción vigente:** recuperación, pedidos v1.2, reportes/MongoDB, UI
+Linux, lecturas P7, empleados P8, pagos v1.2, salones/layout, realtime admin y
+retirada del backend anterior están commiteados y verificados. No repetir
+aceptación P1/P2a/P2b, crear servicios no aprobados ni marcar P2/P3/P5
+completos. Lo siguiente autorizable es respaldo horario, Android,
+multi-instancia y aceptación formal. Nada de ello se infiere de este cierre. Las bitácoras inferiores conservan los estados
 históricos, no instrucciones vigentes.
 
 ### Propuesta histórica anterior a P2a (no es la siguiente acción vigente)
@@ -1771,13 +1782,41 @@ efectivo con cambio; sin devoluciones; ventas y propina separadas en reportes.
 - Reportes: `summary.tip`, `sales[].tip`, `overview.tipToday`; Mongo guarda
   `tip` en `sales` y `daily`; snapshots antiguos leen 0; ventas/pagos no
   incluyen propina.
-- UI de cuentas/propina/cambio y su presentación en reportes quedan para el
-  siguiente incremento.
+- La UI de cuentas/propina/cambio y su presentación en reportes se completó en
+  el cierre de UI posterior.
 
 Pruebas: operación CTest **13/13** y PostgreSQL aislado con migración 0006;
 realtime **7/7**; reportes CTest **4/5** (Mongo omitido) y Mongo aislado
 aprobado. Evidencia: `/tmp/opencode/p9-payments/`.
 
-Límites: sin UI de cliente, sin E2E HTTPS real de cuentas, sin devoluciones y
-sin exactly-once/replay. La propina del alta de cuenta no se acepta: solo en el
+Límites: sin E2E HTTPS real de cuentas, sin devoluciones y sin
+exactly-once/replay. La propina del alta de cuenta no se acepta: solo en el
 cobro.
+
+## Evidencia cierre de UI y retirada legacy
+
+2026-11-26. Tras pagos v1.2 se completaron las UI y se retiró el código que ya
+no participa en la arquitectura objetivo.
+
+- Cliente operativo: cuentas divididas, propina por cuenta, efectivo con cambio,
+  bloqueo de líneas y eventos de cuentas. Se retiró `features/rooms` completo,
+  `client_rooms_api`, `client_realtime`, `cloud_api` y sus modelos/pruebas.
+- Cliente admin: gestión estructural de mesas/paredes/grupos en
+  `OperationHallsView`, Menús a `OperationApi`, eliminación de
+  `HallsPage`/`HallLayoutPage`, editor legacy y rutas `/api/v1/halls`; propina
+  separada en reportes y overview; realtime del dashboard con `RealtimeClient`
+  DPoP por salón, sin Bearer ni `subscribe-admin`.
+- Backend anterior: eliminados `apps/cloud_api`, `services/metrics_gateway`,
+  `database/d1`, `scripts/catalog`, Wrangler, manifiestos npm/tsconfig,
+  Dockerfile raíz y metadatos Windows. D1 no se conserva como backend; solo
+  queda como destino futuro de copias.
+
+Pruebas: admin **262 aprobadas + 3 opt-in omitidas**; operativo **149**;
+`flutter analyze` limpio en ambos; gateway config-test **15/15**; Compose
+`config --quiet` exit 0. Evidencia: `/tmp/opencode/p9-payments/`,
+`/tmp/opencode/p10-admin-halls/`, `/tmp/opencode/p10-operational-legacy/`,
+`/tmp/opencode/p11-admin-realtime/` y `/tmp/opencode/p12-cloud-cleanup/`.
+
+Límites: no hay E2E UI Linux de las nuevas pantallas, Android ni aceptación
+formal. El realtime admin no recibe eventos de catálogo ni descubre salones
+nuevos hasta refrescar/reconectar. El respaldo horario sigue sin implementar.

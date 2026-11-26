@@ -16,11 +16,11 @@ implementados con pruebas y E2E; la UI Linux renderizada de operación está
 aceptada, la UI administrativa de reportes está implementada con pruebas de
 widget, las lecturas administrativas P7 (historial, actividades y overview en
 America/Bogota) y los empleados/usuarios con baja lógica están implementados y
-verificados. El backend de cuentas divididas, propina y cambio en efectivo está
-implementado y reportes ya separa propina; su UI de cliente sigue pendiente.
-También quedan la migración de salones/layout, respaldo, migración/retiro del
-backend anterior, Android y aceptación formal completa. Outbox está descartado definitivamente y la revocación global JWT
-queda fuera de alcance.
+verificados; el backend de cuentas divididas, propina y cambio, su UI en ambos
+clientes, la migración de salones/layout, el realtime admin con DPoP y la
+retirada del backend Cloudflare/D1 anterior están completados. Quedan respaldo
+horario, Android, multi-instancia y aceptación formal completa. Outbox está
+descartado definitivamente y la revocación global JWT queda fuera de alcance.
 
 ## Lectura y autoridad
 

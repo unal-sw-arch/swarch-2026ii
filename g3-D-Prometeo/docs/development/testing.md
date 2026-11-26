@@ -15,19 +15,16 @@ Esto no implica preservar un backend anterior ejecutable, definir una transició
 
 ## Comprobaciones del código existente
 
-Desde la raíz del proyecto `g3-D-Prometeo/`:
-
-```bash
-npm run typecheck
-npm run cloud:typecheck
-npm test
-```
+El backend Cloudflare/D1 y sus scripts `npm` fueron retirados; las menciones a
+`npm run cloud:typecheck`, `npm test` y `npm run typecheck` que aparecen más
+abajo son históricas y no comandos vigentes. Desde la raíz del proyecto solo
+quedan las comprobaciones de los servicios locales y los clientes.
 
 En cada cliente, `apps/operational_client/` y `apps/admin_client/`:
 
 ```bash
-flutter analyze
-flutter test
+flutter analyze --no-pub
+flutter test --no-pub
 ```
 
 Su ejecución debe informarse con resultado y alcance; no se presupone que hayan pasado.
@@ -343,9 +340,9 @@ Evidencia: `/tmp/opencode/reports-ui-final/` (logs de análisis y suites),
 Límites: pruebas de widget/headless; no se ejecutó un E2E de UI Linux de esta
 pantalla ni se probaron dispositivos físicos. El transporte `sales` no filtra
 por fecha: la pantalla consulta las 50 ventas recientes del salón y el resumen
-del día UTC. `npm run typecheck` (tsconfig legacy de `apps/cloud_api`) falla por
-errores ajenos a este incremento; la comprobación aplicable,
-`npm run cloud:typecheck`, pasa.
+del día UTC. El antiguo `npm run typecheck`/`cloud:typecheck` se retiró junto
+con el backend Cloudflare/D1; estas menciones son históricas y ya no son
+comandos vigentes.
 
 ## Resultado de lecturas administrativas P7
 
@@ -415,7 +412,8 @@ reactivación desde la UI.
 ## Resultado de pagos v1.2 backend y propina en reportes
 
 2026-11-26. Cuentas divididas, propina separada y cambio en efectivo en el
-backend; propina agregada aparte en reportes. Sin UI de cliente todavía.
+backend; propina agregada aparte en reportes. La UI de ambos clientes se
+completó después (ver P10).
 
 | Verificación | Resultado |
 |---|---|
@@ -431,5 +429,30 @@ cuentas. Reportes mantiene `total` como productos y expone `tip`/`tipToday`
 aparte. Documentos Mongo antiguos sin propina se leen como 0.
 
 Evidencia: `/tmp/opencode/p9-payments/` y los informes `backend-REPORT.md` y
-`reports-REPORT.md`. Límites: sin UI de cuentas/propina/cambio, sin E2E HTTPS
-real de estos flujos y sin devoluciones.
+`reports-REPORT.md`. Límites: sin E2E HTTPS real de estos flujos y sin
+devoluciones.
+
+## Resultado de UI de pagos y retirada legacy
+
+2026-11-26. Se completaron las pantallas de cuentas/propina/cambio, se retiraron
+las rutas y UI legacy y se eliminó el backend Cloudflare/D1.
+
+| Verificación | Resultado |
+|---|---|
+| `flutter analyze --no-pub`, admin | Sin incidencias |
+| `flutter test --no-pub`, admin | **262 aprobadas**, 3 opt-in omitidas |
+| `flutter analyze --no-pub`, operativo | Sin incidencias |
+| `flutter test --no-pub`, operativo | **149 aprobadas** |
+| Gateway `config-test` | **15/15** |
+| `docker compose config --quiet` | Exit 0 |
+| `git diff --check` | Sin errores |
+
+Se eliminaron `apps/cloud_api`, `services/metrics_gateway`, `database/d1`,
+`scripts/catalog`, Wrangler, manifiestos npm/tsconfig y el Dockerfile raíz. Los
+clientes ya no llaman a `/api/v1/halls`, `/api/v1/admin/halls` ni al realtime
+Bearer; el admin usa `RealtimeClient` DPoP por salón. No se conservan datos D1.
+
+Evidencia: `/tmp/opencode/p10-admin-halls/`,
+`/tmp/opencode/p10-operational-legacy/`, `/tmp/opencode/p11-admin-realtime/` y
+`/tmp/opencode/p12-cloud-cleanup/`. Límites: sin E2E UI Linux de las nuevas
+pantallas, sin Android, sin respaldo horario y sin multi-instancia.

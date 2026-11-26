@@ -2,6 +2,14 @@
 
 La aprobación procede del usuario y se limita al alcance expresado en [funcionales](funcionales.md) y [no funcionales](no_funcionales.md). La evidencia de código corresponde al backend/clientes anteriores inspeccionados en `8f7547fba9503ab2600624c73601cb0d0d4e9b1d`; sirve como referencia, no certifica implementación del reemplazo ni obliga a conservar sus contratos.
 
+El backend Cloudflare/D1, `services/metrics_gateway`, `scripts/catalog`, `wrangler`
+y `apps/cloud_api` fueron retirados del árbol actual. Las rutas
+`apps/cloud_api/...`, `database/d1/...` y `scripts/catalog/...` que aparecen en
+tablas históricas son nombres de evidencia retirada, no archivos vigentes; su
+contenido solo puede consultarse en Git. Las comprobaciones `npm run
+cloud:typecheck`/`npm test` citadas en bitácoras son históricas y ya no son
+comandos del proyecto.
+
 ## Matriz
 
 La matriz inicial conserva verificaciones propuestas para los dominios pendientes.
@@ -402,8 +410,8 @@ catálogo por eventos y eventos `order.*` con `ordersVersion`.
 
 | Requisito | Implementación / referencia portable | Evidencia y límite |
 |---|---|---|
-| RF-019 parcial | [`services/operation/features/orders`](../../services/operation/features/orders), migraciones 0003/0004/0006 | Ocupación atómica, reutilización, traslado, pagos parciales, cuentas por productos/importe, propina y cambio en efectivo; PostgreSQL y realtime. UI de cliente y devoluciones pendientes |
-| RF-002 parcial | Misma feature y ambos clientes | Backend v1.2 con pagos combinados, cuentas, propina separada y cambio; UI de cliente pendiente. Sin devoluciones |
+| RF-019 parcial | [`services/operation/features/orders`](../../services/operation/features/orders), migraciones 0003/0004/0006 | Ocupación atómica, reutilización, traslado, pagos parciales, cuentas por productos/importe, propina y cambio en efectivo; PostgreSQL, realtime y UI de ambos clientes. Sin devoluciones ni aceptación formal |
+| RF-002 parcial | Misma feature y ambos clientes | v1.2 con pagos combinados, cuentas, propina separada y cambio; UI implementada. Sin devoluciones ni E2E HTTPS real |
 | RF-016 parcial | Historial de solo lectura | Pedidos cerrados/abiertos con filtro `waiting/eating/closed/all`, resumen por estado y pagos; PostgreSQL aislado. Sin borrado, filtro por fecha ni zona horaria |
 | RNF-001/RNF-010, admin reads | [`services/operation/features/activities`](../../services/operation/features/activities), [`http_controller`](../../services/operation/features/halls/http_controller.cpp), migración 0005 | `GET /activities` admin y registro best-effort de mutaciones; autor denormalizado desde JWT. Sin auditoría transaccional ni retención definida |
 | RNF-003 | [`services/catalog/features/catalog/product_events`](../../services/catalog/features/catalog/product_events.cpp), consumidor en operación | E2E real demuestra producto creado→RabbitMQ→proyección→`/products`; sin consulta directa catálogo→operación |
@@ -452,18 +460,19 @@ legacy ni reactivación desde la UI.
 
 ## Pagos v1.2: cuentas, propina y cambio
 
-Backend implementado en operación y proyección de propina en reportes. La UI de
-cuentas/propina/cambio en ambos clientes queda pendiente.
+Backend implementado en operación, proyección de propina en reportes y UI de
+cuentas/propina/cambio en ambos clientes. Quedan pruebas HTTPS/E2E reales y
+aceptación formal.
 
 | Requisito | Implementación / referencia portable | Evidencia y límite |
 |---|---|---|
-| RF-002/RF-003/RF-004 | [`operation/features/orders`](../../services/operation/features/orders), migración 0006, [`reports`](../../services/reports/features/reports) | Cuentas por productos/importe, propina por cuenta, tendered/change, cierre que exige cubrir el total; PostgreSQL aislado y CTest. Sin UI ni devoluciones |
+| RF-002/RF-003/RF-004 | [`operation/features/orders`](../../services/operation/features/orders), migración 0006, [`reports`](../../services/reports/features/reports), clientes | Cuentas por productos/importe, propina por cuenta, tendered/change, cierre que exige cubrir el total; PostgreSQL aislado, CTest y UI. Sin devoluciones |
 | RF-019 | Misma feature y eventos | `order.accounts_changed`/`order.account_paid` en operación y realtime; snapshot con `accounts`, `accountsTotal`, `unassigned`, `totalTip`; sin exactly-once |
 | Reportes | [`summary`](../../services/reports/features/reports/domain.cpp), Mongo | `summary.tip`, `sales[].tip`, `overview.tipToday`; ventas y propina separadas; documentos previos leen 0 |
 
-Límites: la UI de cliente, las pruebas reales HTTPS de cuentas y la aceptación
-formal siguen pendientes. No hay devoluciones, medias unidades ni propina en el
-alta de cuenta (solo en el cobro).
+Límites: las pruebas reales HTTPS/E2E de cuentas y la aceptación formal siguen
+pendientes. No hay devoluciones, medias unidades ni propina en el alta de
+cuenta (solo en el cobro).
 
 ## Decisiones futuras de tiempo real y operación
 
@@ -488,7 +497,7 @@ anteriores. La columna describe el límite vigente, no una promesa de producció
 | RF-016 | Operación e historial | Ocultación lógica conservando contenido y trazabilidad, sin borrado físico; el admin conserva acceso a ocultos y no se retira por evento. Historial de cambios sigue pendiente |
 | RF-017 | Operación | **PARCIAL**: cambios parciales, último procesado por campo, versión atómica por salón, snapshot consistente y `/versions`; E2E real. Pendientes: historial y aceptación formal; sin replay |
 | RF-018 | Ambos Flutter Linux, HTTPS y WSS | Snapshot versionado, secuencia consecutiva, duplicados/antiguos, reparación HTTPS, revisión al abrir/reconectar/cada 30 s, reconexión 1–30 s, 4401 sin refresh y barrera de permisos. E2E real 1/1; sin replay |
-| RF-019 | Operación, dominio de pedidos | **PARCIAL v1.2 backend**: mesa libre/ocupada, reutilización, traslado, pagos parciales, cuentas, propina, cambio, cierre y liberación. UI de cuentas y aceptación formal pendientes; sin devoluciones |
+| RF-019 | Operación, dominio de pedidos | **PARCIAL v1.2**: mesa libre/ocupada, reutilización, traslado, pagos parciales, cuentas, propina, cambio, cierre, liberación y UI. Aceptación formal y E2E HTTPS pendientes; sin devoluciones |
 | RNF-012 | Todos los servicios, RabbitMQ TLS, NGINX, realtime | AMQP 0-9-1/TLS sin mTLS entre servicios; HTTPS por gateway y WSS directo, datos de negocio solo hacia Flutter. Canales P1/P2b/operación/realtime implementados con E2E de transporte; multi-instancia y reply privada pendientes |
 | RNF-013 | Operación → RabbitMQ → realtime | Permisos por suscripción con versión aparte; auditoría al abrir/restablecer consumo y cada 30 s; suspensión ante incoherencia o caída del consumidor, con auditoría fresca antes de reanudar. No retirada instantánea ni máximo de 30 s ante fallos |
 | RNF-014 | Operación, realtime y ambos Flutter | Publicación después de guardar puede perderse; la reparación es snapshot HTTPS+versiones y suscripción, sin replay. **Outbox descartado definitivamente**; sin exactly-once |
@@ -514,13 +523,12 @@ nuevas sesiones o WSS.
 
 ## Pruebas existentes: alcance limitado (evidencia conservada)
 
+Las pruebas del backend Cloudflare/D1 y de la UI legacy de rooms se retiraron con
+su código; no se conservan como suites ejecutables. La evidencia vigente es la
+de los servicios y clientes actuales.
+
 | Archivo existente | Qué declara verificar | Qué no demuestra del objetivo |
 | --- | --- | --- |
-| `apps/cloud_api/test/split_payments.test.ts:5-26` | Dos casos del redondeo de medias unidades | Pago mixto general, selección aprobada de cantidades o reglas nuevas de propina |
-| `apps/cloud_api/test/async_jobs_processor.test.ts:8-74` | Backoff, decisiones de retry/dead, parseo, no-op y envío de clave con fetch simulado | RabbitMQ TLS, garantías de consistencia, recuperación de servicios ni respaldo horario |
-| `scripts/catalog/import_catalogs.test.ts:11-35` | Contenido de SQL generado para D1 | Migración PostgreSQL, preservación de datos o eventos catálogo-operación |
-| `apps/operational_client/test/split_bill_page_test.dart:7,40` | Layout compacto y conservación del método elegido al guardar | Criterios completos de RF-002/RF-003 ni backend objetivo |
-| `apps/operational_client/test/menu_cache_invalidation_test.dart:10-29,33-119` | Invalidación de menús con realtime falso | WSS real, reconexión contra Drogon o consistencia de eventos |
 | `apps/admin_client/test/admin_catalog_invalidation_test.dart:5-77` | Clasificación de mensajes para invalidar recursos | Transporte WSS, permisos de dos roles o servicios objetivo |
 | `apps/operational_client/test/client_session_restore_test.dart:13-52` | Restauración y conservación/limpieza del token con dependencias inyectadas | Política de sesiones o migración de roles todavía pendientes |
 
