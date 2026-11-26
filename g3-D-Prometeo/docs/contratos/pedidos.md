@@ -224,12 +224,19 @@ de v1.1.
 
 ### Historial reciente
 
-`GET /api/v1/operation/halls/{hallId}/orders/history?limit=50`
+`GET /api/v1/operation/halls/{hallId}/orders/history?status=&limit=50`
 
-Devuelve pedidos cerrados del salón, ordenados por `closedAt` descendente e `id`
-descendente. `limit` es entero 1..200, por defecto 50. Misma autorización que el
-snapshot. Cada pedido incluye `payments`, `totalPaid` y `remaining=0`. Sin
-filtro por fecha ni zona horaria en v1.1.
+Devuelve pedidos del salón filtrados por estado. `limit` es entero 1..200, por
+defecto 50. `status` es opcional: `waiting|eating|closed|all`, por defecto
+`closed`; un valor inválido responde 400 `VALIDATION_ERROR`. Misma autorización
+que el snapshot. `closed` conserva el orden `closedAt DESC, id DESC`; `all` y
+los estados abiertos usan `COALESCE(closedAt, openedAt) DESC, id DESC`. Cada
+pedido incluye `payments`, `totalPaid` y `remaining`. Sin filtro por fecha ni
+zona horaria.
+
+`GET /api/v1/operation/halls/{hallId}/orders/history/summary` (solo admin)
+devuelve `{hallId,waiting,eating,closed}` con los conteos de todos los pedidos
+del salón. No hay borrado de historial en este contrato.
 
 ## Eventos de operación
 
@@ -266,8 +273,8 @@ respuesta se conservan y el cliente repara por HTTPS. Sin outbox ni replay.
 
 ## Límites de esta v1
 
-- Sin pagos parciales, cuentas separadas, propina, historial consultable ni
-  pedidos externos con reparto.
+- Pagos parciales e historial de solo lectura implementados; sin cuentas
+  separadas, propina, borrado de historial ni pedidos externos con reparto.
 - Sin edición de `productId` de una línea; se quita y se añade otra.
 - Sin fusión de pedidos entre mesas; trasladar exige mesa libre.
 - Sin estado de cocina distinto de entregado/pendiente.

@@ -6,8 +6,10 @@ Implementación en `services/operation`.
 Las formas de lectura provienen de los modelos administrativo y operativo
 existentes; no se copian estados de pedidos, Bearer antiguo, PUT completo ni
 Idempotency-Key. Actualización de posición/tamaño, comandos parciales, versiones
-atómicas, pedidos, eventos, historial, WSS, permisos adicionales y revocación
-global quedan **pendientes** y no se deducen de este documento.
+atómicas, pedidos, eventos, historial de solo lectura y actividades están
+implementados en el alcance descrito; borrado de historial, WSS, permisos
+adicionales y revocación global quedan **pendientes** y no se deducen de este
+documento.
 
 ## Transporte y autorización
 
@@ -48,6 +50,8 @@ global quedan **pendientes** y no se deducen de este documento.
 | GET `/api/v1/operation/halls/{id}/versions` | admin, waiter | 200 `{hallId:int,layoutVersion:int,permissionsVersion:int,ordersVersion:int}` |
 | GET `/api/v1/operation/halls/{id}/products` | admin, waiter | 200 `{hallId:int,products:[{id,name,value}]}` |
 | GET `/api/v1/operation/halls/{id}/orders` | admin, waiter | 200 `{hallId:int,ordersVersion:int,orders:[...]}` |
+| GET `/api/v1/operation/halls/{id}/orders/history/summary` | admin | 200 `{hallId,waiting,eating,closed}` |
+| GET `/api/v1/operation/activities?limit=100` | admin | 200 `{activities:[...]}` por `createdAt` y `id` descendente |
 | POST `/api/v1/operation/halls` | admin | 201 `{id,name,hidden:false}` |
 | PATCH `/api/v1/operation/halls/{id}` | admin | 200 `{id,name,hidden}` |
 | POST `/api/v1/operation/halls/{id}/employees` | admin | 204 sin cuerpo |
@@ -379,6 +383,38 @@ sin reply.
 `UNAVAILABLE`, versiones 0. Realtime aplica: admin siempre autorizado; mesero
 solo con `AUTHORIZED`, `assigned=true` y `hidden=false`.
 
+## Lecturas administrativas P7: historial y actividades
+
+`GET /api/v1/operation/halls/{hallId}/orders/history/summary` es exclusiva de
+administrador. Responde 200 `{hallId,waiting,eating,closed}` con los conteos de
+todos los pedidos del salón; un salón inexistente o un id mal formado responde
+404 `HALL_NOT_FOUND`. No se añade borrado.
+
+`GET /api/v1/operation/halls/{hallId}/orders/history?status=&limit=` mantiene
+la autorización del snapshot (admin o waiter asignado y salón visible). `limit`
+es 1..200 y por defecto 50. `status` es opcional:
+`waiting|eating|closed|all`, por defecto `closed`; un valor inválido responde
+400 `VALIDATION_ERROR`. `closed` ordena por `closed_at DESC, id DESC`; `all` y
+los estados abiertos ordenan por `COALESCE(closed_at, opened_at) DESC, id DESC`.
+Cada pedido conserva el snapshot completo, con `payments`, `totalPaid` y
+`remaining`.
+
+`GET /api/v1/operation/activities?limit=100` es exclusiva de administrador;
+`limit` es 1..100, por defecto 100. Devuelve
+`{activities:[{id,authorId,author,type,modification,hallId,createdAt}]}` en
+orden `created_at DESC, id DESC`; `hallId` puede ser `null` y `createdAt` es
+RFC3339 UTC. `author` se copia de `fullName`/`username` del JWT en el momento de
+la mutación (fallback `Usuario #<id>`).
+
+El controlador registra actividades después de confirmar mutaciones efectivas de
+salón, empleado, layout y pedido, con tipos `Salones`, `Empleados`, `Layout` y
+`Pedidos`. No se registra un no-op, conflicto o rechazo. El registro es
+**best-effort**: la mutación ya está confirmada; un fallo al insertar la
+actividad se captura, se registra sin secretos y no cambia la respuesta ni se
+reintenta. La migración acumulativa `0005_activity_log.sql` crea
+`public.activity_log` con índice descendente y sin FK a identidad, que vive en
+otra base. Los `PATCH` de geometría no generan actividad en este incremento.
+
 ## Límites
 
 P3-3b implementa alta y borrado de mesas, paredes y grupos, más enlaces
@@ -389,7 +425,9 @@ consistentes y versiones; el consumidor, permisos por suscripción y cierres de
 WSS se describen en [realtime](realtime.md). Este contrato no acredita por sí
 solo convergencia E2E de dos clientes.
 
-Sin pedidos, historial ni verificación de existencia de usuarios de identidad.
+Pedidos, historial de solo lectura y actividades están implementados; el borrado
+de historial queda fuera de este contrato. No se verifica la existencia de
+usuarios de identidad.
 **Revocación global de JWT fuera del alcance**, sin alterar la revocación
 individual de identidad ni el cierre de sus WSS. Operación valida localmente:
 un JWT con su clave DPoP sigue utilizable hasta `exp`; DPoP prueba posesión,

@@ -346,3 +346,40 @@ por fecha: la pantalla consulta las 50 ventas recientes del salón y el resumen
 del día UTC. `npm run typecheck` (tsconfig legacy de `apps/cloud_api`) falla por
 errores ajenos a este incremento; la comprobación aplicable,
 `npm run cloud:typecheck`, pasa.
+
+## Resultado de lecturas administrativas P7
+
+2026-11-26. Incremento de solo lectura para el dashboard administrativo:
+historial filtrable y resumen, actividades de operación y overview de reportes
+en America/Bogota. No se añadió borrado de historial ni pagos avanzados.
+
+| Verificación | Resultado |
+|---|---|
+| CTest operación (`prometeo-operation-p7:20261126-1`) | 13 pruebas: 11 pasadas, 2 integradas omitidas sin DB |
+| PostgreSQL aislado de operación | Pasó; migración 0005 aplicada, historial/resumen y `activity_log` |
+| CTest reportes (`prometeo-reports-p7:e6393a77`) | 5 pruebas: 4 pasadas, Mongo omitido sin base |
+| Mongo aislado de reportes | Pasó; overview global, buckets y día local |
+| `flutter analyze --no-pub`, admin | Sin incidencias |
+| `flutter test --no-pub`, admin | **235 aprobadas**, 3 opt-in omitidas |
+| `flutter analyze --no-pub`, operativo | Sin incidencias |
+| `flutter test --no-pub`, operativo | **160 aprobadas** |
+| `npm run cloud:typecheck` | Exit 0 |
+| `npm test` | 13/13 |
+
+Operación expone `GET /activities?limit=100` y
+`GET /halls/{id}/orders/history/summary`; el historial acepta
+`status=waiting|eating|closed|all` sobre el snapshot completo. El registro de
+actividades es best-effort y no cambia la respuesta de la mutación. Reportes
+expone `GET /overview?period=...&range=...` con series en America/Bogota
+(UTC-5 fijo), `topProduct` y `categories=[]`.
+
+El cliente admin migra overview, actividades, resumen de historial y entradas
+de historial a `ReportsApi`/`OperationApi`; la pantalla de historial deja de
+borrar y solo consulta. Se retiró el flujo `watchAdminActivities` con Bearer
+antiguo; el realtime del dashboard sigue pendiente de migración.
+
+Evidencia: `/tmp/opencode/p7-admin-parity/` (logs de build, CTest, PostgreSQL,
+Mongo y Flutter) y los informes `operation-REPORT.md`, `reports-REPORT.md` y
+`admin-client-REPORT.md`. Límites: sin E2E de UI Linux de estas lecturas, sin
+índice Mongo global por `closedAt`, sin categorías en overview, sin borrado de
+historial y sin empleados/usuarios.

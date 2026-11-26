@@ -98,6 +98,40 @@ descendente y `productId` ascendente.
 recomposición. `payments` repite método/importe para comodidad del cliente.
 No hay paginación por cursor ni búsqueda por rango de fechas en v1.
 
+### `GET /api/v1/reports/overview?period=...&range=N`
+
+Resumen agregado para el dashboard administrativo. Solo admin, con el mismo
+transporte JWT/DPoP y `Cache-Control: no-store` que el resto de lecturas.
+
+- `period` opcional: `minute|hour|day|month|year`; por defecto `day`.
+- `range` opcional: `minute` 2..30 (30), `day` 2..31 (7), `month` 2..24 (6),
+  `year` 2..10 (5). En `hour` se ignora `range` y siempre se devuelven 24
+  franjas.
+- Parámetros desconocidos, repetidos o valores inválidos: 400 `INVALID_QUERY`.
+- Zona horaria **America/Bogota** modelada como offset fijo UTC-5, sin DST ni
+  `tzdata`; el día local empieza a las 05:00 UTC.
+- `salesToday`, `ordersToday` y `averageTicket` usan el día local actual;
+  `points` contiene las franjas del periodo y `topProduct` agrega las ventas del
+  rango.
+
+```json
+{
+  "period": "day",
+  "range": 7,
+  "salesToday": 21000,
+  "ordersToday": 4,
+  "averageTicket": 5250,
+  "points": [{"label": "20/11", "value": 3000}],
+  "topProduct": {"name": "Café", "value": 3500, "quantity": 6},
+  "categories": []
+}
+```
+
+`topProduct.value` es el `unitValue` del producto y `quantity` la suma de
+unidades; se ordena por total descendente, cantidad descendente y `productId`
+ascendente. `categories` siempre es `[]` porque la proyección `sales` no guarda
+categorías y no se consulta catálogo.
+
 ## Eventos de operación
 
 - Exchange `prometeo.operation.events` (topic, durable), vhost
@@ -189,18 +223,22 @@ también garantiza los índices de forma idempotente al primer uso.
 ## Consumo desde el cliente administrativo
 
 El cliente administrativo Flutter consume estas mismas rutas mediante
-`apps/admin_client/lib/services/reports_api/` y la pantalla
-`apps/admin_client/lib/features/dashboard/reports/`. La UI es de solo lectura:
-lista los salones con `OperationApi.halls()`, envía el día UTC visible como
-`YYYY-MM-DD` y muestra el resumen y las ventas cerradas recientes. No añade
-endpoints, campos, filtros por rango ni acciones de escritura; reutiliza
-`adminIdentity` para JWT/DPoP y no crea sesión ni clave propias.
+`apps/admin_client/lib/services/reports_api/`. La pantalla
+`apps/admin_client/lib/features/dashboard/reports/` es de solo lectura: lista
+los salones con `OperationApi.halls()`, envía el día UTC visible como
+`YYYY-MM-DD` y muestra el resumen y las ventas cerradas recientes. El dashboard
+usa `overview` para las métricas del periodo, `OperationApi.activities` para la
+actividad y `OperationApi.history` para el historial de solo lectura. No añade
+endpoints, campos ni acciones de escritura; reutiliza `adminIdentity` para
+JWT/DPoP y no crea sesión ni clave propias.
 
 ## Límites de esta v1
 
 - Sin escrituras ni anti-replay persistente; solo lecturas autenticadas.
-- Sin paginación por cursor, agregados por rango, propinas, devoluciones ni
-  reconstrucción histórica fuera de los eventos recibidos.
+- Sin paginación por cursor, propinas, devoluciones ni reconstrucción histórica
+  fuera de los eventos recibidos. El overview agrupa por periodo y usa
+  America/Bogota; `categories` queda vacío hasta que la proyección guarde
+  categorías.
 - Sin TLS en el wire de MongoDB dentro de la red interna; el acceso está
   aislado por red y autenticación.
 - Sin outbox, exactly-once ni replay de eventos perdidos; la proyección se

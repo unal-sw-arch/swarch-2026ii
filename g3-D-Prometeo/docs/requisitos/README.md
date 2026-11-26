@@ -13,9 +13,12 @@ Base histórica de catálogo: `6e3115d`; P1 documentado en `25023b8`. RabbitMQ
 tiene broker de laboratorio aislado y aceptado. Identidad, catálogo, operación,
 realtime, ambos clientes Flutter, pedidos v1.1 y reportes/MongoDB están
 implementados con pruebas y E2E; la UI Linux renderizada de operación está
-aceptada y la UI administrativa de reportes está implementada con pruebas de
-widget. Siguen pendientes propina/cuentas divididas, respaldo, migración/retiro
-del backend anterior, Android y aceptación formal completa. Outbox está descartado definitivamente y la revocación global JWT
+aceptada, la UI administrativa de reportes está implementada con pruebas de
+widget y las lecturas administrativas P7 (historial, actividades y overview en
+America/Bogota) están implementadas y verificadas. Siguen pendientes
+empleados/usuarios, migración de salones/layout, propina/cuentas divididas,
+respaldo, migración/retiro del backend anterior, Android y aceptación formal
+completa. Outbox está descartado definitivamente y la revocación global JWT
 queda fuera de alcance.
 
 ## Lectura y autoridad

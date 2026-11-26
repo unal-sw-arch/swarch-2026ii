@@ -12,9 +12,11 @@ implementados, revisados y commiteados. P3–P6 están implementados por partes;
 recuperación por snapshot versionado, su E2E de dos clientes y **pedidos v1.1**
 (catálogo→operación→realtime→clientes, cobro parcial e historial) están
 commiteados y verificados; reportes/MongoDB, la UI Linux renderizada de
-operación y la UI administrativa de reportes también están implementados y
-verificados. Quedan la aceptación formal completa, propina/cuentas divididas,
-Android, multi-instancia, respaldo y migración del backend anterior. **Outbox
+operación, la UI administrativa de reportes y las lecturas administrativas
+(historial, actividades, overview en Bogota) también están implementadas y
+verificadas. Quedan la aceptación formal completa, empleados, migración de
+salones/layout legacy, borrado de historial, propina/cuentas divididas, Android,
+multi-instancia, respaldo y migración del backend anterior. **Outbox
 está descartado definitivamente y la revocación global de JWT queda fuera de
 alcance.** Consultar hashes vigentes con `git log` sobre las rutas afectadas.**
 Leer primero `AGENTS.md`, `CONTRIBUTING.md`, cargar `ub-mode` y revisar
@@ -223,14 +225,21 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
 - [x] UI de reportes en cliente administrativo: transporte `reports_api`,
   pantalla por salón/día UTC, resumen y ventas cerradas, estados y pruebas de
   widget; sin endpoints ni reglas nuevas.
+- [x] Lecturas administrativas P7: historial filtrable y resumen, actividades
+  de operación y overview de reportes en America/Bogota; dashboard e historial
+  admin de solo lectura, sin borrado.
+- [ ] Empleados/usuarios: solo mesero/admin, baja lógica y asignaciones; requiere
+  tocar identidad y sesiones.
+- [ ] Salones/layout: migrar la pantalla legacy a `/api/v1/operation`.
 - [ ] Pedidos v1.2 autorizable: propina, cuentas divididas por productos,
   sobrepago/change y devoluciones.
 - [ ] P6: Android, aceptación formal completa y multi-instancia pendientes.
 
 **Siguiente acción vigente:** recuperación, pedidos v1.1, reportes/MongoDB, UI
-Linux y UI administrativa de reportes están commiteados y verificados. No
-repetir aceptación P1/P2a/P2b, crear servicios no aprobados, limpiar recursos
-conservados ni marcar P2/P3/P5 completos. Lo siguiente autorizable es
+Linux, UI administrativa de reportes y lecturas administrativas P7 están
+commiteados y verificados. No repetir aceptación P1/P2a/P2b, crear servicios no
+aprobados, limpiar recursos conservados ni marcar P2/P3/P5 completos. Lo
+siguiente autorizable es empleados/usuarios, migración de salones/layout,
 propina/cuentas divididas/change, respaldo, migración/retiro, Android y
 multi-instancia. Nada de ello se infiere de este cierre. Las bitácoras inferiores conservan los estados
 históricos, no instrucciones vigentes.
@@ -1684,3 +1693,32 @@ dispositivo físico. El transporte de ventas no filtra por fecha; se consultan
 las 50 ventas cerradas recientes del salón y el resumen del día UTC. Siguen
 fuera de alcance propina, cuentas divididas, sobrepago/change, devoluciones,
 exportaciones, filtros por rango y push.
+
+## Evidencia lecturas administrativas P7
+
+2026-11-26. Incremento de solo lectura sobre operación y reportes; el usuario
+decidió America/Bogota para el dashboard, solo roles mesero/admin con baja
+lógica para una fase posterior, y **sin borrado de historial**.
+
+- Operación: migración `0005_activity_log.sql`; `GET /activities?limit=100`
+  admin con autor denormalizado desde `fullName`/`username`; registro
+  best-effort de mutaciones efectivas de salones, empleados, layout y pedidos.
+- Historial: `GET /halls/{id}/orders/history/summary` admin y filtro
+  `status=waiting|eating|closed|all` con snapshot completo. Sin borrado.
+- Reportes: `GET /reports/overview?period=...&range=...` con America/Bogota
+  (UTC-5 fijo, sin DST), buckets minute/hour/day/month/year, `topProduct` y
+  `categories=[]` por límite de proyección.
+- Cliente admin: overview/actividades usan `ReportsApi`/`OperationApi`;
+  historial de solo lectura con filtros y sin botones de borrado; se retiró
+  `watchAdminActivities` con Bearer antiguo.
+
+Pruebas: operación CTest 11/13 (2 integradas omitidas) y PostgreSQL aislado
+aprobado con 0005; reportes CTest 4/5 (Mongo omitido) y Mongo aislado aprobado;
+admin **235 aprobadas + 3 opt-in omitidas** y analyze limpio; operativo **160**
+y analyze limpio; `npm run cloud:typecheck` exit 0 y `npm test` 13/13.
+Evidencia: `/tmp/opencode/p7-admin-parity/`.
+
+Límites: sin E2E de UI Linux de estas lecturas, sin índice Mongo global por
+`closedAt`, sin categorías en overview, sin borrado de historial, sin
+empleados/usuarios y sin migración de la pantalla de salones/layout. El
+realtime del dashboard sigue usando el canal anterior.

@@ -404,7 +404,8 @@ catálogo por eventos y eventos `order.*` con `ordersVersion`.
 |---|---|---|
 | RF-019 parcial | [`services/operation/features/orders`](../../services/operation/features/orders), migraciones 0003/0004 | Ocupación atómica, reutilización, traslado, pagos parciales, cierre y liberación; PostgreSQL concurrente y E2E real. Sin propina, cuentas por producto ni devoluciones |
 | RF-002 parcial | Misma feature y ambos clientes | Varios pagos por pedido con método/importe, restante y cierre al cubrir; E2E real. Sin sobrepago/change ni cuentas divididas |
-| RF-016 parcial | Historial reciente | Pedidos cerrados con pagos, ordenados por cierre. Sin filtro por fecha/zona horaria ni reportes/MongoDB |
+| RF-016 parcial | Historial de solo lectura | Pedidos cerrados/abiertos con filtro `waiting/eating/closed/all`, resumen por estado y pagos; PostgreSQL aislado. Sin borrado, filtro por fecha ni zona horaria |
+| RNF-001/RNF-010, admin reads | [`services/operation/features/activities`](../../services/operation/features/activities), [`http_controller`](../../services/operation/features/halls/http_controller.cpp), migración 0005 | `GET /activities` admin y registro best-effort de mutaciones; autor denormalizado desde JWT. Sin auditoría transaccional ni retención definida |
 | RNF-003 | [`services/catalog/features/catalog/product_events`](../../services/catalog/features/catalog/product_events.cpp), consumidor en operación | E2E real demuestra producto creado→RabbitMQ→proyección→`/products`; sin consulta directa catálogo→operación |
 | RNF-012/RNF-014 | Exchange/cola/ACL, eventos tras COMMIT | E2E real de dos clientes con pérdida de eventos, pagos y reparación HTTPS; sin outbox ni replay |
 
@@ -424,10 +425,12 @@ Drogon con `libmongoc` C, consumidor de `order.closed` y proyecciones `sales` y
 | RNF-002 | [`mongo_repository`](../../services/reports/features/reports/mongo_repository.cpp), [`infrastructure/mongo`](../../infrastructure/mongo) | Base `prometeo_reports`, usuario separado, `sales`/`daily`, upsert idempotente; sin TLS interno (red aislada) |
 | RNF-003/RNF-012 | Cola `prometeo.reports.operation.q` | Consumo exclusivo por AMQP/TLS de eventos de operación; sin HTTP entre servicios |
 | RNF-014 | Upsert por `_id=order.id` y recálculo diario | Duplicado no duplica venta; sin outbox/replay; fallo de Mongo deja mensaje sin ack |
-| RNF-001/RNF-002, UI admin | [`reports_page.dart`](../../apps/admin_client/lib/features/dashboard/reports/reports_page.dart), [`reports_api`](../../apps/admin_client/lib/services/reports_api/) | Pantalla de solo lectura con salón y día UTC, resumen y ventas cerradas, estados de carga/error/vacío; pruebas de widget y regresiones del cliente. Sin filtros por rango, exportación ni escrituras |
+| RNF-001/RNF-002, UI admin | [`reports_page.dart`](../../apps/admin_client/lib/features/dashboard/reports/reports_page.dart), [`reports_api`](../../apps/admin_client/lib/services/reports_api/) | Pantalla de solo lectura con salón y día UTC, resumen y ventas cerradas, estados de carga/error/vacío; pruebas de widget y regresiones del cliente. Sin exportación ni escrituras |
+| RNF-001/RNF-002, overview | [`overview`](../../services/reports/features/reports/domain.cpp), [`reports_api`](../../apps/admin_client/lib/services/reports_api/) | `GET /reports/overview` agrega ventas por periodo en America/Bogota (UTC-5 fijo), top product y series; dashboard admin consume. `categories` vacío por límite de proyección; sin índice global por `closedAt` |
 
-Límites: UI administrativa de reportes implementada; sin filtros por rango de
-fechas, sin TLS Mongo interno, sin multi-instancia.
+Límites: UI administrativa de reportes y overview implementados; sin filtros
+por rango de fechas en la pantalla de ventas, sin TLS Mongo interno, sin
+multi-instancia.
 
 ## Decisiones futuras de tiempo real y operación
 
@@ -438,11 +441,11 @@ catálogo conservan sus pruebas históricas; P2a añade sesiones y revocación
 solo en identidad según la sección anterior, sin operación ni WSS.
 
 RF-013/RF-014, RF-015…RF-019, RNF-003/004/012/013/014 están implementados o
-verificados en el alcance descrito; respaldo, migración, historial consultable,
-Android y multi-instancia siguen pendientes. Reportes/MongoDB y la UI Linux
-renderizada de operación ya cuentan con evidencia; la UI administrativa de
-reportes se registra en la sección anterior. La columna describe el límite
-vigente, no una promesa de producción.
+verificados en el alcance descrito; respaldo, migración, historial con filtros
+por fecha, Android y multi-instancia siguen pendientes. Reportes/MongoDB, la UI
+Linux renderizada de operación, el historial de solo lectura, las actividades y
+la UI administrativa de reportes ya cuentan con evidencia en las secciones
+anteriores. La columna describe el límite vigente, no una promesa de producción.
 
 | Requisito | Responsable objetivo | Aceptación futura / límite |
 |---|---|---|

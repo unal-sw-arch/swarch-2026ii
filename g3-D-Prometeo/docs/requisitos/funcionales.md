@@ -177,7 +177,7 @@ decisión de objetivo, no permiso para implementar sin una nueva propuesta.
 
 - **Descripción:** las bajas serán lógicas, no borrados físicos; dar de baja un salón oculta también su contenido y conserva la trazabilidad.
 - **Prioridad:** junto con la persistencia operativa futura.
-- **Estado:** implementado parcialmente: ocultación lógica de salón con contenido, sin borrado físico ni cascadas; E2E verifica que desaparece para el mesero y se conserva para el admin. El historial consultable sigue pendiente.
+- **Estado:** implementado parcialmente: ocultación lógica de salón con contenido, sin borrado físico ni cascadas; E2E verifica que desaparece para el mesero y se conserva para el admin. El historial de pedidos es de solo lectura y filtrable; el historial de cambios y la retención siguen pendientes.
 - **Aceptación futura:** historial de cambios y retención aprobada; aceptación formal completa.
 
 ## RF-017 Comandos parciales de layout
