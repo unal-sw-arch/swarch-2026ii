@@ -1,7 +1,7 @@
 import '../../../services/operation_api/operation_api.dart';
 
 /// Efecto que la vista debe aplicar para un evento de operación.
-enum OperationRealtimeEffect { none, geometry, reload, clearSelection }
+enum OperationRealtimeEffect { none, geometry, reload, clearSelection, orders }
 
 /// Evento de operación ya interpretado desde el envelope de realtime.
 ///
@@ -15,6 +15,7 @@ class OperationRealtimeEvent {
     required this.hallId,
     required this.layoutVersion,
     required this.permissionsVersion,
+    this.ordersVersion = 1,
     this.entityId,
     this.fields = const {},
   });
@@ -25,13 +26,16 @@ class OperationRealtimeEvent {
     final hallId = value['hallId'];
     final layoutVersion = value['layoutVersion'];
     final permissionsVersion = value['permissionsVersion'];
+    final ordersVersion = value['ordersVersion'];
     if (kind is! String ||
         hallId is! int ||
         hallId <= 0 ||
         layoutVersion is! int ||
         layoutVersion <= 0 ||
         permissionsVersion is! int ||
-        permissionsVersion <= 0) {
+        permissionsVersion <= 0 ||
+        ordersVersion is! int ||
+        ordersVersion <= 0) {
       return null;
     }
     final entityId = value['entityId'];
@@ -42,6 +46,7 @@ class OperationRealtimeEvent {
       hallId: hallId,
       layoutVersion: layoutVersion,
       permissionsVersion: permissionsVersion,
+      ordersVersion: ordersVersion,
       entityId: entityId is int && entityId > 0 ? entityId : null,
       fields: fields is Map
           ? Map<String, dynamic>.from(fields)
@@ -53,11 +58,19 @@ class OperationRealtimeEvent {
   final int hallId;
   final int layoutVersion;
   final int permissionsVersion;
+  final int ordersVersion;
   final int? entityId;
   final Map<String, dynamic> fields;
 
   OperationRealtimeEffect get effect => switch (kind) {
     'table.updated' || 'wall.updated' => OperationRealtimeEffect.geometry,
+    'order.created' ||
+    'order.item_added' ||
+    'order.item_updated' ||
+    'order.item_removed' ||
+    'order.delivered' ||
+    'order.transferred' ||
+    'order.closed' => OperationRealtimeEffect.orders,
     'table.created' ||
     'wall.created' ||
     'group.created' ||

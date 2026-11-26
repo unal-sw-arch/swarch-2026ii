@@ -1,0 +1,494 @@
+import 'dart:convert';
+
+import 'package:device_auth/device_auth.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:restaurante_admin/services/admin_api.dart';
+import 'package:restaurante_admin/services/admin_session_store.dart';
+import 'package:restaurante_admin/services/operation_api/operation_api.dart';
+
+Map<String, Object?> orderJson({
+  int id = 7,
+  int hallId = 1,
+  int? tableId = 3,
+  bool external = false,
+  String? customerName,
+  String status = 'waiting',
+  List<Map<String, Object?>>? items,
+  int? total,
+  String? closedAt,
+}) {
+  final lines =
+      items ??
+      [
+        {
+          'id': 11,
+          'productId': 5,
+          'name': 'Café',
+          'unitValue': 3500,
+          'quantity': 2,
+          'deliveredQuantity': 1,
+        },
+      ];
+  final computed = lines.fold<int>(
+    0,
+    (sum, item) =>
+        sum + (item['unitValue']! as int) * (item['quantity']! as int),
+  );
+  return {
+    'id': id,
+    'hallId': hallId,
+    'tableId': tableId,
+    'external': external,
+    'customerName': customerName,
+    'status': status,
+    'openedBy': 9,
+    'openedAt': '2026-11-26T12:00:00Z',
+    'closedAt': closedAt,
+    'items': lines,
+    'total': total ?? computed,
+  };
+}
+
+Map<String, Object?> productJson({int id = 5, String name = 'Café'}) => {
+  'id': id,
+  'name': name,
+  'value': 3500,
+};
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late List<http.Request> requests;
+  late IdentityClient identity;
+  late String token;
+  late int status;
+  late Object? responseBody;
+
+  setUp(() async {
+    FlutterSecureStorage.setMockInitialValues({});
+    requests = [];
+    status = 200;
+    responseBody = const {'halls': <Object>[]};
+    identity = IdentityClient(
+      origin: Uri.parse('https://localhost:8443'),
+      clientName: 'admin',
+      expectedRole: 'admin',
+      storage: adminSessionStorage,
+      httpClient: MockClient((request) async {
+        requests.add(request);
+        if (request.url.path == '/api/v1/auth/login') {
+          return http.Response(
+            jsonEncode({
+              'token': 'operation-token',
+              'token_type': 'DPoP',
+              'expiresAt': DateTime.now()
+                  .toUtc()
+                  .add(const Duration(hours: 12))
+                  .toIso8601String(),
+              'user': {
+                'id': 1,
+                'fullName': 'Administrator',
+                'username': 'administrator',
+                'role': 'admin',
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response(
+          responseBody is String
+              ? responseBody as String
+              : jsonEncode(responseBody),
+          status,
+        );
+      }),
+    );
+    token = (await loginAdmin(
+      username: 'administrator',
+      password: 'password',
+      identity: identity,
+    )).token;
+  });
+
+  Map<String, dynamic> dpopClaims(http.Request request) {
+    final proof = request.headers['DPoP']!;
+    return jsonDecode(
+          utf8.decode(
+            base64Url.decode(base64Url.normalize(proof.split('.')[1])),
+          ),
+        )
+        as Map<String, dynamic>;
+  }
+
+  OperationApi api() => OperationApi(token: token, identity: identity);
+
+  test('orders parses the open-order snapshot with coherent totals', () async {
+    responseBody = {
+      'hallId': 1,
+      'ordersVersion': 12,
+      'orders': [orderJson()],
+    };
+
+    final snapshot = await api().orders(1);
+
+    expect(snapshot.hallId, 1);
+    expect(snapshot.ordersVersion, 12);
+    final order = snapshot.orders.single;
+    expect(order.id, 7);
+    expect(order.hallId, 1);
+    expect(order.tableId, 3);
+    expect(order.external, isFalse);
+    expect(order.customerName, isNull);
+    expect(order.status, OperationOrderStatus.waiting);
+    expect(order.openedBy, 9);
+    expect(order.openedAt, DateTime.utc(2026, 11, 26, 12));
+    expect(order.closedAt, isNull);
+    expect(order.total, 7000);
+    final item = order.items.single;
+    expect(item.id, 11);
+    expect(item.productId, 5);
+    expect(item.name, 'Café');
+    expect(item.unitValue, 3500);
+    expect(item.quantity, 2);
+    expect(item.deliveredQuantity, 1);
+    expect(item.pendingQuantity, 1);
+
+    final request = requests.last;
+    expect(request.method, 'GET');
+    expect(request.url.path, '/api/v1/operation/halls/1/orders');
+    expect(request.headers['Authorization'], 'DPoP $token');
+    expect(
+      dpopClaims(request)['htu'],
+      'https://localhost:8443/api/v1/operation/halls/1/orders',
+    );
+  });
+
+  test('orders accepts an empty snapshot', () async {
+    responseBody = {'hallId': 2, 'ordersVersion': 1, 'orders': <Object>[]};
+    final snapshot = await api().orders(2);
+    expect(snapshot.orders, isEmpty);
+    expect(snapshot.ordersVersion, 1);
+  });
+
+  test('orders rejects an inconsistent hall id', () async {
+    responseBody = {
+      'hallId': 2,
+      'ordersVersion': 4,
+      'orders': [orderJson(hallId: 3)],
+    };
+    await expectLater(
+      api().orders(2),
+      throwsA(isA<OperationApiException>()),
+    );
+  });
+
+  test('orders rejects malformed snapshots and lines', () async {
+    final invalid = <Object?>[
+      {'hallId': 1, 'orders': <Object>[]},
+      {'hallId': 1, 'ordersVersion': 0, 'orders': <Object>[]},
+      {'hallId': 1, 'ordersVersion': '4', 'orders': <Object>[]},
+      {'hallId': 1, 'ordersVersion': 4, 'orders': 'none'},
+      {
+        'hallId': 1,
+        'ordersVersion': 4,
+        'orders': [orderJson(total: 1)],
+      },
+      {
+        'hallId': 1,
+        'ordersVersion': 4,
+        'orders': [
+          orderJson(
+            items: [
+              {
+                'id': 11,
+                'productId': 5,
+                'name': 'Café',
+                'unitValue': 3500,
+                'quantity': 2,
+                'deliveredQuantity': 3,
+              },
+            ],
+          ),
+        ],
+      },
+      {
+        'hallId': 1,
+        'ordersVersion': 4,
+        'orders': [
+          orderJson(
+            items: [
+              {
+                'id': 11,
+                'productId': 5,
+                'name': 'Café',
+                'unitValue': 3500,
+                'quantity': 0,
+                'deliveredQuantity': 0,
+              },
+            ],
+          ),
+        ],
+      },
+      {
+        'hallId': 1,
+        'ordersVersion': 4,
+        'orders': [orderJson(external: true, tableId: 3)],
+      },
+      {
+        'hallId': 1,
+        'ordersVersion': 4,
+        'orders': [orderJson(status: 'closed')],
+      },
+      {
+        'hallId': 1,
+        'ordersVersion': 4,
+        'orders': [
+          orderJson(status: 'unknown'),
+        ],
+      },
+    ];
+    for (final body in invalid) {
+      responseBody = body;
+      await expectLater(
+        api().orders(1),
+        throwsA(isA<OperationApiException>()),
+        reason: '$body',
+      );
+    }
+  });
+
+  test('products parses the hall projection', () async {
+    responseBody = {
+      'hallId': 1,
+      'products': [productJson(), productJson(id: 6, name: 'Té')],
+    };
+
+    final snapshot = await api().products(1);
+
+    expect(snapshot.hallId, 1);
+    expect(snapshot.products, hasLength(2));
+    expect(snapshot.products.first.id, 5);
+    expect(snapshot.products.first.name, 'Café');
+    expect(snapshot.products.first.value, 3500);
+    final request = requests.last;
+    expect(request.method, 'GET');
+    expect(request.url.path, '/api/v1/operation/halls/1/products');
+    expect(
+      dpopClaims(request)['htu'],
+      'https://localhost:8443/api/v1/operation/halls/1/products',
+    );
+  });
+
+  test('products rejects malformed projections', () async {
+    final invalid = <Object?>[
+      {'products': <Object>[]},
+      {'hallId': 0, 'products': <Object>[]},
+      {'hallId': 1, 'products': 'none'},
+      {
+        'hallId': 1,
+        'products': [
+          {'id': 5, 'name': 'Café'},
+        ],
+      },
+      {
+        'hallId': 1,
+        'products': [
+          {'id': 5, 'name': '', 'value': 1},
+        ],
+      },
+      {
+        'hallId': 1,
+        'products': [
+          {'id': 5, 'name': 'Café', 'value': -1},
+        ],
+      },
+    ];
+    for (final body in invalid) {
+      responseBody = body;
+      await expectLater(
+        api().products(1),
+        throwsA(isA<OperationApiException>()),
+        reason: '$body',
+      );
+    }
+  });
+
+  test('createTableOrder accepts 201 and 200 reusing the response', () async {
+    for (final code in [201, 200]) {
+      requests.clear();
+      status = code;
+      responseBody = {'order': orderJson()};
+      final order = await api().createTableOrder(1, 3);
+      expect(order.id, 7);
+      final request = requests.single;
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/v1/operation/halls/1/tables/3/orders');
+      expect(jsonDecode(request.body), <String, Object?>{});
+    }
+  });
+
+  test('createExternalOrder sends the optional customer name', () async {
+    status = 201;
+    responseBody = {
+      'order': orderJson(
+        tableId: null,
+        external: true,
+        customerName: 'Mostrador',
+      ),
+    };
+    final order = await api().createExternalOrder(1, 'Mostrador');
+    expect(order.external, isTrue);
+    expect(order.tableId, isNull);
+    expect(order.customerName, 'Mostrador');
+    final request = requests.last;
+    expect(request.url.path, '/api/v1/operation/halls/1/orders');
+    expect(jsonDecode(request.body), {
+      'external': true,
+      'customerName': 'Mostrador',
+    });
+
+    responseBody = {'order': orderJson(tableId: null, external: true)};
+    await api().createExternalOrder(1);
+    expect(jsonDecode(requests.last.body), {'external': true});
+  });
+
+  test('createExternalOrder rejects names outside 1..80 characters', () async {
+    for (final name in ['', '   ', 'x' * 81]) {
+      await expectLater(
+        api().createExternalOrder(1, name),
+        throwsArgumentError,
+      );
+    }
+  });
+
+  test('addOrderItem posts product and quantity', () async {
+    responseBody = {'order': orderJson()};
+    final order = await api().addOrderItem(7, 5, 2);
+    expect(order.total, 7000);
+    final request = requests.last;
+    expect(request.method, 'POST');
+    expect(request.url.path, '/api/v1/operation/orders/7/items');
+    expect(jsonDecode(request.body), {'productId': 5, 'quantity': 2});
+  });
+
+  test('line mutations keep paths, bodies and error codes', () async {
+    responseBody = {'order': orderJson()};
+    await api().updateOrderItemQuantity(7, 11, 3);
+    expect(requests.last.method, 'PATCH');
+    expect(requests.last.url.path, '/api/v1/operation/orders/7/items/11');
+    expect(jsonDecode(requests.last.body), {'quantity': 3});
+
+    await api().removeOrderItem(7, 11);
+    expect(requests.last.method, 'DELETE');
+    expect(requests.last.url.path, '/api/v1/operation/orders/7/items/11');
+    expect(requests.last.body, isEmpty);
+
+    status = 409;
+    responseBody = {'error': 'ITEM_ALREADY_DELIVERED'};
+    await expectLater(
+      api().removeOrderItem(7, 11),
+      throwsA(
+        isA<OperationApiException>()
+            .having((error) => error.code, 'code', 'ITEM_ALREADY_DELIVERED')
+            .having((error) => error.statusCode, 'status', 409),
+      ),
+    );
+
+    status = 422;
+    responseBody = {'error': 'PRODUCT_UNAVAILABLE'};
+    await expectLater(
+      api().addOrderItem(7, 99, 1),
+      throwsA(
+        isA<OperationApiException>().having(
+          (error) => error.code,
+          'code',
+          'PRODUCT_UNAVAILABLE',
+        ),
+      ),
+    );
+  });
+
+  test('delivery, transfer and close use the order routes', () async {
+    responseBody = {'order': orderJson()};
+    await api().deliverOrderItem(7, 11, 1);
+    expect(requests.last.url.path, '/api/v1/operation/orders/7/items/11/deliver');
+    expect(jsonDecode(requests.last.body), {'quantity': 1});
+
+    await api().deliverAll(7);
+    expect(requests.last.url.path, '/api/v1/operation/orders/7/deliver-all');
+    expect(requests.last.body, isNot(contains('quantity')));
+
+    await api().transferOrder(7, 4);
+    expect(requests.last.url.path, '/api/v1/operation/orders/7/transfer');
+    expect(jsonDecode(requests.last.body), {'tableId': 4});
+
+    responseBody = {
+      'order': orderJson(status: 'closed', closedAt: '2026-11-26T13:00:00Z'),
+    };
+    final closed = await api().closeOrder(7);
+    expect(closed.status, OperationOrderStatus.closed);
+    expect(closed.closedAt, DateTime.utc(2026, 11, 26, 13));
+    expect(requests.last.url.path, '/api/v1/operation/orders/7/close');
+    expect(requests.last.body, isNot(contains('paymentMethod')));
+
+    await api().closeOrder(7, paymentMethod: 'cash');
+    expect(jsonDecode(requests.last.body), {'paymentMethod': 'cash'});
+  });
+
+  test('close rejects payment methods outside 1..40 characters', () async {
+    for (final method in ['', '   ', 'x' * 41]) {
+      await expectLater(
+        api().closeOrder(7, paymentMethod: method),
+        throwsArgumentError,
+      );
+    }
+  });
+
+  test('mutations reject non-positive ids and quantities locally', () async {
+    requests.clear();
+    for (final call in <Future<Object?> Function()>[
+      () => api().orders(0),
+      () => api().products(-1),
+      () => api().createTableOrder(1, 0),
+      () => api().createExternalOrder(0),
+      () => api().addOrderItem(7, 5, 0),
+      () => api().addOrderItem(7, 5, 100),
+      () => api().updateOrderItemQuantity(7, 11, 0),
+      () => api().deliverOrderItem(7, 11, 0),
+      () => api().transferOrder(7, 0),
+      () => api().closeOrder(0),
+    ]) {
+      await expectLater(call(), throwsArgumentError);
+    }
+    expect(requests, isEmpty);
+  });
+
+  test('invalid order responses keep the server error or report invalid', () async {
+    status = 200;
+    responseBody = {'order': orderJson(total: 1)};
+    await expectLater(
+      api().deliverAll(7),
+      throwsA(
+        isA<OperationApiException>().having(
+          (error) => error.code,
+          'code',
+          'INVALID_RESPONSE',
+        ),
+      ),
+    );
+
+    status = 404;
+    responseBody = {'error': 'ORDER_NOT_FOUND'};
+    await expectLater(
+      api().deliverAll(7),
+      throwsA(
+        isA<OperationApiException>()
+            .having((error) => error.code, 'code', 'ORDER_NOT_FOUND')
+            .having((error) => error.statusCode, 'status', 404),
+      ),
+    );
+  });
+}

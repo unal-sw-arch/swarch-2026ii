@@ -42,6 +42,29 @@ id.
   reglas de mesero al admin: `hall.hidden`/`employee.removed` no cierran por
   sí mismos el salón. Un 403/404 de lectura limpia selección y refresca lista.
 - `parts/realtime_banner.dart`: aviso discreto (sin toast) con reintento manual.
+- `parts/orders_controller.dart`: estado por salón de pedidos y productos
+  (`ordersVersion`, pedidos abiertos, catálogo, error, sincronización y vivo).
+  Lee `/orders` y `/products` al abrir, tras `subscribed` y cada 30 s, con una
+  sola petición en vuelo y generaciones que descartan respuestas viejas. Aplica
+  un evento `order.*` solo si su `ordersVersion` es consecutivo y el pedido
+  llega completo; ignora duplicados y antiguos, recarga el snapshot ante un
+  hueco y elimina el pedido con `order.closed`. Un 403/404 limpia selección y
+  estado; `PERMISSIONS_UNAVAILABLE` oculta pedidos/productos hasta validar
+  suscripción y snapshot; 4401 cancela el sondeo. Las mutaciones reflejan la
+  respuesta de inmediato sin tocar la versión; el evento posterior converge.
+  `dispose` cancela timers y descarta resultados pendientes.
+- `parts/orders_panel.dart`: panel «Pedidos» con mesa/externo, estado, total,
+  líneas y `entregado/pedido`; entrega unitaria, entrega total, traslado a mesa
+  libre, cobro y cierre, edición de la cantidad de una línea y retirada de la
+  línea. La edición valida entero 1..99 y cantidad ≥ unidades entregadas; la
+  retirada se bloquea localmente si ya hay unidades entregadas. Ambas reflejan
+  la respuesta de la mutación al instante. `parts/orders_dialogs.dart` contiene
+  el alta de línea (cantidad 1..99), la edición de cantidad, el pedido externo
+  (nombre opcional 1..80) y el cierre (medio de pago opcional 1..40); los
+  errores del backend se muestran dentro del diálogo o del panel y no cierran
+  la selección. Cada mesa del layout ofrece su botón para crear o abrir el
+  pedido. El admin conserva los salones ocultos y opera en ellos; no se
+  replican reglas de mesero.
 
 Los salones ocultos se marcan con el indicador «Oculto»; los errores de lista,
 layout, creación, visibilidad y asignaciones son reintentables. Tras crear u

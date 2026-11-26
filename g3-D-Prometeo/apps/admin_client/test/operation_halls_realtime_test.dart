@@ -37,6 +37,14 @@ class _FakeOperationApi extends OperationApi {
   }
 
   @override
+  Future<OrderSnapshot> orders(int hallId) async =>
+      OrderSnapshot(hallId: hallId, ordersVersion: 1, orders: const []);
+
+  @override
+  Future<HallProductSnapshot> products(int hallId) async =>
+      HallProductSnapshot(hallId: hallId, products: const []);
+
+  @override
   Future<HallVersions> versions(int hallId) async {
     versionsCalls++;
     if (versionsError != null) throw versionsError!;
@@ -44,6 +52,7 @@ class _FakeOperationApi extends OperationApi {
       hallId: hallId,
       layoutVersion: layouts[hallId]!.layoutVersion,
       permissionsVersion: layouts[hallId]!.permissionsVersion,
+      ordersVersion: 1,
     );
   }
 }
@@ -215,6 +224,7 @@ String _event(
     'hallId': hallId,
     'layoutVersion': version,
     'permissionsVersion': 2,
+    'ordersVersion': 1,
     'entityId': entityId,
     'fields': fields,
     'occurredAt': '2026-11-25T20:00:00Z',

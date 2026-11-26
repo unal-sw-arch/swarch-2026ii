@@ -22,7 +22,9 @@ crea otra sesión ni otro almacén.
 - `messages`: `SubscribedMessage`, `UnsubscribedMessage`,
   `RealtimeEventMessage` y `RealtimeServerErrorMessage` (`HALL_FORBIDDEN`,
   `UNAVAILABLE`, ...). El envelope de `event` queda como mapa para que lo
-  interprete la feature; `events` ofrece solo esos envelopes.
+  interprete la feature; `events` ofrece solo esos envelopes. Esa feature
+  (`operation_reads/parts/realtime_events.dart`) exige un `ordersVersion`
+  entero positivo en todos los eventos de operación.
 - `failures`: `RealtimeProtocolException` para marcos binarios, JSON inválido,
   claves o tipos desconocidos, mensajes de más de 4096 bytes y
   `RealtimeConnectionException` si el socket falla después de abrir.

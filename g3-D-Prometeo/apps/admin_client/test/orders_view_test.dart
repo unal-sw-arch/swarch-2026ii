@@ -1,0 +1,639 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:restaurante_admin/features/operation_reads/operation_halls_view.dart';
+import 'package:restaurante_admin/services/operation_api/operation_api.dart';
+
+HallSummary _hall(int id) =>
+    HallSummary(id: id, name: 'Salón $id', hidden: false);
+
+HallLayout _layout() => HallLayout(
+  layoutVersion: 4,
+  permissionsVersion: 2,
+  hall: _hall(7),
+  tables: const [
+    HallTable(
+      id: 11,
+      identifier: 'M1',
+      x: 10,
+      y: 20,
+      width: 30,
+      height: 40,
+      rotation: 0,
+    ),
+    HallTable(
+      id: 12,
+      identifier: 'M2',
+      x: 60,
+      y: 20,
+      width: 30,
+      height: 40,
+      rotation: 0,
+    ),
+  ],
+  walls: const [],
+  groups: const [],
+);
+
+HallProductSnapshot _products() => HallProductSnapshot.fromJson({
+  'hallId': 7,
+  'products': [
+    {'id': 5, 'name': 'Café', 'value': 3500},
+    {'id': 6, 'name': 'Té', 'value': 2500},
+  ],
+});
+
+List<OrderItem> _items({int quantity = 2, int delivered = 0}) => [
+  OrderItem(
+    id: 11,
+    productId: 5,
+    name: 'Café',
+    unitValue: 3500,
+    quantity: quantity,
+    deliveredQuantity: delivered,
+  ),
+];
+
+OperationOrder _order({
+  int id = 7,
+  int? tableId = 11,
+  bool external = false,
+  String? customerName,
+  OperationOrderStatus status = OperationOrderStatus.waiting,
+  List<OrderItem>? items,
+  DateTime? closedAt,
+}) {
+  final lines = items ?? _items();
+  return OperationOrder(
+    id: id,
+    hallId: 7,
+    tableId: tableId,
+    external: external,
+    customerName: customerName,
+    status: status,
+    openedBy: 9,
+    openedAt: DateTime.utc(2026, 11, 26, 12),
+    closedAt: closedAt,
+    items: lines,
+    total: lines.fold(0, (sum, item) => sum + item.unitValue * item.quantity),
+  );
+}
+
+class _FakeOperationApi extends OperationApi {
+  _FakeOperationApi({required this.hallsResult, required this.layouts})
+    : super(token: 'test-token');
+
+  final List<HallSummary> hallsResult;
+  final Map<int, HallLayout> layouts;
+  OrderSnapshot ordersSnapshot = const OrderSnapshot(
+    hallId: 7,
+    ordersVersion: 1,
+    orders: [],
+  );
+  HallProductSnapshot productSnapshot = _products();
+  OperationApiException? ordersError;
+  OperationApiException? itemMutationError;
+  String? lastMutation;
+  List<Object?> lastArgs = const [];
+  int mutationCalls = 0;
+  int hallsCalls = 0;
+
+  @override
+  Future<List<HallSummary>> halls() async {
+    hallsCalls++;
+    return hallsResult;
+  }
+
+  @override
+  Future<HallLayout> layout(int hallId) async => layouts[hallId]!;
+
+  @override
+  Future<HallVersions> versions(int hallId) async => HallVersions(
+    hallId: hallId,
+    layoutVersion: layouts[hallId]!.layoutVersion,
+    permissionsVersion: layouts[hallId]!.permissionsVersion,
+    ordersVersion: ordersSnapshot.ordersVersion,
+  );
+
+  @override
+  Future<OrderSnapshot> orders(int hallId) async {
+    final error = ordersError;
+    if (error != null) throw error;
+    return ordersSnapshot;
+  }
+
+  @override
+  Future<HallProductSnapshot> products(int hallId) async => productSnapshot;
+
+  Future<OperationOrder> _write(String name, List<Object?> args) async {
+    mutationCalls++;
+    lastMutation = name;
+    lastArgs = args;
+    throw StateError('not configured: $name');
+  }
+
+  @override
+  Future<OperationOrder> createTableOrder(int hallId, int tableId) async {
+    mutationCalls++;
+    lastMutation = 'createTableOrder';
+    lastArgs = [hallId, tableId];
+    return _order(tableId: tableId);
+  }
+
+  @override
+  Future<OperationOrder> createExternalOrder(int hallId, [String? name]) async {
+    mutationCalls++;
+    lastMutation = 'createExternalOrder';
+    lastArgs = [hallId, name];
+    return _order(tableId: null, external: true, customerName: name);
+  }
+
+  @override
+  Future<OperationOrder> addOrderItem(
+    int orderId,
+    int productId,
+    int quantity,
+  ) async {
+    mutationCalls++;
+    lastMutation = 'addOrderItem';
+    lastArgs = [orderId, productId, quantity];
+    return _order(
+      id: orderId,
+      items: [
+        ..._items(),
+        OrderItem(
+          id: 12,
+          productId: productId,
+          name: productId == 6 ? 'Té' : 'Café',
+          unitValue: productId == 6 ? 2500 : 3500,
+          quantity: quantity,
+          deliveredQuantity: 0,
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<OperationOrder> deliverAll(int orderId) async {
+    mutationCalls++;
+    lastMutation = 'deliverAll';
+    lastArgs = [orderId];
+    return _order(
+      id: orderId,
+      status: OperationOrderStatus.eating,
+      items: _items(delivered: 2),
+    );
+  }
+
+  @override
+  Future<OperationOrder> closeOrder(
+    int orderId, {
+    String? paymentMethod,
+  }) async {
+    mutationCalls++;
+    lastMutation = 'closeOrder';
+    lastArgs = [orderId, paymentMethod];
+    return _order(
+      id: orderId,
+      status: OperationOrderStatus.closed,
+      closedAt: DateTime.utc(2026, 11, 26, 13),
+    );
+  }
+
+  @override
+  Future<OperationOrder> deliverOrderItem(
+    int orderId,
+    int itemId,
+    int quantity,
+  ) => _write('deliverOrderItem', [orderId, itemId, quantity]);
+
+  @override
+  Future<OperationOrder> transferOrder(int orderId, int tableId) =>
+      _write('transferOrder', [orderId, tableId]);
+
+  OperationOrder _baseOrder(int orderId) {
+    for (final order in ordersSnapshot.orders) {
+      if (order.id == orderId) return order;
+    }
+    return _order(id: orderId);
+  }
+
+  OperationOrder _copyOrder(
+    OperationOrder base, {
+    required List<OrderItem> items,
+  }) => _order(
+    id: base.id,
+    tableId: base.tableId,
+    external: base.external,
+    customerName: base.customerName,
+    status: base.status,
+    items: items,
+    closedAt: base.closedAt,
+  );
+
+  @override
+  Future<OperationOrder> removeOrderItem(int orderId, int itemId) async {
+    mutationCalls++;
+    lastMutation = 'removeOrderItem';
+    lastArgs = [orderId, itemId];
+    final error = itemMutationError;
+    if (error != null) throw error;
+    final base = _baseOrder(orderId);
+    return _copyOrder(
+      base,
+      items: [
+        for (final item in base.items)
+          if (item.id != itemId) item,
+      ],
+    );
+  }
+
+  @override
+  Future<OperationOrder> updateOrderItemQuantity(
+    int orderId,
+    int itemId,
+    int quantity,
+  ) async {
+    mutationCalls++;
+    lastMutation = 'updateOrderItemQuantity';
+    lastArgs = [orderId, itemId, quantity];
+    final error = itemMutationError;
+    if (error != null) throw error;
+    final base = _baseOrder(orderId);
+    return _copyOrder(
+      base,
+      items: [
+        for (final item in base.items)
+          item.id == itemId
+              ? OrderItem(
+                  id: item.id,
+                  productId: item.productId,
+                  name: item.name,
+                  unitValue: item.unitValue,
+                  quantity: quantity,
+                  deliveredQuantity: item.deliveredQuantity,
+                )
+              : item,
+      ],
+    );
+  }
+}
+
+Future<void> _pump(WidgetTester tester, _FakeOperationApi api) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: OperationHallsView(token: 'test-token', spanish: true, api: api),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _reveal(WidgetTester tester, String key) async {
+  await tester.scrollUntilVisible(
+    find.byKey(ValueKey(key)),
+    300,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _tap(WidgetTester tester, String key) async {
+  final finder = find.byKey(ValueKey(key));
+  if (finder.evaluate().isEmpty) await _reveal(tester, key);
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _selectHall(WidgetTester tester) async {
+  final finder = find.byKey(const ValueKey('operation-hall-7'));
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('creates a table order and shows it on the panel', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7)],
+      layouts: {7: _layout()},
+    );
+    await _pump(tester, api);
+    await _selectHall(tester);
+
+    await _reveal(tester, 'orders-panel');
+    expect(find.byKey(const ValueKey('orders-panel')), findsOneWidget);
+    expect(find.text('No hay pedidos abiertos.'), findsOneWidget);
+
+    await _tap(tester, 'operation-table-order-11');
+
+    expect(api.lastMutation, 'createTableOrder');
+    expect(api.lastArgs, [7, 11]);
+    await _reveal(tester, 'orders-order-7');
+    expect(find.byKey(const ValueKey('orders-order-7')), findsOneWidget);
+    expect(find.text('Mesa M1'), findsOneWidget);
+    expect(find.textContaining('\$7 000'), findsWidgets);
+  });
+
+  testWidgets('adds a product with quantity 1..99', (tester) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7)],
+      layouts: {7: _layout()},
+    );
+    api.ordersSnapshot = OrderSnapshot(
+      hallId: 7,
+      ordersVersion: 1,
+      orders: [_order()],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester);
+
+    await _tap(tester, 'orders-add-item-7');
+    expect(
+      find.byKey(const ValueKey('orders-product-dialog')),
+      findsOneWidget,
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('orders-quantity-field')),
+      '0',
+    );
+    await _tap(tester, 'orders-product-submit');
+    expect(
+      find.text('La cantidad debe ser un entero entre 1 y 99.'),
+      findsOneWidget,
+    );
+    expect(api.mutationCalls, 0);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('orders-quantity-field')),
+      '2',
+    );
+    await _tap(tester, 'orders-product-submit');
+    expect(api.lastMutation, 'addOrderItem');
+    expect(api.lastArgs, [7, 5, 2]);
+    expect(
+      find.byKey(const ValueKey('orders-product-dialog')),
+      findsNothing,
+    );
+    expect(find.textContaining('Té'), findsNothing);
+    expect(find.textContaining('2 ×'), findsWidgets);
+  });
+
+  testWidgets('delivers all units and closes the order', (tester) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7)],
+      layouts: {7: _layout()},
+    );
+    api.ordersSnapshot = OrderSnapshot(
+      hallId: 7,
+      ordersVersion: 1,
+      orders: [_order()],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester);
+
+    await _reveal(tester, 'orders-order-7');
+    await _tap(tester, 'orders-deliver-all-7');
+    expect(api.lastMutation, 'deliverAll');
+    expect(api.lastArgs, [7]);
+    expect(find.textContaining('2/2 entregado'), findsOneWidget);
+
+    await _tap(tester, 'orders-close-7');
+    expect(find.byKey(const ValueKey('orders-close-dialog')), findsOneWidget);
+    await _tap(tester, 'orders-close-submit');
+
+    expect(api.lastMutation, 'closeOrder');
+    expect(api.lastArgs, [7, null]);
+    expect(find.byKey(const ValueKey('orders-order-7')), findsNothing);
+    await _reveal(tester, 'orders-panel');
+    expect(find.text('No hay pedidos abiertos.'), findsOneWidget);
+  });
+
+  testWidgets('creates an external order with an optional name', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7)],
+      layouts: {7: _layout()},
+    );
+    await _pump(tester, api);
+    await _selectHall(tester);
+
+    await _reveal(tester, 'orders-external-button');
+    await _tap(tester, 'orders-external-button');
+    await tester.enterText(
+      find.byKey(const ValueKey('orders-external-name')),
+      'Mostrador',
+    );
+    await _tap(tester, 'orders-external-submit');
+
+    expect(api.lastMutation, 'createExternalOrder');
+    expect(api.lastArgs, [7, 'Mostrador']);
+    await _reveal(tester, 'orders-order-7');
+    expect(find.text('Externo · Mostrador'), findsOneWidget);
+  });
+
+  testWidgets('losing the selection clears orders and the panel', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7)],
+      layouts: {7: _layout()},
+    );
+    api.ordersSnapshot = OrderSnapshot(
+      hallId: 7,
+      ordersVersion: 1,
+      orders: [_order()],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester);
+    await _reveal(tester, 'orders-order-7');
+    expect(find.byKey(const ValueKey('orders-order-7')), findsOneWidget);
+
+    api.ordersError = const OperationApiException(
+      'HALL_NOT_FOUND',
+      statusCode: 404,
+    );
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('orders-panel')), findsNothing);
+    expect(find.byKey(const ValueKey('orders-order-7')), findsNothing);
+    expect(
+      find.text(
+        'El salón ya no está disponible. Se ha cerrado la selección.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('edits a line quantity with local and backend validation', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7)],
+      layouts: {7: _layout()},
+    );
+    api.ordersSnapshot = OrderSnapshot(
+      hallId: 7,
+      ordersVersion: 1,
+      orders: [
+        _order(
+          items: [
+            const OrderItem(
+              id: 11,
+              productId: 5,
+              name: 'Café',
+              unitValue: 3500,
+              quantity: 3,
+              deliveredQuantity: 2,
+            ),
+          ],
+        ),
+      ],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester);
+    await _reveal(tester, 'orders-edit-item-7-11');
+    await _tap(tester, 'orders-edit-item-7-11');
+
+    expect(
+      find.byKey(const ValueKey('orders-edit-item-dialog')),
+      findsOneWidget,
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('orders-edit-quantity')),
+      '0',
+    );
+    await _tap(tester, 'orders-edit-quantity-submit');
+    expect(
+      find.text('La cantidad debe ser un entero entre 1 y 99.'),
+      findsOneWidget,
+    );
+    expect(api.mutationCalls, 0);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('orders-edit-quantity')),
+      '1',
+    );
+    await _tap(tester, 'orders-edit-quantity-submit');
+    expect(
+      find.textContaining(
+        'La cantidad no puede ser menor que las unidades entregadas (2).',
+      ),
+      findsOneWidget,
+    );
+    expect(api.mutationCalls, 0);
+
+    api.itemMutationError = const OperationApiException(
+      'ITEM_ALREADY_DELIVERED',
+      statusCode: 409,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('orders-edit-quantity')),
+      '3',
+    );
+    await _tap(tester, 'orders-edit-quantity-submit');
+    expect(
+      find.text('La línea ya tiene unidades entregadas.'),
+      findsOneWidget,
+    );
+    expect(api.lastMutation, 'updateOrderItemQuantity');
+    expect(api.lastArgs, [7, 11, 3]);
+    expect(
+      find.byKey(const ValueKey('orders-edit-item-dialog')),
+      findsOneWidget,
+    );
+
+    api.itemMutationError = null;
+    await _tap(tester, 'orders-edit-quantity-submit');
+    expect(
+      find.byKey(const ValueKey('orders-edit-item-dialog')),
+      findsNothing,
+    );
+    await _reveal(tester, 'orders-order-7');
+    expect(find.textContaining('3 ×'), findsWidgets);
+    expect(find.textContaining('2/3 entregado'), findsOneWidget);
+    expect(find.textContaining('\$10 500'), findsWidgets);
+  });
+
+  testWidgets('removes a line with delivered units guard and backend errors', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7)],
+      layouts: {7: _layout()},
+    );
+    api.ordersSnapshot = OrderSnapshot(
+      hallId: 7,
+      ordersVersion: 1,
+      orders: [
+        _order(
+          items: const [
+            OrderItem(
+              id: 11,
+              productId: 5,
+              name: 'Café',
+              unitValue: 3500,
+              quantity: 2,
+              deliveredQuantity: 0,
+            ),
+            OrderItem(
+              id: 12,
+              productId: 6,
+              name: 'Té',
+              unitValue: 2500,
+              quantity: 1,
+              deliveredQuantity: 1,
+            ),
+          ],
+        ),
+      ],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester);
+    await _reveal(tester, 'orders-remove-item-7-12');
+    await _tap(tester, 'orders-remove-item-7-12');
+
+    expect(
+      find.text('No se puede quitar una línea con unidades entregadas.'),
+      findsOneWidget,
+    );
+    expect(api.mutationCalls, 0);
+
+    api.itemMutationError = const OperationApiException(
+      'ITEM_NOT_FOUND',
+      statusCode: 404,
+    );
+    await _tap(tester, 'orders-remove-item-7-11');
+    expect(find.text('La línea ya no existe en el pedido.'), findsOneWidget);
+    expect(api.lastMutation, 'removeOrderItem');
+    expect(api.lastArgs, [7, 11]);
+    expect(
+      find.byKey(const ValueKey('orders-item-7-11')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('orders-item-7-12')),
+      findsOneWidget,
+    );
+
+    api.itemMutationError = null;
+    await _tap(tester, 'orders-remove-item-7-11');
+    expect(
+      find.byKey(const ValueKey('orders-item-7-11')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('orders-item-7-12')),
+      findsOneWidget,
+    );
+  });
+}

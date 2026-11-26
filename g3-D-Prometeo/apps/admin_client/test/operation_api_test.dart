@@ -117,12 +117,14 @@ void main() {
         'hallId': 7,
         'layoutVersion': 12,
         'permissionsVersion': 3,
+        'ordersVersion': 5,
       };
       final api = OperationApi(token: token, identity: identity);
       final versions = await api.versions(7);
       expect(versions.hallId, 7);
       expect(versions.layoutVersion, 12);
       expect(versions.permissionsVersion, 3);
+      expect(versions.ordersVersion, 5);
       final first = requests.last.headers['DPoP'];
       await api.versions(7);
       expect(requests.last.url.path, '/api/v1/operation/halls/7/versions');
@@ -137,7 +139,12 @@ void main() {
   );
 
   test('versions rejects an inconsistent hall id', () async {
-    responseBody = {'hallId': 8, 'layoutVersion': 12, 'permissionsVersion': 3};
+    responseBody = {
+      'hallId': 8,
+      'layoutVersion': 12,
+      'permissionsVersion': 3,
+      'ordersVersion': 5,
+    };
     await expectLater(
       OperationApi(token: token, identity: identity).versions(7),
       throwsA(isA<OperationApiException>()),

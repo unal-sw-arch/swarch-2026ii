@@ -1,11 +1,12 @@
 # Lecturas de operación y edición de geometría
 
-Vista de los salones y su layout según el servicio de operación. Lista
-`halls()` y muestra metadatos, mesas, paredes y grupos de `layout(id)`; añade la
-edición de geometría de una mesa o pared seleccionada mediante un diálogo. No
-filtra salones por asignación ni ocultación en la UI, y tampoco habilita o
-deshabilita la edición con reglas locales: el backend decide si el mesero puede
-escribir y la vista solo traduce su error.
+Vista de los salones, su layout y sus pedidos abiertos según el servicio de
+operación. Lista `halls()` y muestra metadatos, mesas, paredes y grupos de
+`layout(id)`; añade la edición de geometría de una mesa o pared y el recorrido
+v1 de pedidos (mesa/externo, líneas, entrega, traslado y cierre). No filtra
+salones por asignación ni ocultación en la UI, y tampoco habilita o deshabilita
+la edición con reglas locales: el backend decide si el mesero puede escribir y
+la vista solo traduce su error.
 
 ## Puntos de entrada
 
@@ -15,6 +16,25 @@ escribir y la vista solo traduce su error.
 - `parts/geometry_edit_dialog.dart`: `GeometryEditDialog` valida localmente
   (números finitos, `width`/`height` > 0, rotación en `[0,360)`) y envía solo
   los campos modificados. Un error mantiene el diálogo abierto para reintentar.
+- `parts/orders_controller.dart`: snapshot propio de `/orders` y `/products` con
+  `ordersVersion`, pedidos abiertos, productos, error, `syncing` y `live`.
+  Carga al abrir y tras `subscribed`, hace polling cada 30 s con single-flight
+  y generaciones para descartar respuestas viejas. Un `order.*` se aplica solo
+  si es consecutivo y el pedido está completo; un duplicado se ignora, un hueco
+  recarga el snapshot y `order.closed` elimina el pedido. Un 403/404 limpia
+  selección/estado y notifica; `PERMISSIONS_UNAVAILABLE` oculta pedidos y
+  productos hasta una suscripción nueva confirmada; `4401`/401 detienen el
+  polling. `dispose` cancela timers y descarta resultados pendientes.
+- `parts/orders_panel.dart`: panel «Pedidos», pedido externo con nombre
+  opcional, alta de producto con cantidad 1..99, cambio de cantidad de una
+  línea (1..99 y nunca menor que lo entregado), borrado de línea, entrega de una
+  unidad o de todas, traslado a mesa libre y cobro/cierre con medio de pago
+  opcional. Los diálogos validan localmente y muestran el error del backend
+  (`ITEM_ALREADY_DELIVERED`, `INVALID_DELIVERY`, ...). Cada mesa del layout tiene
+  un botón para crear o abrir su pedido.
+- `parts/orders_dialogs.dart`: diálogos de pedido externo, producto, cambio de
+  cantidad, borrado de línea, traslado y cierre. El borrado confirma la acción y
+  deja que el backend rechace una línea ya entregada para mostrar su error.
 - Navegación: botón «Salones (solo lectura)» en la barra de la pantalla de
   salones asignados; el texto del botón no cambia en este incremento.
 - `parts/realtime_controller.dart`: conecta `RealtimeClient` al elegir salón,
@@ -53,6 +73,8 @@ salón limpia selección/datos y refresca la lista; no se conservan layouts tras
 revocación. No hay OUTBOX ni replay de eventos.
 
 Pruebas sin red: `operation_recovery_test.dart` (scheduler manual),
+`orders_controller_test.dart` (scheduler manual y respuestas diferidas),
 `operation_halls_realtime_test.dart` (conector/reloj/scheduler inyectados) y
 `operation_halls_view_test.dart` (transportes falsos). No equivalen a E2E real.
-Pendiente: otras escrituras de salón e historial.
+Pendiente: otras escrituras de salón e historial; el contrato no fija el JSON
+de `/products`, así que se acepta `{"hallId","products"}` o solo `{"products"}`.

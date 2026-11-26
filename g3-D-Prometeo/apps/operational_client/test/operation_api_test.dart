@@ -191,6 +191,7 @@ void main() {
         'hallId': 7,
         'layoutVersion': 12,
         'permissionsVersion': 3,
+        'ordersVersion': 4,
       };
       final versions = await OperationApi(
         token: token,
@@ -199,6 +200,7 @@ void main() {
       expect(versions.hallId, 7);
       expect(versions.layoutVersion, 12);
       expect(versions.permissionsVersion, 3);
+      expect(versions.ordersVersion, 4);
       expect(requests.last.url.path, '/api/v1/operation/halls/7/versions');
       expect(
         dpopClaims(requests.last)['htu'],
@@ -216,6 +218,17 @@ void main() {
           'hallId': 7,
           'layoutVersion': bad,
           'permissionsVersion': 1,
+          'ordersVersion': 1,
+        };
+        await expectLater(
+          api.versions(7),
+          throwsA(isA<OperationApiException>()),
+        );
+        responseBody = {
+          'hallId': 7,
+          'layoutVersion': 1,
+          'permissionsVersion': 1,
+          'ordersVersion': bad,
         };
         await expectLater(
           api.versions(7),
@@ -607,6 +620,383 @@ void main() {
         ),
       );
     }
+  });
+
+  Map<String, Object?> orderJson({
+    int id = 7,
+    int hallId = 7,
+    int? tableId = 11,
+    bool external = false,
+    String? customerName,
+    String status = 'waiting',
+    int quantity = 2,
+    int delivered = 1,
+    String? closedAt,
+  }) {
+    final items = [
+      {
+        'id': 21,
+        'productId': 5,
+        'name': 'Café',
+        'unitValue': 3500,
+        'quantity': quantity,
+        'deliveredQuantity': delivered,
+      },
+    ];
+    return {
+      'id': id,
+      'hallId': hallId,
+      'tableId': tableId,
+      'external': external,
+      'customerName': customerName,
+      'status': status,
+      'openedBy': 9,
+      'openedAt': '2026-11-26T12:00:00Z',
+      'closedAt': closedAt,
+      'items': items,
+      'total': 3500 * quantity,
+    };
+  }
+
+  Map<String, Object?> orderEnvelope([Map<String, Object?>? order]) => {
+    'order': order ?? orderJson(),
+  };
+
+  test('orders parses the snapshot with its own positive version', () async {
+    responseBody = {
+      'hallId': 7,
+      'ordersVersion': 12,
+      'orders': [orderJson()],
+    };
+    final snapshot = await OperationApi(
+      token: token,
+      identity: identity,
+    ).orders(7);
+
+    expect(snapshot.hallId, 7);
+    expect(snapshot.ordersVersion, 12);
+    final order = snapshot.orders.single;
+    expect(order.id, 7);
+    expect(order.tableId, 11);
+    expect(order.external, isFalse);
+    expect(order.status, OrderStatus.waiting);
+    expect(order.items.single.name, 'Café');
+    expect(order.items.single.unitValue, 3500);
+    expect(order.items.single.deliveredQuantity, 1);
+    expect(order.total, 7000);
+    expect(order.pendingQuantity, 1);
+
+    final request = requests.last;
+    expect(request.method, 'GET');
+    expect(
+      request.url.toString(),
+      'https://localhost:8443/api/v1/operation/halls/7/orders',
+    );
+    expect(
+      dpopClaims(request)['htu'],
+      'https://localhost:8443/api/v1/operation/halls/7/orders',
+    );
+  });
+
+  test('orders rejects incoherent totals and malformed order fields', () async {
+    final api = OperationApi(token: token, identity: identity);
+    final valid = orderJson();
+    final cases = <Object?>[
+      'not json',
+      {'hallId': 7, 'orders': <Object>[]},
+      {'hallId': 7, 'ordersVersion': 0, 'orders': <Object>[]},
+      {'hallId': 7, 'ordersVersion': 1, 'orders': 'nope'},
+      {
+        'hallId': 7,
+        'ordersVersion': 1,
+        'orders': [
+          {...valid, 'total': 1},
+        ],
+      },
+      {
+        'hallId': 7,
+        'ordersVersion': 1,
+        'orders': [
+          {...valid, 'status': 'unknown'},
+        ],
+      },
+      {
+        'hallId': 7,
+        'ordersVersion': 1,
+        'orders': [
+          {...valid, 'external': true},
+        ],
+      },
+      {
+        'hallId': 7,
+        'ordersVersion': 1,
+        'orders': [
+          {...valid, 'tableId': null},
+        ],
+      },
+      {
+        'hallId': 7,
+        'ordersVersion': 1,
+        'orders': [
+          {
+            ...valid,
+            'items': [
+              {
+                'id': 21,
+                'productId': 5,
+                'name': 'Café',
+                'unitValue': 3500,
+                'quantity': 2,
+                'deliveredQuantity': 3,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        'hallId': 7,
+        'ordersVersion': 1,
+        'orders': [
+          {...valid, 'openedAt': 'not a date'},
+        ],
+      },
+    ];
+    for (final payload in cases) {
+      responseBody = payload;
+      await expectLater(
+        api.orders(7),
+        throwsA(
+          isA<OperationApiException>().having(
+            (error) => error.code,
+            'code',
+            'INVALID_RESPONSE',
+          ),
+        ),
+      );
+    }
+  });
+
+  test('products parses the hall projection and validates its hall', () async {
+    responseBody = {
+      'hallId': 7,
+      'products': [
+        {'id': 5, 'name': 'Café', 'value': 3500},
+      ],
+    };
+    final snapshot = await OperationApi(
+      token: token,
+      identity: identity,
+    ).products(7);
+    expect(snapshot.hallId, 7);
+    expect(snapshot.products.single.id, 5);
+    expect(snapshot.products.single.name, 'Café');
+    expect(snapshot.products.single.value, 3500);
+    expect(
+      requests.last.url.toString(),
+      'https://localhost:8443/api/v1/operation/halls/7/products',
+    );
+
+    responseBody = {
+      'products': [
+        {'id': 5, 'name': 'Café', 'value': 3500},
+      ],
+    };
+    expect(
+      (await OperationApi(
+        token: token,
+        identity: identity,
+      ).products(7)).products,
+      hasLength(1),
+    );
+  });
+
+  test('products rejects a wrong hall and malformed products', () async {
+    final api = OperationApi(token: token, identity: identity);
+    final cases = <Object?>[
+      'not json',
+      {'hallId': 8, 'products': <Object>[]},
+      {'hallId': 7, 'products': 'nope'},
+      {
+        'hallId': 7,
+        'products': [
+          {'id': 5, 'name': 'Café'},
+        ],
+      },
+      {
+        'hallId': 7,
+        'products': [
+          {'id': 0, 'name': 'Café', 'value': 1},
+        ],
+      },
+      {
+        'hallId': 7,
+        'products': [
+          {'id': 5, 'name': 'Café', 'value': -1},
+        ],
+      },
+    ];
+    for (final payload in cases) {
+      responseBody = payload;
+      await expectLater(
+        api.products(7),
+        throwsA(
+          isA<OperationApiException>().having(
+            (error) => error.code,
+            'code',
+            'INVALID_RESPONSE',
+          ),
+        ),
+      );
+    }
+  });
+
+  test('createTableOrder POSTs an empty body and accepts 201', () async {
+    status = 201;
+    responseBody = orderEnvelope();
+    final order = await OperationApi(
+      token: token,
+      identity: identity,
+    ).createTableOrder(7, 11);
+
+    expect(order.id, 7);
+    final request = requests.last;
+    expect(request.method, 'POST');
+    expect(
+      request.url.toString(),
+      'https://localhost:8443/api/v1/operation/halls/7/tables/11/orders',
+    );
+    expect(requestBody(request), isEmpty);
+    expect(dpopClaims(request)['htm'], 'POST');
+  });
+
+  test('createExternalOrder sends only the optional customer name', () async {
+    status = 201;
+    responseBody = orderEnvelope(
+      orderJson(
+        id: 8,
+        tableId: null,
+        external: true,
+        customerName: 'Mostrador',
+      ),
+    );
+    final api = OperationApi(token: token, identity: identity);
+    final order = await api.createExternalOrder(7, '  Mostrador  ');
+    expect(order.external, isTrue);
+    expect(order.customerName, 'Mostrador');
+    expect(requests.last.url.path, '/api/v1/operation/halls/7/orders');
+    expect(requestBody(requests.last), {
+      'external': true,
+      'customerName': 'Mostrador',
+    });
+
+    responseBody = orderEnvelope(
+      orderJson(id: 9, tableId: null, external: true),
+    );
+    final anonymous = await api.createExternalOrder(7, '   ');
+    expect(anonymous.customerName, isNull);
+    expect(requestBody(requests.last), {'external': true});
+  });
+
+  test('order mutations use their exact routes and bodies', () async {
+    responseBody = orderEnvelope();
+    final api = OperationApi(token: token, identity: identity);
+
+    await api.addOrderItem(7, 5, 2);
+    expect(requests.last.method, 'POST');
+    expect(requests.last.url.path, '/api/v1/operation/orders/7/items');
+    expect(requestBody(requests.last), {'productId': 5, 'quantity': 2});
+
+    await api.updateOrderItemQuantity(7, 21, 3);
+    expect(requests.last.method, 'PATCH');
+    expect(requests.last.url.path, '/api/v1/operation/orders/7/items/21');
+    expect(requestBody(requests.last), {'quantity': 3});
+
+    await api.removeOrderItem(7, 21);
+    expect(requests.last.method, 'DELETE');
+    expect(requests.last.url.path, '/api/v1/operation/orders/7/items/21');
+    expect(requests.last.body, isEmpty);
+
+    await api.deliverOrderItem(7, 21, 1);
+    expect(requests.last.method, 'POST');
+    expect(
+      requests.last.url.path,
+      '/api/v1/operation/orders/7/items/21/deliver',
+    );
+    expect(requestBody(requests.last), {'quantity': 1});
+
+    await api.deliverAll(7);
+    expect(requests.last.method, 'POST');
+    expect(requests.last.url.path, '/api/v1/operation/orders/7/deliver-all');
+
+    await api.transferOrder(7, 12);
+    expect(requests.last.method, 'POST');
+    expect(requests.last.url.path, '/api/v1/operation/orders/7/transfer');
+    expect(requestBody(requests.last), {'tableId': 12});
+
+    await api.closeOrder(7, paymentMethod: ' cash ');
+    expect(requests.last.method, 'POST');
+    expect(requests.last.url.path, '/api/v1/operation/orders/7/close');
+    expect(requestBody(requests.last), {'paymentMethod': 'cash'});
+
+    await api.closeOrder(7);
+    expect(requestBody(requests.last), isEmpty);
+  });
+
+  test('closeOrder parses the closed order with closedAt', () async {
+    responseBody = orderEnvelope(
+      orderJson(
+        status: 'closed',
+        closedAt: '2026-11-26T13:00:00Z',
+        delivered: 2,
+      ),
+    );
+    final order = await OperationApi(
+      token: token,
+      identity: identity,
+    ).closeOrder(7, paymentMethod: 'cash');
+    expect(order.status, OrderStatus.closed);
+    expect(order.closedAt, DateTime.utc(2026, 11, 26, 13));
+  });
+
+  test('order mutations preserve HTTP errors and server codes', () async {
+    final cases = {
+      403: 'HALL_FORBIDDEN',
+      404: 'ORDER_NOT_FOUND',
+      409: 'ITEM_ALREADY_DELIVERED',
+      422: 'INVALID_DELIVERY',
+      503: 'DATABASE_UNAVAILABLE',
+    };
+    for (final entry in cases.entries) {
+      status = entry.key;
+      responseBody = {'error': entry.value};
+      await expectLater(
+        OperationApi(
+          token: token,
+          identity: identity,
+        ).deliverOrderItem(7, 21, 1),
+        throwsA(
+          isA<OperationApiException>()
+              .having((error) => error.code, 'code', entry.value)
+              .having((error) => error.statusCode, 'status', entry.key),
+        ),
+      );
+    }
+  });
+
+  test('order commands reject quantities outside 1..99 locally', () async {
+    final api = OperationApi(token: token, identity: identity);
+    final before = requests.length;
+    for (final quantity in [0, 100]) {
+      await expectLater(
+        api.addOrderItem(7, 5, quantity),
+        throwsA(isA<RangeError>()),
+      );
+      await expectLater(
+        api.deliverOrderItem(7, 21, quantity),
+        throwsA(isA<RangeError>()),
+      );
+    }
+    expect(requests.length, before);
   });
 
   test('maps geometry update 400, 403, 404 and 401 failures', () async {

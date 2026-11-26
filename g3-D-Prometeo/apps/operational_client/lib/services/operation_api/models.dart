@@ -99,17 +99,20 @@ class HallVersions {
     required this.hallId,
     required this.layoutVersion,
     required this.permissionsVersion,
+    required this.ordersVersion,
   });
 
   factory HallVersions.fromJson(Map<String, dynamic> json) => HallVersions(
     hallId: _positiveField(json, 'hallId'),
     layoutVersion: _positiveField(json, 'layoutVersion'),
     permissionsVersion: _positiveField(json, 'permissionsVersion'),
+    ordersVersion: _positiveField(json, 'ordersVersion'),
   );
 
   final int hallId;
   final int layoutVersion;
   final int permissionsVersion;
+  final int ordersVersion;
 }
 
 int _positiveField(Map<String, dynamic> json, String key) {
@@ -226,6 +229,213 @@ class HallGroup {
   final List<int> tableIds;
 }
 
+/// Estado de un pedido según el contrato de pedidos v1.
+enum OrderStatus {
+  waiting('waiting'),
+  eating('eating'),
+  closed('closed');
+
+  const OrderStatus(this.wire);
+
+  final String wire;
+
+  static OrderStatus parse(Object? value) {
+    for (final status in values) {
+      if (status.wire == value) return status;
+    }
+    throw _invalidResponse();
+  }
+}
+
+/// Snapshot de pedidos abiertos de un salón con su versión independiente.
+class OrderSnapshot {
+  const OrderSnapshot({
+    required this.hallId,
+    required this.ordersVersion,
+    required this.orders,
+  });
+
+  factory OrderSnapshot.fromJson(Map<String, dynamic> json) => OrderSnapshot(
+    hallId: _positiveField(json, 'hallId'),
+    ordersVersion: _positiveField(json, 'ordersVersion'),
+    orders: List.unmodifiable(
+      _listField(
+        json,
+        'orders',
+      ).map((value) => OperationOrder.fromJson(_object(value))),
+    ),
+  );
+
+  final int hallId;
+  final int ordersVersion;
+  final List<OperationOrder> orders;
+}
+
+/// Pedido completo tal como lo devuelven el snapshot, los comandos y el evento.
+class OperationOrder {
+  const OperationOrder({
+    required this.id,
+    required this.hallId,
+    required this.tableId,
+    required this.external,
+    required this.customerName,
+    required this.status,
+    required this.openedBy,
+    required this.openedAt,
+    required this.closedAt,
+    required this.items,
+    required this.total,
+  });
+
+  factory OperationOrder.fromJson(Map<String, dynamic> json) {
+    final id = _positiveField(json, 'id');
+    final hallId = _positiveField(json, 'hallId');
+    final external = _boolField(json, 'external');
+    final tableId = _nullablePositiveField(json, 'tableId');
+    if (external ? tableId != null : tableId == null) {
+      throw _invalidResponse();
+    }
+    final customerName = _nullableStringField(json, 'customerName');
+    if (customerName != null &&
+        (customerName.isEmpty || customerName.length > 80)) {
+      throw _invalidResponse();
+    }
+    final items = List<OrderItem>.unmodifiable(
+      _listField(
+        json,
+        'items',
+      ).map((value) => OrderItem.fromJson(_object(value))),
+    );
+    final total = _nonNegativeField(json, 'total');
+    final computed = items.fold<int>(
+      0,
+      (sum, item) => sum + item.unitValue * item.quantity,
+    );
+    if (total != computed) throw _invalidResponse();
+    return OperationOrder(
+      id: id,
+      hallId: hallId,
+      tableId: tableId,
+      external: external,
+      customerName: customerName,
+      status: OrderStatus.parse(json['status']),
+      openedBy: _positiveField(json, 'openedBy'),
+      openedAt: _dateTimeField(json, 'openedAt'),
+      closedAt: _nullableDateTimeField(json, 'closedAt'),
+      items: items,
+      total: total,
+    );
+  }
+
+  final int id;
+  final int hallId;
+  final int? tableId;
+  final bool external;
+  final String? customerName;
+  final OrderStatus status;
+  final int openedBy;
+  final DateTime openedAt;
+  final DateTime? closedAt;
+  final List<OrderItem> items;
+  final int total;
+
+  int get deliveredQuantity =>
+      items.fold(0, (sum, item) => sum + item.deliveredQuantity);
+
+  int get pendingQuantity => items.fold(
+    0,
+    (sum, item) => sum + (item.quantity - item.deliveredQuantity),
+  );
+}
+
+/// Línea de pedido con la copia de nombre y valor del catálogo.
+class OrderItem {
+  const OrderItem({
+    required this.id,
+    required this.productId,
+    required this.name,
+    required this.unitValue,
+    required this.quantity,
+    required this.deliveredQuantity,
+  });
+
+  factory OrderItem.fromJson(Map<String, dynamic> json) {
+    final quantity = _intField(json, 'quantity');
+    final delivered = _nonNegativeField(json, 'deliveredQuantity');
+    // El límite 1..99 pertenece al comando; una línea acumulada puede superarlo.
+    if (quantity < 1 || delivered > quantity) {
+      throw _invalidResponse();
+    }
+    return OrderItem(
+      id: _positiveField(json, 'id'),
+      productId: _positiveField(json, 'productId'),
+      name: _stringField(json, 'name'),
+      unitValue: _nonNegativeField(json, 'unitValue'),
+      quantity: quantity,
+      deliveredQuantity: delivered,
+    );
+  }
+
+  final int id;
+  final int productId;
+  final String name;
+  final int unitValue;
+  final int quantity;
+  final int deliveredQuantity;
+
+  int get pendingQuantity => quantity - deliveredQuantity;
+}
+
+/// Producto activo disponible en un salón según la proyección de operación.
+class HallProduct {
+  const HallProduct({
+    required this.id,
+    required this.name,
+    required this.value,
+  });
+
+  factory HallProduct.fromJson(Map<String, dynamic> json) => HallProduct(
+    id: _positiveField(json, 'id'),
+    name: _stringField(json, 'name'),
+    value: _nonNegativeField(json, 'value'),
+  );
+
+  final int id;
+  final String name;
+  final int value;
+}
+
+/// Productos disponibles en un salón.
+///
+/// El contrato solo fija la ruta y el filtro; el `hallId` de la respuesta se
+/// valida si está presente y, si falta, se toma el salón solicitado.
+class HallProductSnapshot {
+  const HallProductSnapshot({required this.hallId, required this.products});
+
+  factory HallProductSnapshot.fromJson(
+    Map<String, dynamic> json, {
+    required int hallId,
+  }) {
+    if (hallId <= 0) throw _invalidResponse();
+    final returned = json['hallId'];
+    if (returned != null && (returned is! int || returned != hallId)) {
+      throw _invalidResponse();
+    }
+    return HallProductSnapshot(
+      hallId: hallId,
+      products: List.unmodifiable(
+        _listField(
+          json,
+          'products',
+        ).map((value) => HallProduct.fromJson(_object(value))),
+      ),
+    );
+  }
+
+  final int hallId;
+  final List<HallProduct> products;
+}
+
 Map<String, dynamic> _object(Object? value) {
   if (value is! Map<String, dynamic>) throw _invalidResponse();
   return value;
@@ -241,6 +451,42 @@ int _intField(Map<String, dynamic> json, String key) {
   final value = json[key];
   if (value is! int) throw _invalidResponse();
   return value;
+}
+
+int _nonNegativeField(Map<String, dynamic> json, String key) {
+  final value = _intField(json, key);
+  if (value < 0) throw _invalidResponse();
+  return value;
+}
+
+int? _nullablePositiveField(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value == null) return null;
+  if (value is! int || value <= 0) throw _invalidResponse();
+  return value;
+}
+
+String? _nullableStringField(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value == null) return null;
+  if (value is! String) throw _invalidResponse();
+  return value;
+}
+
+DateTime _dateTimeField(Map<String, dynamic> json, String key) {
+  final value = _stringField(json, key);
+  final parsed = DateTime.tryParse(value);
+  if (parsed == null) throw _invalidResponse();
+  return parsed;
+}
+
+DateTime? _nullableDateTimeField(Map<String, dynamic> json, String key) {
+  final value = json[key];
+  if (value == null) return null;
+  if (value is! String) throw _invalidResponse();
+  final parsed = DateTime.tryParse(value);
+  if (parsed == null) throw _invalidResponse();
+  return parsed;
 }
 
 double _doubleField(Map<String, dynamic> json, String key) {

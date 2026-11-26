@@ -92,6 +92,7 @@ class _FakeOperationApi extends OperationApi {
     hallId: hallId,
     layoutVersion: layouts[hallId]!.layoutVersion,
     permissionsVersion: layouts[hallId]!.permissionsVersion,
+    ordersVersion: 1,
   );
 
   @override
@@ -141,6 +142,14 @@ class _FakeOperationApi extends OperationApi {
     }
     return updated;
   }
+
+  @override
+  Future<OrderSnapshot> orders(int hallId) async =>
+      OrderSnapshot(hallId: hallId, ordersVersion: 1, orders: const []);
+
+  @override
+  Future<HallProductSnapshot> products(int hallId) async =>
+      HallProductSnapshot(hallId: hallId, products: const []);
 
   @override
   Future<List<int>> employees(int hallId) async {
@@ -630,6 +639,7 @@ void main() {
     expect(api.visibilityCalls, 1);
     expect(api.hiddenHallId, 7);
     expect(api.hiddenValue, isTrue);
+    await _scrollToHalls(tester);
     expect(
       find.byKey(const ValueKey('operation-hall-hidden-7')),
       findsOneWidget,
@@ -639,6 +649,7 @@ void main() {
     await _tap(tester, 'operation-hall-visibility-confirm');
     expect(api.visibilityCalls, 2);
     expect(api.hiddenValue, isFalse);
+    await _scrollToHalls(tester);
     expect(find.byKey(const ValueKey('operation-hall-hidden-7')), findsNothing);
   });
 
@@ -795,6 +806,11 @@ void main() {
       findsNothing,
     );
   });
+}
+
+Future<void> _scrollToHalls(WidgetTester tester) async {
+  await tester.drag(find.byType(ListView).first, const Offset(0, 1200));
+  await tester.pumpAndSettle();
 }
 
 Future<void> _selectHall(WidgetTester tester, int id) async {

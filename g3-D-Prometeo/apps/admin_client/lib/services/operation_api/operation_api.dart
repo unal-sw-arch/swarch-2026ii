@@ -15,3 +15,4 @@ import '../admin_identity.dart';
 part 'client.dart';
 part 'errors.dart';
 part 'models.dart';
+part 'order_models.dart';

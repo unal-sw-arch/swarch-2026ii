@@ -98,17 +98,20 @@ class HallVersions {
     required this.hallId,
     required this.layoutVersion,
     required this.permissionsVersion,
+    required this.ordersVersion,
   });
 
   factory HallVersions.fromJson(Map<String, dynamic> json) => HallVersions(
     hallId: _positiveVersion(json, 'hallId'),
     layoutVersion: _positiveVersion(json, 'layoutVersion'),
     permissionsVersion: _positiveVersion(json, 'permissionsVersion'),
+    ordersVersion: _positiveVersion(json, 'ordersVersion'),
   );
 
   final int hallId;
   final int layoutVersion;
   final int permissionsVersion;
+  final int ordersVersion;
 }
 
 int _positiveVersion(Map<String, dynamic> json, String key) {

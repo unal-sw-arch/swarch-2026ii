@@ -31,6 +31,7 @@ OperationRealtimeEvent move(int hall, int version, double x) =>
       hallId: hall,
       layoutVersion: version,
       permissionsVersion: 1,
+      ordersVersion: 1,
       entityId: 1,
       fields: {'x': x},
     );
@@ -43,6 +44,7 @@ class FakeApi extends OperationApi {
     hallId: 1,
     layoutVersion: 1,
     permissionsVersion: 1,
+    ordersVersion: 1,
   );
   Object? versionError;
   Completer<HallVersions>? pendingVersions;
@@ -62,6 +64,7 @@ class FakeApi extends OperationApi {
       hallId: id,
       layoutVersion: current.layoutVersion,
       permissionsVersion: current.permissionsVersion,
+      ordersVersion: current.ordersVersion,
     );
   }
 }
@@ -89,6 +92,7 @@ void main() {
           hallId: 1,
           layoutVersion: 1,
           permissionsVersion: 2,
+          ordersVersion: 1,
         ),
       );
       api.requests.last.complete(snapshot(1, 1, permissions: 2));
@@ -210,6 +214,7 @@ void main() {
           hallId: 1,
           layoutVersion: 1,
           permissionsVersion: 2,
+          ordersVersion: 1,
         ),
       );
       expect(recovery.layout, isNull);
@@ -248,6 +253,7 @@ void main() {
       hallId: 1,
       layoutVersion: 2,
       permissionsVersion: 1,
+      ordersVersion: 1,
     );
     await clock.advance(const Duration(seconds: 29));
     expect(api.versionRequests.length, 1);

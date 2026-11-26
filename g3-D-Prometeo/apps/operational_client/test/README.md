@@ -2,12 +2,17 @@
 
 Pruebas unitarias y de widgets de los flujos operativos. Los nombres deben indicar el comportamiento, no el archivo interno que lo implementa.
 
-`operation_api_test.dart` cubre las lecturas de salones/layout y los PATCH
-parciales de geometría (ruta, cuerpo solo con campos enviados, DPoP/`htm`,
-parseo estricto de `layoutVersion` y errores 400/401/403/404).
-`operation_halls_view_test.dart` cubre la lista y el layout, más el diálogo de
-geometría: validación local, envío de diferencias, actualización en sitio,
-403/404/401 diferenciados y reintento.
+`operation_api_test.dart` cubre las lecturas de salones/layout, los PATCH
+parciales de geometría y el contrato de pedidos/productos: snapshot y
+`ordersVersion`, total coherente, parseo estricto, rutas y cuerpos de cada
+comando, `201` al crear, cantidades 1..99 y errores HTTP conservados.
+`operation_halls_view_test.dart` cubre la lista y el layout, el diálogo de
+geometría y el panel de pedidos: crear mesa/externo, añadir producto, cambiar
+cantidad con validación y error del backend, quitar línea, entregar unidad o
+todo, trasladar, cobrar/cerrar y limpieza de selección por 403.
+`orders_controller_test.dart` usa completers y `support/manual_scheduler.dart`
+para snapshot, evento consecutivo, duplicado, hueco, cierre, polling 30 s,
+403/404, 401, permisos y descarte tras `dispose`.
 
 `client_identity_test.dart` prueba el adaptador real y política waiter con HTTP
 inyectable, pruebas DPoP, rechazo Bearer/rol admin y logout sin red.

@@ -5,10 +5,13 @@ import 'package:flutter/material.dart';
 import '../../services/operation_api/operation_api.dart';
 import '../../services/realtime_api/realtime_api.dart';
 import 'parts/geometry_edit_dialog.dart';
+import 'parts/hall_recovery.dart';
+import 'parts/orders_controller.dart';
+import 'parts/orders_dialogs.dart';
+import 'parts/orders_panel.dart';
 import 'parts/realtime_banner.dart';
 import 'parts/realtime_controller.dart';
 import 'parts/realtime_events.dart';
-import 'parts/hall_recovery.dart';
 import 'parts/token_metadata.dart';
 
 const _ink = Color(0xFF222326);
@@ -68,16 +71,31 @@ class _OperationHallsViewState extends State<OperationHallsView>
         );
   int? get _layoutVersion => _layout?.layoutVersion;
   late final HallRecovery _recovery;
+  late final OrdersController _orders;
   late final OperationRealtimeController _realtime;
   String? _selectionNotice;
   BuildContext? _geometryContext;
 
   bool get _es => widget.spanish;
 
+  String? get _ordersError =>
+      _orders.error == null ? null : ordersErrorText(_orders.error!, _es);
+
+  Map<int, String> get _tableIdentifiers => {
+    for (final table in _layout?.tables ?? const <HallTable>[])
+      table.id: table.identifier,
+  };
+
+  Set<int> get _occupiedTables => {
+    for (final order in _orders.orders)
+      if (order.tableId != null) order.tableId!,
+  };
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_realtime.dispose());
+    _orders.dispose();
     _recovery.dispose();
     super.dispose();
   }
@@ -97,21 +115,36 @@ class _OperationHallsViewState extends State<OperationHallsView>
           if (_recovery.layout == null) _closeGeometry();
           if (mounted) setState(() {});
         });
+    _orders =
+        OrdersController(
+          api: _api,
+          onSelectionLost: () {
+            _clearSelectionFromRealtime(_selectionLostMessage);
+          },
+        )..addListener(() {
+          if (mounted) setState(() {});
+        });
     _realtime = OperationRealtimeController(
       token: widget.token,
       client: widget.realtime,
-      onEvent: _recovery.event,
+      onEvent: _onRealtimeEvent,
+      onSubscribed: (_, _) => _orders.subscriptionConfirmed(),
       onAcknowledged: _recovery.acknowledged,
-      onPermissionsUnavailable: _recovery.permissionsUnavailable,
+      onPermissionsUnavailable: () {
+        _recovery.permissionsUnavailable();
+        _orders.permissionsUnavailable();
+      },
       onSelectionLost: _recovery.revoke,
       onState: () {
         if (_realtime.connection != OperationRealtimeConnection.live) {
           _recovery.disconnected();
+          _orders.disconnected();
         }
         if (_realtime.connection ==
             OperationRealtimeConnection.authenticationRequired) {
           _closeGeometry();
           _recovery.stop();
+          _orders.stop();
         }
         if (mounted) setState(() {});
       },
@@ -124,6 +157,7 @@ class _OperationHallsViewState extends State<OperationHallsView>
     if (state != AppLifecycleState.resumed) {
       _realtime.clearSelection();
       _recovery.stop();
+      _orders.stop();
       return;
     }
     final hall = _selected;
@@ -131,6 +165,7 @@ class _OperationHallsViewState extends State<OperationHallsView>
         _realtime.connection !=
             OperationRealtimeConnection.authenticationRequired) {
       _recovery.open(hall.id);
+      _orders.open(hall.id);
       _realtime.select(hall.id);
     }
   }
@@ -150,6 +185,7 @@ class _OperationHallsViewState extends State<OperationHallsView>
       if (!kept) {
         _realtime.clearSelection();
         _recovery.clear();
+        _orders.clear();
       }
       setState(() {
         _halls = halls;
@@ -182,7 +218,16 @@ class _OperationHallsViewState extends State<OperationHallsView>
       _selectionNotice = null;
     });
     _recovery.open(hall.id);
+    _orders.open(hall.id);
     _realtime.select(hall.id);
+  }
+
+  void _onRealtimeEvent(OperationRealtimeEvent event) {
+    if (event.effect == OperationRealtimeEffect.orders) {
+      _orders.event(event);
+      return;
+    }
+    _recovery.event(event);
   }
 
   void _retryLayout() {
@@ -191,12 +236,14 @@ class _OperationHallsViewState extends State<OperationHallsView>
       return;
     }
     _recovery.retry();
+    unawaited(_orders.refresh());
     _realtime.retry();
   }
 
   void _clearSelectionFromRealtime(String notice) {
     if (!mounted) return;
     _recovery.clear();
+    _orders.clear();
     setState(() {
       _selected = null;
       _selectionNotice = notice;
@@ -210,6 +257,8 @@ class _OperationHallsViewState extends State<OperationHallsView>
       : 'The hall is no longer available. The selection was cleared.';
 
   String? get _realtimeNotice {
+    final selection = _selectionNotice;
+    if (selection != null && _selected == null) return selection;
     final notice = _realtime.notice;
     if (notice == null) {
       if (_selected != null && !_recovery.live) {
@@ -378,6 +427,203 @@ class _OperationHallsViewState extends State<OperationHallsView>
     );
   }
 
+  Future<void> _openTableOrder(HallTable table) async {
+    final hall = _selected;
+    if (hall == null) return;
+    try {
+      final order = await _api.createTableOrder(hall.id, table.id);
+      if (!mounted || _selected?.id != hall.id) return;
+      _orders.applyMutation(order);
+      await _showProducts(order);
+    } on Object catch (error) {
+      _notifyOrderError(error);
+    }
+  }
+
+  Future<void> _createExternalOrder() async {
+    final hall = _selected;
+    if (hall == null) return;
+    OperationOrder? created;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => ExternalOrderDialog(
+        spanish: _es,
+        onSubmit: (name) async {
+          try {
+            final order = await _api.createExternalOrder(hall.id, name);
+            if (!mounted || _selected?.id != hall.id) return null;
+            created = order;
+            _orders.applyMutation(order);
+            return null;
+          } on Object catch (error) {
+            return _orderError(error);
+          }
+        },
+      ),
+    );
+    final order = created;
+    if (order != null && mounted) await _showProducts(order);
+  }
+
+  Future<void> _showProducts(OperationOrder order) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => ProductPickerDialog(
+        spanish: _es,
+        products: _orders.products,
+        onSubmit: (productId, quantity) =>
+            _addOrderItem(order, productId, quantity),
+      ),
+    );
+  }
+
+  Future<String?> _addOrderItem(
+    OperationOrder order,
+    int productId,
+    int quantity,
+  ) async {
+    try {
+      final updated = await _api.addOrderItem(order.id, productId, quantity);
+      if (!mounted) return null;
+      _orders.applyMutation(updated);
+      return null;
+    } on Object catch (error) {
+      return _orderError(error);
+    }
+  }
+
+  Future<void> _editQuantity(OperationOrder order, OrderItem item) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => EditQuantityDialog(
+        spanish: _es,
+        initialQuantity: item.quantity,
+        deliveredQuantity: item.deliveredQuantity,
+        onSubmit: (quantity) async {
+          try {
+            final updated = await _api.updateOrderItemQuantity(
+              order.id,
+              item.id,
+              quantity,
+            );
+            if (!mounted) return null;
+            _orders.applyMutation(updated);
+            return null;
+          } on Object catch (error) {
+            return _orderError(error);
+          }
+        },
+      ),
+    );
+  }
+
+  Future<void> _removeItem(OperationOrder order, OrderItem item) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => RemoveOrderItemDialog(
+        spanish: _es,
+        itemName: item.name,
+        onSubmit: () async {
+          try {
+            final updated = await _api.removeOrderItem(order.id, item.id);
+            if (!mounted) return null;
+            _orders.applyMutation(updated);
+            return null;
+          } on Object catch (error) {
+            return _orderError(error);
+          }
+        },
+      ),
+    );
+  }
+
+  Future<void> _deliverItem(OperationOrder order, OrderItem item) async {
+    try {
+      final updated = await _api.deliverOrderItem(order.id, item.id, 1);
+      if (!mounted) return;
+      _orders.applyMutation(updated);
+    } on Object catch (error) {
+      _notifyOrderError(error);
+    }
+  }
+
+  Future<void> _deliverAll(OperationOrder order) async {
+    try {
+      final updated = await _api.deliverAll(order.id);
+      if (!mounted) return;
+      _orders.applyMutation(updated);
+    } on Object catch (error) {
+      _notifyOrderError(error);
+    }
+  }
+
+  Future<void> _transfer(OperationOrder order) async {
+    final layout = _layout;
+    if (layout == null) return;
+    final occupied = _occupiedTables;
+    final free = [
+      for (final table in layout.tables)
+        if (!occupied.contains(table.id)) table.id,
+    ];
+    await showDialog<void>(
+      context: context,
+      builder: (_) => TransferOrderDialog(
+        spanish: _es,
+        tables: free,
+        tableIdentifiers: _tableIdentifiers,
+        onSubmit: (tableId) async {
+          try {
+            final updated = await _api.transferOrder(order.id, tableId);
+            if (!mounted) return null;
+            _orders.applyMutation(updated);
+            return null;
+          } on Object catch (error) {
+            return _orderError(error);
+          }
+        },
+      ),
+    );
+  }
+
+  Future<void> _close(OperationOrder order) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => CloseOrderDialog(
+        spanish: _es,
+        total: order.total,
+        onSubmit: (paymentMethod) async {
+          try {
+            final updated = await _api.closeOrder(
+              order.id,
+              paymentMethod: paymentMethod,
+            );
+            if (!mounted) return null;
+            _orders.applyMutation(updated);
+            return null;
+          } on Object catch (error) {
+            return _orderError(error);
+          }
+        },
+      ),
+    );
+  }
+
+  String _orderError(Object error) {
+    if (error is OperationApiException &&
+        (error.statusCode == 403 || error.statusCode == 404)) {
+      _clearSelectionFromRealtime(_selectionLostMessage);
+    }
+    return ordersErrorText(error, _es);
+  }
+
+  void _notifyOrderError(Object error) {
+    final message = _orderError(error);
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(
+      context,
+    )?.showSnackBar(SnackBar(content: Text(message)));
+  }
+
   String _writeMessage(Object error) {
     if (error is OperationApiException) {
       if (error.code == 'HALL_FORBIDDEN' || error.code == 'HALL_NOT_FOUND') {
@@ -478,9 +724,31 @@ class _OperationHallsViewState extends State<OperationHallsView>
         ..._hallsContent(),
         const SizedBox(height: 24),
         _layoutContent(),
+        if (_selected != null && _orders.visible) ...[
+          const SizedBox(height: 24),
+          _ordersSection(),
+        ],
       ],
     );
   }
+
+  Widget _ordersSection() => OrdersPanel(
+    orders: _orders.orders,
+    ordersVersion: _orders.ordersVersion,
+    syncing: _orders.syncing,
+    error: _ordersError,
+    spanish: _es,
+    tableIdentifiers: _tableIdentifiers,
+    onRetry: () => unawaited(_orders.refresh()),
+    onExternal: _createExternalOrder,
+    onAddProduct: (order) => unawaited(_showProducts(order)),
+    onEditQuantity: (order, item) => unawaited(_editQuantity(order, item)),
+    onRemoveItem: (order, item) => unawaited(_removeItem(order, item)),
+    onDeliverItem: (order, item) => unawaited(_deliverItem(order, item)),
+    onDeliverAll: (order) => unawaited(_deliverAll(order)),
+    onTransfer: (order) => unawaited(_transfer(order)),
+    onClose: (order) => unawaited(_close(order)),
+  );
 
   Widget _header() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -586,8 +854,10 @@ class _OperationHallsViewState extends State<OperationHallsView>
       layout: layout,
       spanish: _es,
       layoutVersion: _layoutVersion,
+      occupiedTables: _occupiedTables,
       onEditTable: _editTable,
       onEditWall: _editWall,
+      onTableOrder: (table) => unawaited(_openTableOrder(table)),
     );
   }
 }
@@ -674,15 +944,19 @@ class _LayoutPanel extends StatelessWidget {
     required this.layout,
     required this.spanish,
     required this.layoutVersion,
+    required this.occupiedTables,
     required this.onEditTable,
     required this.onEditWall,
+    required this.onTableOrder,
   });
 
   final HallLayout layout;
   final bool spanish;
   final int? layoutVersion;
+  final Set<int> occupiedTables;
   final ValueChanged<HallTable> onEditTable;
   final ValueChanged<HallWall> onEditWall;
+  final ValueChanged<HallTable> onTableOrder;
 
   @override
   Widget build(BuildContext context) {
@@ -770,6 +1044,15 @@ class _LayoutPanel extends StatelessWidget {
                         '${_number(table.width)}×${_number(table.height)} · '
                         '${_number(table.rotation)}°',
                         style: const TextStyle(color: _ink),
+                      ),
+                    ),
+                    TextButton(
+                      key: ValueKey('operation-table-order-${table.id}'),
+                      onPressed: () => onTableOrder(table),
+                      child: Text(
+                        occupiedTables.contains(table.id)
+                            ? (spanish ? 'Abrir pedido' : 'Open order')
+                            : (spanish ? 'Pedido' : 'Order'),
                       ),
                     ),
                     IconButton(

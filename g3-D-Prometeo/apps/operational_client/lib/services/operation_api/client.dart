@@ -29,6 +29,124 @@ class OperationApi {
     await _get('/api/v1/operation/halls/$hallId/versions'),
   );
 
+  Future<OrderSnapshot> orders(int hallId) async => OrderSnapshot.fromJson(
+    await _get('/api/v1/operation/halls/$hallId/orders'),
+  );
+
+  Future<HallProductSnapshot> products(int hallId) async =>
+      HallProductSnapshot.fromJson(
+        await _get('/api/v1/operation/halls/$hallId/products'),
+        hallId: hallId,
+      );
+
+  /// Crea el pedido de una mesa libre o devuelve el pedido ya abierto.
+  Future<OperationOrder> createTableOrder(int hallId, int tableId) async =>
+      _order(
+        await _request(
+          'POST',
+          '/api/v1/operation/halls/$hallId/tables/$tableId/orders',
+          body: const {},
+        ),
+      );
+
+  Future<OperationOrder> createExternalOrder(int hallId, String? name) async {
+    final trimmed = name?.trim();
+    if (trimmed != null && trimmed.length > 80) {
+      throw ArgumentError.value(name, 'name');
+    }
+    final customerName = trimmed == null || trimmed.isEmpty ? null : trimmed;
+    return _order(
+      await _request(
+        'POST',
+        '/api/v1/operation/halls/$hallId/orders',
+        body: {'external': true, 'customerName': ?customerName},
+      ),
+    );
+  }
+
+  Future<OperationOrder> addOrderItem(
+    int orderId,
+    int productId,
+    int quantity,
+  ) async => _order(
+    await _request(
+      'POST',
+      '/api/v1/operation/orders/$orderId/items',
+      body: {'productId': productId, 'quantity': _quantity(quantity)},
+    ),
+  );
+
+  Future<OperationOrder> updateOrderItemQuantity(
+    int orderId,
+    int itemId,
+    int quantity,
+  ) async => _order(
+    await _request(
+      'PATCH',
+      '/api/v1/operation/orders/$orderId/items/$itemId',
+      body: {'quantity': _quantity(quantity)},
+    ),
+  );
+
+  Future<OperationOrder> removeOrderItem(int orderId, int itemId) async =>
+      _order(
+        await _request(
+          'DELETE',
+          '/api/v1/operation/orders/$orderId/items/$itemId',
+        ),
+      );
+
+  Future<OperationOrder> deliverOrderItem(
+    int orderId,
+    int itemId,
+    int quantity,
+  ) async => _order(
+    await _request(
+      'POST',
+      '/api/v1/operation/orders/$orderId/items/$itemId/deliver',
+      body: {'quantity': _quantity(quantity)},
+    ),
+  );
+
+  Future<OperationOrder> deliverAll(int orderId) async => _order(
+    await _request('POST', '/api/v1/operation/orders/$orderId/deliver-all'),
+  );
+
+  Future<OperationOrder> transferOrder(int orderId, int tableId) async =>
+      _order(
+        await _request(
+          'POST',
+          '/api/v1/operation/orders/$orderId/transfer',
+          body: {'tableId': tableId},
+        ),
+      );
+
+  Future<OperationOrder> closeOrder(
+    int orderId, {
+    String? paymentMethod,
+  }) async {
+    final trimmed = paymentMethod?.trim();
+    if (trimmed != null && trimmed.length > 40) {
+      throw ArgumentError.value(paymentMethod, 'paymentMethod');
+    }
+    final payment = trimmed == null || trimmed.isEmpty ? null : trimmed;
+    return _order(
+      await _request(
+        'POST',
+        '/api/v1/operation/orders/$orderId/close',
+        body: {'paymentMethod': ?payment},
+      ),
+    );
+  }
+
+  OperationOrder _order(Map<String, dynamic> body) =>
+      OperationOrder.fromJson(_object(body['order']));
+
+  int _quantity(int value) {
+    if (value < 1 || value > 99) throw RangeError.range(value, 1, 99);
+    return value;
+  }
+
   /// Envía un PATCH con solo los campos de geometría modificados.
   Future<TableGeometryUpdate> updateTableGeometry(
     int hallId,
@@ -121,7 +239,8 @@ class OperationApi {
     } on FormatException {
       decoded = null;
     }
-    if (response.statusCode == 200 && decoded is Map<String, dynamic>) {
+    if ((response.statusCode == 200 || response.statusCode == 201) &&
+        decoded is Map<String, dynamic>) {
       return decoded;
     }
     throw OperationApiException(
@@ -134,6 +253,8 @@ class OperationApi {
     if (decoded is Map<String, dynamic> && decoded['error'] is String) {
       return decoded['error'] as String;
     }
-    return statusCode == 200 ? 'INVALID_RESPONSE' : 'HTTP_$statusCode';
+    return statusCode == 200 || statusCode == 201
+        ? 'INVALID_RESPONSE'
+        : 'HTTP_$statusCode';
   }
 }

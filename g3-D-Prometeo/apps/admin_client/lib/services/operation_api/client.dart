@@ -130,6 +130,199 @@ class OperationApi {
     return WallGeometryUpdate.fromJson(body);
   }
 
+  /// Pedidos abiertos del salón con su `ordersVersion`.
+  Future<OrderSnapshot> orders(int hallId) async {
+    _requirePositive(hallId, 'hallId');
+    final snapshot = OrderSnapshot.fromJson(
+      await _get('/api/v1/operation/halls/$hallId/orders'),
+    );
+    if (snapshot.hallId != hallId) throw _invalidResponse();
+    return snapshot;
+  }
+
+  /// Productos activos y disponibles en el salón.
+  Future<HallProductSnapshot> products(int hallId) async {
+    _requirePositive(hallId, 'hallId');
+    final snapshot = HallProductSnapshot.fromJson(
+      await _get('/api/v1/operation/halls/$hallId/products'),
+    );
+    if (snapshot.hallId != hallId) throw _invalidResponse();
+    return snapshot;
+  }
+
+  /// Crea un pedido sobre una mesa libre o reutiliza el abierto (201/200).
+  Future<OperationOrder> createTableOrder(int hallId, int tableId) async {
+    _requirePositive(hallId, 'hallId');
+    _requirePositive(tableId, 'tableId');
+    return _order(
+      await _requestAny(
+        'POST',
+        '/api/v1/operation/halls/$hallId/tables/$tableId/orders',
+        body: const {},
+        statuses: const {200, 201},
+      ),
+    );
+  }
+
+  /// Crea un pedido externo con nombre opcional de 1..80 caracteres (201).
+  Future<OperationOrder> createExternalOrder(int hallId, [String? name]) async {
+    _requirePositive(hallId, 'hallId');
+    final customerName = name == null
+        ? null
+        : _requireText(name, 'name', maxLength: 80);
+    return _order(
+      await _requestAny(
+        'POST',
+        '/api/v1/operation/halls/$hallId/orders',
+        body: {'external': true, 'customerName': ?customerName},
+        statuses: const {201},
+      ),
+    );
+  }
+
+  /// Añade una línea con cantidad 1..99 (200).
+  Future<OperationOrder> addOrderItem(
+    int orderId,
+    int productId,
+    int quantity,
+  ) async {
+    _requirePositive(orderId, 'orderId');
+    _requirePositive(productId, 'productId');
+    _requireQuantity(quantity, 'quantity');
+    return _order(
+      await _request(
+        'POST',
+        '/api/v1/operation/orders/$orderId/items',
+        body: {'productId': productId, 'quantity': quantity},
+      ),
+    );
+  }
+
+  /// Cambia la cantidad pedida de una línea (200).
+  Future<OperationOrder> updateOrderItemQuantity(
+    int orderId,
+    int itemId,
+    int quantity,
+  ) async {
+    _requirePositive(orderId, 'orderId');
+    _requirePositive(itemId, 'itemId');
+    _requireQuantity(quantity, 'quantity');
+    return _order(
+      await _request(
+        'PATCH',
+        '/api/v1/operation/orders/$orderId/items/$itemId',
+        body: {'quantity': quantity},
+      ),
+    );
+  }
+
+  /// Quita una línea sin unidades entregadas (200).
+  Future<OperationOrder> removeOrderItem(int orderId, int itemId) async {
+    _requirePositive(orderId, 'orderId');
+    _requirePositive(itemId, 'itemId');
+    return _order(
+      await _request('DELETE', '/api/v1/operation/orders/$orderId/items/$itemId'),
+    );
+  }
+
+  /// Entrega unidades de una línea sin superar lo pedido (200).
+  Future<OperationOrder> deliverOrderItem(
+    int orderId,
+    int itemId,
+    int quantity,
+  ) async {
+    _requirePositive(orderId, 'orderId');
+    _requirePositive(itemId, 'itemId');
+    _requireQuantity(quantity, 'quantity');
+    return _order(
+      await _request(
+        'POST',
+        '/api/v1/operation/orders/$orderId/items/$itemId/deliver',
+        body: {'quantity': quantity},
+      ),
+    );
+  }
+
+  /// Marca todas las unidades pendientes como entregadas (200).
+  Future<OperationOrder> deliverAll(int orderId) async {
+    _requirePositive(orderId, 'orderId');
+    return _order(
+      await _request('POST', '/api/v1/operation/orders/$orderId/deliver-all'),
+    );
+  }
+
+  /// Traslada el pedido a una mesa libre del mismo salón (200).
+  Future<OperationOrder> transferOrder(int orderId, int tableId) async {
+    _requirePositive(orderId, 'orderId');
+    _requirePositive(tableId, 'tableId');
+    return _order(
+      await _request(
+        'POST',
+        '/api/v1/operation/orders/$orderId/transfer',
+        body: {'tableId': tableId},
+      ),
+    );
+  }
+
+  /// Cobra y cierra el pedido; el medio de pago es opcional (200).
+  Future<OperationOrder> closeOrder(
+    int orderId, {
+    String? paymentMethod,
+  }) async {
+    _requirePositive(orderId, 'orderId');
+    final method = paymentMethod == null
+        ? null
+        : _requireText(paymentMethod, 'paymentMethod', maxLength: 40);
+    return _order(
+      await _request(
+        'POST',
+        '/api/v1/operation/orders/$orderId/close',
+        body: {'paymentMethod': ?method},
+      ),
+    );
+  }
+
+  OperationOrder _order(Map<String, dynamic> body) =>
+      OperationOrder.fromJson(_object(body['order']));
+
+  int _requirePositive(int value, String name) {
+    if (value <= 0) throw ArgumentError.value(value, name, 'must be positive');
+    return value;
+  }
+
+  int _requireQuantity(int value, String name) {
+    if (value < 1 || value > 99) {
+      throw ArgumentError.value(value, name, 'must be between 1 and 99');
+    }
+    return value;
+  }
+
+  String _requireText(String value, String name, {required int maxLength}) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty || trimmed.length > maxLength) {
+      throw ArgumentError.value(value, name, 'must be 1..$maxLength chars');
+    }
+    return trimmed;
+  }
+
+  Future<Map<String, dynamic>> _requestAny(
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+    required Set<int> statuses,
+  }) async {
+    final response = await _send(method, path, body: body);
+    final decoded = _decode(response);
+    if (statuses.contains(response.statusCode) &&
+        decoded is Map<String, dynamic>) {
+      return decoded;
+    }
+    throw OperationApiException(
+      _errorCodeFor(decoded, response.statusCode, statuses),
+      statusCode: response.statusCode,
+    );
+  }
+
   Map<String, Object?> _geometryBody({
     double? x,
     double? y,
@@ -211,6 +404,15 @@ class OperationApi {
       return decoded['error'] as String;
     }
     return statusCode == expectedStatus || statusCode == 200
+        ? 'INVALID_RESPONSE'
+        : 'HTTP_$statusCode';
+  }
+
+  String _errorCodeFor(Object? decoded, int statusCode, Set<int> statuses) {
+    if (decoded is Map<String, dynamic> && decoded['error'] is String) {
+      return decoded['error'] as String;
+    }
+    return statuses.contains(statusCode) || statusCode == 200
         ? 'INVALID_RESPONSE'
         : 'HTTP_$statusCode';
   }

@@ -6,6 +6,9 @@ import '../../services/operation_api/operation_api.dart';
 import '../../services/realtime_api/realtime_api.dart';
 import 'parts/geometry_edit_dialog.dart';
 import 'parts/hall_management.dart';
+import 'parts/orders_controller.dart';
+import 'parts/orders_messages.dart';
+import 'parts/orders_panel.dart';
 import 'parts/realtime_banner.dart';
 import 'parts/realtime_controller.dart';
 import 'parts/realtime_events.dart';
@@ -59,7 +62,9 @@ class _OperationHallsViewState extends State<OperationHallsView> {
   int? _layoutVersion;
   late final OperationRecoveryController _recovery;
   late final OperationRealtimeController _realtime;
+  late final OrdersController _orders;
   String? _selectionNotice;
+  String? _ordersTableError;
   final TextEditingController _newHallName = TextEditingController();
   final TextEditingController _employeeId = TextEditingController();
   bool _creatingHall = false;
@@ -80,6 +85,7 @@ class _OperationHallsViewState extends State<OperationHallsView> {
     _newHallName.dispose();
     _employeeId.dispose();
     _recovery.dispose();
+    _orders.dispose();
     unawaited(_realtime.dispose());
     super.dispose();
   }
@@ -87,6 +93,16 @@ class _OperationHallsViewState extends State<OperationHallsView> {
   @override
   void initState() {
     super.initState();
+    _orders = OrdersController(
+      api: _api,
+      onState: () {
+        if (mounted) setState(() {});
+      },
+      onSelectionLost: () {
+        _clearSelectionFromRealtime(_selectionLostMessage);
+        unawaited(_loadHalls());
+      },
+    );
     _recovery = OperationRecoveryController(
       api: _api,
       onState: _onRecoveryState,
@@ -100,10 +116,22 @@ class _OperationHallsViewState extends State<OperationHallsView> {
       token: widget.token,
       client: widget.realtime,
       onEvent: _onRealtimeEvent,
-      onSubscribed: _recovery.subscribed,
-      onDisconnected: _recovery.disconnected,
-      onAuthenticationRequired: _recovery.authenticationRequired,
-      onPermissionsUnavailable: _recovery.permissionsUnavailable,
+      onSubscribed: (hallId, layoutVersion, permissionsVersion) {
+        _recovery.subscribed(hallId, layoutVersion, permissionsVersion);
+        _orders.subscribed(hallId);
+      },
+      onDisconnected: () {
+        _recovery.disconnected();
+        _orders.disconnected();
+      },
+      onAuthenticationRequired: () {
+        _recovery.authenticationRequired();
+        _orders.authenticationRequired();
+      },
+      onPermissionsUnavailable: () {
+        _recovery.permissionsUnavailable();
+        _orders.permissionsUnavailable();
+      },
       onSelectionLost: () {
         _clearSelectionFromRealtime(_selectionLostMessage);
         unawaited(_loadHalls());
@@ -129,6 +157,7 @@ class _OperationHallsViewState extends State<OperationHallsView> {
       if (!kept) {
         _realtime.clearSelection();
         _recovery.clear();
+        _orders.clear();
       }
       setState(() {
         _halls = halls;
@@ -173,14 +202,29 @@ class _OperationHallsViewState extends State<OperationHallsView> {
       _assignmentWriteError = null;
       _employeeId.clear();
       _selectionNotice = null;
+      _ordersTableError = null;
     });
     _recovery.select(hall.id);
+    _orders.select(hall.id);
     _realtime.select(hall.id);
   }
 
   void _retryLayout() {
     unawaited(_recovery.recover());
+    unawaited(_orders.reload());
     _realtime.resubscribe();
+  }
+
+  Future<void> _openTableOrder(HallTable table) async {
+    if (_ordersTableError != null) {
+      setState(() => _ordersTableError = null);
+    }
+    try {
+      await _orders.createTableOrder(table.id);
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() => _ordersTableError = ordersErrorMessage(error, _es));
+    }
   }
 
   void _onRecoveryState() {
@@ -200,11 +244,18 @@ class _OperationHallsViewState extends State<OperationHallsView> {
     });
   }
 
-  void _onRealtimeEvent(OperationRealtimeEvent event) => _recovery.event(event);
+  void _onRealtimeEvent(OperationRealtimeEvent event) {
+    if (event.effect == OperationRealtimeEffect.orders) {
+      _orders.event(event);
+    } else {
+      _recovery.event(event);
+    }
+  }
 
   void _clearSelectionFromRealtime(String notice) {
     if (!mounted) return;
     _recovery.clear();
+    _orders.clear();
     setState(() {
       _selected = null;
       _layout = null;
@@ -216,6 +267,7 @@ class _OperationHallsViewState extends State<OperationHallsView> {
       _loadingAssignments = false;
       _assignmentsError = null;
       _assignmentWriteError = null;
+      _ordersTableError = null;
       _selectionNotice = notice;
     });
     _realtime.clearSelection();
@@ -602,6 +654,7 @@ class _OperationHallsViewState extends State<OperationHallsView> {
         hallId: layout.hall.id,
         layoutVersion: update.layoutVersion,
         permissionsVersion: layout.permissionsVersion,
+        ordersVersion: _orders.ordersVersion ?? 1,
         entityId: table.id,
         fields: {
           'identifier': table.identifier,
@@ -625,6 +678,7 @@ class _OperationHallsViewState extends State<OperationHallsView> {
         hallId: layout.hall.id,
         layoutVersion: update.layoutVersion,
         permissionsVersion: layout.permissionsVersion,
+        ordersVersion: _orders.ordersVersion ?? 1,
         entityId: wall.id,
         fields: {
           'x': wall.x,
@@ -754,6 +808,25 @@ class _OperationHallsViewState extends State<OperationHallsView> {
         ..._hallsContent(),
         const SizedBox(height: 24),
         _layoutContent(),
+        if (_selected != null &&
+            !_orders.permissionsBlocked &&
+            _realtime.connection !=
+                OperationRealtimeConnection.authenticationRequired) ...[
+          const SizedBox(height: 20),
+          if (_ordersTableError != null) ...[
+            Text(
+              _ordersTableError!,
+              key: const ValueKey('orders-table-error'),
+              style: const TextStyle(color: _hiddenInk),
+            ),
+            const SizedBox(height: 8),
+          ],
+          OrdersPanel(
+            spanish: _es,
+            controller: _orders,
+            tables: _layout?.tables ?? const [],
+          ),
+        ],
       ],
     );
   }
@@ -867,6 +940,11 @@ class _OperationHallsViewState extends State<OperationHallsView> {
           layoutVersion: _layoutVersion,
           onEditTable: _editTable,
           onEditWall: _editWall,
+          onOrderTable: _openTableOrder,
+          occupiedTableIds: {
+            for (final order in _orders.orders)
+              if (order.tableId != null) order.tableId!,
+          },
           onToggleHidden: () => _confirmToggleHidden(layout.hall),
           onToggleAssignments: () => _toggleAssignments(layout.hall),
           assignmentsOpen: _assignmentsHallId == layout.hall.id,
@@ -978,6 +1056,8 @@ class _LayoutPanel extends StatelessWidget {
     required this.layoutVersion,
     required this.onEditTable,
     required this.onEditWall,
+    required this.onOrderTable,
+    required this.occupiedTableIds,
     required this.onToggleHidden,
     required this.onToggleAssignments,
     required this.assignmentsOpen,
@@ -990,6 +1070,8 @@ class _LayoutPanel extends StatelessWidget {
   final int? layoutVersion;
   final ValueChanged<HallTable> onEditTable;
   final ValueChanged<HallWall> onEditWall;
+  final ValueChanged<HallTable> onOrderTable;
+  final Set<int> occupiedTableIds;
   final VoidCallback onToggleHidden;
   final VoidCallback onToggleAssignments;
   final bool assignmentsOpen;
@@ -1122,6 +1204,17 @@ class _LayoutPanel extends StatelessWidget {
                       tooltip: spanish ? 'Editar mesa' : 'Edit table',
                       icon: const Icon(Icons.edit_outlined, size: 18),
                       onPressed: () => onEditTable(table),
+                    ),
+                    IconButton(
+                      key: ValueKey('operation-table-order-${table.id}'),
+                      tooltip: occupiedTableIds.contains(table.id)
+                          ? (spanish ? 'Abrir pedido' : 'Open order')
+                          : (spanish ? 'Crear pedido' : 'Create order'),
+                      icon: const Icon(
+                        Icons.receipt_long_outlined,
+                        size: 18,
+                      ),
+                      onPressed: () => onOrderTable(table),
                     ),
                   ],
                 ),

@@ -44,6 +44,8 @@ class _FakeOperationApi extends OperationApi {
     this.wallFailuresRemaining = 0,
     this.tableError = const OperationApiException('HTTP_503', statusCode: 503),
     this.wallError = const OperationApiException('HTTP_503', statusCode: 503),
+    this.openOrders = const [],
+    this.hallProducts = const [],
   }) : super(token: 'test-token');
 
   final List<HallSummary> hallsResult;
@@ -67,6 +69,285 @@ class _FakeOperationApi extends OperationApi {
   double? lastHeight;
   double? lastRotation;
   int? lastVersion;
+  int ordersVersion = 1;
+  List<OperationOrder> openOrders;
+  List<HallProduct> hallProducts;
+  int ordersCalls = 0;
+  int productsCalls = 0;
+  int tableOrderCalls = 0;
+  int externalOrderCalls = 0;
+  int addItemCalls = 0;
+  int quantityUpdateCalls = 0;
+  int removeItemCalls = 0;
+  int deliverItemCalls = 0;
+  int deliverAllCalls = 0;
+  int transferCalls = 0;
+  int closeCalls = 0;
+  int? lastQuantity;
+  OperationApiException? ordersError;
+  OperationApiException? quantityError;
+  OperationApiException? removeError;
+
+  @override
+  Future<OrderSnapshot> orders(int hallId) async {
+    ordersCalls++;
+    if (ordersError != null) throw ordersError!;
+    return OrderSnapshot(
+      hallId: hallId,
+      ordersVersion: ordersVersion,
+      orders: List.unmodifiable(openOrders),
+    );
+  }
+
+  @override
+  Future<HallProductSnapshot> products(int hallId) async {
+    productsCalls++;
+    return HallProductSnapshot(
+      hallId: hallId,
+      products: List.unmodifiable(hallProducts),
+    );
+  }
+
+  void _setOrder(OperationOrder order) {
+    openOrders = [
+      for (final value in openOrders)
+        if (value.id != order.id) value,
+      if (order.status != OrderStatus.closed) order,
+    ];
+    ordersVersion++;
+  }
+
+  @override
+  Future<OperationOrder> createTableOrder(int hallId, int tableId) async {
+    tableOrderCalls++;
+    final existing = openOrders.where(
+      (order) => order.tableId == tableId && !order.external,
+    );
+    if (existing.isNotEmpty) return existing.first;
+    final order = _order(
+      id: openOrders.length + 100,
+      hallId: hallId,
+      tableId: tableId,
+    );
+    _setOrder(order);
+    return order;
+  }
+
+  @override
+  Future<OperationOrder> createExternalOrder(int hallId, String? name) async {
+    externalOrderCalls++;
+    final order = _order(
+      id: openOrders.length + 200,
+      hallId: hallId,
+      external: true,
+      customerName: name,
+    );
+    _setOrder(order);
+    return order;
+  }
+
+  @override
+  Future<OperationOrder> addOrderItem(
+    int orderId,
+    int productId,
+    int quantity,
+  ) async {
+    addItemCalls++;
+    final order = openOrders.firstWhere((value) => value.id == orderId);
+    final product = hallProducts.firstWhere((value) => value.id == productId);
+    final item = OrderItem(
+      id: order.items.length + 1,
+      productId: productId,
+      name: product.name,
+      unitValue: product.value,
+      quantity: quantity,
+      deliveredQuantity: 0,
+    );
+    final updated = _copy(
+      order,
+      items: [
+        for (final value in order.items)
+          if (value.id != item.id) value,
+        item,
+      ],
+    );
+    _setOrder(updated);
+    return updated;
+  }
+
+  @override
+  Future<OperationOrder> updateOrderItemQuantity(
+    int orderId,
+    int itemId,
+    int quantity,
+  ) async {
+    quantityUpdateCalls++;
+    lastQuantity = quantity;
+    if (quantityError != null) {
+      final failure = quantityError!;
+      quantityError = null;
+      throw failure;
+    }
+    final order = openOrders.firstWhere((value) => value.id == orderId);
+    final updated = _copy(
+      order,
+      items: [
+        for (final item in order.items)
+          if (item.id == itemId)
+            OrderItem(
+              id: item.id,
+              productId: item.productId,
+              name: item.name,
+              unitValue: item.unitValue,
+              quantity: quantity,
+              deliveredQuantity: item.deliveredQuantity,
+            )
+          else
+            item,
+      ],
+    );
+    _setOrder(updated);
+    return updated;
+  }
+
+  @override
+  Future<OperationOrder> removeOrderItem(int orderId, int itemId) async {
+    removeItemCalls++;
+    if (removeError != null) {
+      final failure = removeError!;
+      removeError = null;
+      throw failure;
+    }
+    final order = openOrders.firstWhere((value) => value.id == orderId);
+    final updated = _copy(
+      order,
+      items: [
+        for (final item in order.items)
+          if (item.id != itemId) item,
+      ],
+    );
+    _setOrder(updated);
+    return updated;
+  }
+
+  @override
+  Future<OperationOrder> deliverOrderItem(
+    int orderId,
+    int itemId,
+    int quantity,
+  ) async {
+    deliverItemCalls++;
+    final order = openOrders.firstWhere((value) => value.id == orderId);
+    final updated = _copy(
+      order,
+      items: [
+        for (final item in order.items)
+          if (item.id == itemId)
+            OrderItem(
+              id: item.id,
+              productId: item.productId,
+              name: item.name,
+              unitValue: item.unitValue,
+              quantity: item.quantity,
+              deliveredQuantity: item.deliveredQuantity + quantity,
+            )
+          else
+            item,
+      ],
+    );
+    _setOrder(updated.withStatus(updated.pendingQuantity == 0));
+    return updated.withStatus(updated.pendingQuantity == 0);
+  }
+
+  @override
+  Future<OperationOrder> deliverAll(int orderId) async {
+    deliverAllCalls++;
+    final order = openOrders.firstWhere((value) => value.id == orderId);
+    final updated = _copy(
+      order,
+      items: [
+        for (final item in order.items)
+          OrderItem(
+            id: item.id,
+            productId: item.productId,
+            name: item.name,
+            unitValue: item.unitValue,
+            quantity: item.quantity,
+            deliveredQuantity: item.quantity,
+          ),
+      ],
+    );
+    final eating = updated.withStatus(true);
+    _setOrder(eating);
+    return eating;
+  }
+
+  @override
+  Future<OperationOrder> transferOrder(int orderId, int tableId) async {
+    transferCalls++;
+    final order = openOrders.firstWhere((value) => value.id == orderId);
+    final updated = _copy(order, tableId: tableId, external: false);
+    _setOrder(updated);
+    return updated;
+  }
+
+  @override
+  Future<OperationOrder> closeOrder(
+    int orderId, {
+    String? paymentMethod,
+  }) async {
+    closeCalls++;
+    final order = openOrders.firstWhere((value) => value.id == orderId);
+    final closed = order.closed();
+    _setOrder(closed);
+    return closed;
+  }
+
+  OperationOrder _order({
+    required int id,
+    required int hallId,
+    int? tableId,
+    bool external = false,
+    String? customerName,
+    List<OrderItem> items = const [],
+  }) => OperationOrder(
+    id: id,
+    hallId: hallId,
+    tableId: tableId,
+    external: external,
+    customerName: customerName,
+    status: OrderStatus.waiting,
+    openedBy: 7,
+    openedAt: DateTime.utc(2026, 11, 25, 12),
+    closedAt: null,
+    items: items,
+    total: items.fold(0, (sum, item) => sum + item.unitValue * item.quantity),
+  );
+
+  OperationOrder _copy(
+    OperationOrder order, {
+    int? tableId,
+    bool? external,
+    List<OrderItem>? items,
+  }) {
+    final nextItems = items ?? order.items;
+    return OperationOrder(
+      id: order.id,
+      hallId: order.hallId,
+      tableId: tableId ?? order.tableId,
+      external: external ?? order.external,
+      customerName: order.customerName,
+      status: order.status,
+      openedBy: order.openedBy,
+      openedAt: order.openedAt,
+      closedAt: order.closedAt,
+      items: List.unmodifiable(nextItems),
+      total: nextItems.fold(
+        0,
+        (sum, item) => sum + item.unitValue * item.quantity,
+      ),
+    );
+  }
 
   @override
   Future<List<HallSummary>> halls() async {
@@ -93,6 +374,7 @@ class _FakeOperationApi extends OperationApi {
     hallId: hallId,
     layoutVersion: layouts[hallId]!.layoutVersion,
     permissionsVersion: layouts[hallId]!.permissionsVersion,
+    ordersVersion: 1,
   );
 
   void _record(
@@ -197,6 +479,36 @@ class _FakeOperationApi extends OperationApi {
   }
 }
 
+extension on OperationOrder {
+  OperationOrder withStatus(bool eating) => OperationOrder(
+    id: id,
+    hallId: hallId,
+    tableId: tableId,
+    external: external,
+    customerName: customerName,
+    status: eating ? OrderStatus.eating : OrderStatus.waiting,
+    openedBy: openedBy,
+    openedAt: openedAt,
+    closedAt: closedAt,
+    items: items,
+    total: total,
+  );
+
+  OperationOrder closed() => OperationOrder(
+    id: id,
+    hallId: hallId,
+    tableId: tableId,
+    external: external,
+    customerName: customerName,
+    status: OrderStatus.closed,
+    openedBy: openedBy,
+    openedAt: openedAt,
+    closedAt: DateTime.utc(2026, 11, 25, 13),
+    items: items,
+    total: total,
+  );
+}
+
 HallSummary _hall(int id, String name, {bool hidden = false}) =>
     HallSummary(id: id, name: name, hidden: hidden);
 
@@ -221,6 +533,57 @@ HallLayout _layout() => HallLayout(
   groups: const [
     HallGroup(id: 3, visibleIdentifier: 'G1', tableIds: [11, 12]),
   ],
+);
+
+HallLayout _layoutWithTwoTables() => HallLayout(
+  layoutVersion: 4,
+  permissionsVersion: 1,
+  hall: _hall(7, 'Salón principal'),
+  tables: const [
+    HallTable(
+      id: 11,
+      identifier: 'M1',
+      x: 10,
+      y: 20.5,
+      width: 30,
+      height: 40,
+      rotation: 90,
+    ),
+    HallTable(
+      id: 12,
+      identifier: 'M2',
+      x: 50,
+      y: 20.5,
+      width: 30,
+      height: 40,
+      rotation: 0,
+    ),
+  ],
+  walls: const [],
+  groups: const [],
+);
+
+OperationOrder _openOrder({int delivered = 0}) => OperationOrder(
+  id: 100,
+  hallId: 7,
+  tableId: 11,
+  external: false,
+  customerName: null,
+  status: OrderStatus.waiting,
+  openedBy: 7,
+  openedAt: DateTime.utc(2026, 11, 25, 12),
+  closedAt: null,
+  items: [
+    OrderItem(
+      id: 1,
+      productId: 5,
+      name: 'Café',
+      unitValue: 3500,
+      quantity: 2,
+      deliveredQuantity: delivered,
+    ),
+  ],
+  total: 7000,
 );
 
 Future<void> _pump(WidgetTester tester, _FakeOperationApi api) async {
@@ -500,6 +863,274 @@ void main() {
     );
   });
 
+  testWidgets('creates a table order and adds a product', (tester) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      hallProducts: const [HallProduct(id: 5, name: 'Café', value: 3500)],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+
+    await _tapKey(tester, 'operation-table-order-11');
+
+    expect(api.tableOrderCalls, 1);
+    expect(
+      find.byKey(const ValueKey('orders-products-dialog')),
+      findsOneWidget,
+    );
+    await tester.enterText(find.byKey(const ValueKey('orders-quantity')), '2');
+    await _tapKey(tester, 'orders-add-submit');
+
+    expect(api.addItemCalls, 1);
+    expect(find.byKey(const ValueKey('orders-products-dialog')), findsNothing);
+    await _scrollToOrders(tester);
+    expect(find.byKey(const ValueKey('operation-orders')), findsOneWidget);
+    expect(find.byKey(const ValueKey('order-card-100')), findsOneWidget);
+    expect(find.textContaining('Café · 2 × 3500'), findsOneWidget);
+    expect(find.text('0/2'), findsOneWidget);
+    expect(find.byKey(const ValueKey('order-total-100')), findsOneWidget);
+    expect(find.text('Total: 7000'), findsOneWidget);
+  });
+
+  testWidgets('creates an external order with an optional name', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      hallProducts: const [HallProduct(id: 5, name: 'Café', value: 3500)],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+
+    await _tapKey(tester, 'orders-external');
+    await tester.enterText(
+      find.byKey(const ValueKey('orders-external-name')),
+      'Mostrador',
+    );
+    await _tapKey(tester, 'orders-external-submit');
+
+    expect(api.externalOrderCalls, 1);
+    expect(
+      find.byKey(const ValueKey('orders-products-dialog')),
+      findsOneWidget,
+    );
+    await _tapKey(tester, 'orders-products-cancel');
+    expect(find.textContaining('Externo · Mostrador'), findsOneWidget);
+  });
+
+  testWidgets('delivers all units of an open order', (tester) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      openOrders: [_openOrder()],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+
+    expect(find.text('0/2'), findsOneWidget);
+    await _tapKey(tester, 'order-deliver-all-100');
+
+    expect(api.deliverAllCalls, 1);
+    expect(find.text('2/2'), findsOneWidget);
+    expect(find.text('Servido'), findsOneWidget);
+    expect(find.byKey(const ValueKey('order-deliver-all-100')), findsNothing);
+  });
+
+  testWidgets('delivers a single unit', (tester) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      openOrders: [_openOrder()],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+
+    await _tapKey(tester, 'order-deliver-100-1');
+
+    expect(api.deliverItemCalls, 1);
+    expect(find.text('1/2'), findsOneWidget);
+    expect(find.text('Pendiente'), findsOneWidget);
+  });
+
+  testWidgets('charges and closes an order', (tester) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      openOrders: [_openOrder()],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+
+    await _tapKey(tester, 'order-close-100');
+    expect(find.byKey(const ValueKey('orders-close-dialog')), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('orders-close-payment')),
+      'cash',
+    );
+    await _tapKey(tester, 'orders-close-submit');
+
+    expect(api.closeCalls, 1);
+    expect(find.byKey(const ValueKey('order-card-100')), findsNothing);
+    expect(find.text('No hay pedidos abiertos.'), findsOneWidget);
+  });
+
+  testWidgets('changes a line quantity with local and backend validation', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      openOrders: [_openOrder(delivered: 2)],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+
+    await _tapKey(tester, 'order-edit-100-1');
+    expect(
+      find.byKey(const ValueKey('orders-quantity-dialog')),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('orders-quantity-edit')))
+          .controller!
+          .text,
+      '2',
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('orders-quantity-edit')),
+      '0',
+    );
+    await _tapKey(tester, 'orders-quantity-submit');
+    expect(find.text('La cantidad debe estar entre 1 y 99.'), findsOneWidget);
+    expect(api.quantityUpdateCalls, 0);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('orders-quantity-edit')),
+      '1',
+    );
+    await _tapKey(tester, 'orders-quantity-submit');
+    expect(
+      find.text(
+        'La cantidad no puede ser menor que las unidades entregadas (2).',
+      ),
+      findsOneWidget,
+    );
+    expect(api.quantityUpdateCalls, 0);
+
+    api.quantityError = const OperationApiException(
+      'ITEM_ALREADY_DELIVERED',
+      statusCode: 409,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('orders-quantity-edit')),
+      '3',
+    );
+    await _tapKey(tester, 'orders-quantity-submit');
+    expect(find.text('La línea ya tiene unidades entregadas.'), findsOneWidget);
+    expect(api.quantityUpdateCalls, 1);
+
+    await _tapKey(tester, 'orders-quantity-submit');
+    await tester.pumpAndSettle();
+    expect(api.quantityUpdateCalls, 2);
+    expect(api.lastQuantity, 3);
+    expect(find.byKey(const ValueKey('orders-quantity-dialog')), findsNothing);
+    expect(find.textContaining('Café · 3 × 3500'), findsOneWidget);
+    expect(find.text('2/3'), findsOneWidget);
+    expect(find.text('Total: 10500'), findsOneWidget);
+  });
+
+  testWidgets('removes a line showing backend errors before retrying', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      openOrders: [_openOrder()],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+
+    api.removeError = const OperationApiException(
+      'ITEM_ALREADY_DELIVERED',
+      statusCode: 409,
+    );
+    await _tapKey(tester, 'order-remove-100-1');
+    expect(find.byKey(const ValueKey('orders-remove-dialog')), findsOneWidget);
+    await _tapKey(tester, 'orders-remove-submit');
+    expect(find.text('La línea ya tiene unidades entregadas.'), findsOneWidget);
+    expect(api.removeItemCalls, 1);
+
+    await _tapKey(tester, 'orders-remove-submit');
+    await tester.pumpAndSettle();
+    expect(api.removeItemCalls, 2);
+    expect(find.byKey(const ValueKey('orders-remove-dialog')), findsNothing);
+    expect(find.byKey(const ValueKey('order-item-100-1')), findsNothing);
+    expect(find.text('Total: 0'), findsOneWidget);
+  });
+
+  testWidgets('transfers an order to a free table', (tester) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layoutWithTwoTables()},
+      openOrders: [_openOrder()],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+
+    await _tapKey(tester, 'order-transfer-100');
+    expect(
+      find.byKey(const ValueKey('orders-transfer-table-12')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('orders-transfer-table-11')),
+      findsNothing,
+    );
+    await _tapKey(tester, 'orders-transfer-submit');
+
+    expect(api.transferCalls, 1);
+    expect(find.textContaining('Mesa M2'), findsOneWidget);
+  });
+
+  testWidgets('orders 403 clears the selection and the orders panel', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7, 'Salón principal')],
+      layouts: {7: _layout()},
+      openOrders: [_openOrder()],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester, 7);
+    await _scrollToOrders(tester);
+    expect(find.byKey(const ValueKey('order-card-100')), findsOneWidget);
+
+    api.ordersError = const OperationApiException(
+      'HALL_FORBIDDEN',
+      statusCode: 403,
+    );
+    await _selectHall(tester, 7);
+
+    expect(find.byKey(const ValueKey('operation-orders')), findsNothing);
+    expect(find.byKey(const ValueKey('order-card-100')), findsNothing);
+    expect(
+      find.text('El salón ya no está disponible. Se ha cerrado la selección.'),
+      findsOneWidget,
+    );
+    expect(api.hallsCalls, 2);
+  });
+
   testWidgets('edits a wall, distinguishes 404 and retries', (tester) async {
     final api = _FakeOperationApi(
       hallsResult: [_hall(7, 'Salón principal')],
@@ -540,7 +1171,11 @@ void main() {
 
 Future<void> _selectHall(WidgetTester tester, int id) async {
   final finder = find.byKey(ValueKey('operation-hall-$id'));
-  await tester.ensureVisible(finder);
+  await tester.scrollUntilVisible(
+    finder,
+    -300,
+    scrollable: find.byType(Scrollable).first,
+  );
   await tester.pumpAndSettle();
   await tester.tap(finder);
   await tester.pumpAndSettle();
@@ -559,6 +1194,15 @@ Future<void> _enter(WidgetTester tester, String field, String value) async {
   await tester.ensureVisible(finder);
   await tester.enterText(finder, value);
   await tester.pump();
+}
+
+Future<void> _scrollToOrders(WidgetTester tester) async {
+  await tester.scrollUntilVisible(
+    find.byKey(const ValueKey('operation-orders')),
+    300,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
 }
 
 Future<void> _tapKey(WidgetTester tester, String key) async {

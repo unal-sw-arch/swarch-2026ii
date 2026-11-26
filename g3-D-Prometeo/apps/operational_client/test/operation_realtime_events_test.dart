@@ -29,7 +29,11 @@ HallLayout _layout() => HallLayout(
 );
 
 OperationRealtimeEvent? _parse(Map<String, Object?> json) =>
-    OperationRealtimeEvent.tryParse({'permissionsVersion': 2, ...json});
+    OperationRealtimeEvent.tryParse({
+      'permissionsVersion': 2,
+      'ordersVersion': 5,
+      ...json,
+    });
 
 void main() {
   test('parses the operation envelope and classifies each kind', () {
@@ -66,6 +70,21 @@ void main() {
         reason: kind,
       );
     }
+    for (final kind in [
+      'order.created',
+      'order.item_added',
+      'order.item_updated',
+      'order.item_removed',
+      'order.delivered',
+      'order.transferred',
+      'order.closed',
+    ]) {
+      expect(
+        _parse({'kind': kind, 'hallId': 7, 'layoutVersion': 8})!.effect,
+        OperationRealtimeEffect.orders,
+        reason: kind,
+      );
+    }
     for (final kind in ['hall.hidden', 'employee.removed']) {
       expect(
         _parse({'kind': kind, 'hallId': 7, 'layoutVersion': 8})!.effect,
@@ -97,6 +116,39 @@ void main() {
       isNull,
     );
     expect(_parse({'kind': 3, 'hallId': 7, 'layoutVersion': 8}), isNull);
+  });
+
+  test('requires a positive ordersVersion in every envelope', () {
+    expect(
+      OperationRealtimeEvent.tryParse({
+        'kind': 'order.created',
+        'hallId': 7,
+        'layoutVersion': 8,
+        'permissionsVersion': 2,
+        'entityId': 1,
+        'fields': <String, dynamic>{},
+      }),
+      isNull,
+    );
+    for (final bad in [0, -1, '3', 1.5, null]) {
+      expect(
+        _parse({
+          'kind': 'order.created',
+          'hallId': 7,
+          'layoutVersion': 8,
+          'ordersVersion': bad,
+        }),
+        isNull,
+      );
+    }
+    final event = _parse({
+      'kind': 'order.item_added',
+      'hallId': 7,
+      'layoutVersion': 8,
+      'ordersVersion': 13,
+      'entityId': 1,
+    })!;
+    expect(event.ordersVersion, 13);
   });
 
   test('applies partial table geometry keeping untouched fields', () {

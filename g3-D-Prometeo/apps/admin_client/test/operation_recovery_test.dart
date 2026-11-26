@@ -29,6 +29,7 @@ class _Api extends OperationApi {
             hallId: hallId,
             layoutVersion: snapshot.layoutVersion,
             permissionsVersion: snapshot.permissionsVersion,
+            ordersVersion: 1,
           ),
         );
   }
@@ -68,6 +69,7 @@ OperationRealtimeEvent _event(
   hallId: 7,
   layoutVersion: version,
   permissionsVersion: permissions,
+  ordersVersion: 1,
   entityId: 11,
   fields: {'x': x},
 );
@@ -137,6 +139,7 @@ void main() {
           'hallId': 7,
           'layoutVersion': value,
           'permissionsVersion': 2,
+          'ordersVersion': 1,
         }),
         throwsA(isA<OperationApiException>()),
       );
@@ -145,6 +148,16 @@ void main() {
           'hallId': 7,
           'layoutVersion': 7,
           'permissionsVersion': value,
+          'ordersVersion': 1,
+        }),
+        throwsA(isA<OperationApiException>()),
+      );
+      expect(
+        () => HallVersions.fromJson({
+          'hallId': 7,
+          'layoutVersion': 7,
+          'permissionsVersion': 2,
+          'ordersVersion': value,
         }),
         throwsA(isA<OperationApiException>()),
       );
@@ -234,7 +247,12 @@ void main() {
       api.versionsRead = (id) => id == 7
           ? oldVersions.future
           : Future.value(
-              HallVersions(hallId: 8, layoutVersion: 7, permissionsVersion: 2),
+              HallVersions(
+                hallId: 8,
+                layoutVersion: 7,
+                permissionsVersion: 2,
+                ordersVersion: 1,
+              ),
             );
       controller.select(7);
       controller.select(8);
@@ -245,6 +263,7 @@ void main() {
           hallId: 7,
           layoutVersion: 99,
           permissionsVersion: 99,
+          ordersVersion: 1,
         ),
       );
       await _flush();
@@ -356,7 +375,12 @@ void main() {
     expect(api.checks, 2);
     expect(clock.active, 0);
     pending.complete(
-      const HallVersions(hallId: 7, layoutVersion: 7, permissionsVersion: 2),
+      const HallVersions(
+        hallId: 7,
+        layoutVersion: 7,
+        permissionsVersion: 2,
+        ordersVersion: 1,
+      ),
     );
     await _flush();
     expect(clock.active, 1);

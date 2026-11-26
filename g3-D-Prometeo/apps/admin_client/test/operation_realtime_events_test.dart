@@ -29,7 +29,11 @@ HallLayout _layout() => HallLayout(
 );
 
 OperationRealtimeEvent? _parse(Map<String, Object?> json) =>
-    OperationRealtimeEvent.tryParse({'permissionsVersion': 2, ...json});
+    OperationRealtimeEvent.tryParse({
+      'permissionsVersion': 2,
+      'ordersVersion': 1,
+      ...json,
+    });
 
 void main() {
   test('parses the operation envelope and classifies each kind', () {
@@ -81,6 +85,52 @@ void main() {
       })!.effect,
       OperationRealtimeEffect.none,
     );
+  });
+
+  test('requires a positive ordersVersion and routes order kinds', () {
+    final event = _parse({
+      'kind': 'order.created',
+      'hallId': 7,
+      'layoutVersion': 8,
+      'ordersVersion': 5,
+      'entityId': 7,
+      'fields': {'order': <String, Object?>{}},
+    });
+    expect(event, isNotNull);
+    expect(event!.ordersVersion, 5);
+    expect(event.effect, OperationRealtimeEffect.orders);
+
+    for (final kind in [
+      'order.created',
+      'order.item_added',
+      'order.item_updated',
+      'order.item_removed',
+      'order.delivered',
+      'order.transferred',
+      'order.closed',
+    ]) {
+      final parsed = _parse({
+        'kind': kind,
+        'hallId': 7,
+        'layoutVersion': 8,
+        'ordersVersion': 4,
+      });
+      expect(parsed!.effect, OperationRealtimeEffect.orders, reason: kind);
+    }
+
+    for (final ordersVersion in [null, 0, -1, '1', 1.5]) {
+      expect(
+        OperationRealtimeEvent.tryParse({
+          'kind': 'table.updated',
+          'hallId': 7,
+          'layoutVersion': 8,
+          'permissionsVersion': 2,
+          'ordersVersion': ordersVersion,
+        }),
+        isNull,
+        reason: '$ordersVersion',
+      );
+    }
   });
 
   test('rejects malformed envelopes without throwing', () {

@@ -42,8 +42,17 @@ class _FakeOperationApi extends OperationApi {
       hallId: hallId,
       layoutVersion: layouts[hallId]!.layoutVersion,
       permissionsVersion: layouts[hallId]!.permissionsVersion,
+      ordersVersion: 1,
     );
   }
+
+  @override
+  Future<OrderSnapshot> orders(int hallId) async =>
+      OrderSnapshot(hallId: hallId, ordersVersion: 1, orders: const []);
+
+  @override
+  Future<HallProductSnapshot> products(int hallId) async =>
+      HallProductSnapshot(hallId: hallId, products: const []);
 }
 
 class _MemoryStorage implements SessionStorage {
@@ -226,6 +235,7 @@ String _event(
   String kind, {
   int hallId = 7,
   int version = 8,
+  int ordersVersion = 1,
   int? entityId,
   Map<String, Object?>? fields,
 }) => jsonEncode({
@@ -235,6 +245,7 @@ String _event(
     'hallId': hallId,
     'layoutVersion': version,
     'permissionsVersion': 2,
+    'ordersVersion': ordersVersion,
     'entityId': entityId,
     'fields': fields,
     'occurredAt': '2026-11-25T20:00:00Z',
