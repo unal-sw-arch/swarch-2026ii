@@ -4,17 +4,12 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../auth/admin_auth_view.dart';
 import '../../services/admin_api.dart';
 import '../auth/login_page.dart';
-import '../../services/cloud_api.dart';
 
 /// Punto único para las comprobaciones que deben terminar antes del login.
-/// Las verificaciones reales pueden añadirse a esta función sin cambiar la UI.
-Future<void> runInitialChecks() async {
-  await Future.wait([
-    verifyCloudApiIsRunning(),
-    // Mantiene visible la animación el tiempo suficiente para evitar un destello.
-    Future<void>.delayed(const Duration(milliseconds: 1400)),
-  ]);
-}
+/// El login valida el servidor; aquí solo se mantiene visible la animación el
+/// tiempo suficiente para evitar un destello.
+Future<void> runInitialChecks() =>
+    Future<void>.delayed(const Duration(milliseconds: 1400));
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({

@@ -117,7 +117,7 @@ void main() {
     expect(find.text('Sign In'), findsOneWidget);
   });
 
-  testWidgets('shows unavailable state when the cloud API is unreachable', (
+  testWidgets('shows unavailable state when an initial check throws', (
     tester,
   ) async {
     await tester.pumpWidget(

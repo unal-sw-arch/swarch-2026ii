@@ -18,12 +18,12 @@ Prueba: `flutter test test/catalog_transport_test.dart`.
   error/reintento del catálogo: ahora solo deshabilita asignaciones a salones,
   sin borrar las existentes ni inventar una lista vacía. Ver README de menús.
 - No se encontró llamada a un endpoint `/bootstrap` en los clientes actuales.
-  El arranque `runInitialChecks` comprueba `/health` de **identidad**, no salud
-  de catálogo; no acredita catálogo operativo. Dashboard sigue solicitando
+  El arranque `runInitialChecks` no hace un chequeo de salud previo: el login real
+  valida el servidor y la sesión al entrar. Dashboard sigue solicitando
   overview/actividad/realtime antiguos; no se añaden endpoints ni eventos aquí.
   Una prueba de widget con respuestas 404 de overview/actividad/salones comprueba
-  navegación desde dashboard a catálogo. El health de identidad y sesión válida
-  siguen siendo requisitos de entrada; no se alteran otras features.
+  navegación desde dashboard a catálogo. La sesión válida sigue siendo requisito
+  de entrada; no se alteran otras features.
 - Los diálogos de producto/menú necesitan salones y las asignaciones de catálogo;
   migrar solo transporte no elimina esa dependencia. Las pruebas inyectadas de
   pantalla no equivalen a un recorrido UI integrado con los servicios nuevos.
