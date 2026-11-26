@@ -58,6 +58,14 @@ struct Sessions : SessionRepository {
         if (!row.revoked_at) row.revoked_at = revoked_at;
     }
 };
+struct Publisher : RevocationPublisher {
+    std::vector<Json::Value> events;
+    bool fail = false;
+    void publish(const Json::Value& event) override {
+        if (fail) throw std::runtime_error("broker unavailable");
+        events.push_back(event);
+    }
+};
 Timestamp now = 1800000000;
 const std::string origin = "https://localhost:8443";
 const User admin{1, "Administrator", "admin", Role::admin};
@@ -372,6 +380,52 @@ void session_expiry_revocation_and_failures() {
     check(sessions.creates - creates == 3, "bounded sid retries");
     sessions.always_conflict = false;
 }
+void revocation_publication() {
+    AccessTokens tokens(rsa, "dev-1", "prometeo", clock_fn);
+    DpopVerifier dpop(clock_fn, 60);
+    Users users;
+    users.stored = StoredUser{admin, test::password_hash("admin")};
+    Replays replays;
+    Sessions sessions;
+    SessionService session_service(sessions, clock_fn);
+    Publisher publisher;
+    AuthService service(tokens, dpop, users, replays, session_service, clock_fn, origin, publisher);
+    auto login = service.login("admin", "admin", Client::admin,
+        test::proof(ec, test::proof_claims(now, "revocation-login")));
+    auto proof_for = [&](const std::string& jti, const std::string& method, const std::string& path) {
+        auto claims = test::proof_claims(now, jti, method, origin + path);
+        claims["ath"] = sha256url(login.token);
+        return test::proof(ec, claims);
+    };
+    service.authenticate("DPoP " + login.token,
+        proof_for("revocation-session", "GET", "/api/v1/auth/session"), "admin",
+        "GET", "/api/v1/auth/session");
+    check(publisher.events.empty(), "session restore does not publish revocation");
+    service.logout("DPoP " + login.token,
+        proof_for("revocation-logout", "POST", "/api/v1/auth/logout"), "admin",
+        "POST", "/api/v1/auth/logout");
+    check(publisher.events.size() == 1, "effective logout publishes one event");
+    const auto& event = publisher.events.front();
+    check(event.size() == 4 && event["sid"].asString() == login.session.sid &&
+          event["userId"].asInt() == 1 && event["client"].asString() == "admin" &&
+          event["revokedAt"].asString() == iso8601(now), "logout event matches revoked session");
+    rejected([&] { service.logout("DPoP " + login.token,
+        proof_for("revocation-second-logout", "POST", "/api/v1/auth/logout"), "admin",
+        "POST", "/api/v1/auth/logout"); }, "INVALID_SESSION");
+    check(publisher.events.size() == 1, "repeated logout publishes no event");
+    publisher.fail = true;
+    auto second = service.login("admin", "admin", Client::admin,
+        test::proof(ec, test::proof_claims(now, "revocation-login-2")));
+    auto second_claims = test::proof_claims(now, "revocation-logout-2", "POST",
+        origin + "/api/v1/auth/logout");
+    second_claims["ath"] = sha256url(second.token);
+    service.logout("DPoP " + second.token, test::proof(ec, second_claims), "admin",
+        "POST", "/api/v1/auth/logout");
+    check(sessions.rows.at(second.session.sid).revoked_at == now,
+        "publication failure does not change logout revocation");
+    check(publisher.events.size() == 1, "failed publication is not retried or recorded");
+    publisher.fail = false;
+}
 }
 int main() {
     int failures = 0;
@@ -383,7 +437,8 @@ int main() {
             {"scrypt compatibility", passwords}, {"private server key config", key_configuration},
             {"username Unicode normalization", username_normalization},
             {"replay/multidevice/service", service_replay_and_devices},
-            {"session expiry/revocation/failures", session_expiry_revocation_and_failures}}) {
+            {"session expiry/revocation/failures", session_expiry_revocation_and_failures},
+            {"revocation event publication", revocation_publication}}) {
         try { run(); std::cout << "PASS " << name << '\n'; }
         catch (const std::exception& e) { ++failures; std::cerr << "FAIL " << name << ": " << e.what() << '\n'; }
     }

@@ -13,8 +13,9 @@ public:
     bool insert(const Session& session);
     // Throws 401 INVALID_SESSION when absent, revoked, expired or mismatched.
     void require_active(const Session& session);
-    // Idempotent for one sid; callers check activity before revoking.
-    void revoke(const Session& session);
+    // Idempotent for one sid; callers check activity before revoking. Returns
+    // the timestamp of this revocation attempt for the logout event.
+    Timestamp revoke(const Session& session);
 private:
     SessionRepository& repository_;
     Clock clock_;

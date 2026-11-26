@@ -13,7 +13,11 @@ y [0004](../../../../docs/arquitectura/decisiones/0004_eventos_sesiones_y_operac
   cliente y `jkt`.
 - Logout revoca únicamente el `sid` presentado, de forma atómica e idempotente.
   Otras sesiones del mismo usuario siguen válidas.
-- No implementa AMQP, WSS ni propagación de logout a otros servicios.
+- Tras un logout efectivo (204) publica, si AMQP está configurado, el evento
+  `prometeo.identity.session.revoked` para que realtime cierre los WSS de esa
+  sesión. Un fallo del broker no altera el 204 ni se reintenta.
+- La consulta AMQP P2b de estado de sesión es independiente del evento.
+- No implementa consumidores realtime ni WSS.
 
 ## Puntos de entrada
 
@@ -22,6 +26,10 @@ y [0004](../../../../docs/arquitectura/decisiones/0004_eventos_sesiones_y_operac
   alta, comprobación de actividad y revocación.
 - `postgres_session_repository.*`: libpq parametrizado, una conexión por
   operación y conflicto de `sid` reportado sin duplicar.
+- `revocation_event.*`: envelope exacto `sid`, `userId`, `client`, `revokedAt`.
+- `revocation_publisher.h`: puerto best-effort y publicador nulo deshabilitado.
+- `amqp_revocation_publisher.*`: conexión/canal propios, TLS verificado,
+  confirmación positiva, mutex y timeout acotado.
 - `database/postgres/migrations/identity/0003_sessions.sql`: tabla e índices.
 
 `sid` son 32 bytes de `RAND_bytes` en base64url sin padding (43 caracteres).

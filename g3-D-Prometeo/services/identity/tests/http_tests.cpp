@@ -5,6 +5,7 @@
 #include <iostream>
 #include <map>
 #include <set>
+#include <vector>
 #ifdef IDENTITY_DROGON_SOURCE
 #include "HttpRequestImpl.h"
 #endif
@@ -40,6 +41,14 @@ struct Memory : UserRepository, ReplayRepository, SessionRepository {
         if (!row.revoked_at) row.revoked_at = revoked_at;
     }
 };
+struct Publisher : RevocationPublisher {
+    std::vector<Json::Value> events;
+    bool fail = false;
+    void publish(const Json::Value& event) override {
+        if (fail) throw std::runtime_error("publisher unavailable");
+        events.push_back(event);
+    }
+};
 void check(bool value, const char* message) { if (!value) throw std::runtime_error(message); }
 void expect(const drogon::HttpResponsePtr& response, int status, const std::string& code = "") {
     if (response->statusCode() != status)
@@ -62,8 +71,9 @@ int main() {
         DpopVerifier dpop(clock, 60);
         Memory repository;
         SessionService sessions(repository, clock);
+        Publisher publisher;
         AuthService service(tokens, dpop, repository, repository, sessions, clock,
-            "https://localhost:8443");
+            "https://localhost:8443", publisher);
         WorkerPool pool;
         bool healthy = true;
         HttpController controller(service, tokens, pool, [&] { return healthy; });
@@ -111,6 +121,23 @@ int main() {
         expect(logout, 204);
         check(logout->body().empty(), "logout body");
         check(repository.rows.begin()->second.revoked_at == now, "logout revokes only presented sid");
+        check(publisher.events.size() == 1, "effective logout publishes one revocation event");
+        const auto& revocation = publisher.events.front();
+        check(revocation.size() == 4 && revocation["sid"].isString() &&
+              revocation["sid"].asString().size() == 43, "revocation sid");
+        check(revocation["userId"].asInt() == 1 && revocation["client"] == "admin" &&
+              revocation["revokedAt"] == iso8601(now), "revocation envelope");
+        auto second_logout = drogon::HttpRequest::newHttpRequest();
+        second_logout->setMethod(drogon::Post);
+        second_logout->setPath("/api/v1/auth/logout");
+        second_logout->addHeader("authorization", "DPoP " + token);
+        second_logout->addHeader("x-prometeo-client", "admin");
+        claims = test::proof_claims(now, "second-logout", "POST",
+            "https://localhost:8443/api/v1/auth/logout");
+        claims["ath"] = sha256url(token);
+        second_logout->addHeader("dpop", test::proof(ec, claims));
+        expect(controller.handle(second_logout), 401, "INVALID_SESSION");
+        check(publisher.events.size() == 1, "repeated logout publishes no revocation event");
         auto revoked = drogon::HttpRequest::newHttpRequest();
         revoked->setPath("/api/v1/auth/session");
         revoked->addHeader("authorization", "DPoP " + token);
@@ -120,6 +147,33 @@ int main() {
         claims["ath"] = sha256url(token);
         revoked->addHeader("dpop", test::proof(ec, claims));
         expect(controller.handle(revoked), 401, "INVALID_SESSION");
+        auto second_login_request = drogon::HttpRequest::newHttpRequest();
+        second_login_request->setMethod(drogon::Post);
+        second_login_request->setPath("/api/v1/auth/login");
+        second_login_request->addHeader("content-type", "application/json");
+        second_login_request->setBody(
+            R"({"username":"admin","password":"admin","client":"admin"})");
+        second_login_request->addHeader("dpop",
+            test::proof(ec, test::proof_claims(now, "second-login")));
+        auto second_login = controller.handle(second_login_request);
+        expect(second_login, 200);
+        auto second_token = strict_json(std::string(second_login->body()))["token"].asString();
+        publisher.fail = true;
+        auto unavailable_logout = drogon::HttpRequest::newHttpRequest();
+        unavailable_logout->setMethod(drogon::Post);
+        unavailable_logout->setPath("/api/v1/auth/logout");
+        unavailable_logout->addHeader("authorization", "DPoP " + second_token);
+        unavailable_logout->addHeader("x-prometeo-client", "admin");
+        claims = test::proof_claims(now, "unavailable-publication", "POST",
+            "https://localhost:8443/api/v1/auth/logout");
+        claims["ath"] = sha256url(second_token);
+        unavailable_logout->addHeader("dpop", test::proof(ec, claims));
+        expect(controller.handle(unavailable_logout), 204);
+        publisher.fail = false;
+        check(publisher.events.size() == 1, "failed publication adds no event");
+        check(repository.rows.size() == 2 && repository.rows.begin()->second.revoked_at
+              && std::next(repository.rows.begin())->second.revoked_at,
+            "publication failure still revokes the presented session");
         repository.fail_load = true;
         claims = test::proof_claims(now, "database-load", "GET",
             "https://localhost:8443/api/v1/auth/session");

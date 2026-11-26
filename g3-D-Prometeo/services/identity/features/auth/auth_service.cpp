@@ -1,5 +1,7 @@
 #include "auth_service.h"
+#include "../sessions/revocation_event.h"
 #include "password.h"
+#include <iostream>
 namespace identity {
 namespace {
 constexpr int kSessionAttempts = 3;
@@ -41,7 +43,15 @@ Session AuthService::authenticate(const std::string& authorization, const std::s
 Session AuthService::logout(const std::string& authorization, const std::string& proof,
     const std::string& client, const std::string& method, const std::string& path) {
     auto session = authenticate(authorization, proof, client, method, path);
-    sessions_.revoke(session);
+    auto revoked_at = sessions_.revoke(session);
+    // Best effort after the effective revocation: a broker failure is contained
+    // and never changes the successful 204 or retries that event.
+    try {
+        publisher_.publish(session_revoked_event(session, revoked_at));
+    } catch (const std::exception&) {
+        std::cerr << "Identity session revocation event not published; "
+                     "no automatic retry\n";
+    }
     return session;
 }
 void AuthService::consume(const ValidatedProof& proof) {

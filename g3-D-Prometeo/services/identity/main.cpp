@@ -1,6 +1,7 @@
 #include "config.h"
 #include "features/auth/http_controller.h"
 #include "features/auth/postgres_repository.h"
+#include "features/sessions/amqp_revocation_publisher.h"
 #include "features/sessions/postgres_session_repository.h"
 #include "features/sessions/session_service.h"
 #include <chrono>
@@ -26,13 +27,17 @@ int main() {
         identity::PostgresSessionRepository session_repository(config.database_url);
         identity::SessionService session_service(session_repository, clock);
         std::unique_ptr<identity::SessionAmqpTransport> amqp;
+        std::unique_ptr<identity::AmqpRevocationPublisher> revocation;
+        identity::RevocationPublisher* publisher = &identity::null_revocation_publisher();
         if (config.rabbitmq) {
             identity::read_file(config.rabbitmq->tls_ca);
             amqp = std::make_unique<identity::SessionAmqpTransport>(
                 *config.rabbitmq, config.database_url, clock);
+            revocation = std::make_unique<identity::AmqpRevocationPublisher>(*config.rabbitmq);
+            publisher = revocation.get();
         }
         identity::AuthService service(tokens, dpop, repository, repository, session_service,
-            clock, config.public_origin);
+            clock, config.public_origin, *publisher);
         identity::WorkerPool workers(2, 32);
         identity::HttpController controller(service, tokens, workers, [&] { return repository.healthy(); });
         controller.register_routes();

@@ -83,3 +83,64 @@ No se ejecutaron crapper/dryer/mutator: no se acordó incorporación ni
 compatibilidad. Este incremento no modifica identidad, catálogo, realtime
 ni recursos de P1; no acredita sesiones AMQP completas, WSS, posesión,
 propagación de logout, outbox ni entrega garantizada.
+
+## 2026-11-26 — P5c: evento de revocación de sesión
+
+Task `task_54b4ecd5cc15`, worker OpenCode/Orca sin subagentes; base `29b1bd3`.
+Leídos AGENTS/CONTRIBUTING, contrato de identidad, adaptador AMQP P2b, provisión
+y pruebas; cargadas `ub-mode`, `orca-cli` y `orchestration`.
+
+### Alcance y diseño
+
+- Logout efectivo (204) publica `prometeo.identity.session.revoked` en el
+  exchange topic durable `prometeo.identity.session.events` del vhost
+  `prometeo-p2b-lab`. Envelope exacto `sid`, `userId` entero, `client` y
+  `revokedAt` RFC3339 UTC; nunca JWT, DPoP, `jkt` ni token.
+- `AuthService::logout` revoca la fila ya identificada y solo después publica.
+  Un 401 repetido/inválido no publica. El publicador AMQP tiene conexión/canal
+  propios, TLS con CA y hostname verificados, `mandatory`, publisher confirm
+  positivo, mutex de una publicación en vuelo y timeout técnico de 2 s
+  (watchdog de socket 3 s). Un fallo se registra genérico, descarta el canal,
+  no reintenta y no altera el 204.
+- Con las cuatro `IDENTITY_RABBITMQ_*` ausentes se usa un publicador nulo y el
+  logout sigue igual.
+- `service_definitions.json` añade exchange, cola
+  `prometeo.identity.session.revoked.q` y un binding exacto, sin tocar P2b.
+  La provisión amplía el `write` del worker y el `read` del usuario realtime
+  P2b (`prometeo_p2b_client`, el que usa realtime en este repositorio) sobre la
+  cola de revocación. No se modifica la provisión de operación.
+- No hay consumidor realtime ni cierre WSS en este incremento.
+
+### TDD y verificación
+
+| Comando / evidencia | Resultado |
+|---|---|
+| Rojo de build por fuentes de serialización/publicador ausentes | exit 2 esperado |
+| Rojo de provisión con topología/ACL nuevas | 5 fallos esperados |
+| Build offline `--network none` desde fuente actual | exit 0 |
+| CTest | 7 aprobadas; `identity_postgres` omitida 77 sin opt-in |
+| `python3 -B scripts/local/test_provision_identity_amqp.py` | **21/21** |
+| E2E real aislado con TLS/ACL y consumidor temporal | exit 0 |
+| `git diff --check` (rutas propias y global) | sin errores |
+
+El E2E `/tmp/opencode/p5c-e2e-2fe10093427b/` usó imágenes locales, subredes
+propias de `10.250.0.0/16`, PostgreSQL y RabbitMQ TLS, provisión aplicada dos
+veces y un consumidor temporal fuera del repo con cola
+`prometeo.identity.session.revoked.test.<aleatorio>`. Verificó login 200,
+logout 204, **un evento exacto** en la cola temporal y en la cola realtime
+preprovisionada vía ACL real, segundo logout 401 sin evento, y con RabbitMQ
+detenido logout 204 (0,05 s) más revocación persistida 401 y log genérico sin
+secretos.
+
+### Límites y trabajo ajeno
+
+No se implementan consumidor realtime, WSS, outbox, exactly-once ni
+multiplexación. Una caída de publicación no garantiza el cierre puntual de ese
+socket; la reparación futura es de realtime. Los recursos del E2E quedan
+retenidos y el manifiesto enumera los propios. Durante la corrida otro proceso
+detuvo el contenedor ajeno `/p5bcontract-e2e-rabbitmq-1`; no lo tocó este
+worker y el cambio queda registrado como externo. También apareció trabajo
+concurrente sin commit en `services/operation` y su provisión: se conservó
+intacto y no forma parte de este incremento. Sin commits, staging, push,
+instalaciones, descargas, prune ni `down -v`. Regresiones npm/Flutter quedan
+para el coordinador.

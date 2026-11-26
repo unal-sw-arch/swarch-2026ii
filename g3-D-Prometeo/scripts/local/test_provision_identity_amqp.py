@@ -93,15 +93,19 @@ class ProvisionIdentityTests(unittest.TestCase):
         self.assertEqual(data["vhosts"], [{"name": "prometeo-p2b-lab"}])
         self.assertEqual({row["name"]: row["type"] for row in data["exchanges"]}, {
             "prometeo.p2b.session.request": "direct",
-            "prometeo.p2b.session.reply": "topic"})
+            "prometeo.p2b.session.reply": "topic",
+            "prometeo.identity.session.events": "topic"})
         self.assertEqual({row["name"] for row in data["queues"]}, {
-            "prometeo.p2b.session.request.q", "prometeo.p2b.session.reply.q"})
+            "prometeo.p2b.session.request.q", "prometeo.p2b.session.reply.q",
+            "prometeo.identity.session.revoked.q"})
         self.assertEqual({(row["source"], row["destination"], row["routing_key"])
                           for row in data["bindings"]}, {
             ("prometeo.p2b.session.request", "prometeo.p2b.session.request.q",
              "prometeo.p2b.session.query"),
             ("prometeo.p2b.session.reply", "prometeo.p2b.session.reply.q",
-             "prometeo.p2b.session.#")})
+             "prometeo.p2b.session.#"),
+            ("prometeo.identity.session.events", "prometeo.identity.session.revoked.q",
+             "prometeo.identity.session.revoked")})
         for row in data["queues"] + data["exchanges"]:
             self.assertTrue(row["durable"])
             self.assertFalse(row["auto_delete"])
@@ -111,8 +115,9 @@ class ProvisionIdentityTests(unittest.TestCase):
     def test_acl_are_exact_and_anchored(self):
         expected = {
             CLIENT: ("^$", r"^prometeo\.p2b\.session\.request$",
-                     r"^prometeo\.p2b\.session\.reply\.q$"),
-            WORKER: ("^$", r"^prometeo\.p2b\.session\.(request|reply)$",
+                     r"^(prometeo\.p2b\.session\.reply\.q|prometeo\.identity\.session\.revoked\.q)$"),
+            WORKER: ("^$",
+                     r"^(prometeo\.p2b\.session\.(request|reply)|prometeo\.identity\.session\.events)$",
                      r"^prometeo\.p2b\.session\.request\.q$")}
         self.assertEqual(provision.PERMISSIONS, expected)
         for acl in expected.values():
@@ -120,12 +125,86 @@ class ProvisionIdentityTests(unittest.TestCase):
                 self.assertIsNone(re.fullmatch(regex, "prometeo.p1.lab.rpc.request"))
                 self.assertIsNone(re.fullmatch(regex, "arbitrary"))
 
+    def test_identity_revocation_topology_is_additive(self):
+        self.assertEqual(self.invoke()[0], 0)
+        data = self.broker.topology
+        self.assertEqual({row["name"]: row["vhost"] for row in data["exchanges"]},
+                         {"prometeo.p2b.session.request": provision.VHOST,
+                          "prometeo.p2b.session.reply": provision.VHOST,
+                          "prometeo.identity.session.events": provision.VHOST})
+        events = [row for row in data["exchanges"]
+                  if row["name"] == "prometeo.identity.session.events"][0]
+        self.assertEqual(events["type"], "topic")
+        self.assertTrue(events["durable"])
+        self.assertFalse(events["auto_delete"])
+        self.assertFalse(events["internal"])
+        self.assertEqual(events["arguments"], {})
+        revoked = [row for row in data["queues"]
+                   if row["name"] == "prometeo.identity.session.revoked.q"][0]
+        self.assertTrue(revoked["durable"])
+        self.assertFalse(revoked["auto_delete"])
+        self.assertEqual(revoked["arguments"], {})
+        bindings = [row for row in data["bindings"]
+                    if row["source"] == "prometeo.identity.session.events"]
+        self.assertEqual(len(bindings), 1)
+        self.assertEqual(bindings[0]["destination"], "prometeo.identity.session.revoked.q")
+        self.assertEqual(bindings[0]["destination_type"], "queue")
+        self.assertEqual(bindings[0]["routing_key"], "prometeo.identity.session.revoked")
+        self.assertEqual(bindings[0]["vhost"], provision.VHOST)
+        self.assertEqual([row["name"] for row in data["vhosts"]], [provision.VHOST])
+        self.assertFalse({"users", "permissions"} & set(data))
+
+    def test_worker_may_only_write_the_revocation_exchange(self):
+        write = provision.PERMISSIONS[WORKER][1]
+        for allowed in ("prometeo.p2b.session.request", "prometeo.p2b.session.reply",
+                        "prometeo.identity.session.events"):
+            self.assertIsNotNone(re.fullmatch(write, allowed), allowed)
+        for denied in ("prometeo.identity.session.revoked",
+                       "prometeo.identity.session.events.extra",
+                       "prometeo.identity.session.revoked.q",
+                       "prometeo.p2b.session.request.q",
+                       "prometeo.p1.lab.topic"):
+            self.assertIsNone(re.fullmatch(write, denied), denied)
+
+    def test_realtime_may_only_read_the_preprovisioned_revocation_queue(self):
+        read = provision.PERMISSIONS[CLIENT][2]
+        for allowed in ("prometeo.p2b.session.reply.q",
+                        "prometeo.identity.session.revoked.q"):
+            self.assertIsNotNone(re.fullmatch(read, allowed), allowed)
+        for denied in ("prometeo.identity.session.revoked",
+                       "prometeo.identity.session.revoked.q.test.abc",
+                       "prometeo.identity.session.events",
+                       "prometeo.p2b.session.request",
+                       "prometeo.p1.lab.smoke"):
+            self.assertIsNone(re.fullmatch(read, denied), denied)
+        self.assertIsNone(re.fullmatch(provision.PERMISSIONS[CLIENT][1],
+                                       "prometeo.identity.session.events"))
+
+    def test_existing_p2b_topology_is_preserved(self):
+        self.assertEqual(self.invoke()[0], 0)
+        data = self.broker.topology
+        request = [row for row in data["exchanges"]
+                   if row["name"] == "prometeo.p2b.session.request"][0]
+        reply = [row for row in data["exchanges"]
+                 if row["name"] == "prometeo.p2b.session.reply"][0]
+        self.assertEqual((request["type"], reply["type"]), ("direct", "topic"))
+        self.assertEqual({row["name"] for row in data["queues"]
+                          if row["name"].startswith("prometeo.p2b.")}, {
+            "prometeo.p2b.session.request.q", "prometeo.p2b.session.reply.q"})
+        self.assertEqual(provision.PERMISSIONS[WORKER][2],
+                         r"^prometeo\.p2b\.session\.request\.q$")
+        self.assertEqual(provision.PERMISSIONS[CLIENT][1],
+                         r"^prometeo\.p2b\.session\.request$")
+
     def test_dry_run_is_offline_and_never_authenticates(self):
         def forbidden(*args):
             self.fail("dry-run no debe llamar al broker")
         code, out, err = self.invoke("--dry-run", runner=forbidden)
         self.assertEqual((code, err), (0, ""))
-        for name in (provision.VHOST, CLIENT, WORKER, "prometeo.p2b.session.query"):
+        for name in (provision.VHOST, CLIENT, WORKER, "prometeo.p2b.session.query",
+                     "prometeo.identity.session.events",
+                     "prometeo.identity.session.revoked.q",
+                     "prometeo.identity.session.revoked"):
             self.assertIn(name, out)
 
     def test_dry_run_executable_exits_zero(self):

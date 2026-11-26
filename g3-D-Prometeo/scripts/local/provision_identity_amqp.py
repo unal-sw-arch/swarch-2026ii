@@ -18,7 +18,10 @@ configuración/credenciales y muestra el plan offline, sin Docker ni efectos.
 La importación aditiva de service_definitions.json se repite de forma
 idempotente; ante incompatibilidad del broker se detiene, nunca borra colas.
 No toca guest, usuarios P1, otros vhosts, Compose, servicios ni volúmenes.
-Códigos: 0 correcto, 2 configuración/argumentos/credenciales, 4 broker.
+La topología incluye, además de P2b, el exchange y la cola de revocación de
+sesión: el worker puede publicar el evento y el usuario de realtime leer su
+cola preprovisionada, sin ampliar otras ACL. Códigos: 0 correcto,
+2 configuración/argumentos/credenciales, 4 broker.
 No acredita integración real, entrega garantizada, outbox ni posesión WSS.
 """
 import argparse
@@ -36,8 +39,9 @@ VHOST = "prometeo-p2b-lab"
 CLIENT, WORKER = "prometeo_p2b_client", "prometeo_p2b_worker"
 PERMISSIONS = {
     CLIENT: ("^$", r"^prometeo\.p2b\.session\.request$",
-             r"^prometeo\.p2b\.session\.reply\.q$"),
-    WORKER: ("^$", r"^prometeo\.p2b\.session\.(request|reply)$",
+             r"^(prometeo\.p2b\.session\.reply\.q|prometeo\.identity\.session\.revoked\.q)$"),
+    WORKER: ("^$",
+             r"^(prometeo\.p2b\.session\.(request|reply)|prometeo\.identity\.session\.events)$",
              r"^prometeo\.p2b\.session\.request\.q$"),
 }
 # Un archivo temporal privado dentro del contenedor evita asumir que

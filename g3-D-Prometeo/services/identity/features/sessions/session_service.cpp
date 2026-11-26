@@ -26,7 +26,9 @@ void SessionService::require_active(const Session& session) {
     if (!stored || !session_is_active(*stored, session, clock_()))
         throw AuthError(401, "INVALID_SESSION");
 }
-void SessionService::revoke(const Session& session) {
-    repository_.revoke(session.sid, clock_());
+Timestamp SessionService::revoke(const Session& session) {
+    auto now = clock_();
+    repository_.revoke(session.sid, now);
+    return now;
 }
 }

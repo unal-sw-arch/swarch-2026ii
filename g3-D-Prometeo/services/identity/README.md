@@ -334,3 +334,32 @@ No se realiza limpieza, ni siquiera de contenedores de sonda terminados:
 los manifiestos enumeran todos los recursos retenidos, también de intentos
 fallidos. En la corrida final PostgreSQL queda arrancado e identidad/RabbitMQ
 detenidos por los negativos; su retirada queda pendiente de autorización.
+
+## P5c: evento de revocación de sesión
+
+Un logout efectivo (`204`) publica un evento aditivo para que realtime pueda
+cerrar los WSS de ese `sid`. Reutiliza `IDENTITY_RABBITMQ_*`; si están ausentes,
+el logout sigue funcionando sin evento.
+
+| Elemento | Valor |
+|---|---|
+| Vhost | `prometeo-p2b-lab` |
+| Exchange topic durable | `prometeo.identity.session.events` |
+| Routing key | `prometeo.identity.session.revoked` |
+| Cola preprovisionada | `prometeo.identity.session.revoked.q` |
+| Envelope | `{"sid":string,"userId":int,"client":"admin"\|"operational","revokedAt":RFC3339-UTC}` |
+
+El evento se construye después de revocar la fila y antes de responder; solo
+incluye el `sid` revocado, usuario, cliente y hora UTC. Nunca lleva JWT, prueba
+DPoP, `jkt` ni token. Un logout inválido o repetido (`401`) no publica. El
+publicador posee conexión/canal propios, verifica CA y hostname, exige publisher
+confirm positivo, usa un mutex para una publicación en vuelo y acota handshake,
+publicación y confirmación a 2 s técnicos (watchdog de socket de 3 s). Un fallo
+se registra de forma genérica, descarta el canal, no reintenta y no cambia el
+`204`; no se garantiza el cierre puntual en realtime.
+
+`infrastructure/rabbitmq/service_definitions.json` declara el exchange, la cola
+y un único binding exacto; identidad no declara recursos. La provisión añade a
+`prometeo_p2b_worker` el `write` del exchange y al usuario realtime P2b
+(`prometeo_p2b_client`) el `read` de la cola, conservando las ACL P2b previas.
+No hay consumidor realtime ni cierre WSS implementados en este incremento.

@@ -31,7 +31,8 @@ add_library(identity_core
   features/auth/dpop.cpp
   features/auth/access_tokens.cpp
   features/auth/auth_service.cpp
-  features/sessions/session_service.cpp)
+  features/sessions/session_service.cpp
+  features/sessions/revocation_event.cpp)
 target_include_directories(identity_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${JWT_CPP_INCLUDE_DIR})
 target_link_libraries(identity_core PUBLIC Drogon::Drogon OpenSSL::Crypto ICU::uc)
 target_compile_options(identity_core PRIVATE -Wall -Wextra -Wpedantic)
@@ -45,7 +46,8 @@ endif()
 
 add_library(identity_runtime config.cpp features/auth/postgres_repository.cpp
   features/auth/http_controller.cpp features/sessions/postgres_session_repository.cpp
-  features/sessions/amqp_transport.cpp worker_pool.cpp)
+  features/sessions/amqp_transport.cpp features/sessions/amqp_revocation_publisher.cpp
+  worker_pool.cpp)
 target_link_libraries(identity_runtime PUBLIC identity_core PostgreSQL::PostgreSQL rabbitmq-static OpenSSL::SSL)
 target_compile_options(identity_runtime PRIVATE -Wall -Wextra -Wpedantic)
 add_executable(identity main.cpp)
@@ -69,6 +71,9 @@ if(BUILD_TESTING)
   add_executable(identity_session_tests tests/session_tests.cpp)
   target_link_libraries(identity_session_tests PRIVATE identity_core)
   add_test(NAME identity_session COMMAND identity_session_tests)
+  add_executable(identity_revocation_event_tests tests/revocation_event_tests.cpp)
+  target_link_libraries(identity_revocation_event_tests PRIVATE identity_core)
+  add_test(NAME identity_revocation_event COMMAND identity_revocation_event_tests)
   add_executable(identity_session_interleaving_tests
     tests/session_interleaving_tests.cpp tests/test_keys.cpp)
   target_link_libraries(identity_session_interleaving_tests PRIVATE identity_core)
