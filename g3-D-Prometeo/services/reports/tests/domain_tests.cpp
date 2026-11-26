@@ -29,10 +29,13 @@ int main() {
         check(sale.has_value());
         check(sale->id == 10 && sale->hall_id == 1);
         check(sale->date == "2026-11-26" && sale->total == 8000);
+        check(sale->tip == 0);  // Legacy snapshot without tip fields.
         check(sale->items.size() == 2 && sale->payments.size() == 2);
         auto summary = summary_json(1, "2026-11-26", {*sale});
         check(summary["hallId"] == 1 && summary["date"] == "2026-11-26");
         check(summary["orders"] == 1 && summary["total"] == 8000);
+        check(summary["tip"] == 0);
+        check(sale_json(*sale)["tip"] == 0);
         check(summary["payments"]["count"] == 2);
         check(summary["payments"]["total"] == 8000);
         check(summary["payments"]["byMethod"]["cash"] == 5000);
@@ -90,6 +93,7 @@ int main() {
         check(minute["points"][2]["label"] == "10:34");
         check(minute["points"][2]["value"] == 3000);
         check(minute["salesToday"] == 6000);
+        check(minute["tipToday"] == 0);
         check(minute["ordersToday"] == 3);
         check(minute["averageTicket"] == 2000);
         check(minute["topProduct"]["name"] == "Café");
@@ -171,6 +175,7 @@ int main() {
         auto empty = overview_json("day", 7, {}, day_now);
         check(empty["points"].size() == 7);
         check(empty["salesToday"] == 0 && empty["ordersToday"] == 0);
+        check(empty["tipToday"] == 0);
         check(empty["averageTicket"] == 0);
         check(empty["topProduct"].isNull());
         check(empty["categories"].size() == 0);
@@ -207,6 +212,30 @@ int main() {
             body.replace(position, from.size(), to);
             return body;
         };
+        auto tipped = parse_order_closed_event(fixture::tipped_event());
+        check(tipped.has_value() && tipped->tip == 500);
+        check(sale_json(*tipped)["tip"] == 500);
+        auto fallback = parse_order_closed_event(replace(
+            fixture::tipped_event(), R"("totalTip":500,)", ""));
+        check(fallback.has_value() && fallback->tip == 500);
+        auto preferred = parse_order_closed_event(replace(
+            fixture::tipped_event(), R"("totalTip":500)",
+            R"("totalTip":700)"));
+        check(preferred.has_value() && preferred->tip == 700);
+        auto daily = summary_json(1, "2026-11-26", {*tipped, *fallback});
+        check(daily["total"] == 16000 && daily["tip"] == 1000);
+        check(daily["payments"]["total"] == 16000);
+        check(!parse_order_closed_event(replace(fixture::tipped_event(),
+            R"("totalTip":500)", R"("totalTip":-1)")).has_value());
+        check(!parse_order_closed_event(replace(fixture::tipped_event(),
+            R"("tip":300)", R"("tip":-1)")).has_value());
+        auto tip_sale = make_sale(15, "2026-11-26T15:20:00Z", 1000,
+                                  {{15, "Café", 500, 2}});
+        tip_sale.tip = 250;
+        auto tip_overview = overview_json("day", 2, {tip_sale}, now);
+        check(tip_overview["salesToday"] == 1000);
+        check(tip_overview["tipToday"] == 250);
+        check(tip_overview["points"][1]["value"] == 1000);
         check(!parse_order_closed_event("{").has_value());
         check(!parse_order_closed_event(fixture::event("order.created")).has_value());
         check(!parse_order_closed_event(replace(fixture::event(),

@@ -39,10 +39,21 @@ documenta en el contrato.
 - Parámetros desconocidos, repetidos o valores inválidos: 400 `INVALID_QUERY`.
 - Zona horaria **America/Bogota** modelada como offset fijo UTC-5, sin DST ni
   `tzdata`; el día local empieza a las 05:00 UTC.
-- `salesToday`, `ordersToday` y `averageTicket` usan el día local actual;
-  `points` usa las franjas del periodo y `topProduct` las ventas del rango.
+- `salesToday`, `ordersToday`, `tipToday` y `averageTicket` usan el día local
+  actual; `points` usa las franjas del periodo y `topProduct` las ventas del
+  rango.
 - `categories` siempre es `[]`: la proyección no guarda categorías y no se
   consulta el catálogo. Ver el README de la feature.
+
+## Propina
+
+Ventas y propina van separadas. `summary` expone `tip` (suma diaria de
+propinas) junto a `total`, que sigue siendo solo productos; `sales` añade
+`tip` por venta. `overview` añade `tipToday`, separado de `salesToday`, y sus
+`points` siguen sumando solo ventas. El dominio usa `totalTip` cuando el
+snapshot lo trae y, para eventos antiguos, suma `payments[].tip` (ausente = 0).
+`sales` y `daily` guardan `tip`; los documentos previos se leen con propina 0,
+sin migración destructiva. Ver el README de la feature.
 
 ## Consumidor
 

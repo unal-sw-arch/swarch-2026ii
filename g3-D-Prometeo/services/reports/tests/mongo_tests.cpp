@@ -19,14 +19,15 @@ int main() {
         constexpr int hall = 900001, other_hall = 900002;
         const std::string date = "2026-11-26";
         auto empty = repository.summary(hall, date);
-        check(empty["orders"] == 0 && empty["total"] == 0);
-        auto first = parse_order_closed_event(fixture::event("order.closed", 1001, hall));
-        check(first.has_value());
+        check(empty["orders"] == 0 && empty["total"] == 0 && empty["tip"] == 0);
+        auto first = parse_order_closed_event(fixture::tipped_event(1001, hall));
+        check(first.has_value() && first->tip == 500);
         repository.record_sale(*first);
         repository.record_sale(*first);
         auto summary = repository.summary(hall, date);
         check(summary["hallId"] == hall && summary["date"] == date);
         check(summary["orders"] == 1 && summary["total"] == 8000);
+        check(summary["tip"] == 500);
         check(summary["payments"]["count"] == 2);
         check(summary["payments"]["byMethod"]["cash"] == 5000);
         check(summary["topProducts"].size() == 2);
@@ -35,16 +36,18 @@ int main() {
         auto sales = repository.sales(hall, 50);
         check(sales["hallId"] == hall && sales["sales"].size() == 1);
         check(sales["sales"][0]["total"] == 8000);
+        check(sales["sales"][0]["tip"] == 500);
         check(sales["sales"][0]["payments"].size() == 2);
         check(sales["sales"][0]["order"]["id"] == 1001);
         check(repository.sales(hall, 1)["sales"].size() == 1);
 
-        auto second = parse_order_closed_event(fixture::event("order.closed", 1002, hall));
+        auto second = parse_order_closed_event(fixture::tipped_event(1002, hall));
         check(second.has_value());
         repository.record_sale(*second);
         repository.record_sale(*second);
         summary = repository.summary(hall, date);
         check(summary["orders"] == 2 && summary["total"] == 16000);
+        check(summary["tip"] == 1000);
         check(summary["payments"]["count"] == 4);
         check(summary["topProducts"][0]["quantity"] == 4);
         sales = repository.sales(hall, 50);
@@ -56,6 +59,7 @@ int main() {
         auto overview = repository.overview("day", 7, *now);
         check(overview["period"] == "day" && overview["range"] == 7);
         check(overview["salesToday"] == 16000);
+        check(overview["tipToday"] == 1000);
         check(overview["ordersToday"] == 2);
         check(overview["averageTicket"] == 8000);
         check(overview["points"].size() == 7);
@@ -70,6 +74,7 @@ int main() {
         check(minute["points"][0]["value"] == 0);
         check(minute["points"][1]["value"] == 0);
         check(minute["salesToday"] == 16000);
+        check(minute["tipToday"] == 1000);
         check(minute["topProduct"].isNull());
 
         auto elsewhere = parse_order_closed_event(
@@ -78,6 +83,7 @@ int main() {
         repository.record_sale(*elsewhere);
         check(repository.summary(hall, date)["orders"] == 2);
         check(repository.summary(other_hall, date)["orders"] == 1);
+        check(repository.summary(other_hall, date)["tip"] == 0);
         check(repository.summary(hall, "2026-11-25")["orders"] == 0);
 
         MongoReportRepository unavailable(

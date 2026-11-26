@@ -250,7 +250,7 @@ std::optional<Sale> parse_closed_order(const Json::Value& order) {
     }
     if (item_total != sale.total) return std::nullopt;
 
-    long long payment_total = 0;
+    long long payment_total = 0, payment_tip_total = 0;
     for (const auto& payment : order["payments"]) {
         if (!payment.isObject()) return std::nullopt;
         ReportPayment parsed;
@@ -267,9 +267,25 @@ std::optional<Sale> parse_closed_order(const Json::Value& order) {
         if (amount > std::numeric_limits<long long>::max() - payment_total)
             return std::nullopt;
         payment_total += amount;
+        // `tip` is optional because pre-tip snapshots do not contain it.
+        long long payment_tip = 0;
+        if (payment.isMember("tip") && !payment["tip"].isNull() &&
+            !non_negative(payment["tip"], payment_tip))
+            return std::nullopt;
+        if (payment_tip >
+            std::numeric_limits<long long>::max() - payment_tip_total)
+            return std::nullopt;
+        payment_tip_total += payment_tip;
         sale.payments.push_back(std::move(parsed));
     }
     if (payment_total != sale.total_paid) return std::nullopt;
+    // Prefer the order-level total published by current operation snapshots;
+    // legacy snapshots only have per-payment tips (or none at all).
+    if (order.isMember("totalTip") && !order["totalTip"].isNull()) {
+        if (!non_negative(order["totalTip"], sale.tip)) return std::nullopt;
+    } else {
+        sale.tip = payment_tip_total;
+    }
     sale.order = order;
     return sale;
 }
@@ -301,7 +317,7 @@ std::optional<Sale> parse_order_closed_event(const std::string& body) {
 
 Json::Value summary_json(int hall_id, const std::string& date,
                          const std::vector<Sale>& sales) {
-    long long orders = 0, total = 0, payment_count = 0, payment_total = 0;
+    long long orders = 0, total = 0, tip = 0, payment_count = 0, payment_total = 0;
     std::map<std::string, long long> methods;
     struct ProductTotal {
         std::string name;
@@ -312,6 +328,7 @@ Json::Value summary_json(int hall_id, const std::string& date,
     for (const auto& sale : sales) {
         ++orders;
         total += sale.total;
+        tip += sale.tip;
         for (const auto& payment : sale.payments) {
             ++payment_count;
             payment_total += payment.amount;
@@ -338,6 +355,7 @@ Json::Value summary_json(int hall_id, const std::string& date,
     body["date"] = date;
     body["orders"] = Json::Value(static_cast<Json::Int64>(orders));
     body["total"] = Json::Value(static_cast<Json::Int64>(total));
+    body["tip"] = Json::Value(static_cast<Json::Int64>(tip));
     Json::Value payments(Json::objectValue);
     payments["count"] = Json::Value(static_cast<Json::Int64>(payment_count));
     payments["total"] = Json::Value(static_cast<Json::Int64>(payment_total));
@@ -362,6 +380,7 @@ Json::Value sale_json(const Sale& sale) {
     Json::Value body(Json::objectValue);
     body["order"] = sale.order;
     body["total"] = Json::Value(static_cast<Json::Int64>(sale.total));
+    body["tip"] = Json::Value(static_cast<Json::Int64>(sale.tip));
     body["totalPaid"] = Json::Value(static_cast<Json::Int64>(sale.total_paid));
     body["payments"] = Json::Value(Json::arrayValue);
     for (const auto& payment : sale.payments) {
@@ -477,7 +496,7 @@ Json::Value overview_json(const std::string& period, int range,
     Timestamp range_start = buckets.front().start;
     Timestamp range_end = buckets.back().end;
 
-    long long sales_today = 0, orders_today = 0;
+    long long sales_today = 0, orders_today = 0, tip_today = 0;
     std::vector<long long> values(buckets.size(), 0);
     struct ProductTotal {
         std::string name;
@@ -492,6 +511,7 @@ Json::Value overview_json(const std::string& period, int range,
         if (!closed) continue;
         if (*closed >= today_start && *closed < today_end) {
             sales_today += sale.total;
+            tip_today += sale.tip;
             ++orders_today;
         }
         if (*closed < range_start || *closed >= range_end) continue;
@@ -526,6 +546,7 @@ Json::Value overview_json(const std::string& period, int range,
     body["period"] = period;
     body["range"] = range;
     body["salesToday"] = Json::Value(static_cast<Json::Int64>(sales_today));
+    body["tipToday"] = Json::Value(static_cast<Json::Int64>(tip_today));
     body["ordersToday"] = Json::Value(static_cast<Json::Int64>(orders_today));
     body["averageTicket"] = Json::Value(static_cast<Json::Int64>(
         orders_today == 0 ? 0 : (sales_today + orders_today / 2) / orders_today));

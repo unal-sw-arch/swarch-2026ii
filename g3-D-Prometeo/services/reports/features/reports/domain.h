@@ -27,6 +27,10 @@ struct Sale {
     std::string date;
     long long total = 0;
     long long total_paid = 0;
+    // Tips are reported separately from `total`/`total_paid`, which only cover
+    // products and collected amounts. Legacy snapshots without `totalTip` fall
+    // back to the sum of `payments[].tip`; missing tips are zero.
+    long long tip = 0;
     std::vector<ReportItem> items;
     std::vector<ReportPayment> payments;
     Json::Value order;
@@ -65,7 +69,7 @@ int parse_overview_range(const std::string& period,
 std::optional<Timestamp> parse_utc_timestamp(const std::string& value);
 
 // UTC interval [start, end) fetched from the projection for the requested
-// period plus the current local day needed by salesToday/ordersToday.
+// period plus the current local day needed by salesToday/ordersToday/tipToday.
 struct OverviewWindow {
     Timestamp start = 0;
     Timestamp end = 0;

@@ -161,6 +161,8 @@ void MongoReportRepository::store_daily(int hall_id, const std::string& date,
         static_cast<Json::Int64>(summary["orders"].asInt64()));
     document["total"] = Json::Value(
         static_cast<Json::Int64>(summary["total"].asInt64()));
+    document["tip"] = Json::Value(
+        static_cast<Json::Int64>(summary["tip"].asInt64()));
     document["payload"] = compact(summary);
     document["updatedAt"] = utc_timestamp(static_cast<Timestamp>(std::time(nullptr)));
     bson_t* replacement = from_json(document);
@@ -210,6 +212,10 @@ Json::Value MongoReportRepository::summary(int hall_id, const std::string& date)
         const char* value = bson_iter_utf8(&iterator, &length);
         try {
             result = strict_json(std::string(value, length));
+            // Old `daily.payload` documents predate tips: default them to zero
+            // instead of rewriting stored history.
+            if (result.isObject() && !result.isMember("tip"))
+                result["tip"] = Json::Value(static_cast<Json::Int64>(0));
         } catch (const std::exception&) {
             mongoc_cursor_destroy(cursor);
             throw DatabaseError();
@@ -329,6 +335,7 @@ void MongoReportRepository::record_sale(const Sale& sale) {
     document["closedAt"] = sale.closed_at;
     document["date"] = sale.date;
     document["total"] = Json::Value(static_cast<Json::Int64>(sale.total));
+    document["tip"] = Json::Value(static_cast<Json::Int64>(sale.tip));
     document["totalPaid"] = Json::Value(static_cast<Json::Int64>(sale.total_paid));
     document["orderJson"] = compact(sale.order);
     document["updatedAt"] = utc_timestamp(static_cast<Timestamp>(std::time(nullptr)));

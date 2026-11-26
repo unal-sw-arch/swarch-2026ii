@@ -55,11 +55,17 @@ int main() {
                           "https://example.test", now, 60);
         FakeRepository repository;
         repository.summary_body = strict_json(R"({"hallId":1,"date":"2026-11-26",
-            "orders":0,"total":0,"payments":{"count":0,"total":0,"byMethod":{}},
+            "orders":1,"total":8000,"tip":500,
+            "payments":{"count":2,"total":8000,
+                        "byMethod":{"cash":5000,"card":3000}},
             "topProducts":[]})");
-        repository.sales_body = strict_json(R"({"hallId":1,"sales":[]})");
+        repository.sales_body = strict_json(R"({"hallId":1,"sales":[{
+            "order":{"id":10},"total":8000,"tip":500,"totalPaid":8000,
+            "payments":[{"method":"cash","amount":5000},
+                        {"method":"card","amount":3000}]}]})");
         repository.overview_body = strict_json(R"({"period":"day","range":7,
-            "salesToday":0,"ordersToday":0,"averageTicket":0,"points":[],
+            "salesToday":8000,"tipToday":500,"ordersToday":1,
+            "averageTicket":8000,"points":[],
             "topProduct":null,"categories":[]})");
         WorkerPool workers(1, 1);
         HttpController controller(security, repository, workers, now);
@@ -107,7 +113,8 @@ int main() {
         auto response = controller.handle(summary);
         if (response->statusCode() != 200) return 1;
         auto body = strict_json(std::string(response->body()));
-        if (body["hallId"] != 1 || repository.last_hall != 7 ||
+        if (body["hallId"] != 1 || body["tip"] != 500 ||
+            repository.last_hall != 7 ||
             repository.last_date != "2023-11-14")
             return 1;
         if (!expect(authenticated("/api/v1/reports/summary", "GET",
@@ -131,8 +138,11 @@ int main() {
             return 1;
         if (repository.summary_calls != before) return 1;
 
-        if (!expect(authenticated("/api/v1/reports/sales", "GET",
-                                  {{"hallId", "7"}}), 200))
+        auto sales_response =
+            controller.handle(authenticated("/api/v1/reports/sales", "GET",
+                                            {{"hallId", "7"}}));
+        if (sales_response->statusCode() != 200) return 1;
+        if (strict_json(std::string(sales_response->body()))["sales"][0]["tip"] != 500)
             return 1;
         if (repository.last_limit != 50) return 1;
         if (!expect(authenticated("/api/v1/reports/sales", "GET",
@@ -150,7 +160,10 @@ int main() {
                     400, "INVALID_QUERY"))
             return 1;
 
-        if (!expect(authenticated("/api/v1/reports/overview", "GET"), 200))
+        auto overview_response =
+            controller.handle(authenticated("/api/v1/reports/overview", "GET"));
+        if (overview_response->statusCode() != 200) return 1;
+        if (strict_json(std::string(overview_response->body()))["tipToday"] != 500)
             return 1;
         if (repository.last_period != "day" || repository.last_range != 7 ||
             repository.last_now != session.now)

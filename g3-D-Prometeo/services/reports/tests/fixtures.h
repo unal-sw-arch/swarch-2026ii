@@ -4,6 +4,7 @@
 #include <jwt-cpp/traits/open-source-parsers-jsoncpp/defaults.h>
 #include <openssl/pem.h>
 #include <openssl/rsa.h>
+#include <stdexcept>
 namespace fixture {
 inline std::string private_key(bool rsa) {
     std::unique_ptr<EVP_PKEY_CTX, decltype(&EVP_PKEY_CTX_free)> ctx(
@@ -77,5 +78,22 @@ inline std::string event(const std::string& kind = "order.closed",
         R"({"id":3,"method":"card","amount":3000,"createdBy":9,)"
         R"("createdAt":"2026-11-26T12:00:01Z"}],)"
         R"("totalPaid":8000,"remaining":0}},"occurredAt":"2026-11-26T12:00:01Z"})";
+}
+// Same order with the tip fields emitted by current operation snapshots: an
+// order-level `totalTip` and per-payment `tip` values.
+inline std::string tipped_event(int entity_id = 10, int hall_id = 1) {
+    auto body = event("order.closed", entity_id, hall_id);
+    auto replace_once = [&body](const std::string& from, const std::string& to) {
+        auto position = body.find(from);
+        if (position == std::string::npos)
+            throw std::runtime_error("tipped fixture fragment missing");
+        body.replace(position, from.size(), to);
+    };
+    replace_once(R"("totalPaid":8000)", R"("totalTip":500,"totalPaid":8000)");
+    replace_once(R"({"id":2,"method":"cash","amount":5000,"createdBy":9,)",
+                 R"({"id":2,"method":"cash","amount":5000,"tip":300,"createdBy":9,)");
+    replace_once(R"({"id":3,"method":"card","amount":3000,"createdBy":9,)",
+                 R"({"id":3,"method":"card","amount":3000,"tip":200,"createdBy":9,)");
+    return body;
 }
 }
