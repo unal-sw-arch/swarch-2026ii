@@ -16,8 +16,8 @@ from urllib.parse import urlsplit
 import uuid
 
 from dev_tls import (extend_catalog_material, extend_operation_material,
-                     extend_rabbitmq_material, generate_material,
-                     private_directory, write_private)
+                     extend_rabbitmq_material, extend_realtime_material,
+                     generate_material, private_directory, write_private)
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -124,6 +124,8 @@ def environment(output, config):
         "PUBLIC_HTTPS_PORT": config["port"],
         "PUBLIC_API_ORIGIN": config["public_api_origin"],
         "PUBLIC_API_AUTHORITY": config["public_api_origin"].removeprefix("https://"),
+        "REALTIME_HTTPS_PORT": 9443,
+        "REALTIME_PUBLIC_ORIGIN": "wss://localhost:9443",
         "JWT_KEY_ID": "dev-" + secrets.token_hex(8),
         "JWT_ISSUER": "prometeo-identity",
         "DPOP_MAX_AGE_SECONDS": 60,
@@ -149,6 +151,119 @@ def rabbitmq_credentials():
         ("PROMETEO_RABBITMQ_WORKER_PASSWORD", secrets.token_hex(16)),
     ]
     return "".join(f"{key}={value}\n" for key, value in values)
+
+
+P2B_USERS = {"CLIENT": "prometeo_p2b_client", "WORKER": "prometeo_p2b_worker"}
+OPERATION_USERS = {"PUBLISHER": "prometeo_operation_publisher",
+                   "CONSUMER": "prometeo_operation_events"}
+P2B_URL = "amqps://rabbitmq:5671/prometeo-p2b-lab"
+OPERATION_URL = "amqps://rabbitmq:5671/prometeo-operation-lab"
+RABBITMQ_CA = "/run/tls-rabbitmq/ca.crt"
+
+
+def p2b_credentials():
+    return {
+        "PROMETEO_P2B_CLIENT_USER": P2B_USERS["CLIENT"],
+        "PROMETEO_P2B_CLIENT_PASSWORD": secrets.token_hex(16),
+        "PROMETEO_P2B_WORKER_USER": P2B_USERS["WORKER"],
+        "PROMETEO_P2B_WORKER_PASSWORD": secrets.token_hex(16),
+    }
+
+
+def operation_credentials():
+    return {
+        "PROMETEO_OPERATION_PUBLISHER_USER": OPERATION_USERS["PUBLISHER"],
+        "PROMETEO_OPERATION_PUBLISHER_PASSWORD": secrets.token_hex(16),
+        "PROMETEO_OPERATION_CONSUMER_USER": OPERATION_USERS["CONSUMER"],
+        "PROMETEO_OPERATION_CONSUMER_PASSWORD": secrets.token_hex(16),
+    }
+
+
+def integration_credentials(p2b, operation):
+    worker = p2b["PROMETEO_P2B_WORKER_PASSWORD"]
+    publisher = operation["PROMETEO_OPERATION_PUBLISHER_PASSWORD"]
+    return {
+        "IDENTITY_RABBITMQ_URL": P2B_URL,
+        "IDENTITY_RABBITMQ_USER": P2B_USERS["WORKER"],
+        "IDENTITY_RABBITMQ_PASSWORD": worker,
+        "IDENTITY_RABBITMQ_TLS_CA": RABBITMQ_CA,
+        "OPERATION_RABBITMQ_URL": OPERATION_URL,
+        "OPERATION_RABBITMQ_USER": OPERATION_USERS["PUBLISHER"],
+        "OPERATION_RABBITMQ_PASSWORD": publisher,
+        "OPERATION_RABBITMQ_TLS_CA": RABBITMQ_CA,
+        "REALTIME_RABBITMQ_URL": P2B_URL,
+        "REALTIME_RABBITMQ_USER": P2B_USERS["CLIENT"],
+        "REALTIME_RABBITMQ_PASSWORD": p2b["PROMETEO_P2B_CLIENT_PASSWORD"],
+        "REALTIME_RABBITMQ_TLS_CA": RABBITMQ_CA,
+    }
+
+
+def render_credentials(values):
+    return "".join(f"{key}={value}\n" for key, value in values.items())
+
+
+def read_private_credentials(path, keys, label):
+    if path.is_symlink() or not path.is_file() or stat.S_IMODE(path.stat().st_mode) != 0o600:
+        raise ValueError(f"credenciales {label} no privadas; no se sobrescriben")
+    try:
+        pairs = [line.split("=", 1) for line in path.read_text().splitlines()]
+    except (OSError, UnicodeError) as error:
+        raise ValueError(f"no se pudieron leer las credenciales {label}") from error
+    except ValueError as error:
+        raise ValueError(f"credenciales {label} con formato inesperado") from error
+    if any(len(pair) != 2 for pair in pairs):
+        raise ValueError(f"credenciales {label} con formato inesperado; no se sobrescriben")
+    values = dict(pairs)
+    if len(values) != len(pairs) or set(values) != set(keys):
+        raise ValueError(f"credenciales {label} incompletas o inesperadas; no se sobrescriben")
+    return values
+
+
+def require_account_credentials(path, prefix, users, label):
+    keys = [f"{prefix}_{role}_{field}"
+            for role in users for field in ("USER", "PASSWORD")]
+    values = read_private_credentials(path, keys, label)
+    passwords = []
+    for role, user in users.items():
+        role_prefix = f"{prefix}_{role}"
+        if values[f"{role_prefix}_USER"] != user:
+            raise ValueError(f"credenciales {label} con usuario inesperado; no se sobrescriben")
+        password = values[f"{role_prefix}_PASSWORD"]
+        if not re.fullmatch(r"[0-9a-f]{32}", password):
+            raise ValueError(f"credenciales {label} con secreto inválido; no se sobrescriben")
+        passwords.append(password)
+    if len(set(passwords)) != len(passwords):
+        raise ValueError(f"credenciales {label} con secretos repetidos; no se sobrescriben")
+    return values
+
+
+def require_integration_credentials(path):
+    keys = [f"{prefix}_RABBITMQ_{field}"
+            for prefix in ("IDENTITY", "OPERATION", "REALTIME")
+            for field in ("URL", "USER", "PASSWORD", "TLS_CA")]
+    values = read_private_credentials(path, keys, "de integración")
+    expected = {
+        "IDENTITY_RABBITMQ_URL": P2B_URL,
+        "IDENTITY_RABBITMQ_USER": P2B_USERS["WORKER"],
+        "IDENTITY_RABBITMQ_TLS_CA": RABBITMQ_CA,
+        "OPERATION_RABBITMQ_URL": OPERATION_URL,
+        "OPERATION_RABBITMQ_USER": OPERATION_USERS["PUBLISHER"],
+        "OPERATION_RABBITMQ_TLS_CA": RABBITMQ_CA,
+        "REALTIME_RABBITMQ_URL": P2B_URL,
+        "REALTIME_RABBITMQ_USER": P2B_USERS["CLIENT"],
+        "REALTIME_RABBITMQ_TLS_CA": RABBITMQ_CA,
+    }
+    if any(values[key] != value for key, value in expected.items()):
+        raise ValueError("credenciales de integración inesperadas; no se sobrescriben")
+    secrets_ = [values["IDENTITY_RABBITMQ_PASSWORD"],
+                values["OPERATION_RABBITMQ_PASSWORD"],
+                values["REALTIME_RABBITMQ_PASSWORD"]]
+    for secret in secrets_:
+        if not re.fullmatch(r"[0-9a-f]{32}", secret):
+            raise ValueError("credenciales de integración con secreto inválido; no se sobrescriben")
+    if len(set(secrets_)) != len(secrets_):
+        raise ValueError("credenciales de integración con secretos repetidos; no se sobrescriben")
+    return values
 
 
 def require_broker_credentials(path):
@@ -186,10 +301,49 @@ def extend_rabbitmq_credentials(output):
         write_private(credentials, rabbitmq_credentials())
 
 
+def extend_integration_credentials(output):
+    folder = output / "rabbitmq"
+    if folder.exists() or folder.is_symlink():
+        if (folder.is_symlink() or not folder.is_dir()
+                or stat.S_IMODE(folder.stat().st_mode) != 0o700):
+            raise ValueError("directorio de credenciales del broker no privado; no se sobrescribe")
+    else:
+        private_directory(folder)
+    p2b_path = folder / "p2b.env"
+    operation_path = folder / "operation.env"
+    services_path = folder / "services.env"
+    p2b = (require_account_credentials(p2b_path, "PROMETEO_P2B", P2B_USERS, "P2b")
+           if p2b_path.exists() or p2b_path.is_symlink() else p2b_credentials())
+    operation = (require_account_credentials(
+        operation_path, "PROMETEO_OPERATION", OPERATION_USERS, "de operación")
+                 if operation_path.exists() or operation_path.is_symlink()
+                 else operation_credentials())
+    services = (require_integration_credentials(services_path)
+                if services_path.exists() or services_path.is_symlink() else None)
+    if services is not None:
+        if not (p2b_path.exists() or p2b_path.is_symlink()):
+            p2b["PROMETEO_P2B_WORKER_PASSWORD"] = services["IDENTITY_RABBITMQ_PASSWORD"]
+            p2b["PROMETEO_P2B_CLIENT_PASSWORD"] = services["REALTIME_RABBITMQ_PASSWORD"]
+        if not (operation_path.exists() or operation_path.is_symlink()):
+            operation["PROMETEO_OPERATION_PUBLISHER_PASSWORD"] = \
+                services["OPERATION_RABBITMQ_PASSWORD"]
+        expected = integration_credentials(p2b, operation)
+        if services != expected:
+            raise ValueError("credenciales de integración no coinciden con las de provisión; "
+                             "no se sobrescriben")
+    else:
+        expected = integration_credentials(p2b, operation)
+    for path, values in ((p2b_path, p2b), (operation_path, operation),
+                         (services_path, expected)):
+        if not (path.exists() or path.is_symlink()):
+            write_private(path, render_credentials(values))
+
+
 def expected_files():
     files = ["dev.env", "manifest.json", "ca/private.key", "ca/ca.crt",
-             "jwt/private.pem", "nginx/cors_origins.conf"]
-    for service in ("gateway", "identity", "postgres", "operation"):
+             "jwt/private.pem", "nginx/cors_origins.conf",
+             "rabbitmq/p2b.env", "rabbitmq/operation.env", "rabbitmq/services.env"]
+    for service in ("gateway", "identity", "postgres", "operation", "realtime"):
         files.extend(f"tls/{service}/{name}" for name in
                      (f"{service}.crt", f"{service}.key", "ca.crt"))
     return files
@@ -197,8 +351,11 @@ def expected_files():
 
 def additive_files():
     """Extended material may be absent in a directory prepared earlier."""
-    return [f"tls/operation/{name}" for name in
-            ("operation.crt", "operation.key", "ca.crt")]
+    return ([f"tls/operation/{name}" for name in
+             ("operation.crt", "operation.key", "ca.crt")]
+            + [f"tls/realtime/{name}" for name in
+               ("realtime.crt", "realtime.key", "ca.crt")]
+            + ["rabbitmq/p2b.env", "rabbitmq/operation.env", "rabbitmq/services.env"])
 
 
 def can_reuse(output, config, overwrite):
@@ -260,8 +417,10 @@ def prepare(args):
         if can_reuse(output, config, args.overwrite):
             extend_catalog_material(output)
             extend_operation_material(output)
+            extend_realtime_material(output)
             extend_rabbitmq_material(output)
             extend_rabbitmq_credentials(output)
+            extend_integration_credentials(output)
             print(f"Material existente conservado: {output / 'dev.env'}")
             return
         with tempfile.TemporaryDirectory(prefix=".prepare-", dir=output) as temporary:
@@ -272,6 +431,13 @@ def prepare(args):
             cors = "".join(f'"{value}" "{value}";\n' for value in config["cors_origins"])
             write_private(staging / "nginx/cors_origins.conf", cors)
             write_private(staging / "rabbitmq/credentials.env", rabbitmq_credentials())
+            p2b = p2b_credentials()
+            operation = operation_credentials()
+            write_private(staging / "rabbitmq/p2b.env", render_credentials(p2b))
+            write_private(staging / "rabbitmq/operation.env",
+                          render_credentials(operation))
+            write_private(staging / "rabbitmq/services.env",
+                          render_credentials(integration_credentials(p2b, operation)))
             write_private(staging / "dev.env", environment(output, config))
             write_private(staging / "manifest.json", json.dumps(config, indent=2) + "\n")
             install_material(staging, output, args.overwrite)

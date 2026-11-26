@@ -56,7 +56,7 @@ class ComposeTests(unittest.TestCase):
                 del cls.environment[name]
         rendered = subprocess.run([
             "docker", "compose", "--env-file", str(output / "dev.env"),
-            "config", "--format", "json",
+            "--profile", "realtime", "config", "--format", "json",
         ], cwd=ROOT, env=cls.environment, check=True, capture_output=True, text=True)
         cls.config = json.loads(rendered.stdout)
 
@@ -64,16 +64,24 @@ class ComposeTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.temp.cleanup()
 
-    def test_only_gateway_publishes_port(self):
+    def test_only_gateway_and_loopback_realtime_publish_ports(self):
         services = self.config["services"]
         self.assertEqual(
-            set(services), {"postgres", "identity", "catalog", "operation", "gateway", "rabbitmq"})
+            set(services), {"postgres", "identity", "catalog", "operation", "gateway",
+                            "rabbitmq", "realtime"})
         for name in ("postgres", "identity", "catalog", "operation", "rabbitmq"):
             self.assertFalse(services[name].get("ports"))
         self.assertEqual(len(services["gateway"]["ports"]), 1)
         published = services["gateway"]["ports"][0]
         self.assertEqual(str(published["published"]), "8443")
         self.assertEqual(published["target"], 443)
+        self.assertEqual(len(services["realtime"]["ports"]), 1)
+        realtime = services["realtime"]["ports"][0]
+        self.assertEqual(str(realtime["published"]), "9443")
+        self.assertEqual(realtime["target"], 8443)
+        self.assertEqual(realtime["host_ip"], "127.0.0.1")
+        self.assertEqual(realtime["protocol"], "tcp")
+        self.assertEqual(services["realtime"]["profiles"], ["realtime"])
         self.assertTrue(all("container_name" not in service for service in services.values()))
 
     def test_catalog_uses_own_database_public_key_and_shared_identity_profile(self):
@@ -98,7 +106,7 @@ class ComposeTests(unittest.TestCase):
         operation = self.config["services"]["operation"]
         env = operation["environment"]
         identity = self.config["services"]["identity"]["environment"]
-        self.assertEqual(set(operation["networks"]), {"api", "database"})
+        self.assertEqual(set(operation["networks"]), {"api", "database", "messaging"})
         for value in ("dbname=prometeo_operation", "user=prometeo_operation_service",
                       "sslmode=verify-full", "sslrootcert=/run/tls/ca.crt"):
             self.assertIn(value, env["OPERATION_DATABASE_URL"])
@@ -109,8 +117,87 @@ class ComposeTests(unittest.TestCase):
         self.assertNotIn("JWT_PRIVATE_KEY_FILE", env)
         self.assertEqual(env["OPERATION_TLS_CERT_FILE"], "/run/tls/operation.crt")
         self.assertEqual(env["OPERATION_TLS_KEY_FILE"], "/run/tls/operation.key")
+        credentials = dict(line.split("=", 1) for line in
+                           (self.output / "rabbitmq/services.env").read_text().splitlines())
+        for name in ("OPERATION_RABBITMQ_URL", "OPERATION_RABBITMQ_USER",
+                     "OPERATION_RABBITMQ_PASSWORD", "OPERATION_RABBITMQ_TLS_CA"):
+            self.assertEqual(env[name], credentials[name])
+        self.assertEqual(env["OPERATION_RABBITMQ_URL"],
+                         "amqps://rabbitmq:5671/prometeo-operation-lab")
+        self.assertEqual(env["OPERATION_RABBITMQ_TLS_CA"], "/run/tls-rabbitmq/ca.crt")
+        self.assertEqual(operation["depends_on"]["rabbitmq"]["condition"],
+                         "service_healthy")
+        ca_mounts = [mount for mount in operation["volumes"]
+                     if mount["target"] == "/run/tls-rabbitmq/ca.crt"]
+        self.assertEqual(len(ca_mounts), 1)
+        self.assertTrue(ca_mounts[0]["read_only"])
+        self.assertFalse(ca_mounts[0]["bind"]["create_host_path"])
         self.assertFalse(any("private.pem" in mount["source"]
                              for mount in operation["volumes"]))
+
+    def test_realtime_uses_tls_jwt_public_origin_and_own_broker_identity(self):
+        realtime = self.config["services"]["realtime"]
+        env = realtime["environment"]
+        identity = self.config["services"]["identity"]["environment"]
+        credentials = dict(line.split("=", 1) for line in
+                           (self.output / "rabbitmq/services.env").read_text().splitlines())
+        self.assertEqual(set(realtime["networks"]), {"api", "messaging"})
+        self.assertEqual(env["REALTIME_TLS_CERT_FILE"], "/run/tls/realtime.crt")
+        self.assertEqual(env["REALTIME_TLS_KEY_FILE"], "/run/tls/realtime.key")
+        self.assertEqual(env["REALTIME_JWT_PUBLIC_KEY_FILE"], "/run/secrets/jwt_public.pem")
+        self.assertEqual(env["REALTIME_JWT_KEY_ID"], identity["JWT_KEY_ID"])
+        self.assertEqual(env["REALTIME_JWT_ISSUER"], identity["JWT_ISSUER"])
+        self.assertEqual(env["REALTIME_PUBLIC_ORIGIN"], "wss://localhost:9443")
+        self.assertEqual(env["REALTIME_LISTEN_PORT"], "8443")
+        for name in ("REALTIME_RABBITMQ_URL", "REALTIME_RABBITMQ_USER",
+                     "REALTIME_RABBITMQ_PASSWORD", "REALTIME_RABBITMQ_TLS_CA"):
+            self.assertEqual(env[name], credentials[name])
+        self.assertEqual(env["REALTIME_RABBITMQ_USER"], "prometeo_p2b_client")
+        self.assertEqual(env["REALTIME_RABBITMQ_URL"],
+                         "amqps://rabbitmq:5671/prometeo-p2b-lab")
+        self.assertNotIn("JWT_PRIVATE_KEY_FILE", env)
+        for dependency, condition in (("postgres", "service_healthy"),
+                                      ("identity", "service_started"),
+                                      ("rabbitmq", "service_healthy")):
+            self.assertEqual(realtime["depends_on"][dependency]["condition"], condition)
+        mounts = {mount["target"]: mount for mount in realtime["volumes"]}
+        self.assertEqual(set(mounts), {"/run/tls", "/run/secrets/jwt_public.pem",
+                                       "/run/tls-rabbitmq/ca.crt"})
+        self.assertFalse(any("private.pem" in mount["source"]
+                             for mount in realtime["volumes"]))
+
+    def test_identity_gets_p2b_broker_configuration(self):
+        identity = self.config["services"]["identity"]
+        env = identity["environment"]
+        credentials = dict(line.split("=", 1) for line in
+                           (self.output / "rabbitmq/services.env").read_text().splitlines())
+        self.assertEqual(set(identity["networks"]), {"api", "database", "messaging"})
+        for name in ("IDENTITY_RABBITMQ_URL", "IDENTITY_RABBITMQ_USER",
+                     "IDENTITY_RABBITMQ_PASSWORD", "IDENTITY_RABBITMQ_TLS_CA"):
+            self.assertEqual(env[name], credentials[name])
+        self.assertEqual(env["IDENTITY_RABBITMQ_USER"], "prometeo_p2b_worker")
+        self.assertEqual(env["IDENTITY_RABBITMQ_TLS_CA"], "/run/tls-rabbitmq/ca.crt")
+        self.assertEqual(identity["depends_on"]["rabbitmq"]["condition"],
+                         "service_healthy")
+
+    def test_compose_renders_without_optional_integration_credentials(self):
+        credentials = self.output / "rabbitmq/services.env"
+        original = credentials.read_bytes()
+        try:
+            credentials.unlink()
+            result = subprocess.run([
+                "docker", "compose", "--env-file", str(self.output / "dev.env"),
+                "--profile", "realtime", "config", "--format", "json",
+            ], cwd=ROOT, env=self.environment, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            rendered = json.loads(result.stdout)
+            self.assertNotIn("OPERATION_RABBITMQ_URL",
+                             rendered["services"]["operation"]["environment"])
+            self.assertNotIn("REALTIME_RABBITMQ_URL",
+                             rendered["services"]["realtime"]["environment"])
+        finally:
+            credentials.write_bytes(original)
+            credentials.chmod(0o600)
 
     def test_database_namespace_and_context_are_new(self):
         self.assertEqual(self.config["name"], "prometeologin")
@@ -175,16 +262,16 @@ class ComposeTests(unittest.TestCase):
         self.assertTrue(self.config["networks"]["database"]["internal"])
         expected = {
             "postgres": {"database"},
-            "identity": {"api", "database"},
+            "identity": {"api", "database", "messaging"},
             "catalog": {"api", "database"},
-            "operation": {"api", "database"},
+            "operation": {"api", "database", "messaging"},
+            "realtime": {"api", "messaging"},
             "gateway": {"api"},
         }
         for name, networks in expected.items():
             self.assertEqual(set(self.config["services"][name]["networks"]), networks)
-        for name, service in self.config["services"].items():
-            if name != "rabbitmq":
-                self.assertNotIn("messaging", service["networks"])
+        for name in ("postgres", "catalog", "gateway"):
+            self.assertNotIn("messaging", self.config["services"][name]["networks"])
 
     def test_rabbitmq_uses_dedicated_named_volume(self):
         volume = self.config["volumes"]["rabbitmq_data"]

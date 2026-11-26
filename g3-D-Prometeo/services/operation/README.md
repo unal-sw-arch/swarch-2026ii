@@ -104,6 +104,14 @@ la geometría/identificador creado o las propiedades cambiadas por un `PATCH`;
 en bajas y eventos de empleado puede ser `null`. `entityId` identifica mesa,
 pared o grupo y es el `userId` en `employee.*`. `occurredAt` es RFC3339 UTC.
 
+En Compose el servicio recibe `OPERATION_RABBITMQ_*` desde
+`<PROMETEO_LOCAL_DIR>/rabbitmq/services.env` (0600), monta la CA del broker en
+`/run/tls-rabbitmq/ca.crt`, se une a la red `messaging` y espera a RabbitMQ
+saludable. El archivo lo genera `scripts/local/prepare_dev.py`; la topología y
+las credenciales se aprovisionan con `provision_operation_amqp.py` después de
+arrancar PostgreSQL y RabbitMQ. Sin ese archivo, Compose sigue renderizando y
+el publicador queda deshabilitado.
+
 La publicación ocurre **después** del COMMIT y solo si el cambio fue efectivo:
 no se publica en no-ops idempotentes, conflictos ni peticiones rechazadas. No
 hay outbox. Si conectar o confirmar falla, se registra un mensaje genérico sin

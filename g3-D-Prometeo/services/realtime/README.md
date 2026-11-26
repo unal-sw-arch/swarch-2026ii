@@ -23,7 +23,9 @@ Consulta de sesión: [identidad](../../docs/contratos/identidad.md#consulta-de-e
 - Sin identidad/RabbitMQ accesibles no se autoriza nada; se cierra 4401.
 - Sin datos de negocio, suscripciones, replay de eventos, exactly-once,
   revocación inmediata ni cierre por logout.
-- Sin puerto publicado en Compose; la integración de stack es otro incremento.
+- En Compose se activa con el perfil `realtime` y publica solo loopback
+  `127.0.0.1:${REALTIME_HTTPS_PORT:-9443}:8443`; el listener del contenedor es
+  `8443` y no se publica por la interfaz LAN.
 
 ## Estructura
 
@@ -50,6 +52,15 @@ AMQP es todo o nada: `REALTIME_RABBITMQ_URL`, `REALTIME_RABBITMQ_USER`,
 `REALTIME_RABBITMQ_PASSWORD`, `REALTIME_RABBITMQ_TLS_CA`. Sin ellas el servicio
 arranca en modo deshabilitado y rechaza todos los handshakes, sin autorizar.
 
+En Compose las cuatro variables se toman de
+`<PROMETEO_LOCAL_DIR>/rabbitmq/services.env`, la CA se monta en
+`/run/tls-rabbitmq/ca.crt` y el certificado del listener en
+`/run/tls/realtime.crt`/`.key` (SAN `realtime` y `localhost`). Se usa el usuario
+P2b **client**: su ACL permite escribir el exchange request y leer la cola
+reply, que es exactamente el patrón de esta consulta; el usuario worker no
+tiene lectura sobre la cola reply. `REALTIME_PUBLIC_ORIGIN` debe coincidir con
+`wss://localhost:<REALTIME_HTTPS_PORT>`.
+
 La tabla completa y los límites están en el [contrato](../../docs/contratos/realtime.md#configuración-realtime_).
 
 ## Compilación y pruebas
@@ -70,5 +81,13 @@ commit, igual que identidad/catálogo. CTest incluye `realtime_network`, que
 levanta un listener TLS con certificado efímero y un cliente de identidad
 inyectado.
 
-El E2E real contra identidad/RabbitMQ **no** forma parte de este incremento y no
-se declara verificado.
+El E2E real aislado sí se ejecutó en este incremento con el stack Compose,
+login HTTPS/DPoP real de admin y mesero, P2b real contra identidad y RabbitMQ,
+handshake/ping-pong, rechazos 4401 (credenciales ausentes, prueba inválida,
+replay, token en query, logout e identidad/RabbitMQ detenidos) y restauración.
+Evidencia fuera del repositorio: `/tmp/opencode/p5-integration/run-c702114b3107/`.
+Límite observado: las respuestas P2b que llegan después de un timeout quedan en
+la cola reply compartida; una consulta posterior puede consumir primero esa
+respuesta obsoleta y fallar hasta que la cola se vacíe. El servicio no la
+purga; el arnés de restauración la drena explícitamente. La multiplexación y la
+recuperación automática de la cola compartida siguen pendientes.

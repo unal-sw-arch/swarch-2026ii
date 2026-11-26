@@ -16,7 +16,9 @@ La arquitectura siguiente está **aprobada como objetivo final**. El primer reco
 de login local está implementado y probado. El incremento administrativo de
 catálogo está implementado y verificado por componentes y E2E de transporte
 Flutter headless contra el stack real. UI/web y almacenamiento seguro físicos
-no están verificados. Operación, reportes, tiempo real, eventos y copias siguen pendientes.
+no están verificados. Operación ya publica eventos AMQP y el servicio realtime
+expone el handshake WSS descrito en su contrato; suscripciones, eventos de
+negocio, reportes y copias siguen pendientes.
 Se reemplazará completamente el backend anterior, sin mantenerlo ejecutable ni diseñar una convivencia progresiva.
 El entorno nuevo usa una base de desarrollo independiente; no importa ni borra datos anteriores.
 
@@ -70,7 +72,16 @@ Desde esta carpeta, sustituye `DIRECCION_LAN` por la IP o nombre del servidor:
 ```bash
 python3 -B scripts/local/prepare_dev.py \
   --host DIRECCION_LAN --enable-development-fixtures
-docker compose --env-file .local/dev.env up --build --detach
+docker compose --env-file .local/dev.env up --detach postgres rabbitmq
+# Provisión P2b/eventos sobre el broker ya arrancado (idempotente, sin secretos en pantalla)
+python3 -B scripts/local/provision_identity_amqp.py \
+  --local-dir .local --project-name prometeologin \
+  --credentials-file .local/rabbitmq/p2b.env
+python3 -B scripts/local/provision_operation_amqp.py \
+  --local-dir .local --project-name prometeologin \
+  --credentials-file .local/rabbitmq/operation.env
+# Resto del stack y WSS opcional; el puerto WSS solo se publica en loopback
+docker compose --env-file .local/dev.env --profile realtime up --build --detach
 ```
 
 Después, con el servidor arrancado, el cliente se lanza así:
@@ -83,8 +94,10 @@ El lanzador toma la dirección y el certificado de `.local/`, comprueba que el
 servidor responde y ejecuta `flutter run -d linux`. Usa `-d chrome` u otro
 dispositivo con `--device`; `--dry-run` muestra la orden sin ejecutarla.
 
-El gateway HTTPS escucha en el puerto 8443. Solo él publica un puerto; identidad,
-catálogo, operación y PostgreSQL permanecen en redes Docker. Las tres bases son
+El gateway HTTPS escucha en el puerto 8443. Además, con el perfil `realtime`,
+WSS se publica únicamente en loopback `127.0.0.1:9443` (`REALTIME_HTTPS_PORT`);
+identidad, catálogo, operación, PostgreSQL y RabbitMQ permanecen en redes
+Docker. Las tres bases son
 `prometeo_identity`, `prometeo_catalog` y `prometeo_operation`; identidad y
 catálogo tienen esquema funcional, y operación ofrece lecturas de salones/layout,
 comandos de salón (alta, ocultación y asignación) y estructura del layout
@@ -117,7 +130,8 @@ alta/borrado de mesas, paredes y grupos según el
 salones independientemente: un fallo de salones no oculta catálogo ni borra
 asignaciones existentes. No hay UI adaptada al nuevo servicio operativo,
 edición de geometría, comandos parciales, pedidos, pagos, dashboard completo,
-reportes, WSS, RabbitMQ ni copias todavía.
+reportes, suscripciones WSS/eventos de negocio ni copias todavía; el handshake
+WSS y la publicación AMQP de operación están integrados en el stack local.
 La aceptación E2E conecta transporte Flutter con NGINX, Drogon y PostgreSQL
 reales; no acredita renderizado UI ni keystore físico.
 

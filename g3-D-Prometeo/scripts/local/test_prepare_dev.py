@@ -38,6 +38,8 @@ class PrepareDevTests(unittest.TestCase):
         self.assertIn("PUBLIC_API_ORIGIN=https://192.0.2.24:8443\n", env)
         self.assertIn("PROMETEO_ENABLE_DEVELOPMENT_FIXTURES=0\n", env)
         self.assertIn("PROMETEO_ENV=development\n", env)
+        self.assertIn("REALTIME_HTTPS_PORT=9443\n", env)
+        self.assertIn("REALTIME_PUBLIC_ORIGIN=wss://localhost:9443\n", env)
         self.assertIn(f"PROMETEO_RUNTIME_UID={os.getuid()}\n", env)
         self.assertIn(f"PROMETEO_RUNTIME_GID={os.getgid()}\n", env)
         self.assertIn('"https://web.test:9443" "https://web.test:9443";',
@@ -61,6 +63,7 @@ class PrepareDevTests(unittest.TestCase):
             "postgres": ["DNS:postgres"],
             "catalog": ["DNS:catalog"],
             "operation": ["DNS:operation"],
+            "realtime": ["DNS:realtime", "DNS:localhost"],
         }
         public_keys = []
         for service, names in expected.items():
@@ -79,7 +82,7 @@ class PrepareDevTests(unittest.TestCase):
             public_keys.append(subprocess.check_output([
                 "openssl", "pkey", "-in", str(folder / f"{service}.key"), "-pubout",
             ]))
-        self.assertEqual(len(set(public_keys)), 5)
+        self.assertEqual(len(set(public_keys)), 6)
         jwt = subprocess.check_output([
             "openssl", "pkey", "-in", str(self.output / "jwt/private.pem"),
             "-text", "-noout",
@@ -102,12 +105,18 @@ class PrepareDevTests(unittest.TestCase):
                 path.unlink()
             (output / "tls/catalog").rmdir()
             shutil.rmtree(output / "tls/operation")
+            shutil.rmtree(output / "tls/realtime")
+            for name in ("p2b.env", "operation.env", "services.env"):
+                (output / "rabbitmq" / name).unlink()
             (output / "jwt/public.pem").unlink()
             before = {p: p.read_bytes() for p in output.rglob("*") if p.is_file()}
             subprocess.run(command, check=True, capture_output=True)
             self.assertEqual(before, {p: p.read_bytes() for p in before})
             self.assertTrue((output / "tls/catalog/catalog.crt").is_file())
             self.assertTrue((output / "tls/operation/operation.crt").is_file())
+            self.assertTrue((output / "tls/realtime/realtime.crt").is_file())
+            for name in ("p2b.env", "operation.env", "services.env"):
+                self.assertTrue((output / "rabbitmq" / name).is_file())
             self.assertTrue((output / "jwt/public.pem").is_file())
 
     def test_partial_catalog_material_is_not_overwritten(self):
@@ -126,6 +135,20 @@ class PrepareDevTests(unittest.TestCase):
 
     def test_partial_operation_material_is_not_overwritten(self):
         key = self.output / "tls/operation/operation.key"
+        original = key.read_bytes()
+        try:
+            key.unlink()
+            before = {p: p.read_bytes() for p in self.output.rglob("*") if p.is_file()}
+            result = subprocess.run(self.command, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse(key.exists())
+            self.assertEqual(before, {p: p.read_bytes() for p in before})
+        finally:
+            key.write_bytes(original)
+            key.chmod(0o600)
+
+    def test_partial_realtime_material_is_not_overwritten(self):
+        key = self.output / "tls/realtime/realtime.key"
         original = key.read_bytes()
         try:
             key.unlink()
@@ -158,7 +181,8 @@ class PrepareDevTests(unittest.TestCase):
     def test_service_certificates_pass_strict_chain_and_hostname_validation(self):
         for service, hostname in (
             ("gateway", "localhost"), ("identity", "identity"), ("postgres", "postgres"),
-            ("catalog", "catalog"), ("operation", "operation"),
+            ("catalog", "catalog"), ("operation", "operation"), ("realtime", "realtime"),
+            ("realtime", "localhost"),
         ):
             folder = self.output / "tls" / service
             verified = subprocess.run([
@@ -242,6 +266,75 @@ class PrepareDevTests(unittest.TestCase):
         for password in passwords:
             self.assertNotIn(password, visible)
 
+    def test_integration_credentials_are_exact_private_shared_and_not_leaked(self):
+        folder = self.output / "rabbitmq"
+        self.assertEqual(stat.S_IMODE(folder.stat().st_mode), 0o700)
+        files = {}
+        for name, count in (("p2b.env", 4), ("operation.env", 4), ("services.env", 12)):
+            path = folder / name
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600, name)
+            lines = path.read_text().splitlines()
+            self.assertEqual(len(lines), count, name)
+            files[name] = dict(line.split("=", 1) for line in lines)
+        p2b, operation, services = files["p2b.env"], files["operation.env"], files["services.env"]
+        self.assertEqual(p2b["PROMETEO_P2B_CLIENT_USER"], "prometeo_p2b_client")
+        self.assertEqual(p2b["PROMETEO_P2B_WORKER_USER"], "prometeo_p2b_worker")
+        self.assertEqual(operation["PROMETEO_OPERATION_PUBLISHER_USER"],
+                         "prometeo_operation_publisher")
+        self.assertEqual(operation["PROMETEO_OPERATION_CONSUMER_USER"],
+                         "prometeo_operation_events")
+        secrets = [p2b["PROMETEO_P2B_CLIENT_PASSWORD"],
+                   p2b["PROMETEO_P2B_WORKER_PASSWORD"],
+                   operation["PROMETEO_OPERATION_PUBLISHER_PASSWORD"],
+                   operation["PROMETEO_OPERATION_CONSUMER_PASSWORD"]]
+        for secret in secrets:
+            self.assertRegex(secret, r"^[0-9a-f]{32}$")
+        self.assertEqual(len(set(secrets)), 4)
+        self.assertEqual(services["IDENTITY_RABBITMQ_URL"],
+                         "amqps://rabbitmq:5671/prometeo-p2b-lab")
+        self.assertEqual(services["REALTIME_RABBITMQ_URL"],
+                         "amqps://rabbitmq:5671/prometeo-p2b-lab")
+        self.assertEqual(services["OPERATION_RABBITMQ_URL"],
+                         "amqps://rabbitmq:5671/prometeo-operation-lab")
+        self.assertEqual(services["IDENTITY_RABBITMQ_USER"], "prometeo_p2b_worker")
+        self.assertEqual(services["REALTIME_RABBITMQ_USER"], "prometeo_p2b_client")
+        self.assertEqual(services["OPERATION_RABBITMQ_USER"],
+                         "prometeo_operation_publisher")
+        self.assertEqual(services["IDENTITY_RABBITMQ_PASSWORD"],
+                         p2b["PROMETEO_P2B_WORKER_PASSWORD"])
+        self.assertEqual(services["REALTIME_RABBITMQ_PASSWORD"],
+                         p2b["PROMETEO_P2B_CLIENT_PASSWORD"])
+        self.assertNotEqual(services["IDENTITY_RABBITMQ_PASSWORD"],
+                            services["REALTIME_RABBITMQ_PASSWORD"])
+        self.assertEqual(services["OPERATION_RABBITMQ_PASSWORD"],
+                         operation["PROMETEO_OPERATION_PUBLISHER_PASSWORD"])
+        for prefix in ("IDENTITY", "OPERATION", "REALTIME"):
+            self.assertEqual(services[f"{prefix}_RABBITMQ_TLS_CA"],
+                             "/run/tls-rabbitmq/ca.crt")
+        visible = (self.prepared.stdout + self.prepared.stderr
+                   + (self.output / "dev.env").read_text()
+                   + (self.output / "manifest.json").read_text())
+        for secret in secrets:
+            self.assertNotIn(secret, visible)
+
+    def test_integration_credentials_are_added_additively_and_keep_existing_secrets(self):
+        folder = self.output / "rabbitmq"
+        original = {name: (folder / name).read_bytes()
+                    for name in ("p2b.env", "operation.env", "services.env")}
+        try:
+            (folder / "services.env").unlink()
+            result = subprocess.run(self.command, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(original["services.env"],
+                             (folder / "services.env").read_bytes())
+            self.assertEqual(original["p2b.env"], (folder / "p2b.env").read_bytes())
+            self.assertEqual(original["operation.env"],
+                             (folder / "operation.env").read_bytes())
+        finally:
+            for name, content in original.items():
+                (folder / name).write_bytes(content)
+                (folder / name).chmod(0o600)
+
     def test_rabbitmq_material_is_added_additively_without_rotation(self):
         with tempfile.TemporaryDirectory(dir="/tmp/opencode") as temporary:
             output = Path(temporary) / "dev"
@@ -249,7 +342,8 @@ class PrepareDevTests(unittest.TestCase):
                        "--output-dir", str(output)]
             subprocess.run(command, check=True, capture_output=True)
             shutil.rmtree(output / "tls/rabbitmq")
-            (output / "rabbitmq/credentials.env").unlink()
+            for name in ("credentials.env", "p2b.env", "operation.env", "services.env"):
+                (output / "rabbitmq" / name).unlink()
             (output / "rabbitmq").rmdir()
             before = {path: path.read_bytes() for path in output.rglob("*")
                       if path.is_file()}
@@ -258,7 +352,8 @@ class PrepareDevTests(unittest.TestCase):
             self.assertTrue((output / "tls/rabbitmq/rabbitmq.crt").is_file())
             self.assertTrue((output / "tls/rabbitmq/rabbitmq.key").is_file())
             self.assertTrue((output / "tls/rabbitmq/ca.crt").is_file())
-            self.assertTrue((output / "rabbitmq/credentials.env").is_file())
+            for name in ("credentials.env", "p2b.env", "operation.env", "services.env"):
+                self.assertTrue((output / "rabbitmq" / name).is_file())
 
     def test_partial_rabbitmq_material_is_not_overwritten(self):
         key = self.output / "tls/rabbitmq/rabbitmq.key"
@@ -377,12 +472,18 @@ class PrepareDevTests(unittest.TestCase):
         before = (output / "jwt/private.pem").read_bytes()
         before_broker_cert = (output / "tls/rabbitmq/rabbitmq.crt").read_bytes()
         before_credentials = (output / "rabbitmq/credentials.env").read_bytes()
+        before_realtime_cert = (output / "tls/realtime/realtime.crt").read_bytes()
+        before_integration = (output / "rabbitmq/services.env").read_bytes()
         subprocess.run(command + ["--overwrite"], check=True, capture_output=True)
         self.assertNotEqual(before, (output / "jwt/private.pem").read_bytes())
         self.assertNotEqual(before_broker_cert,
                             (output / "tls/rabbitmq/rabbitmq.crt").read_bytes())
         self.assertNotEqual(before_credentials,
                             (output / "rabbitmq/credentials.env").read_bytes())
+        self.assertNotEqual(before_realtime_cert,
+                            (output / "tls/realtime/realtime.crt").read_bytes())
+        self.assertNotEqual(before_integration,
+                            (output / "rabbitmq/services.env").read_bytes())
         backups = list((output / "backups").iterdir())
         self.assertEqual(len(backups), 1)
         self.assertEqual(before, (backups[0] / "jwt/private.pem").read_bytes())

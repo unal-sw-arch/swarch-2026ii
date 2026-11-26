@@ -73,6 +73,7 @@ def generate_material(root, hosts):
         ("gateway", gateway_hosts), ("identity", ["identity"]),
         ("postgres", ["postgres"]), ("catalog", ["catalog"]),
         ("operation", ["operation"]),
+        ("realtime", ["realtime", "localhost"]),
         ("rabbitmq", ["rabbitmq"]),
     ]:
         make_service(root, service, names, ca_key, ca_cert)
@@ -133,3 +134,8 @@ def extend_rabbitmq_material(root):
 def extend_operation_material(root):
     """Add only absent operation material, signed by the existing CA."""
     add_service_material(root, "operation", ["operation"])
+
+
+def extend_realtime_material(root):
+    """Add only absent WSS listener material, signed by the existing CA."""
+    add_service_material(root, "realtime", ["realtime", "localhost"])

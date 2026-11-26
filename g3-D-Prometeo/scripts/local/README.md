@@ -51,8 +51,9 @@ de forma explícita.
 ## Material y permisos
 
 Se genera una CA RSA3072 de desarrollo (3650 días), certificados de servidor
-distintos EC P-256 (365 días) para gateway, `identity`, `catalog`, `postgres` y
-`rabbitmq` (SAN solo `rabbitmq`), y otra clave **RSA3072** exclusiva para JWT RS256. Los certificados de servicio incluyen
+distintos EC P-256 (365 días) para gateway, `identity`, `catalog`, `postgres`,
+`operation`, `realtime` (SAN `realtime` y `localhost`) y `rabbitmq` (SAN solo
+`rabbitmq`), y otra clave **RSA3072** exclusiva para JWT RS256. Los certificados de servicio incluyen
 SAN y EKU `serverAuth`. CA privada: `.local/ca/private.key`; pública:
 `.local/ca/ca.crt`. No se monta la CA privada en ningún servicio.
 
@@ -122,6 +123,51 @@ Este material habilita el broker. La topología, las ACL y el arranque se
 concretan en `infrastructure/rabbitmq/` (decisión
 [0005](../docs/arquitectura/decisiones/0005_rabbitmq_aislado_p1.md)) y en
 `docker-compose.yml`; este script no arranca servicios ni crea usuarios.
+
+## Integración P2b, eventos de operación y realtime
+
+`prepare_dev.py` genera además, con permisos `0600`, tres archivos privados:
+
+- `rabbitmq/p2b.env`: usuarios `prometeo_p2b_client` y `prometeo_p2b_worker`.
+  Es el archivo de `provision_identity_amqp.py`; identidad consume con el
+  worker. Realtime consulta con el **client**, porque el contrato P2b le
+  autoriza escribir el exchange request y leer la cola reply; el worker no
+  puede leer esa cola.
+- `rabbitmq/operation.env`: usuarios `prometeo_operation_publisher` y
+  `prometeo_operation_events` para `provision_operation_amqp.py`.
+- `rabbitmq/services.env`: doce variables de servicio
+  `IDENTITY_RABBITMQ_*`, `OPERATION_RABBITMQ_*` y `REALTIME_RABBITMQ_*`.
+  Compose la monta como `env_file`; reutiliza exactamente los secretos de los
+  dos archivos de provisión (no crea contraseñas divergentes) y no se imprime.
+  Las URLs apuntan a `rabbitmq:5671`; la CA se monta en
+  `/run/tls-rabbitmq/ca.crt`.
+
+Orden de arranque y provisión, sobre un proyecto propio:
+
+```sh
+python3 -B scripts/local/prepare_dev.py --host localhost \
+  --enable-development-fixtures
+docker compose --env-file .local/dev.env up -d postgres rabbitmq
+python3 -B scripts/local/provision_identity_amqp.py \
+  --local-dir .local --project-name <proyecto> \
+  --credentials-file .local/rabbitmq/p2b.env
+python3 -B scripts/local/provision_operation_amqp.py \
+  --local-dir .local --project-name <proyecto> \
+  --credentials-file .local/rabbitmq/operation.env
+docker compose --env-file .local/dev.env --profile realtime up -d --build
+```
+
+La provisión es idempotente; no arranca servicios ni muestra secretos. Si
+`services.env` no existe, `docker compose config` sigue renderizando y los
+servicios arrancan sin AMQP (operation publica deshabilitado y realtime rechaza
+todos los handshakes); no es un modo de autorización.
+
+Realtime escucha WSS en el contenedor `8443` y SOLO se publica en loopback:
+`127.0.0.1:${REALTIME_HTTPS_PORT:-9443}:8443`. `REALTIME_PUBLIC_ORIGIN` debe
+coincidir con ese origen externo (`wss://localhost:9443` por defecto). El
+perfil `realtime` evita incluirlo en un `up` sin ese perfil; el certificado
+tiene SAN `realtime` y `localhost`. La integración no publica el servicio por
+la interfaz LAN ni cambia el puerto del gateway.
 
 ## Variables y TLS entre componentes
 
@@ -202,6 +248,9 @@ SAN, cadena, tamaño RSA, secretos distintos, permisos, opt-in, idempotencia,
 rechazo sin sobreescritura, rotación con backup y bloqueo de root/concurrencia.
 Los tests Compose renderizan JSON con secretos efímeros y comprueban namespace,
 puerto único, TLS/mounts y UID requerido; no crean contenedores ni volúmenes.
+Las pruebas nuevas cubren el certificado `realtime`, los tres archivos de
+credenciales, su reutilización sin rotación, el `env_file` opcional, la red
+`messaging`, la dependencia de RabbitMQ y la publicación exclusiva en loopback.
 `test_run_flutter.py` cubre la interfaz de `run_flutter.sh` con un `flutter`
 sustituto y material ficticio: no abre ventanas ni contacta servidores.
 Si no hay Docker se omiten explícitamente los de Compose.
