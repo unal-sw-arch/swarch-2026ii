@@ -64,7 +64,7 @@ class ComposeTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.temp.cleanup()
 
-    def test_only_gateway_and_loopback_realtime_publish_ports(self):
+    def test_only_gateway_and_realtime_publish_ports(self):
         services = self.config["services"]
         self.assertEqual(
             set(services), {"postgres", "identity", "catalog", "operation", "gateway",
@@ -581,6 +581,57 @@ class RabbitmqFilesTests(unittest.TestCase):
         for forbidden in ("guest", "password", "x-dead-letter", "x-message-ttl",
                           "x-expires", "quorum", "ha-mode", "delivery-limit"):
             self.assertNotIn(forbidden, self.definitions_text.lower(), forbidden)
+
+
+
+@unittest.skipUnless(shutil.which("docker"), "requiere docker compose")
+class LanComposeTests(unittest.TestCase):
+    """Un host no loopback expone WSS y deriva el origen público del mismo DNS."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.temp = tempfile.TemporaryDirectory(dir="/tmp/opencode")
+        cls.output = Path(cls.temp.name) / "dev lan"
+        subprocess.run([
+            "python3", "-B", str(SCRIPT), "--host", "prometeo.example",
+            "--host", "192.0.2.24", "--output-dir", str(cls.output),
+        ], check=True, capture_output=True)
+        cls.environment = os.environ.copy()
+        for name in cls.environment.copy():
+            if name.startswith(("PROMETEO_", "POSTGRES_", "PUBLIC_", "JWT_", "DPOP_", "COMPOSE_")):
+                del cls.environment[name]
+        rendered = subprocess.run([
+            "docker", "compose", "--env-file", str(cls.output / "dev.env"),
+            "--profile", "realtime", "config", "--format", "json",
+        ], cwd=ROOT, env=cls.environment, check=True, capture_output=True, text=True)
+        cls.config = json.loads(rendered.stdout)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.temp.cleanup()
+
+    def test_gateway_and_realtime_share_the_primary_dns_origin(self):
+        identity = self.config["services"]["identity"]["environment"]
+        self.assertEqual(identity["PUBLIC_API_ORIGIN"], "https://prometeo.example:8443")
+        realtime = self.config["services"]["realtime"]
+        self.assertEqual(realtime["environment"]["REALTIME_PUBLIC_ORIGIN"],
+                         "wss://prometeo.example:9443")
+
+    def test_realtime_is_reachable_from_the_lan(self):
+        published = self.config["services"]["realtime"]["ports"][0]
+        self.assertEqual(published["host_ip"], "0.0.0.0")
+        self.assertEqual(str(published["published"]), "9443")
+        self.assertEqual(published["target"], 8443)
+
+    def test_certificates_cover_the_dns_name_for_wss_and_gateway(self):
+        for service, folder in (("gateway", "gateway"), ("realtime", "realtime")):
+            text = subprocess.check_output([
+                "openssl", "x509", "-in",
+                str(self.output / "tls" / folder / f"{service}.crt"),
+                "-noout", "-text",
+            ], text=True)
+            self.assertIn("DNS:prometeo.example", text)
+            self.assertIn("IP Address:192.0.2.24", text)
 
 
 if __name__ == "__main__":

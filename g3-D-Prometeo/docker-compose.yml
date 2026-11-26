@@ -306,7 +306,7 @@ services:
       - path: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/rabbitmq/services.env
         required: false
     ports:
-      - "127.0.0.1:${REALTIME_HTTPS_PORT:-9443}:8443"
+      - "${REALTIME_HTTPS_BIND:-127.0.0.1}:${REALTIME_HTTPS_PORT:-9443}:8443"
     volumes:
       - type: bind
         source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/tls/realtime

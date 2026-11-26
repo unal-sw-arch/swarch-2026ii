@@ -480,7 +480,37 @@ ingredientes; operación los proyecta y conserva en cada línea. La nota general
 entrega e historial `[from,to)`/método están implementados y probados con
 mocks/widgets. La migración 0007 añade las columnas/tablas.
 
-Evidencia: `/tmp/opencode/p13-order-customization/`,
-`/tmp/opencode/p14-order-ui/`. Límites: sin integration test Linux de las
-pantallas nuevas todavía; sin histórico por unidad entregada; el lote solo
-enlaza padres del mismo lote.
+La aceptación Linux renderizada se ejecutó después contra stacks reales
+aislados: operativo y admin `passed`, con 9 y 7 capturas, y el admin con
+Reportes/Mongo reales y propina. Evidencia: `/tmp/opencode/p13-order-customization/`,
+`/tmp/opencode/p14-order-ui/` y `/tmp/opencode/p15-linux-ui/`. Límites: sin
+histórico por unidad entregada; el lote solo enlaza padres del mismo lote; no se
+probaron dispositivos físicos Android/iOS.
+
+## Configuración LAN
+
+2026-11-26. El WSS sigue siendo directo al servicio; el gateway no lo proxifica.
+
+- `prepare_dev.py --host <dns> [--host <ip>]` deriva
+  `REALTIME_PUBLIC_ORIGIN=wss://<primer-host>:9443` y
+  `REALTIME_HTTPS_BIND=0.0.0.0`; con `localhost` conserva loopback y
+  `wss://localhost:9443`. `--realtime-port` cambia el puerto externo.
+- Gateway y realtime incluyen todos los hosts en el SAN. Reejecutar sobre un
+  `.local` existente migra manifiestos v1 y reemite solo el certificado público
+  que no cubra los hosts, conservando CA, JWT y secretos; lo anterior queda en
+  `backups/`. Cambiar hosts/puertos/CORS se aplica en sitio; cambiar fixtures
+  exige `--overwrite`.
+- `run_flutter.sh` propaga `RESTAURANT_API_URL`,
+  `REALTIME_PUBLIC_ORIGIN` y `PROMETEO_CA_CERT_BASE64`. En Android/iOS el define
+  de CA es la vía fiable porque el transporte de Dart no usa el almacén de CAs
+  de usuario del sistema.
+
+| Verificación | Resultado |
+|---|---|
+| `test_prepare_dev` + `test_compose` + `test_run_flutter` | **78/78** |
+| Compose renderizado con host LAN | gateway `8443→443`; realtime `0.0.0.0:9443→8443` |
+| `.local` real migrado | secretos intactos, SAN realtime con `IP Address:192.168.0.41` |
+
+Evidencia: `/tmp/opencode/p16-lan/`. Límites: sin prueba con una segunda
+máquina/dispositivo físico; DNS y firewall los configura el operador; una CA
+pública con DNS-01 queda fuera de alcance.

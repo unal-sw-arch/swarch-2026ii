@@ -49,6 +49,14 @@ api_origin() {
     printf '%s\n' "$origin"
 }
 
+realtime_origin() {
+    local origin
+    origin="$(sed -n 's/^REALTIME_PUBLIC_ORIGIN=//p' "$ENV_FILE" | head -n 1 | tr -d "'\"")"
+    [[ -n "$origin" ]] || die "REALTIME_PUBLIC_ORIGIN ausente en $ENV_FILE"
+    [[ "$origin" == wss://* ]] || die "REALTIME_PUBLIC_ORIGIN debe usar wss: $origin"
+    printf '%s\n' "$origin"
+}
+
 server_ready() {
     python3 - "$1" "$CA_FILE" <<'EOF'
 import ssl
@@ -100,15 +108,20 @@ target="$(client_dir "$client")"
 [[ -d "$target" ]] || die "no existe $target"
 require_material
 origin="$(api_origin)"
+wss="$(realtime_origin)"
 
 case "$device" in
     chrome|web-server|edge|firefox)
         printf 'Aviso: en web el certificado debe confiarse en el navegador; PROMETEO_CA_CERT_BASE64 no aplica.\n' >&2
-        defines=("--dart-define=RESTAURANT_API_URL=$origin")
+        defines=(
+            "--dart-define=RESTAURANT_API_URL=$origin"
+            "--dart-define=REALTIME_PUBLIC_ORIGIN=$wss"
+        )
         ;;
     *)
         defines=(
             "--dart-define=RESTAURANT_API_URL=$origin"
+            "--dart-define=REALTIME_PUBLIC_ORIGIN=$wss"
             "--dart-define=PROMETEO_CA_CERT_BASE64=$(ca_base64)"
         )
         ;;

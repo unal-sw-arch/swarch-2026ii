@@ -1,10 +1,12 @@
 """Generación de certificados de desarrollo; nunca modifica truststores."""
 import ipaddress
+import os
 from pathlib import Path
 import secrets
 import shutil
 import subprocess
 import tempfile
+import uuid
 
 
 def openssl(*arguments):
@@ -69,11 +71,12 @@ def make_service(root, service, hosts, ca_key, ca_cert):
 def generate_material(root, hosts):
     ca_key, ca_cert = make_ca(root)
     gateway_hosts = list(dict.fromkeys([*hosts, "localhost", "127.0.0.1", "::1"]))
+    realtime_hosts = list(dict.fromkeys(["realtime", "localhost", *hosts]))
     for service, names in [
         ("gateway", gateway_hosts), ("identity", ["identity"]),
         ("postgres", ["postgres"]), ("catalog", ["catalog"]),
         ("operation", ["operation"]),
-        ("realtime", ["realtime", "localhost"]),
+        ("realtime", realtime_hosts),
         ("rabbitmq", ["rabbitmq"]),
     ]:
         make_service(root, service, names, ca_key, ca_cert)
@@ -88,6 +91,30 @@ def generate_material(root, hosts):
 def require_private(path, kind):
     if path.is_symlink() or not path.is_file() or path.stat().st_mode & 0o777 != 0o600:
         raise ValueError(f"{kind} incompleto/no privado; no se sobrescribe")
+
+
+def reissue_service(root, service, hosts):
+    """Reissue gateway/realtime material under the existing CA, keeping secrets."""
+    folder = root / "tls" / service
+    if (folder.is_symlink() or not folder.is_dir()
+            or folder.stat().st_mode & 0o777 != 0o700):
+        raise ValueError(f"directorio {service} no privado; no se reemite")
+    for name in (f"{service}.key", f"{service}.crt", "ca.crt"):
+        path = folder / name
+        if (path.is_symlink() or not path.is_file()
+                or path.stat().st_mode & 0o777 != 0o600):
+            raise ValueError(f"material {service} incompleto/no privado; no se reemite")
+    with tempfile.TemporaryDirectory(prefix=f".{service}-", dir=root) as temporary:
+        staging = Path(temporary)
+        make_service(staging, service, hosts, root / "ca/private.key",
+                     root / "ca/ca.crt")
+        fresh = staging / "tls" / service
+        backup = private_directory(root / "backups" / uuid.uuid4().hex / "tls" / service)
+        for name in (f"{service}.key", f"{service}.crt"):
+            (fresh / name).chmod(0o600)
+            shutil.copyfile(folder / name, backup / name)
+            (backup / name).chmod(0o600)
+            os.replace(fresh / name, folder / name)
 
 
 def add_service_material(root, service, hosts):
@@ -136,6 +163,7 @@ def extend_operation_material(root):
     add_service_material(root, "operation", ["operation"])
 
 
-def extend_realtime_material(root):
+def extend_realtime_material(root, hosts=()):
     """Add only absent WSS listener material, signed by the existing CA."""
-    add_service_material(root, "realtime", ["realtime", "localhost"])
+    add_service_material(root, "realtime",
+                         list(dict.fromkeys(["realtime", "localhost", *hosts])))

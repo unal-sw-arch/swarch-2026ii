@@ -39,11 +39,29 @@ class PrepareDevTests(unittest.TestCase):
         self.assertIn("PROMETEO_ENABLE_DEVELOPMENT_FIXTURES=0\n", env)
         self.assertIn("PROMETEO_ENV=development\n", env)
         self.assertIn("REALTIME_HTTPS_PORT=9443\n", env)
-        self.assertIn("REALTIME_PUBLIC_ORIGIN=wss://localhost:9443\n", env)
+        self.assertIn("REALTIME_HTTPS_BIND=0.0.0.0\n", env)
+        self.assertIn("REALTIME_PUBLIC_ORIGIN=wss://192.0.2.24:9443\n", env)
         self.assertIn(f"PROMETEO_RUNTIME_UID={os.getuid()}\n", env)
         self.assertIn(f"PROMETEO_RUNTIME_GID={os.getgid()}\n", env)
         self.assertIn('"https://web.test:9443" "https://web.test:9443";',
                       (self.output / "nginx/cors_origins.conf").read_text())
+
+    def test_loopback_host_keeps_wss_private_and_port_is_configurable(self):
+        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as temporary:
+            output = Path(temporary) / "dev"
+            subprocess.run([
+                "python3", str(SCRIPT), "--host", "localhost",
+                "--realtime-port", "9444", "--output-dir", str(output),
+            ], check=True, capture_output=True)
+            env = (output / "dev.env").read_text()
+            self.assertIn("REALTIME_HTTPS_PORT=9444\n", env)
+            self.assertIn("REALTIME_HTTPS_BIND=127.0.0.1\n", env)
+            self.assertIn("REALTIME_PUBLIC_ORIGIN=wss://localhost:9444\n", env)
+            text = subprocess.check_output([
+                "openssl", "x509", "-in",
+                str(output / "tls/gateway/gateway.crt"), "-noout", "-text",
+            ], text=True)
+            self.assertIn("DNS:localhost", text)
 
     def test_secrets_are_distinct_and_permissions_private(self):
         env = dict(line.split("=", 1) for line in
@@ -63,7 +81,8 @@ class PrepareDevTests(unittest.TestCase):
             "postgres": ["DNS:postgres"],
             "catalog": ["DNS:catalog"],
             "operation": ["DNS:operation"],
-            "realtime": ["DNS:realtime", "DNS:localhost"],
+            "realtime": ["DNS:realtime", "DNS:localhost",
+                         "IP Address:192.0.2.24", "DNS:prometeo.test"],
         }
         public_keys = []
         for service, names in expected.items():
@@ -171,6 +190,52 @@ class PrepareDevTests(unittest.TestCase):
             self.assertEqual(public.read_text(), "existing-unrelated-public-key\n")
         finally:
             public.write_bytes(original)
+
+    def test_v1_manifest_is_upgraded_in_place_and_reissues_public_certs(self):
+        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as temporary:
+            output = Path(temporary) / "dev"
+            subprocess.run([
+                "python3", str(SCRIPT), "--host", "localhost",
+                "--output-dir", str(output),
+            ], check=True, capture_output=True)
+            before = dict(line.split("=", 1) for line in
+                          (output / "dev.env").read_text().splitlines())
+            manifest = json.loads((output / "manifest.json").read_text())
+            (output / "manifest.json").write_text(json.dumps({
+                "version": 1, "hosts": ["192.0.2.24"], "port": 8443,
+                "public_api_origin": "https://192.0.2.24:8443",
+                "cors_origins": [], "development_fixtures": False,
+                "runtime_uid": manifest["runtime_uid"],
+                "runtime_gid": manifest["runtime_gid"],
+            }))
+            legacy = [line for line in (output / "dev.env").read_text().splitlines()
+                      if not line.startswith(("REALTIME_", "PUBLIC_"))]
+            (output / "dev.env").write_text("\n".join(legacy) + "\n")
+            upgraded = subprocess.run([
+                "python3", str(SCRIPT), "--host", "192.0.2.24",
+                "--output-dir", str(output),
+            ], capture_output=True, text=True)
+            self.assertEqual(upgraded.returncode, 0, upgraded.stderr)
+            env = dict(line.split("=", 1) for line in
+                       (output / "dev.env").read_text().splitlines())
+            self.assertEqual(env["PUBLIC_API_ORIGIN"], "https://192.0.2.24:8443")
+            self.assertEqual(env["REALTIME_HTTPS_BIND"], "0.0.0.0")
+            self.assertEqual(env["REALTIME_PUBLIC_ORIGIN"], "wss://192.0.2.24:9443")
+            self.assertEqual(env["POSTGRES_PASSWORD"], before["POSTGRES_PASSWORD"])
+            self.assertEqual(env["JWT_KEY_ID"], before["JWT_KEY_ID"])
+            manifest = json.loads((output / "manifest.json").read_text())
+            self.assertEqual(manifest["version"], 2)
+            self.assertEqual(manifest["realtime_port"], 9443)
+            for service in ("gateway", "realtime"):
+                text = subprocess.check_output([
+                    "openssl", "x509", "-in",
+                    str(output / "tls" / service / f"{service}.crt"),
+                    "-noout", "-text",
+                ], text=True)
+                self.assertIn("IP Address:192.0.2.24", text)
+            backups = list((output / "backups").rglob("realtime.crt"))
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(stat.S_IMODE(backups[0].stat().st_mode), 0o600)
 
     def test_repeat_preserves_every_file(self):
         before = {p: p.read_bytes() for p in self.output.rglob("*") if p.is_file()}
@@ -552,12 +617,44 @@ class PrepareDevTests(unittest.TestCase):
             credentials.write_bytes(original)
             credentials.chmod(0o600)
 
-    def test_changed_host_does_not_overwrite(self):
-        before = (self.output / "dev.env").read_bytes()
-        result = subprocess.run(self.command + ["--host", "new.test"],
-                                capture_output=True, text=True)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(before, (self.output / "dev.env").read_bytes())
+    def test_additive_host_reissues_long_lived_certs_without_rotation(self):
+        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as temporary:
+            output = Path(temporary) / "dev"
+            base = ["python3", str(SCRIPT), "--host", "192.0.2.24",
+                    "--output-dir", str(output)]
+            subprocess.run(base, check=True, capture_output=True)
+            before = dict(line.split("=", 1) for line in
+                          (output / "dev.env").read_text().splitlines())
+            result = subprocess.run(base + ["--host", "prometeo.example"],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            env = dict(line.split("=", 1) for line in
+                       (output / "dev.env").read_text().splitlines())
+            self.assertEqual(env["POSTGRES_PASSWORD"], before["POSTGRES_PASSWORD"])
+            self.assertEqual(env["JWT_KEY_ID"], before["JWT_KEY_ID"])
+            self.assertEqual(env["PUBLIC_API_ORIGIN"], "https://192.0.2.24:8443")
+            for service in ("gateway", "realtime"):
+                text = subprocess.check_output([
+                    "openssl", "x509", "-in",
+                    str(output / "tls" / service / f"{service}.crt"),
+                    "-noout", "-text",
+                ], text=True)
+                self.assertIn("DNS:prometeo.example", text)
+            self.assertTrue(list((output / "backups").rglob("gateway.crt")))
+            self.assertTrue(list((output / "backups").rglob("realtime.crt")))
+
+    def test_enabling_fixtures_on_existing_material_requires_overwrite(self):
+        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as temporary:
+            output = Path(temporary) / "dev"
+            base = ["python3", str(SCRIPT), "--host", "localhost",
+                    "--output-dir", str(output)]
+            subprocess.run(base, check=True, capture_output=True)
+            before = (output / "dev.env").read_bytes()
+            result = subprocess.run(base + ["--enable-development-fixtures"],
+                                    capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("--overwrite", result.stderr)
+            self.assertEqual(before, (output / "dev.env").read_bytes())
 
     def test_missing_host_and_invalid_origin_rejected(self):
         cases = [

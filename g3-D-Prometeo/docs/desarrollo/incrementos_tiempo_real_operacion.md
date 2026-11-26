@@ -254,7 +254,8 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
   importadores y tooling npm eliminados; datos D1 no se conservan.
 - [x] Personalización P13/P14: notas, ingredientes, especiales, padre/hijo,
   lote atómico, undo delivery, historial filtrable y factura agrupada.
-- [ ] Integration tests Linux de las pantallas nuevas.
+- [x] Integration tests Linux de las pantallas nuevas (operativo y admin).
+- [x] Exposición LAN: DNS/IP en SAN, WSS directo en `0.0.0.0`, orígenes en clientes.
 - [ ] P6: Android, aceptación formal completa y multi-instancia pendientes.
 - [ ] Respaldo horario PostgreSQL→D1/KV (destino futuro, sin código actual).
 

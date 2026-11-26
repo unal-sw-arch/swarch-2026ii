@@ -25,12 +25,15 @@ Los contratos de permisos y eventos pertenecen a [operación](operacion.md).
   explícita; la CA del broker es independiente del certificado del listener.
 - Ruta fija del upgrade: `GET /api/v1/realtime`.
 - El origen externo se configura con `REALTIME_PUBLIC_ORIGIN`, por ejemplo
-  `wss://localhost:8443`. No se confía en `Host` ni en `Forwarded`.
+  `wss://localhost:9443` o `wss://prometeo.home.arpa:9443`. No se confía en
+  `Host` ni en `Forwarded`.
 - **No se admite token, prueba, `sid` ni credencial en la URL ni en query
   string.** Una petición con query string se rechaza.
-- En Compose el listener se publica solo en loopback
-  (`127.0.0.1:${REALTIME_HTTPS_PORT:-9443}:8443`); no se publica por la interfaz
-  LAN y el gateway no participa en el handshake.
+- En Compose el listener se publica en
+  `${REALTIME_HTTPS_BIND:-127.0.0.1}:${REALTIME_HTTPS_PORT:-9443}:8443`.
+  `prepare_dev.py` usa `127.0.0.1` si el primer host es loopback y `0.0.0.0`
+  si es una IP/DNS LAN, de modo que otros dispositivos pueden abrir WSS directo.
+  El gateway no participa en el handshake.
 
 ## Handshake
 

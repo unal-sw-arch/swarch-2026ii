@@ -81,7 +81,7 @@ python3 -B scripts/local/provision_identity_amqp.py \
 python3 -B scripts/local/provision_operation_amqp.py \
   --local-dir .local --project-name prometeologin \
   --credentials-file .local/rabbitmq/operation.env
-# Resto del stack y WSS opcional; el puerto WSS solo se publica en loopback
+# Resto del stack y WSS opcional; se publica en loopback o en la LAN según el host
 docker compose --env-file .local/dev.env --profile realtime up --build --detach
 ```
 
@@ -96,9 +96,12 @@ servidor responde y ejecuta `flutter run -d linux`. Usa `-d chrome` u otro
 dispositivo con `--device`; `--dry-run` muestra la orden sin ejecutarla.
 
 El gateway HTTPS escucha en el puerto 8443. Además, con el perfil `realtime`,
-WSS se publica únicamente en loopback `127.0.0.1:9443` (`REALTIME_HTTPS_PORT`);
-identidad, catálogo, operación, PostgreSQL y RabbitMQ permanecen en redes
-Docker. Las tres bases son
+WSS se publica en `REALTIME_HTTPS_BIND:REALTIME_HTTPS_PORT` (por defecto
+`127.0.0.1:9443`). Si el primer `--host` de `prepare_dev.py` es una IP/DNS LAN,
+el bind pasa a `0.0.0.0`, el origen público y el certificado cubren ese host, y
+otros dispositivos de la red pueden usar la app con la CA de desarrollo
+instalada. Identidad, catálogo, operación, PostgreSQL y RabbitMQ permanecen en
+redes Docker. Las tres bases son
 `prometeo_identity`, `prometeo_catalog` y `prometeo_operation`; identidad y
 catálogo tienen esquema funcional, y operación ofrece lecturas de salones/layout,
 comandos de salón (alta, ocultación y asignación) y estructura del layout

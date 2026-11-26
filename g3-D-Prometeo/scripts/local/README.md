@@ -24,12 +24,17 @@ python3 -B scripts/local/prepare_dev.py \
 docker compose --env-file .local/dev.env config --quiet
 ```
 
-- `--host` es obligatorio y repetible. El primero define `PUBLIC_API_ORIGIN`;
-  todos figuran en SAN del gateway, además de `localhost`, `127.0.0.1`, `::1`.
-  Solo se admiten IP/DNS explícitos, sin wildcard ni zonas IPv6.
+- `--host` es obligatorio y repetible. El primero define `PUBLIC_API_ORIGIN` y
+  `REALTIME_PUBLIC_ORIGIN`; todos figuran en SAN del gateway y del listener WSS,
+  además de `localhost`, `127.0.0.1`, `::1` en el gateway. Solo se admiten
+  IP/DNS explícitos, sin wildcard ni zonas IPv6.
   El DNS, firewall, disponibilidad de esa IP y acceso LAN los configura el operador.
 - `--port` predeterminado 8443 configura simultáneamente el origen y publicación
   HTTPS. No editar uno sin el otro. No existe puerto HTTP ni redirección insegura.
+- `--realtime-port` predeterminado 9443 es el puerto externo del WSS directo.
+  El origen público, la publicación Compose y el SAN del certificado se derivan
+  del primer `--host` y de este puerto. El servicio sigue escuchando en `8443`
+  dentro del contenedor.
 - `--cors-origin` es repetible, exacto y sin path/barra final. Por defecto no
   permite ningún origen web. Puede incluir HTTP para un servidor de desarrollo
   web, pero **la API siempre es HTTPS**; preferir servir también la web por HTTPS.
@@ -52,8 +57,8 @@ de forma explícita.
 
 Se genera una CA RSA3072 de desarrollo (3650 días), certificados de servidor
 distintos EC P-256 (365 días) para gateway, `identity`, `catalog`, `postgres`,
-`operation`, `realtime` (SAN `realtime` y `localhost`) y `rabbitmq` (SAN solo
-`rabbitmq`), y otra clave **RSA3072** exclusiva para JWT RS256. Los certificados de servicio incluyen
+`operation`, `realtime` (SAN `realtime`, `localhost` y todos los `--host`) y
+`rabbitmq` (SAN solo `rabbitmq`), y otra clave **RSA3072** exclusiva para JWT RS256. Los certificados de servicio incluyen
 SAN y EKU `serverAuth`. CA privada: `.local/ca/private.key`; pública:
 `.local/ca/ca.crt`. No se monta la CA privada en ningún servicio.
 
@@ -76,9 +81,16 @@ faltan por completo se añaden `tls/catalog/` (SAN `catalog`, CA existente) y
 `jwt/public.pem` (derivada de `jwt/private.pem` existente). No modifica `dev.env`,
 manifiesto, CA, claves anteriores ni contraseñas. Material catálogo parcial o con
 permisos inseguros se rechaza; no usar `--overwrite` para habilitar catálogo.
-Una configuración diferente, material incompleto o permisos inseguros hacen
-fallar sin regeneración implícita. Un lock exclusivo impide dos preparaciones
-simultáneas; tras un crash, revisar manualmente antes de retirar un lock residual.
+Material incompleto o permisos inseguros hacen fallar sin regeneración
+implícita. Los cambios de superficie pública sí se aplican **en sitio**: un
+manifiesto v1 sin campos WSS se migra; cambiar `--host`, `--port`,
+`--realtime-port` o `--cors-origin` conserva CA, JWT, contraseñas y
+credenciales, reemite solo los certificados públicos (gateway/realtime) cuyo
+SAN no cubra los hosts y guarda el material anterior en `backups/`. Tras el
+cambio hay que reconstruir los clientes y reiniciar gateway/realtime. Cambiar
+`--enable-development-fixtures` o cualquier otra diferencia sigue exigiendo
+`--overwrite`. Un lock exclusivo impide dos preparaciones simultáneas; tras un
+crash, revisar manualmente antes de retirar un lock residual.
 
 `--overwrite` es **autorización explícita de rotación total**: genera material
 nuevo y conserva el anterior en `.local/backups/<id>/`, sin borrarlo.
@@ -196,12 +208,42 @@ sesión y revocaciones, y `REALTIME_OPERATION_RABBITMQ_*` con el usuario realtim
 de operación para permisos y eventos. Todos los grupos apuntan al vhost y CA
 correspondientes; sin el archivo no hay credenciales por defecto.
 
-Realtime escucha WSS en el contenedor `8443` y SOLO se publica en loopback:
-`127.0.0.1:${REALTIME_HTTPS_PORT:-9443}:8443`. `REALTIME_PUBLIC_ORIGIN` debe
-coincidir con ese origen externo (`wss://localhost:9443` por defecto). El
-perfil `realtime` evita incluirlo en un `up` sin ese perfil; el certificado
-tiene SAN `realtime` y `localhost`. La integración no publica el servicio por
-la interfaz LAN ni cambia el puerto del gateway.
+Realtime escucha WSS en el contenedor `8443` y se publica en
+`${REALTIME_HTTPS_BIND:-127.0.0.1}:${REALTIME_HTTPS_PORT:-9443}:8443`.
+`prepare_dev.py` deja el bind en `127.0.0.1` cuando el primer host es loopback
+y en `0.0.0.0` cuando es una IP/DNS LAN; en ambos casos
+`REALTIME_PUBLIC_ORIGIN` coincide con el origen externo
+(`wss://<primer-host>:<realtime-port>`). El perfil `realtime` evita incluirlo en
+un `up` sin ese perfil y el certificado cubre los hosts indicados. WSS sigue
+siendo directo al servicio: el gateway no participa en el handshake ni cambia
+el puerto del gateway.
+
+Para uso desde otros dispositivos de la misma red, el operador debe:
+
+1. Elegir un DNS estable para el servidor (por ejemplo `prometeo.home.arpa`) y
+   pasarlo como **primer** `--host`; añadir la IP como `--host` adicional para
+   que también esté en el SAN.
+2. Abrir solo `8443/tcp` (API) y `9443/tcp` (WSS) en el firewall de la LAN.
+3. Compilar cada cliente con `PROMETEO_CA_CERT_BASE64` (lo hace
+   `run_flutter.sh` en nativo). Es la vía fiable en Linux, Android e iOS porque
+   el transporte de Dart no usa el almacén de CAs de usuario del sistema; para
+   un APK/IPA ya compilado hay que pasar el define al compilar. En web el
+   navegador debe confiar en la CA. Una CA pública con DNS-01 evitaría el
+   define, pero exige un dominio y automatización DNS fuera de este incremento.
+4. Lanzar los clientes con `scripts/local/run_flutter.sh`, que toma
+   `PUBLIC_API_ORIGIN` y `REALTIME_PUBLIC_ORIGIN` de `dev.env` y pasa la CA solo
+   en plataformas nativas.
+
+Ejemplo de build Android para la LAN (sin emulador; el define viaja en el APK):
+
+```sh
+cd apps/operational_client
+CA_BASE64="$(base64 -w0 ../../.local/ca/ca.crt)"
+flutter build apk --release \
+  --dart-define=RESTAURANT_API_URL=https://prometeo.home.arpa:8443 \
+  --dart-define=REALTIME_PUBLIC_ORIGIN=wss://prometeo.home.arpa:9443 \
+  --dart-define=PROMETEO_CA_CERT_BASE64="$CA_BASE64"
+```
 
 ## Variables y TLS entre componentes
 

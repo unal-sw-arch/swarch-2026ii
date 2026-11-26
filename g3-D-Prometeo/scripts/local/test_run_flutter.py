@@ -20,6 +20,7 @@ class RunFlutterTests(unittest.TestCase):
         (self.local / "ca" / "ca.crt").write_text("FAKE CERTIFICATE\n")
         (self.local / "dev.env").write_text(
             "PUBLIC_API_ORIGIN=https://192.0.2.10:8443\n"
+            "REALTIME_PUBLIC_ORIGIN=wss://192.0.2.10:9443\n"
             "POSTGRES_PASSWORD=no-se-debe-imprimir\n"
         )
         self.bin = Path(self.temp.name) / "bin"
@@ -73,6 +74,15 @@ class RunFlutterTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("https", result.stderr)
 
+    def test_rejects_non_wss_realtime_origin(self):
+        (self.local / "dev.env").write_text(
+            "PUBLIC_API_ORIGIN=https://192.0.2.10:8443\n"
+            "REALTIME_PUBLIC_ORIGIN=ws://192.0.2.10:9443\n"
+        )
+        result = self.run_script("admin", "--dry-run")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("wss", result.stderr)
+
     def test_rejects_missing_flutter(self):
         environment = {**self.environment, "PATH": str(self.without_flutter)}
         result = self.run_script("admin", "--dry-run", environment=environment)
@@ -85,6 +95,7 @@ class RunFlutterTests(unittest.TestCase):
         self.assertIn(f"{ROOT}/apps/admin_client", result.stdout)
         self.assertIn("flutter run -d linux", result.stdout)
         self.assertIn("RESTAURANT_API_URL=https://192.0.2.10:8443", result.stdout)
+        self.assertIn("REALTIME_PUBLIC_ORIGIN=wss://192.0.2.10:9443", result.stdout)
         self.assertIn(f"{CA_MARKER}<ca-local>", result.stdout)
         self.assertNotIn("POSTGRES_PASSWORD", result.stdout + result.stderr)
 
@@ -93,6 +104,7 @@ class RunFlutterTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertIn(f"{ROOT}/apps/operational_client", result.stdout)
         self.assertNotIn(CA_MARKER, result.stdout)
+        self.assertIn("REALTIME_PUBLIC_ORIGIN=wss://192.0.2.10:9443", result.stdout)
         self.assertIn("navegador", result.stderr)
 
     def test_passes_extra_flutter_arguments(self):

@@ -18,7 +18,7 @@ import uuid
 from dev_tls import (add_service_material, extend_catalog_material,
                      extend_operation_material, extend_rabbitmq_material,
                      extend_realtime_material, generate_material,
-                     private_directory, write_private)
+                     private_directory, reissue_service, write_private)
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -66,8 +66,10 @@ def port(value):
 def arguments():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", required=True, action="append", type=hostname,
-                        help="IP/DNS explícito; repetible, el primero es el origen API")
+                        help="IP/DNS explícito; repetible, el primero es el origen API/WSS")
     parser.add_argument("--port", type=port, default=8443)
+    parser.add_argument("--realtime-port", type=port, default=9443,
+                        help="puerto externo WSS directo")
     parser.add_argument("--cors-origin", action="append", type=origin, default=[],
                         help="origen web exacto permitido; repetible, ninguno por defecto")
     parser.add_argument("--output-dir", type=Path, default=ROOT / ".local")
@@ -87,17 +89,73 @@ def runtime_identity():
     return uid, gid
 
 
+def loopback_host(value):
+    if value == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(value).is_loopback
+    except ValueError:
+        return False
+
+
 def configuration(args):
     uid, gid = runtime_identity()
     hosts = list(dict.fromkeys(args.host))
     host = f"[{hosts[0]}]" if ":" in hosts[0] else hosts[0]
     return {
-        "version": 1, "hosts": hosts, "port": args.port,
+        "version": 2, "hosts": hosts, "port": args.port,
+        "realtime_port": args.realtime_port,
         "public_api_origin": f"https://{host}:{args.port}",
+        "public_realtime_origin": f"wss://{host}:{args.realtime_port}",
+        "realtime_bind": "127.0.0.1" if loopback_host(hosts[0]) else "0.0.0.0",
         "cors_origins": list(dict.fromkeys(args.cors_origin)),
         "development_fixtures": args.enable_development_fixtures,
         "runtime_uid": uid, "runtime_gid": gid,
     }
+
+
+def manifest_config(existing):
+    """Migrate a v1 manifest (no WSS fields) to the current fingerprint."""
+    version = existing.get("version")
+    if version == 2:
+        return existing
+    if version != 1:
+        raise ValueError("manifiesto desconocido; revisar antes de continuar")
+    hosts = list(existing["hosts"])
+    host = f"[{hosts[0]}]" if ":" in hosts[0] else hosts[0]
+    return {
+        "version": 2, "hosts": hosts, "port": existing["port"],
+        "realtime_port": 9443,
+        "public_api_origin": f"https://{host}:{existing['port']}",
+        "public_realtime_origin": f"wss://{host}:9443",
+        "realtime_bind": "127.0.0.1" if loopback_host(hosts[0]) else "0.0.0.0",
+        "cors_origins": list(existing.get("cors_origins", [])),
+        "development_fixtures": bool(existing["development_fixtures"]),
+        "runtime_uid": existing["runtime_uid"],
+        "runtime_gid": existing["runtime_gid"],
+    }
+
+
+def normalize_host(host):
+    try:
+        return str(ipaddress.ip_address(host))
+    except ValueError:
+        return host.lower()
+
+
+def certificate_hosts(output, service):
+    certificate = output / "tls" / service / f"{service}.crt"
+    text = subprocess.check_output([
+        "openssl", "x509", "-in", str(certificate), "-noout", "-ext",
+        "subjectAltName",
+    ], text=True)
+    return {normalize_host(name.strip())
+            for name in re.findall(r"(?:DNS|IP Address):([^,\n]+)", text)}
+
+
+def certificate_covers(output, service, hosts):
+    return {normalize_host(host) for host in hosts} <= certificate_hosts(
+        output, service)
 
 
 def dotenv_value(value):
@@ -107,14 +165,26 @@ def dotenv_value(value):
     return "'" + text.replace("\\", "\\\\").replace("'", "\\'") + "'"
 
 
-def environment(output, config):
-    values = {
+def public_environment(output, config):
+    return {
         "COMPOSE_PROJECT_NAME": "prometeologin",
         "PROMETEO_LOCAL_DIR": str(output),
         "PROMETEO_ENV": "development",
         "PROMETEO_RUNTIME_UID": config["runtime_uid"],
         "PROMETEO_RUNTIME_GID": config["runtime_gid"],
         "PROMETEO_ENABLE_DEVELOPMENT_FIXTURES": int(config["development_fixtures"]),
+        "PUBLIC_HTTPS_PORT": config["port"],
+        "PUBLIC_API_ORIGIN": config["public_api_origin"],
+        "PUBLIC_API_AUTHORITY": config["public_api_origin"].removeprefix("https://"),
+        "REALTIME_HTTPS_PORT": config["realtime_port"],
+        "REALTIME_HTTPS_BIND": config["realtime_bind"],
+        "REALTIME_PUBLIC_ORIGIN": config["public_realtime_origin"],
+    }
+
+
+def environment(output, config):
+    values = public_environment(output, config)
+    values.update({
         "POSTGRES_PASSWORD": secrets.token_hex(32),
         "PROMETEO_IDENTITY_DB_USER": "prometeo_identity_service",
         "PROMETEO_IDENTITY_DB_PASSWORD": secrets.token_hex(32),
@@ -122,16 +192,28 @@ def environment(output, config):
         "PROMETEO_CATALOG_DB_PASSWORD": secrets.token_hex(32),
         "PROMETEO_OPERATION_DB_USER": "prometeo_operation_service",
         "PROMETEO_OPERATION_DB_PASSWORD": secrets.token_hex(32),
-        "PUBLIC_HTTPS_PORT": config["port"],
-        "PUBLIC_API_ORIGIN": config["public_api_origin"],
-        "PUBLIC_API_AUTHORITY": config["public_api_origin"].removeprefix("https://"),
-        "REALTIME_HTTPS_PORT": 9443,
-        "REALTIME_PUBLIC_ORIGIN": "wss://localhost:9443",
         "JWT_KEY_ID": "dev-" + secrets.token_hex(8),
         "JWT_ISSUER": "prometeo-identity",
         "DPOP_MAX_AGE_SECONDS": 60,
-    }
+    })
     return "".join(f"{key}={dotenv_value(value)}\n" for key, value in values.items())
+
+
+def update_environment(output, config):
+    """Rewrite only derived keys; every existing secret is preserved."""
+    path = output / "dev.env"
+    wanted = public_environment(output, config)
+    result, seen = [], set()
+    for line in path.read_text().splitlines():
+        key, separator, _ = line.partition("=")
+        if separator and key in wanted:
+            result.append(f"{key}={dotenv_value(wanted[key])}")
+            seen.add(key)
+        else:
+            result.append(line)
+    result.extend(f"{key}={dotenv_value(value)}"
+                  for key, value in wanted.items() if key not in seen)
+    write_private(path, "\n".join(result) + "\n")
 
 
 RABBITMQ_USERS = {
@@ -571,18 +653,39 @@ def additive_files():
             + ["rabbitmq/p2b.env", "rabbitmq/operation.env", "rabbitmq/services.env"])
 
 
+UPGRADABLE_KEYS = {
+    "hosts", "port", "realtime_port", "cors_origins", "runtime_uid",
+    "runtime_gid", "public_api_origin", "public_realtime_origin",
+    "realtime_bind", "version",
+}
+
+
+def in_place_upgradable(existing, config):
+    """Hosts/ports/CORS change the public surface only; secrets stay intact."""
+    return all(existing.get(key) == config.get(key)
+               for key in set(existing) | set(config) if key not in UPGRADABLE_KEYS)
+
+
+def update_cors(output, config):
+    path = output / "nginx" / "cors_origins.conf"
+    cors = "".join(f'"{value}" "{value}";\n' for value in config["cors_origins"])
+    if path.read_text() != cors:
+        write_private(path, cors)
+
+
 def can_reuse(output, config, overwrite):
     entries = [path for path in output.iterdir() if path.name != ".prepare.lock"]
     if not entries:
-        return False
+        return None
     manifest = output / "manifest.json"
     if not manifest.is_file():
         raise ValueError("directorio no reconocido: no se modifica; use otro --output-dir")
-    existing = json.loads(manifest.read_text())
+    existing = manifest_config(json.loads(manifest.read_text()))
     if overwrite:
-        return False
-    if existing != config:
-        raise ValueError("configuración distinta; no se sobrescribe (rotación explícita: --overwrite)")
+        return None
+    if not in_place_upgradable(existing, config):
+        raise ValueError("configuración distinta; no se aplica en sitio "
+                         "(rotación explícita: --overwrite)")
     missing = [name for name in expected_files() if not (output / name).is_file()]
     if any(name not in additive_files() for name in missing):
         raise ValueError("material incompleto; no se repara ni rota sin --overwrite")
@@ -592,7 +695,23 @@ def can_reuse(output, config, overwrite):
             continue  # Additive material is created by extend_* below.
         if path.is_symlink() or stat.S_IMODE(path.stat().st_mode) != 0o600:
             raise ValueError("material existente no privado; revisar permisos/enlaces manualmente")
-    return True
+    return existing
+
+
+def ensure_public_certificates(output, config):
+    """Reissue only gateway/realtime material that lacks the requested hosts."""
+    hosts = config["hosts"]
+    expected = {
+        "gateway": [*hosts, "localhost", "127.0.0.1", "::1"],
+        "realtime": ["realtime", "localhost", *hosts],
+    }
+    reissued = []
+    for service, names in expected.items():
+        names = list(dict.fromkeys(names))
+        if not certificate_covers(output, service, names):
+            reissue_service(output, service, names)
+            reissued.append(service)
+    return reissued
 
 
 @contextmanager
@@ -627,15 +746,24 @@ def prepare(args):
         raise ValueError("directorio existente no privado; no se cambian sus permisos")
     output = private_directory(output)
     with preparation_lock(output):
-        if can_reuse(output, config, args.overwrite):
+        existing = can_reuse(output, config, args.overwrite)
+        if existing is not None:
             extend_catalog_material(output)
             extend_operation_material(output)
-            extend_realtime_material(output)
+            extend_realtime_material(output, config["hosts"])
             add_service_material(output, "reports", ["reports"])
             extend_rabbitmq_material(output)
             extend_rabbitmq_credentials(output)
             extend_integration_credentials(output)
-            print(f"Material existente conservado: {output / 'dev.env'}")
+            reissued = ensure_public_certificates(output, config)
+            update_cors(output, config)
+            update_environment(output, config)
+            manifest = json.dumps(config, indent=2) + "\n"
+            if (output / "manifest.json").read_text() != manifest:
+                write_private(output / "manifest.json", manifest)
+            note = ("; certificados reemitidos: " + ", ".join(reissued)
+                    + " (reinicie gateway/realtime)") if reissued else ""
+            print(f"Material existente conservado: {output / 'dev.env'}{note}")
             return
         with tempfile.TemporaryDirectory(prefix=".prepare-", dir=output) as temporary:
             staging = Path(temporary)

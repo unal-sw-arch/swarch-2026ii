@@ -289,13 +289,13 @@ salón, cierre por logout ni integración de stack; no completa P5.
 |---|---|---|
 | RF-013 parcial | [`services/realtime`](../../services/realtime), [contrato](realtime.md) | JWT RS256 local con aud/role emparejados y DPoP ES256 en el upgrade; `htu` sin query, sin token en URL; anti-replay `(jkt,jti)` en memoria; solo ACTIVE de identidad acepta. Sin introspección de token ni revocación global |
 | RNF-009 parcial | Mismo servicio y pruebas | TLS de listener; consulta AMQP TLS con verificación y 5 s; fallo de identidad/broker rechaza con 4401. Sin multi-instancia segura ni persistencia del anti-replay |
-| RNF-012 parcial | WSS directo al servicio, AMQP P2b para sesión | Solo ping/pong/error; sin datos de negocio ni suscripciones. Integrado en Compose bajo perfil `realtime`, solo loopback; el gateway no participa |
+| RNF-012 parcial | WSS directo al servicio, AMQP P2b para sesión | Solo ping/pong/error; sin datos de negocio ni suscripciones. Integrado en Compose bajo perfil `realtime`, en loopback para hosts locales y en `0.0.0.0` para un host LAN explícito; el gateway no participa |
 
 El detalle consta en el
 [plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-p5a-handshake-wss-de-realtime).
 
-La integración local (Compose, certificados, credenciales y puerto loopback) y
-el E2E real de WSS con identidad por AMQP quedaron verificados en un incremento
+La integración local (Compose, certificados, credenciales y puerto WSS) y el
+E2E real de WSS con identidad por AMQP quedaron verificados en un incremento
 posterior: login real, `ping`/`pong`, 4401 sin cabeceras/proof inválido/replay/
 token en query/sesión tras logout, paradas de identidad o broker y recuperación.
 La cola reply P2b es compartida, con un solo consumidor previsto.
