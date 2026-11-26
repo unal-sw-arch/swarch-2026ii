@@ -14,10 +14,11 @@ recuperación por snapshot versionado, su E2E de dos clientes y **pedidos v1.1**
 commiteados y verificados; reportes/MongoDB, la UI Linux renderizada de
 operación, la UI administrativa de reportes, las lecturas administrativas
 (historial, actividades, overview en Bogota) y los empleados con baja lógica
-también están implementados y verificados. Quedan la aceptación formal completa,
-migración de salones/layout legacy, borrado de historial, propina/cuentas
-divididas, Android, multi-instancia, respaldo y migración del backend anterior.
-**Outbox
+también están implementados y verificados; el backend de pagos v1.2 (cuentas,
+propina separada y cambio) y la propina en reportes están implementados, con la
+UI de cliente pendiente. Quedan la aceptación formal completa, migración de
+salones/layout legacy, borrado de historial, UI de pagos, Android,
+multi-instancia, respaldo y migración del backend anterior. **Outbox
 está descartado definitivamente y la revocación global de JWT queda fuera de
 alcance.** Consultar hashes vigentes con `git log` sobre las rutas afectadas.**
 Leer primero `AGENTS.md`, `CONTRIBUTING.md`, cargar `ub-mode` y revisar
@@ -232,17 +233,20 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
 - [x] Empleados/usuarios P8: solo mesero/admin, baja lógica con revocación de
   sesiones, auto-baja/último admin, asignaciones por diferencia y UI con
   activo/inactivo.
+- [x] Pagos v1.2 backend: cuentas por productos/importe, propina por cuenta,
+  tendered/change en efectivo, eventos y propina separada en reportes. Sin
+  devoluciones.
+- [ ] UI de pagos: cuentas, propina y cambio en el cliente operativo; propina
+  en la pantalla de reportes del admin.
 - [ ] Salones/layout: migrar la pantalla legacy a `/api/v1/operation`.
-- [ ] Pedidos v1.2 autorizable: propina, cuentas divididas por productos,
-  sobrepago/change; sin devoluciones.
 - [ ] P6: Android, aceptación formal completa y multi-instancia pendientes.
 
 **Siguiente acción vigente:** recuperación, pedidos v1.1, reportes/MongoDB, UI
-Linux, UI administrativa de reportes, lecturas administrativas P7 y empleados
-P8 están commiteados y verificados. No repetir aceptación P1/P2a/P2b, crear
-servicios no aprobados, limpiar recursos conservados ni marcar P2/P3/P5
-completos. Lo siguiente autorizable es migración de salones/layout,
-propina/cuentas divididas/change, respaldo, migración/retiro, Android y
+Linux, UI administrativa de reportes, lecturas administrativas P7, empleados P8
+y backend de pagos v1.2 están commiteados y verificados. No repetir aceptación
+P1/P2a/P2b, crear servicios no aprobados, limpiar recursos conservados ni
+marcar P2/P3/P5 completos. Lo siguiente autorizable es la UI de pagos, la
+migración de salones/layout, respaldo, migración/retiro, Android y
 multi-instancia. Nada de ello se infiere de este cierre. Las bitácoras inferiores conservan los estados
 históricos, no instrucciones vigentes.
 
@@ -1752,3 +1756,28 @@ Límites: sin evento realtime de baja/rol; un WSS abierto puede sobrevivir hasta
 su siguiente control. El cliente compone identidad y operación; una asignación
 puede quedar parcial si falla la segunda llamada. Sin importación de usuarios
 legacy ni reactivación desde la UI.
+
+## Evidencia pagos v1.2 backend y propina en reportes
+
+2026-11-26. Decisiones del usuario: propina por cuenta con porcentaje
+libre/importe manual; cuentas por productos o importe exacto; sobrepago solo en
+efectivo con cambio; sin devoluciones; ventas y propina separadas en reportes.
+
+- Operación: migración 0006 (`order_accounts`, `order_account_items`,
+  `account_id`/`tip`/`tendered`/`change` en pagos); snapshot con `accounts`,
+  `accountsTotal`, `unassigned`, `totalTip`; endpoints de alta/borrado/cobro de
+  cuentas; `payments`/`close` con propina y cambio; bloqueo de líneas con
+  cuentas; eventos `order.accounts_changed` y `order.account_paid`.
+- Reportes: `summary.tip`, `sales[].tip`, `overview.tipToday`; Mongo guarda
+  `tip` en `sales` y `daily`; snapshots antiguos leen 0; ventas/pagos no
+  incluyen propina.
+- UI de cuentas/propina/cambio y su presentación en reportes quedan para el
+  siguiente incremento.
+
+Pruebas: operación CTest **13/13** y PostgreSQL aislado con migración 0006;
+realtime **7/7**; reportes CTest **4/5** (Mongo omitido) y Mongo aislado
+aprobado. Evidencia: `/tmp/opencode/p9-payments/`.
+
+Límites: sin UI de cliente, sin E2E HTTPS real de cuentas, sin devoluciones y
+sin exactly-once/replay. La propina del alta de cuenta no se acepta: solo en el
+cobro.

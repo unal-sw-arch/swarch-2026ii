@@ -402,8 +402,8 @@ catálogo por eventos y eventos `order.*` con `ordersVersion`.
 
 | Requisito | Implementación / referencia portable | Evidencia y límite |
 |---|---|---|
-| RF-019 parcial | [`services/operation/features/orders`](../../services/operation/features/orders), migraciones 0003/0004 | Ocupación atómica, reutilización, traslado, pagos parciales, cierre y liberación; PostgreSQL concurrente y E2E real. Sin propina, cuentas por producto ni devoluciones |
-| RF-002 parcial | Misma feature y ambos clientes | Varios pagos por pedido con método/importe, restante y cierre al cubrir; E2E real. Sin sobrepago/change ni cuentas divididas |
+| RF-019 parcial | [`services/operation/features/orders`](../../services/operation/features/orders), migraciones 0003/0004/0006 | Ocupación atómica, reutilización, traslado, pagos parciales, cuentas por productos/importe, propina y cambio en efectivo; PostgreSQL y realtime. UI de cliente y devoluciones pendientes |
+| RF-002 parcial | Misma feature y ambos clientes | Backend v1.2 con pagos combinados, cuentas, propina separada y cambio; UI de cliente pendiente. Sin devoluciones |
 | RF-016 parcial | Historial de solo lectura | Pedidos cerrados/abiertos con filtro `waiting/eating/closed/all`, resumen por estado y pagos; PostgreSQL aislado. Sin borrado, filtro por fecha ni zona horaria |
 | RNF-001/RNF-010, admin reads | [`services/operation/features/activities`](../../services/operation/features/activities), [`http_controller`](../../services/operation/features/halls/http_controller.cpp), migración 0005 | `GET /activities` admin y registro best-effort de mutaciones; autor denormalizado desde JWT. Sin auditoría transaccional ni retención definida |
 | RNF-003 | [`services/catalog/features/catalog/product_events`](../../services/catalog/features/catalog/product_events.cpp), consumidor en operación | E2E real demuestra producto creado→RabbitMQ→proyección→`/products`; sin consulta directa catálogo→operación |
@@ -450,6 +450,21 @@ hasta su siguiente control. El cliente compone dos servicios y una asignación
 puede quedar parcial si falla la segunda llamada. Sin importación de usuarios
 legacy ni reactivación desde la UI.
 
+## Pagos v1.2: cuentas, propina y cambio
+
+Backend implementado en operación y proyección de propina en reportes. La UI de
+cuentas/propina/cambio en ambos clientes queda pendiente.
+
+| Requisito | Implementación / referencia portable | Evidencia y límite |
+|---|---|---|
+| RF-002/RF-003/RF-004 | [`operation/features/orders`](../../services/operation/features/orders), migración 0006, [`reports`](../../services/reports/features/reports) | Cuentas por productos/importe, propina por cuenta, tendered/change, cierre que exige cubrir el total; PostgreSQL aislado y CTest. Sin UI ni devoluciones |
+| RF-019 | Misma feature y eventos | `order.accounts_changed`/`order.account_paid` en operación y realtime; snapshot con `accounts`, `accountsTotal`, `unassigned`, `totalTip`; sin exactly-once |
+| Reportes | [`summary`](../../services/reports/features/reports/domain.cpp), Mongo | `summary.tip`, `sales[].tip`, `overview.tipToday`; ventas y propina separadas; documentos previos leen 0 |
+
+Límites: la UI de cliente, las pruebas reales HTTPS de cuentas y la aceptación
+formal siguen pendientes. No hay devoluciones, medias unidades ni propina en el
+alta de cuenta (solo en el cobro).
+
 ## Decisiones futuras de tiempo real y operación
 
 Base histórica: catálogo `6e3115d`; P1 documentado en `25023b8`. Se conserva toda la
@@ -473,7 +488,7 @@ anteriores. La columna describe el límite vigente, no una promesa de producció
 | RF-016 | Operación e historial | Ocultación lógica conservando contenido y trazabilidad, sin borrado físico; el admin conserva acceso a ocultos y no se retira por evento. Historial de cambios sigue pendiente |
 | RF-017 | Operación | **PARCIAL**: cambios parciales, último procesado por campo, versión atómica por salón, snapshot consistente y `/versions`; E2E real. Pendientes: historial y aceptación formal; sin replay |
 | RF-018 | Ambos Flutter Linux, HTTPS y WSS | Snapshot versionado, secuencia consecutiva, duplicados/antiguos, reparación HTTPS, revisión al abrir/reconectar/cada 30 s, reconexión 1–30 s, 4401 sin refresh y barrera de permisos. E2E real 1/1; sin replay |
-| RF-019 | Operación, dominio de pedidos | **PARCIAL v1**: pedido sobre mesa libre la ocupa; segundo pedido reutiliza el abierto; traslado exige mesa libre; cierre libera; externos. Pagos parciales, propina e historial pendientes |
+| RF-019 | Operación, dominio de pedidos | **PARCIAL v1.2 backend**: mesa libre/ocupada, reutilización, traslado, pagos parciales, cuentas, propina, cambio, cierre y liberación. UI de cuentas y aceptación formal pendientes; sin devoluciones |
 | RNF-012 | Todos los servicios, RabbitMQ TLS, NGINX, realtime | AMQP 0-9-1/TLS sin mTLS entre servicios; HTTPS por gateway y WSS directo, datos de negocio solo hacia Flutter. Canales P1/P2b/operación/realtime implementados con E2E de transporte; multi-instancia y reply privada pendientes |
 | RNF-013 | Operación → RabbitMQ → realtime | Permisos por suscripción con versión aparte; auditoría al abrir/restablecer consumo y cada 30 s; suspensión ante incoherencia o caída del consumidor, con auditoría fresca antes de reanudar. No retirada instantánea ni máximo de 30 s ante fallos |
 | RNF-014 | Operación, realtime y ambos Flutter | Publicación después de guardar puede perderse; la reparación es snapshot HTTPS+versiones y suscripción, sin replay. **Outbox descartado definitivamente**; sin exactly-once |

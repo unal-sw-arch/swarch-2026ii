@@ -16,9 +16,10 @@ implementados con pruebas y E2E; la UI Linux renderizada de operación está
 aceptada, la UI administrativa de reportes está implementada con pruebas de
 widget, las lecturas administrativas P7 (historial, actividades y overview en
 America/Bogota) y los empleados/usuarios con baja lógica están implementados y
-verificados. Siguen pendientes la migración de salones/layout, propina/cuentas
-divididas, respaldo, migración/retiro del backend anterior, Android y aceptación
-formal completa. Outbox está descartado definitivamente y la revocación global JWT
+verificados. El backend de cuentas divididas, propina y cambio en efectivo está
+implementado y reportes ya separa propina; su UI de cliente sigue pendiente.
+También quedan la migración de salones/layout, respaldo, migración/retiro del
+backend anterior, Android y aceptación formal completa. Outbox está descartado definitivamente y la revocación global JWT
 queda fuera de alcance.
 
 ## Lectura y autoridad

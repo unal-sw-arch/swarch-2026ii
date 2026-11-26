@@ -51,6 +51,7 @@ El gateway expone `/api/v1/reports/health` reescribiendo a `/health`.
   "date": "2026-11-26",
   "orders": 2,
   "total": 18000,
+  "tip": 500,
   "payments": {
     "count": 4,
     "total": 18000,
@@ -64,10 +65,11 @@ El gateway expone `/api/v1/reports/health` reescribiendo a `/health`.
 ```
 
 `orders` cuenta ventas cerradas únicas del salón y fecha. `total` suma sus
-totales. `payments.byMethod` agrupa los importes por el texto de método
-cobrado; no normaliza métodos. `topProducts` agrupa por `productId`, conserva
-el primer nombre proyectado y ordena por total descendente, cantidad
-descendente y `productId` ascendente.
+totales de productos; `tip` suma las propinas, separada de `total`.
+`payments.byMethod` agrupa los importes por el texto de método cobrado; no
+normaliza métodos. `topProducts` agrupa por `productId`, conserva el primer
+nombre proyectado y ordena por total descendente, cantidad descendente y
+`productId` ascendente.
 
 ### `GET /api/v1/reports/sales?hallId=N&limit=50`
 
@@ -85,6 +87,7 @@ descendente y `productId` ascendente.
       "order": {"id": 7, "hallId": 1, "status": "closed", "...": "snapshot completo"},
       "total": 8000,
       "totalPaid": 8000,
+      "tip": 500,
       "payments": [
         {"method": "cash", "amount": 5000},
         {"method": "card", "amount": 3000}
@@ -110,9 +113,10 @@ transporte JWT/DPoP y `Cache-Control: no-store` que el resto de lecturas.
 - Parámetros desconocidos, repetidos o valores inválidos: 400 `INVALID_QUERY`.
 - Zona horaria **America/Bogota** modelada como offset fijo UTC-5, sin DST ni
   `tzdata`; el día local empieza a las 05:00 UTC.
-- `salesToday`, `ordersToday` y `averageTicket` usan el día local actual;
-  `points` contiene las franjas del periodo y `topProduct` agrega las ventas del
-  rango.
+- `salesToday`, `ordersToday`, `tipToday` y `averageTicket` usan el día local
+  actual; `points` contiene las franjas del periodo y `topProduct` agrega las
+  ventas del rango. `tipToday` es solo propina y no altera las ventas ni los
+  puntos.
 
 ```json
 {
@@ -120,6 +124,7 @@ transporte JWT/DPoP y `Cache-Control: no-store` que el resto de lecturas.
   "range": 7,
   "salesToday": 21000,
   "ordersToday": 4,
+  "tipToday": 1500,
   "averageTicket": 5250,
   "points": [{"label": "20/11", "value": 3000}],
   "topProduct": {"name": "Café", "value": 3500, "quantity": 6},
@@ -176,13 +181,15 @@ publicado al host y volumen nombrado `reports_data`.
   "date": "2026-11-26",
   "total": 8000,
   "totalPaid": 8000,
+  "tip": 500,
   "orderJson": "<snapshot completo como texto JSON>",
   "updatedAt": "2026-11-26T12:00:05Z"
 }
 ```
 
 Índice `{hallId: 1, closedAt: -1}` (`hall_closed`). `orderJson` conserva el
-objeto recibido sin conversiones de tipos.
+objeto recibido sin conversiones de tipos. `tip` es la propina separada; los
+documentos antiguos sin el campo se leen como 0.
 
 ### `daily`
 
@@ -193,6 +200,7 @@ objeto recibido sin conversiones de tipos.
   "date": "2026-11-26",
   "orders": 2,
   "total": 18000,
+  "tip": 500,
   "payload": "<objeto summary serializado>",
   "updatedAt": "2026-11-26T12:00:05Z"
 }
@@ -235,10 +243,10 @@ JWT/DPoP y no crea sesión ni clave propias.
 ## Límites de esta v1
 
 - Sin escrituras ni anti-replay persistente; solo lecturas autenticadas.
-- Sin paginación por cursor, propinas, devoluciones ni reconstrucción histórica
-  fuera de los eventos recibidos. El overview agrupa por periodo y usa
-  America/Bogota; `categories` queda vacío hasta que la proyección guarde
-  categorías.
+- Sin paginación por cursor, devoluciones ni reconstrucción histórica fuera de
+  los eventos recibidos. El overview agrupa por periodo y usa America/Bogota;
+  `categories` queda vacío hasta que la proyección guarde categorías. La
+  propina se agrega aparte (`tip`/`tipToday`) y no infla las ventas.
 - Sin TLS en el wire de MongoDB dentro de la red interna; el acceso está
   aislado por red y autenticación.
 - Sin outbox, exactly-once ni replay de eventos perdidos; la proyección se

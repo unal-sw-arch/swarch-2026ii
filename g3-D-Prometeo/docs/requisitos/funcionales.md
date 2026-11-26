@@ -16,30 +16,30 @@ Todos los requisitos de esta sección provienen de decisiones expresas del usuar
 
 - **Descripción:** se podrá pagar con tarjeta, efectivo, transferencia o una mezcla de los tres, en cualquier orden.
 - **Prioridad:** pendiente de priorización.
-- **Estado:** parcial v1.1: pagos parciales con método e importe, varios por pedido, restante y cierre exacto; E2E real. Sin sobrepago/change, cuentas divididas ni propina.
-- **Criterios cubiertos:** cada medio se registra por separado y se pueden combinar en cualquier orden; una combinación conserva sus pagos individuales.
-- **Pendientes:** sobrepago/change, devoluciones, cuentas por productos y confirmación/duplicados de pago: PEN-02/PEN-03/PEN-05.
+- **Estado:** backend v1.2 implementado: pagos parciales, cuentas por productos/importe, propina separada y cambio en efectivo; UI de cliente pendiente. Sin devoluciones.
+- **Criterios cubiertos:** cada medio se registra por separado, se pueden combinar y una combinación conserva sus pagos individuales.
+- **Pendientes:** UI de cuentas/propina/cambio en ambos clientes, devoluciones y confirmación/duplicados de pago: PEN-02/PEN-03/PEN-05.
 
 ## RF-003 Cuenta por productos seleccionados
 
 - **Descripción:** la división de cuenta se hará seleccionando los productos que se van a pagar.
 - **Prioridad:** pendiente de priorización.
-- **Estado:** aprobado — pendiente de implementación.
+- **Estado:** backend implementado: cuentas por productos con cantidad entera o por importe exacto, sin exceder el total y con cierre que exige cubrirlo. UI de cliente pendiente.
 - **Criterios de aceptación:**
   - Dado un pedido con productos distintos, se puede seleccionar un subconjunto para conformar la cuenta a pagar.
   - Antes de pagar se distinguen los productos seleccionados de los no seleccionados.
   - La cuenta presentada para ese pago corresponde a los productos seleccionados, sin incorporar automáticamente los demás.
-- **Pendientes:** selección por línea/unidad/cantidad, fracciones o medias unidades, productos repetidos y pago mixto de esa cuenta: PEN-02 y PEN-03; no se aprueba el modelo de medias unidades del código existente.
+- **Pendientes:** UI de reparto y pago mixto de la cuenta; no se adoptan medias unidades. PEN-02/PEN-03.
 
 ## RF-004 Propina porcentual
 
 - **Descripción:** la interfaz ofrecerá un botón para agregar propina porcentual.
 - **Prioridad:** pendiente de priorización.
-- **Estado:** aprobado — pendiente de implementación.
+- **Estado:** decisión tomada: porcentaje libre por cobro o importe manual, aplicado por cuenta; backend v1.2 guarda `tip` separado de ventas y reportes lo agrega aparte. UI de cliente pendiente.
 - **Criterios de aceptación:**
   - El flujo de pago expone un botón identificable para propina porcentual.
   - Al activarlo se presenta el porcentaje y el importe resultante según la base y el redondeo que se acuerden.
-- **Pendientes:** porcentaje, base, redondeo y aplicación por cuenta o pedido: PEN-04; la aceptación del cálculo queda abierta hasta resolverlos, sin adoptar los valores del código anterior.
+- **Pendientes:** UI de propina porcentual/manual y su presentación en reportes; PEN-04.
 
 ## RF-005 Respaldo horario incremental confirmado
 
@@ -199,9 +199,9 @@ decisión de objetivo, no permiso para implementar sin una nueva propuesta.
 
 - **Descripción:** en un incremento posterior de pedidos, crear un pedido sobre una mesa libre la ocupará y bloqueará otro pedido hasta liberarla, con comprobación atómica.
 - **Prioridad:** FUTURA; fuera de aceptación del incremento actual y del recorrido mínimo de layout.
-- **Estado:** implementado parcialmente (pedidos v1.1): ocupación de mesa libre, reutilización del pedido abierto, traslado, pagos parciales con restante, cierre al cubrir el total, liberación de mesa e historial reciente. Verificado con PostgreSQL concurrente y E2E real.
-- **Aceptación futura:** cuentas separadas por productos, propina, devoluciones y aceptación formal completa.
-- **Pendientes:** detalles de pagos y ciclo de vida; no se incorporan reglas anteriores por inferencia.
+- **Estado:** implementado parcialmente (pedidos v1.2 backend): ocupación de mesa libre, reutilización, traslado, pagos parciales, cuentas por productos/importe, propina separada, cambio en efectivo, cierre al cubrir el total e historial. Verificado con PostgreSQL y realtime; UI de cliente pendiente.
+- **Aceptación futura:** UI de cuentas/propina/cambio, aceptación formal completa y sin devoluciones.
+- **Pendientes:** detalles de UI y ciclo de vida; no se incorporan reglas anteriores por inferencia.
 
 ## Inventario existente NO aprobado como alcance del reemplazo
 

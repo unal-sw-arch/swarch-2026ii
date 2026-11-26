@@ -238,6 +238,54 @@ zona horaria.
 devuelve `{hallId,waiting,eating,closed}` con los conteos de todos los pedidos
 del salón. No hay borrado de historial en este contrato.
 
+## Cuentas divididas, propina y cambio (v1.2)
+
+Un pedido puede dividirse en cuentas antes de cerrarse. Cada cuenta es de tipo
+`products` (líneas y cantidades enteras) o `amount` (importe exacto sin
+producto). La suma de subtotales nunca supera `total`; `unassigned` es lo que
+falta por asignar. No se usan medias unidades.
+
+`POST /api/v1/operation/orders/{orderId}/accounts`
+
+Cuerpo `{kind:"products",items:[{itemId,quantity}]}` o
+`{kind:"amount",amount}`. No acepta propina: la propina viaja en el cobro.
+- Solo pedido abierto y sin pagos directos (`ORDER_HAS_PAYMENTS`).
+- Cada línea se asigna como máximo a la cantidad disponible; una cuenta de
+  importe exige `amount>0`.
+- Responde 200 `{order:{...}}`. Errores: 404 `ORDER_NOT_FOUND`, 409
+  `ORDER_CLOSED`, 422 `VALIDATION_ERROR`.
+
+`DELETE /api/v1/operation/orders/{orderId}/accounts/{accountId}`
+
+Solo cuentas `open`; responde 200 `{order:{...}}`. Una cuenta pagada responde
+409 `ACCOUNT_PAID`; inexistente 404 `ACCOUNT_NOT_FOUND`.
+
+`POST /api/v1/operation/orders/{orderId}/accounts/{accountId}/pay`
+
+Cuerpo `{method,tip?,tendered?}`. Cobra el subtotal completo de la cuenta; no
+hay pagos parciales de una cuenta. `tip` es entero >=0 y no cubre el total.
+- Efectivo: `tendered` opcional; si falta se asume `subtotal+tip`; si viene,
+  debe ser >= y se calcula `change=tendered-subtotal-tip`.
+- Tarjeta/transferencia: `tendered` debe faltar o ser igual al debido; `change=0`.
+- Responde 200 `{order:{...}}`; 409 `ACCOUNT_PAID`/`ORDER_CLOSED`; 404
+  `ACCOUNT_NOT_FOUND`; 422 `VALIDATION_ERROR`.
+
+Mientras existan cuentas, añadir/cambiar/quitar líneas responde 409
+`ACCOUNTS_EXIST`; entrega y traslado siguen permitidos. Un pago directo con
+cuentas existentes responde 409 `ACCOUNTS_REQUIRED`. `close` con cuentas exige
+todas pagadas (409 `ACCOUNTS_OPEN`) y `accountsTotal==total` (422
+`ACCOUNTS_INCOMPLETE`); no crea un pago nuevo.
+
+En pedidos sin cuentas, `payments` y `close` aceptan `tip?` y `tendered?`. El
+sobrepago solo se representa en efectivo con `tendered`; `amount` sigue limitado
+por `PAYMENT_EXCEEDS_TOTAL`. El snapshot añade `accounts`, `accountsTotal`,
+`unassigned` y `totalTip`; `payments` añade `accountId`, `tip`, `tendered` y
+`change`. `totalPaid` sigue sumando solo importes aplicados; `totalTip` suma
+propinas y el cambio no es venta ni propina.
+
+La migración `0006` añade cuentas, asignaciones y metadatos de pago; los pagos
+anteriores quedan con `tip=0`, `account_id=NULL` y `tendered/change=NULL`.
+
 ## Eventos de operación
 
 Se amplía la lista cerrada con:
@@ -249,6 +297,8 @@ Se amplía la lista cerrada con:
 - `order.delivered`
 - `order.transferred`
 - `order.payment_added`
+- `order.accounts_changed`
+- `order.account_paid`
 - `order.closed`
 
 El envelope mantiene `hallId`, `layoutVersion`, `permissionsVersion`, `kind`,
@@ -273,8 +323,9 @@ respuesta se conservan y el cliente repara por HTTPS. Sin outbox ni replay.
 
 ## Límites de esta v1
 
-- Pagos parciales e historial de solo lectura implementados; sin cuentas
-  separadas, propina, borrado de historial ni pedidos externos con reparto.
+- Pagos parciales, cuentas separadas, propina y cambio en efectivo
+  implementados; sin devoluciones, borrado de historial, medias unidades ni
+  pedidos externos con reparto.
 - Sin edición de `productId` de una línea; se quita y se añade otra.
 - Sin fusión de pedidos entre mesas; trasladar exige mesa libre.
 - Sin estado de cocina distinto de entregado/pendiente.

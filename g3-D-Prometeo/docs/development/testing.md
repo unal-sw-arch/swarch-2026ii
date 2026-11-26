@@ -411,3 +411,25 @@ Evidencia: `/tmp/opencode/p8-employees/` y los informes `backend-REPORT.md` y
 `admin-client-REPORT.md`. Límites: sin evento realtime de baja/rol, sin E2E
 HTTPS real de empleados, sin concurrencia de dos procesos reales y sin
 reactivación desde la UI.
+
+## Resultado de pagos v1.2 backend y propina en reportes
+
+2026-11-26. Cuentas divididas, propina separada y cambio en efectivo en el
+backend; propina agregada aparte en reportes. Sin UI de cliente todavía.
+
+| Verificación | Resultado |
+|---|---|
+| CTest operación | **13/13**; PostgreSQL aislado con migración 0006 |
+| Realtime CTest | **7/7**; kinds `order.accounts_changed`/`order.account_paid` |
+| CTest reportes | **4/5**; Mongo omitido sin base |
+| Mongo aislado reportes | Pasó; `tip` en summary/sales y `tipToday` |
+| `git diff --check` | Sin errores |
+
+Operación añade cuentas por productos/importe, propina por cuenta, `tendered`
+y `change`, cierre que exige `accountsTotal==total` y bloqueo de líneas con
+cuentas. Reportes mantiene `total` como productos y expone `tip`/`tipToday`
+aparte. Documentos Mongo antiguos sin propina se leen como 0.
+
+Evidencia: `/tmp/opencode/p9-payments/` y los informes `backend-REPORT.md` y
+`reports-REPORT.md`. Límites: sin UI de cuentas/propina/cambio, sin E2E HTTPS
+real de estos flujos y sin devoluciones.
