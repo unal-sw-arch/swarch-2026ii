@@ -320,6 +320,21 @@ la revocación de una sesión tras logout. Realtime aún no los consume.
 El detalle consta en el
 [plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-p5bc-contratos-de-permisos-y-revocación).
 
+## Incremento P5d: suscripciones y eventos realtime
+
+Realtime acepta suscripciones por salón, consulta permisos a operación, reenvía
+eventos reales y cierra los WSS de una sesión revocada. Integrado en Compose y
+verificado con consumidores AMQP reales.
+
+| Requisito | Implementación / referencia portable | Evidencia y límite |
+|---|---|---|
+| RF-018 parcial | [`services/realtime/features/subscriptions`](../../services/realtime/features/subscriptions), [contrato](realtime.md) | `subscribe`/`unsubscribe`/`event` con versiones; admin siempre, mesero asignado y visible; `hall.hidden` y `employee.removed` retiran con `HALL_FORBIDDEN`. Sin snapshot ni replay |
+| RF-014 parcial | Consumidor de `session.revoked` | Logout real cierra 4401 solo la sesión revocada; la otra sigue recibiendo eventos. Sin garantía si el evento se pierde |
+| RNF-012 parcial | Topología/ACL y Compose | Consumidores reales con prefetch 1 y ack; 8 claves de operación y 20 variables; cola de eventos por instancia. Sin multi-instancia ni reconexión |
+
+El detalle consta en el
+[plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-p5d-suscripciones-y-e2e-real).
+
 ## Decisiones futuras de tiempo real y operación
 
 Base histórica: catálogo `6e3115d`; P1 documentado en `25023b8`. Se conserva toda la

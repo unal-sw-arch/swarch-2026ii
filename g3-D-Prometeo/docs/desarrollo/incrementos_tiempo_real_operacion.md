@@ -182,8 +182,10 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
   verificados; consumidor realtime y P5b pendientes.
 - [x] P5b: consulta AMQP de permisos en operación y ACL de realtime.
 - [x] P5c: identidad publica `session.revoked` tras logout efectivo.
-- [ ] P5d: consumidor realtime de eventos, suscripciones, permisos y cierre
-  4401 por revocación; E2E real y P6d pendientes.
+- [x] P5d: consumidor realtime de eventos y revocaciones, suscripciones,
+  permisos por salón y cierre 4401; E2E real de stack verificado.
+- [ ] P5: snapshot inicial, replay, comprobación periódica de permisos,
+  reconexión automática, multi-instancia y clientes Flutter WSS pendientes.
 - [ ] P5: suscripciones, eventos, permisos/snapshot, cierre por logout e
   integración de stack pendientes.
 - [ ] P6a–d: planes aprobados / implementación / pruebas / revisión / hashes.
@@ -1320,3 +1322,36 @@ operación exige 8 claves y `prepare_dev` aún no las genera (siguiente
 integración). Los E2E de P5c retuvieron recursos propios pendientes de limpieza
 autorizada. Sin consumidor realtime, exactly-once ni outbox. Evidencia en
 `/tmp/opencode/p5b-contract/` y `/tmp/opencode/p5c-revocation/`.
+
+## Evidencia P5d: suscripciones y E2E real
+
+Task de integración final, 2026-11-26, worker OpenCode/Orca sin subagentes;
+base `fad0f8c`. Se integró P5d en prepare_dev/Compose (8 claves de operación y
+20 variables de servicio) y se corrigió un fallo real autorizado: operación
+publica `entityId:null` en eventos de salón y el consumidor exigía entero.
+Ahora el modelo conserva opcional y solo permite null en los tres eventos de
+salón (`hall.created`, `hall.shown`, `hall.hidden`); el resto exige entero
+positivo.
+
+| Comando / evidencia | Resultado |
+|---|---|
+| Suite local | **134 OK**, 1 skip |
+| Build/CTest offline | identidad 7/7, operación 8/8, realtime **6/6** (opt-in omitidos) |
+| Compose config con/sin secretos | exit 0 |
+| E2E real aislado (stack nuevo, consumidores reales) | `outcome=passed` |
+| Regresiones del coordinador | typecheck 0; npm 13/13; Flutter 87/87 y 65/65 |
+
+Escenarios E2E: login y WSS admin/mesero; `subscribed` con versiones; evento
+`table.updated` tras editar; mesero asignado recibe eventos; no asignado y oculto
+`HALL_FORBIDDEN` sin cerrar; `hall.hidden` retira a ambos con `HALL_FORBIDDEN` y
+no llegan eventos posteriores; `employee.removed` retira solo al mesero; logout
+de una sesión cierra **solo** su WSS con 4401 y la otra sigue recibiendo; token
+revocado cierra 4401; RabbitMQ/identidad caídos dan `UNAVAILABLE`/4401 y se
+recuperan reiniciando servicios; modo degradado sin AMQP rechaza todo. Los
+consumidores reales se comprobaron con `rabbitmqctl list_consumers`.
+
+Límites: sin snapshot inicial, replay, exactly-once, orden global,
+multi-instancia, comprobación periódica de permisos ni reconexión automática;
+la revocación es best-effort y la restauración puede requerir purgar la reply
+P2b compartida. Sin clientes Flutter WSS ni UI real. Evidencia en
+`/tmp/opencode/p5d-integration/`.
