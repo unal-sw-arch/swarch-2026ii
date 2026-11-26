@@ -1,6 +1,8 @@
 #include "domain.h"
+#include <algorithm>
 #include <charconv>
 #include <initializer_list>
+#include <regex>
 namespace operation {
 namespace {
 void require_fields(const Json::Value& body, std::initializer_list<const char*> required,
@@ -61,6 +63,45 @@ std::string text_value(const Json::Value& value, std::size_t maximum) {
     if (text.empty() || text.find('\0') != std::string::npos || text.size() > maximum)
         throw AuthError(400, "VALIDATION_ERROR");
     return text;
+}
+std::string trim_ascii(std::string value) {
+    auto space = [](unsigned char c) {
+        return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v';
+    };
+    std::size_t begin = 0, end = value.size();
+    while (begin < end && space(static_cast<unsigned char>(value[begin]))) ++begin;
+    while (end > begin && space(static_cast<unsigned char>(value[end - 1]))) --end;
+    return value.substr(begin, end - begin);
+}
+// Optional customer note (order description or line specifications): a
+// trimmed string up to `maximum` or null. An all-blank string is null too.
+std::optional<std::string> optional_note(const Json::Value& value, std::size_t maximum) {
+    if (value.isNull()) return std::nullopt;
+    if (!value.isString()) throw AuthError(400, "INVALID_JSON");
+    auto text = trim_ascii(value.asString());
+    if (text.find('\0') != std::string::npos || text.size() > maximum)
+        throw AuthError(422, "VALIDATION_ERROR");
+    if (text.empty()) return std::nullopt;
+    return text;
+}
+std::vector<int> id_values(const Json::Value& value) {
+    if (!value.isArray()) throw AuthError(400, "INVALID_JSON");
+    std::vector<int> ids;
+    for (const auto& item : value) {
+        if ((item.type() != Json::intValue && item.type() != Json::uintValue) ||
+            !item.isInt64())
+            throw AuthError(400, "INVALID_JSON");
+        auto id = item.asInt64();
+        if (id < 1 || id > 2147483647) throw AuthError(422, "VALIDATION_ERROR");
+        if (std::find(ids.begin(), ids.end(), static_cast<int>(id)) != ids.end())
+            throw AuthError(422, "VALIDATION_ERROR");
+        ids.push_back(static_cast<int>(id));
+    }
+    return ids;
+}
+std::optional<int> optional_parent(const Json::Value& body, const char* field) {
+    if (!body.isMember(field) || body[field].isNull()) return std::nullopt;
+    return positive_field(body, field);
 }
 Json::Value optional_int_json(const std::optional<int>& value) {
     return value ? Json::Value(*value) : Json::Value(Json::nullValue);
@@ -195,6 +236,7 @@ Json::Value order_json(const Order& order) {
     value["closedAt"] = optional_text_json(order.closed_at);
     value["closedBy"] = optional_int_json(order.closed_by);
     value["paymentMethod"] = optional_text_json(order.payment_method);
+    value["description"] = optional_text_json(order.description);
     value["items"] = Json::Value(Json::arrayValue);
     for (const auto& item : order.items) {
         Json::Value line;
@@ -204,6 +246,13 @@ Json::Value order_json(const Order& order) {
         line["unitValue"] = Json::Int64(item.unit_value);
         line["quantity"] = item.quantity;
         line["deliveredQuantity"] = item.delivered_quantity;
+        line["specifications"] = optional_text_json(item.specifications);
+        line["parentOrderItemId"] = optional_int_json(item.parent_order_item_id);
+        line["removedIngredientIds"] = Json::Value(Json::arrayValue);
+        for (int id : item.removed_ingredient_ids)
+            line["removedIngredientIds"].append(id);
+        line["categoryName"] = item.category_name;
+        line["categorySpecial"] = item.category_special;
         value["items"].append(line);
     }
     value["total"] = Json::Int64(order_total(order));
@@ -251,6 +300,16 @@ Json::Value product_json(const CatalogProduct& product) {
     value["active"] = product.active;
     value["menuId"] = product.menu_id;
     value["categoryId"] = product.category_id;
+    value["description"] = optional_text_json(product.description);
+    value["categoryName"] = product.category_name;
+    value["categorySpecial"] = product.category_special;
+    value["ingredients"] = Json::Value(Json::arrayValue);
+    for (const auto& ingredient : product.ingredients) {
+        Json::Value item;
+        item["id"] = ingredient.id;
+        item["name"] = ingredient.name;
+        value["ingredients"].append(item);
+    }
     return value;
 }
 Json::Value products_json(const HallProducts& products) {
@@ -270,8 +329,76 @@ std::optional<std::string> parse_create_external(const Json::Value& body) {
     return text_value(body["customerName"], 80);
 }
 AddItemCommand parse_add_item(const Json::Value& body) {
-    require_exact(body, {"productId", "quantity"});
-    return {positive_field(body, "productId"), bounded_quantity(body, "quantity")};
+    require_fields(body, {"productId", "quantity"},
+        {"specifications", "removedIngredientIds", "parentItemId"});
+    AddItemCommand command;
+    command.product_id = positive_field(body, "productId");
+    command.quantity = bounded_quantity(body, "quantity");
+    if (body.isMember("specifications"))
+        command.specifications = optional_note(body["specifications"], 1000);
+    if (body.isMember("removedIngredientIds") && !body["removedIngredientIds"].isNull())
+        command.removed_ingredient_ids = id_values(body["removedIngredientIds"]);
+    command.parent_item_id = optional_parent(body, "parentItemId");
+    return command;
+}
+BatchAddCommand parse_add_items_batch(const Json::Value& body) {
+    require_fields(body, {"items"}, {"description"});
+    if (!body["items"].isArray() || body["items"].empty())
+        throw AuthError(422, "VALIDATION_ERROR");
+    BatchAddCommand command;
+    if (body.isMember("description")) {
+        command.description_present = true;
+        command.description = optional_note(body["description"], 1000);
+    }
+    const auto& items = body["items"];
+    for (Json::ArrayIndex index = 0; index < items.size(); ++index) {
+        const auto& raw = items[index];
+        require_fields(raw, {"productId", "quantity"},
+            {"specifications", "removedIngredientIds", "parentIndex"});
+        BatchItemCommand item;
+        item.product_id = positive_field(raw, "productId");
+        item.quantity = bounded_quantity(raw, "quantity");
+        if (raw.isMember("specifications"))
+            item.specifications = optional_note(raw["specifications"], 1000);
+        if (raw.isMember("removedIngredientIds") && !raw["removedIngredientIds"].isNull())
+            item.removed_ingredient_ids = id_values(raw["removedIngredientIds"]);
+        if (raw.isMember("parentIndex") && !raw["parentIndex"].isNull()) {
+            auto parent = integer_field(raw["parentIndex"]);
+            if (parent < 0 || parent >= static_cast<long long>(index))
+                throw AuthError(422, "VALIDATION_ERROR");
+            item.parent_index = static_cast<int>(parent);
+        }
+        command.items.push_back(item);
+    }
+    return command;
+}
+UpdateOrderCommand parse_update_order(const Json::Value& body) {
+    require_fields(body, {"description"}, {});
+    UpdateOrderCommand command;
+    command.description = optional_note(body["description"], 1000);
+    return command;
+}
+UpdateItemCommand parse_update_item(const Json::Value& body) {
+    require_fields(body, {}, {"quantity", "specifications",
+        "removedIngredientIds", "parentItemId"});
+    if (body.empty()) throw AuthError(400, "INVALID_JSON");
+    UpdateItemCommand command;
+    if (body.isMember("quantity"))
+        command.quantity = bounded_quantity(body, "quantity");
+    if (body.isMember("specifications")) {
+        command.specifications_present = true;
+        command.specifications = optional_note(body["specifications"], 1000);
+    }
+    if (body.isMember("removedIngredientIds")) {
+        command.removed_ingredients_present = true;
+        if (!body["removedIngredientIds"].isNull())
+            command.removed_ingredient_ids = id_values(body["removedIngredientIds"]);
+    }
+    if (body.isMember("parentItemId")) {
+        command.parent_present = true;
+        command.parent_item_id = optional_parent(body, "parentItemId");
+    }
+    return command;
 }
 int parse_item_quantity(const Json::Value& body) {
     require_exact(body, {"quantity"});
@@ -340,5 +467,29 @@ int parse_history_limit(const std::string& raw) {
         limit < 1 || limit > 200)
         throw AuthError(400, "VALIDATION_ERROR");
     return limit;
+}
+std::optional<std::string> parse_history_time(const std::string& raw) {
+    if (raw.empty()) return std::nullopt;
+    static const std::regex pattern(
+        R"(^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(\.[0-9]+)?Z$)");
+    std::smatch match;
+    if (!std::regex_match(raw, match, pattern)) throw AuthError(400, "VALIDATION_ERROR");
+    int year = std::stoi(match[1]), month = std::stoi(match[2]), day = std::stoi(match[3]);
+    int hour = std::stoi(match[4]), minute = std::stoi(match[5]), second = std::stoi(match[6]);
+    static const int days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    bool leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    int maximum_day = month == 2 && leap ? 29 : (month >= 1 && month <= 12 ? days[month - 1] : 0);
+    if (month < 1 || month > 12 || day < 1 || day > maximum_day ||
+        hour > 23 || minute > 59 || second > 59)
+        throw AuthError(400, "VALIDATION_ERROR");
+    // PostgreSQL normalises the literal; the service only validates shape and
+    // calendar ranges so a malformed bound never becomes a database error.
+    return raw;
+}
+std::optional<std::string> parse_history_payment_method(const std::string& raw) {
+    if (raw.empty()) return std::nullopt;
+    if (raw.find('\0') != std::string::npos || raw.size() > 40)
+        throw AuthError(400, "VALIDATION_ERROR");
+    return raw;
 }
 }  // namespace operation

@@ -6,7 +6,9 @@
 - `postgres`: conexión libpq TLS verify-full, SQL parametrizado y replay propio.
 - `read_model`: snapshot transaccional compatible con `readCatalog` D1.
 - `mutations`: comandos administrativos transaccionales y reglas fuente.
-- `product_events`: cuerpo `product.upserted`, `hallIds` efectivos y publicador
+- `product_events`: cuerpo `product.upserted` con `hallIds` efectivos,
+  `description`, `categoryName` (ruta con ` › ` desde la raíz),
+  `categorySpecial` e `ingredients:[{id,name}]` ordenados por id; publicador
   best-effort sobre una frontera de transporte inyectable.
 - `amqp_product_transport`: transporte AMQP/TLS con confirmación positiva.
 

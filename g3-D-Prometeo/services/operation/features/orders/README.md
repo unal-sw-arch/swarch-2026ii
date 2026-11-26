@@ -85,3 +85,40 @@
   `tendered` y `change`.
 - La migración `0006` añade cuentas, asignaciones y los metadatos de pago con
   `tip=0`, `account_id=NULL` y `tendered/change=NULL` para pagos previos.
+
+## Personalización, jerarquía y deshacer entrega (v1.3)
+
+- La migración `0007` añade `orders.description` (nota general, <=1000),
+  `order_items.specifications` (<=1000), `parent_order_item_id` (FK a la misma
+  tabla, `ON DELETE CASCADE`, sin autoparentesco), `category_name`,
+  `category_special` y `order_item_removed_ingredients`.
+- La proyección `catalog_products` incorpora `description`, `category_name`,
+  `category_special` e `ingredients` (`[{id,name}]` ordenado por id). Los
+  eventos antiguos se aceptan con `NULL`, `''`, `false` y `[]`.
+- `POST /orders/{id}/items` acepta `specifications`, `removedIngredientIds` y
+  `parentItemId`. Los ingredientes deben pertenecer al producto. Una línea hija
+  exige categoría especial; el padre debe existir en el mismo pedido, no ser la
+  misma línea y no ser especial. Los errores de ingrediente/parentesco son 422
+  `VALIDATION_ERROR`; un padre inexistente es 404 `ITEM_NOT_FOUND`.
+- `POST /orders/{id}/items/batch` acepta `description?` e `items` con
+  `parentIndex` (índice anterior del mismo array). Inserta todo o nada en una
+  transacción y publica un único `order.item_added` con el snapshot completo; no
+  reemplaza líneas existentes.
+- `PATCH /orders/{id}` actualiza solo `description` (string recortado <=1000 o
+  null). Si el valor cambia incrementa la versión y publica `order.updated`; el
+  mismo valor es un no-op 200. `PATCH /orders/{id}/items/{itemId}` acepta al
+  menos uno de `quantity`, `specifications`, `removedIngredientIds` y
+  `parentItemId`, revalida ingredientes/parentesco y devuelve el snapshot.
+- Quitar una línea padre con hijos responde 409 `ITEM_HAS_CHILDREN`. No existe
+  índice histórico de unidad/fecha: `POST /orders/{id}/items/{itemId}/undo-delivery`
+  resta una unidad entregada y publica `order.delivery_undone`; sin unidades
+  entregadas responde 409 `ITEM_NOT_DELIVERED`.
+- `GET /halls/{id}/orders/history` admite `from`/`to` RFC3339 UTC
+  (`from <= closed_at < to`) y `paymentMethod` 1..40, que coincide con
+  `orders.payment_method` o con cualquier pago del pedido. `from`, `to` y
+  `paymentMethod` ausentes no filtran; un valor inválido responde 400
+  `VALIDATION_ERROR`. El resumen no cambia.
+- El total sigue siendo la suma de `unitValue * quantity` de todas las líneas,
+  padres e hijos. El snapshot y el historial incluyen `description` y, por
+  línea, `specifications`, `parentOrderItemId`, `removedIngredientIds`,
+  `categoryName` y `categorySpecial`.

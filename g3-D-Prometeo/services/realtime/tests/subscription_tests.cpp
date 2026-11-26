@@ -268,7 +268,8 @@ void operation_events() {
     for (const auto* kind : {"order.created", "order.item_added", "order.item_updated",
              "order.item_removed", "order.delivered", "order.transferred",
              "order.payment_added", "order.closed",
-             "order.accounts_changed", "order.account_paid"}) {
+             "order.accounts_changed", "order.account_paid",
+             "order.delivery_undone", "order.updated"}) {
         auto order_event = parse_operation_event(
             std::string(R"({"hallId":2,"layoutVersion":5,"permissionsVersion":2,"ordersVersion":21,"kind":")") +
             kind +
@@ -359,7 +360,8 @@ void operation_events() {
     for (const auto* kind : {"order.created", "order.item_added", "order.item_updated",
              "order.item_removed", "order.delivered", "order.transferred",
              "order.payment_added", "order.closed",
-             "order.accounts_changed", "order.account_paid"})
+             "order.accounts_changed", "order.account_paid",
+             "order.delivery_undone", "order.updated"})
         check(!event_forbids_subscription(event(1, kind, 41), 7),
             "order events never change removal rules");
 }

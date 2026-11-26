@@ -4,7 +4,7 @@
 #include <ctime>
 namespace operation {
 namespace {
-const std::array<const char*, 25> kinds{
+const std::array<const char*, 27> kinds{
     "hall.created", "hall.hidden", "hall.shown",
     "employee.assigned", "employee.removed",
     "table.created", "table.updated", "table.deleted",
@@ -14,7 +14,8 @@ const std::array<const char*, 25> kinds{
     "order.created", "order.item_added", "order.item_updated",
     "order.item_removed", "order.delivered", "order.transferred",
     "order.payment_added", "order.closed",
-    "order.accounts_changed", "order.account_paid"};
+    "order.accounts_changed", "order.account_paid",
+    "order.delivery_undone", "order.updated"};
 bool supported(const std::string& kind) {
     return std::any_of(kinds.begin(), kinds.end(),
         [&](const char* candidate) { return kind == candidate; });

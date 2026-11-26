@@ -28,6 +28,17 @@ Json::Value projection(const Json::Value& product) {
     value["menuId"] = product["menuId"];
     value["categoryId"] = product["categoryId"];
     value["hallIds"] = product["hallIds"];
+    // Customization fields are additive. A caller that still builds the old
+    // seven-field projection publishes the documented defaults instead of
+    // emitting a partial/invalid body.
+    value["description"] = product.isMember("description")
+        ? product["description"] : Json::Value(Json::nullValue);
+    value["categoryName"] = product.isMember("categoryName")
+        ? product["categoryName"] : Json::Value("");
+    value["categorySpecial"] = product.isMember("categorySpecial")
+        ? product["categorySpecial"] : Json::Value(false);
+    value["ingredients"] = product.isMember("ingredients") && product["ingredients"].isArray()
+        ? product["ingredients"] : Json::Value(Json::arrayValue);
     return value;
 }
 }

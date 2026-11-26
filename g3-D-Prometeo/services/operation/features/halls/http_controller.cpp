@@ -225,7 +225,12 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
                 auto raw_limit = request->getParameter("limit");
                 auto limit = raw_limit.empty() ? 50 : parse_history_limit(raw_limit);
                 auto status = parse_history_status(request->getParameter("status"));
-                auto history = orders_.order_history(proof.user_id, id, status, limit);
+                auto from = parse_history_time(request->getParameter("from"));
+                auto to = parse_history_time(request->getParameter("to"));
+                auto payment_method = parse_history_payment_method(
+                    request->getParameter("paymentMethod"));
+                auto history = orders_.order_history(proof.user_id, id, status, limit,
+                    from, to, payment_method);
                 if (!history) throw AuthError(404, "HALL_NOT_FOUND");
                 if (!can_view_layout(proof, history->hall)) throw AuthError(403, "HALL_FORBIDDEN");
                 return response(200, order_history_json(*history));
@@ -487,14 +492,45 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             return response(201, body);
         }
         if (verb == "POST" &&
+            std::regex_match(path, match,
+                std::regex(R"(/api/v1/operation/orders/([^/]+)/items/batch)"))) {
+            int order_id = required_id(match[1].str(), "ORDER_NOT_FOUND");
+            authorize_order(proof, order_id);
+            auto command = parse_add_items_batch(json_body(request));
+            auto change = orders_.add_items_batch(order_id, command);
+            publish_order(change, "order.item_added");
+            record_activity(proof, "Pedidos", std::to_string(command.items.size()) +
+                " líneas añadidas al pedido " + std::to_string(order_id),
+                change.order.hall_id);
+            Json::Value body;
+            body["order"] = order_json(change.order);
+            return response(200, body);
+        }
+        if (verb == "POST" &&
             std::regex_match(path, match, std::regex(R"(/api/v1/operation/orders/([^/]+)/items)"))) {
             int order_id = required_id(match[1].str(), "ORDER_NOT_FOUND");
             authorize_order(proof, order_id);
             auto command = parse_add_item(json_body(request));
-            auto change = orders_.add_item(order_id, command.product_id, command.quantity);
+            auto change = orders_.add_item(order_id, command);
             publish_order(change, "order.item_added");
             record_activity(proof, "Pedidos", "Línea añadida al pedido " +
                 std::to_string(order_id), change.order.hall_id);
+            Json::Value body;
+            body["order"] = order_json(change.order);
+            return response(200, body);
+        }
+        if (verb == "PATCH" &&
+            std::regex_match(path, match, std::regex(R"(/api/v1/operation/orders/([^/]+))"))) {
+            int order_id = required_id(match[1].str(), "ORDER_NOT_FOUND");
+            authorize_order(proof, order_id);
+            auto command = parse_update_order(json_body(request));
+            auto change = orders_.update_order(order_id, command);
+            if (change.effective) {
+                publish_order(change, "order.updated");
+                record_activity(proof, "Pedidos", "Nota del pedido " +
+                    std::to_string(order_id) + " actualizada",
+                    change.order.hall_id);
+            }
             Json::Value body;
             body["order"] = order_json(change.order);
             return response(200, body);
@@ -505,8 +541,8 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             int order_id = required_id(match[1].str(), "ORDER_NOT_FOUND");
             int item_id = required_id(match[2].str(), "ITEM_NOT_FOUND");
             authorize_order(proof, order_id);
-            auto quantity = parse_item_quantity(json_body(request));
-            auto change = orders_.update_item_quantity(order_id, item_id, quantity);
+            auto command = parse_update_item(json_body(request));
+            auto change = orders_.update_item(order_id, item_id, command);
             if (change.effective) {
                 publish_order(change, "order.item_updated");
                 record_activity(proof, "Pedidos", "Línea " + std::to_string(item_id) +
@@ -542,6 +578,20 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             auto change = orders_.deliver(order_id, item_id, quantity);
             publish_order(change, "order.delivered");
             record_activity(proof, "Pedidos", "Entrega registrada en el pedido " +
+                std::to_string(order_id), change.order.hall_id);
+            Json::Value body;
+            body["order"] = order_json(change.order);
+            return response(200, body);
+        }
+        if (verb == "POST" &&
+            std::regex_match(path, match,
+                std::regex(R"(/api/v1/operation/orders/([^/]+)/items/([^/]+)/undo-delivery)"))) {
+            int order_id = required_id(match[1].str(), "ORDER_NOT_FOUND");
+            int item_id = required_id(match[2].str(), "ITEM_NOT_FOUND");
+            authorize_order(proof, order_id);
+            auto change = orders_.undo_delivery(order_id, item_id);
+            publish_order(change, "order.delivery_undone");
+            record_activity(proof, "Pedidos", "Entrega deshecha en el pedido " +
                 std::to_string(order_id), change.order.hall_id);
             Json::Value body;
             body["order"] = order_json(change.order);

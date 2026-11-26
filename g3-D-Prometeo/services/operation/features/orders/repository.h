@@ -34,7 +34,10 @@ public:
     // COALESCE(closed_at, opened_at) DESC, id DESC. Nullopt means every status.
     // Limited to 1..200 rows. Nullopt result means the hall does not exist.
     virtual std::optional<OrderHistory> order_history(
-        int user_id, int hall_id, std::optional<OrderStatus> status, int limit) = 0;
+        int user_id, int hall_id, std::optional<OrderStatus> status, int limit,
+        std::optional<std::string> from = std::nullopt,
+        std::optional<std::string> to = std::nullopt,
+        std::optional<std::string> payment_method = std::nullopt) = 0;
     // Counts of every order of the hall by status. Nullopt means the hall does
     // not exist.
     virtual std::optional<OrderHistorySummary> order_history_summary(int hall_id) = 0;
@@ -42,7 +45,31 @@ public:
     virtual OrderChange create_external_order(int hall_id,
         const std::optional<std::string>& customer_name, int user_id) = 0;
     virtual OrderChange add_item(int order_id, int product_id, int quantity) = 0;
+    // Full add. The default keeps existing repositories source-compatible:
+    // implementations that ignore customization are only used by unrelated
+    // tests, never by the HTTP transport, which calls this overload.
+    virtual OrderChange add_item(int order_id, const AddItemCommand& command) {
+        return add_item(order_id, command.product_id, command.quantity);
+    }
+    virtual OrderChange add_items_batch(int order_id, const BatchAddCommand& command) {
+        (void)order_id; (void)command;
+        throw AuthError(503, "DATABASE_UNAVAILABLE");
+    }
     virtual OrderChange update_item_quantity(int order_id, int item_id, int quantity) = 0;
+    virtual OrderChange update_order(int order_id,
+        const UpdateOrderCommand& command) {
+        (void)order_id; (void)command;
+        throw AuthError(503, "DATABASE_UNAVAILABLE");
+    }
+    virtual OrderChange update_item(int order_id, int item_id,
+        const UpdateItemCommand& command) {
+        if (!command.quantity) throw AuthError(422, "VALIDATION_ERROR");
+        return update_item_quantity(order_id, item_id, *command.quantity);
+    }
+    virtual OrderChange undo_delivery(int order_id, int item_id) {
+        (void)order_id; (void)item_id;
+        throw AuthError(503, "DATABASE_UNAVAILABLE");
+    }
     virtual OrderChange remove_item(int order_id, int item_id) = 0;
     virtual OrderChange deliver(int order_id, int item_id, int quantity) = 0;
     virtual OrderChange deliver_all(int order_id) = 0;

@@ -15,7 +15,10 @@ void check_at(bool condition, int line) {
 const std::string valid_body = R"({
   "kind":"product.upserted","productId":5,
   "product":{"id":5,"name":"Café","value":3500,"active":true,
-    "menuId":1,"categoryId":2,"hallIds":[1,2]},
+    "menuId":1,"categoryId":2,"hallIds":[1,2],
+    "description":"Caliente","categoryName":"Bebidas › Calientes",
+    "categorySpecial":true,"ingredients":[{"id":3,"name":"Leche"},
+      {"id":1,"name":"Café"}]},
   "occurredAt":"2026-11-26T12:00:00Z"})";
 class FakeProjection final : public CatalogProjection {
 public:
@@ -60,6 +63,22 @@ int main() {
         check(product->id == 5 && product->name == "Café" && product->value == 3500);
         check(product->active && product->menu_id == 1 && product->category_id == 2);
         check(product->hall_ids == std::vector<int>({1, 2}));
+        check(product->description == std::optional<std::string>("Caliente") &&
+            product->category_name == "Bebidas › Calientes" &&
+            product->category_special);
+        check(product->ingredients.size() == 2 &&
+            product->ingredients[0].id == 1 && product->ingredients[0].name == "Café" &&
+            product->ingredients[1].id == 3 && product->ingredients[1].name == "Leche");
+        // An event from an older producer is accepted with the documented
+        // defaults instead of poisoning the queue.
+        auto legacy = parse_product_upserted(R"({
+          "kind":"product.upserted","productId":6,
+          "product":{"id":6,"name":"Antiguo","value":1,"active":true,
+            "menuId":1,"categoryId":1,"hallIds":[]},
+          "occurredAt":"2026-11-26T12:00:00Z"})");
+        check(legacy.has_value() && !legacy->description &&
+            legacy->category_name.empty() && !legacy->category_special &&
+            legacy->ingredients.empty());
         for (const auto& body : {
                  R"({})",
                  R"({"kind":"product.deleted","productId":5,"product":{"id":5,"name":"x","value":1,"active":true,"menuId":1,"categoryId":1,"hallIds":[]},"occurredAt":"x"})",
@@ -67,6 +86,10 @@ int main() {
                  R"({"kind":"product.upserted","productId":5,"product":{"id":5,"name":"x","value":-1,"active":true,"menuId":1,"categoryId":1,"hallIds":[]},"occurredAt":"x"})",
                  R"({"kind":"product.upserted","productId":5,"product":{"id":5,"name":"x","value":1,"active":true,"menuId":1,"categoryId":1,"hallIds":[1,1]},"occurredAt":"x"})",
                  R"({"kind":"product.upserted","productId":5,"product":{"id":5,"name":"x","value":1,"active":1,"menuId":1,"categoryId":1,"hallIds":[]},"occurredAt":"x"})",
+                 R"({"kind":"product.upserted","productId":5,"product":{"id":5,"name":"x","value":1,"active":true,"menuId":1,"categoryId":1,"hallIds":[],"categoryName":""},"occurredAt":"x"})",
+                 R"({"kind":"product.upserted","productId":5,"product":{"id":5,"name":"x","value":1,"active":true,"menuId":1,"categoryId":1,"hallIds":[],"categorySpecial":1},"occurredAt":"x"})",
+                 R"({"kind":"product.upserted","productId":5,"product":{"id":5,"name":"x","value":1,"active":true,"menuId":1,"categoryId":1,"hallIds":[],"ingredients":[{"id":1,"name":""}]},"occurredAt":"x"})",
+                 R"({"kind":"product.upserted","productId":5,"product":{"id":5,"name":"x","value":1,"active":true,"menuId":1,"categoryId":1,"hallIds":[],"ingredients":[{"id":1,"name":"a"},{"id":1,"name":"b"}]},"occurredAt":"x"})",
                  "not json"}) {
             check(!parse_product_upserted(body).has_value());
         }

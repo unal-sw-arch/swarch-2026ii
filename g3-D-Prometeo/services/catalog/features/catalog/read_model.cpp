@@ -6,15 +6,68 @@ namespace catalog {
 namespace {
 std::string text(const Result& rows, int row, int column) { return PQgetvalue(rows.get(), row, column); }
 bool boolean(const Result& rows, int row, int column) { return text(rows, row, column) == "t"; }
-Json::Value event_product(const Result& rows, int row, Ids hall_ids) {
+struct CategoryProjection {
+    std::string path;
+    bool special = false;
+};
+// Category path from the root to the category, joined with the same separator
+// the legacy editor used. `is_special` comes from the category row itself.
+std::map<int, CategoryProjection> read_categories(Database& db) {
+    auto rows = db.query(
+        "WITH RECURSIVE paths AS ("
+        " SELECT id,parent_category_id,name::text AS path"
+        " FROM public.menu_categories WHERE parent_category_id IS NULL"
+        " UNION ALL"
+        " SELECT c.id,c.parent_category_id,p.path || ' \u203a ' || c.name"
+        " FROM public.menu_categories c JOIN paths p ON c.parent_category_id=p.id"
+        ") SELECT p.id,p.path,c.is_special FROM paths p "
+        "JOIN public.menu_categories c ON c.id=p.id");
+    std::map<int, CategoryProjection> categories;
+    for (int row = 0; row < PQntuples(rows.get()); ++row)
+        categories[integer(rows, row, 0)] = {text(rows, row, 1), boolean(rows, row, 2)};
+    return categories;
+}
+// The event contract caps product descriptions at 500 bytes. The catalog API
+// still accepts up to 1000, so the projection truncates without splitting a
+// UTF-8 sequence instead of emitting an out-of-contract body.
+Json::Value event_description(const Result& rows, int row, int column) {
+    if (PQgetisnull(rows.get(), row, column)) return Json::Value(Json::nullValue);
+    auto value = text(rows, row, column);
+    if (value.size() <= 500) return value;
+    std::size_t end = 500;
+    while (end > 0 && (static_cast<unsigned char>(value[end]) & 0xc0) == 0x80) --end;
+    return value.substr(0, end);
+}
+std::map<int, Json::Value> read_product_ingredients(Database& db) {
+    auto rows = db.query("SELECT pi.product_id,i.id,i.name FROM public.product_ingredients pi "
+        "JOIN public.ingredients i ON i.id=pi.ingredient_id "
+        "ORDER BY pi.product_id,i.id");
+    std::map<int, Json::Value> ingredients;
+    for (int row = 0; row < PQntuples(rows.get()); ++row) {
+        Json::Value item;
+        item["id"] = integer(rows, row, 1);
+        item["name"] = text(rows, row, 2);
+        auto& values = ingredients[integer(rows, row, 0)];
+        if (!values.isArray()) values = Json::Value(Json::arrayValue);
+        values.append(item);
+    }
+    return ingredients;
+}
+Json::Value event_product(const Result& rows, int row, Ids hall_ids,
+    const Json::Value& description, const CategoryProjection& category,
+    const Json::Value& ingredients) {
     Json::Value product;
     product["id"] = integer(rows, row, 0);
     product["name"] = text(rows, row, 1);
-    product["value"] = Json::Int64(std::stoll(text(rows, row, 2)));
-    product["active"] = boolean(rows, row, 5);
-    product["menuId"] = integer(rows, row, 3);
-    product["categoryId"] = integer(rows, row, 4);
+    product["value"] = Json::Int64(std::stoll(text(rows, row, 3)));
+    product["active"] = boolean(rows, row, 6);
+    product["menuId"] = integer(rows, row, 4);
+    product["categoryId"] = integer(rows, row, 5);
     product["hallIds"] = ids_json(hall_ids);
+    product["description"] = description;
+    product["categoryName"] = category.path;
+    product["categorySpecial"] = category.special;
+    product["ingredients"] = ingredients;
     return product;
 }
 Json::Value product_row(const Result& rows, int row) {
@@ -118,22 +171,36 @@ Json::Value read_snapshot(Database& db, int menu_id) {
     return result;
 }
 Json::Value read_product_projection(Database& db, int id) {
-    auto rows = db.query("SELECT id,name,value,menu_id,category_id,is_active "
+    auto rows = db.query("SELECT id,name,description,value,menu_id,category_id,is_active "
         "FROM products WHERE id=$1", {number(id)});
     if (!PQntuples(rows.get())) throw AuthError(404, "PRODUCT_NOT_FOUND");
     auto primary = select_ids(db,
         "SELECT hall_id FROM menu_halls WHERE menu_id=$1 AND is_primary",
-        {number(integer(rows, 0, 3))});
+        {number(integer(rows, 0, 4))});
     auto assigned = select_ids(db, "SELECT hall_id FROM product_halls WHERE product_id=$1",
         {number(id)});
-    return event_product(rows, 0, effective_hall_ids(primary, assigned));
+    auto categories = read_categories(db);
+    auto found = categories.find(integer(rows, 0, 5));
+    auto category = found == categories.end() ? CategoryProjection{} : found->second;
+    Json::Value ingredients = read_product_ingredients(db)[id];
+    if (!ingredients.isArray()) ingredients = Json::Value(Json::arrayValue);
+    return event_product(rows, 0, effective_hall_ids(primary, assigned),
+        event_description(rows, 0, 2), category, ingredients);
 }
 std::vector<Json::Value> read_products_for_events(Database& db) {
-    auto rows = db.query("SELECT id,name,value,menu_id,category_id,is_active "
+    auto rows = db.query("SELECT id,name,description,value,menu_id,category_id,is_active "
         "FROM products ORDER BY id");
+    auto categories = read_categories(db);
+    auto ingredients = read_product_ingredients(db);
     std::map<int, Json::Value> products;
     for (int row = 0; row < PQntuples(rows.get()); ++row) {
-        auto product = event_product(rows, row, {});
+        auto found = categories.find(integer(rows, row, 5));
+        auto category = found == categories.end() ? CategoryProjection{} : found->second;
+        Json::Value product_ingredients = ingredients[integer(rows, row, 0)];
+        if (!product_ingredients.isArray())
+            product_ingredients = Json::Value(Json::arrayValue);
+        auto product = event_product(rows, row, {}, event_description(rows, row, 2),
+            category, product_ingredients);
         products.emplace(product["id"].asInt(), product);
     }
     // Unión por producto en una sola consulta: menú primario del salón y

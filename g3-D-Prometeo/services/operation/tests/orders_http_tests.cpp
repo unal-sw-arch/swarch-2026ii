@@ -72,15 +72,61 @@ public:
         return rows;
     }
 };
+CatalogProduct catalog_product(int id, const std::string& name, long long value,
+    bool active, const std::vector<int>& halls,
+    const std::optional<std::string>& description, const std::string& category_name,
+    bool category_special, const std::vector<CatalogIngredient>& ingredients) {
+    CatalogProduct product;
+    product.id = id;
+    product.name = name;
+    product.value = value;
+    product.active = active;
+    product.menu_id = 1;
+    product.category_id = 2;
+    product.hall_ids = halls;
+    product.updated_at = "x";
+    product.description = description;
+    product.category_name = category_name;
+    product.category_special = category_special;
+    product.ingredients = ingredients;
+    return product;
+}
 class FakeOrders final : public OrdersRepository {
 public:
     std::vector<Hall> halls{{1, "Comedor", false, true, 4},
         {2, "Reservado", true, true, 2}, {3, "Terraza", false, false, 1}};
     std::map<int, int> tables{{31, 1}, {32, 1}, {41, 2}};
     std::vector<Order> orders;
-    std::vector<CatalogProduct> products{{5, "Café", 3500, true, 1, 2, {1, 2}, "x"},
-        {6, "Té", 2000, true, 1, 2, {2}, "x"},
-        {7, "Agua", 1000, false, 1, 2, {1}, "x"}};
+    std::vector<CatalogProduct> products{
+        catalog_product(5, "Café", 3500, true, {1, 2}, std::nullopt, "Bebidas",
+            false, {{1, "Leche"}, {2, "Azúcar"}}),
+        catalog_product(6, "Té", 2000, true, {2}, std::nullopt, "Bebidas",
+            false, {{2, "Azúcar"}}),
+        catalog_product(7, "Agua", 1000, false, {1}, std::nullopt, "Bebidas",
+            false, {}),
+        catalog_product(9, "Postre", 1500, true, {1}, std::nullopt, "Postres",
+            true, {{3, "Crema"}}),
+        catalog_product(10, "Extra", 500, true, {1}, std::nullopt, "Extras",
+            true, {{4, "Salsa"}})};
+    CatalogProduct* find_product(int product_id, int hall_id) {
+        auto found = std::find_if(products.begin(), products.end(),
+            [&](const CatalogProduct& candidate) {
+                return candidate.id == product_id && candidate.active &&
+                    std::find(candidate.hall_ids.begin(), candidate.hall_ids.end(),
+                        hall_id) != candidate.hall_ids.end();
+            });
+        return found == products.end() ? nullptr : &*found;
+    }
+    static void require_ingredients(const CatalogProduct& product,
+        const std::vector<int>& removed) {
+        for (int ingredient : removed) {
+            bool found = std::any_of(product.ingredients.begin(), product.ingredients.end(),
+                [&](const CatalogIngredient& candidate) {
+                    return candidate.id == ingredient;
+                });
+            if (!found) throw AuthError(422, "VALIDATION_ERROR");
+        }
+    }
     int next_order = 1, next_item = 100, next_payment = 1, next_account = 1;
     long long version(int hall_id) const {
         for (const auto& hall : halls)
@@ -140,13 +186,30 @@ public:
         return OrderWithHall{hall(order->hall_id), *order};
     }
     std::optional<OrderHistory> order_history(int, int hall_id,
-        std::optional<OrderStatus> status, int limit) override {
+        std::optional<OrderStatus> status, int limit,
+        std::optional<std::string> from,
+        std::optional<std::string> to,
+        std::optional<std::string> payment_method) override {
         OrderHistory history;
         try { history.hall = hall(hall_id); }
         catch (const AuthError&) { return std::nullopt; }
-        for (const auto& order : orders)
-            if (order.hall_id == hall_id && (!status || order.status == *status))
-                history.orders.push_back(order);
+        for (const auto& order : orders) {
+            if (order.hall_id != hall_id || (status && order.status != *status))
+                continue;
+            if (from || to) {
+                if (!order.closed_at) continue;
+                if (from && *order.closed_at < *from) continue;
+                if (to && *order.closed_at >= *to) continue;
+            }
+            if (payment_method) {
+                bool matches = order.payment_method &&
+                    *order.payment_method == *payment_method;
+                for (const auto& payment : order.payments)
+                    if (payment.method == *payment_method) matches = true;
+                if (!matches) continue;
+            }
+            history.orders.push_back(order);
+        }
         std::sort(history.orders.begin(), history.orders.end(),
             [&](const Order& left, const Order& right) {
                 auto key = [&](const Order& order) {
@@ -210,17 +273,75 @@ public:
         return order;
     }
     OrderChange add_item(int order_id, int product_id, int quantity) override {
+        return add_item(order_id, AddItemCommand{product_id, quantity, std::nullopt, {}, std::nullopt});
+    }
+    OrderItem make_item(int product_id, int quantity, const CatalogProduct& product,
+        const std::optional<std::string>& specifications,
+        const std::optional<int>& parent_id, const std::vector<int>& removed) {
+        OrderItem line;
+        line.id = next_item++;
+        line.product_id = product_id;
+        line.product_name = product.name;
+        line.unit_value = product.value;
+        line.quantity = quantity;
+        line.delivered_quantity = 0;
+        line.specifications = specifications;
+        line.parent_order_item_id = parent_id;
+        line.removed_ingredient_ids = removed;
+        line.category_name = product.category_name;
+        line.category_special = product.category_special;
+        return line;
+    }
+    OrderChange add_item(int order_id, const AddItemCommand& command) override {
         auto* order = open(order_id);
         if (!order->accounts.empty()) throw AuthError(409, "ACCOUNTS_EXIST");
-        auto product = std::find_if(products.begin(), products.end(),
-            [&](const CatalogProduct& candidate) {
-                return candidate.id == product_id && candidate.active &&
-                    std::find(candidate.hall_ids.begin(), candidate.hall_ids.end(),
-                        order->hall_id) != candidate.hall_ids.end();
-            });
-        if (product == products.end()) throw AuthError(422, "PRODUCT_UNAVAILABLE");
-        order->items.push_back({next_item++, product_id, product->name,
-            product->value, quantity, 0});
+        auto* product = find_product(command.product_id, order->hall_id);
+        if (!product) throw AuthError(422, "PRODUCT_UNAVAILABLE");
+        require_ingredients(*product, command.removed_ingredient_ids);
+        if (command.parent_item_id) {
+            auto* parent = item(*order, *command.parent_item_id);
+            if (parent->category_special || !product->category_special)
+                throw AuthError(422, "VALIDATION_ERROR");
+        }
+        order->items.push_back(make_item(command.product_id, command.quantity,
+            *product, command.specifications, command.parent_item_id,
+            command.removed_ingredient_ids));
+        refresh(*order);
+        return change(order_id, true);
+    }
+    OrderChange add_items_batch(int order_id, const BatchAddCommand& command) override {
+        auto* order = open(order_id);
+        if (!order->accounts.empty()) throw AuthError(409, "ACCOUNTS_EXIST");
+        // Validate the whole batch before inserting anything.
+        std::vector<const CatalogProduct*> selected;
+        for (std::size_t index = 0; index < command.items.size(); ++index) {
+            const auto& item_command = command.items[index];
+            auto* product = find_product(item_command.product_id, order->hall_id);
+            if (!product) throw AuthError(422, "PRODUCT_UNAVAILABLE");
+            require_ingredients(*product, item_command.removed_ingredient_ids);
+            if (item_command.parent_index) {
+                if (*item_command.parent_index < 0 ||
+                    static_cast<std::size_t>(*item_command.parent_index) >= index)
+                    throw AuthError(422, "VALIDATION_ERROR");
+                if (selected[*item_command.parent_index]->category_special ||
+                    !product->category_special)
+                    throw AuthError(422, "VALIDATION_ERROR");
+            }
+            selected.push_back(product);
+        }
+        if (command.description_present) order->description = command.description;
+        std::vector<int> ids;
+        for (std::size_t index = 0; index < command.items.size(); ++index) {
+            const auto& item_command = command.items[index];
+            std::optional<int> parent_id;
+            if (item_command.parent_index)
+                parent_id = ids[static_cast<std::size_t>(*item_command.parent_index)];
+            auto line = make_item(item_command.product_id, item_command.quantity,
+                *selected[index], item_command.specifications, parent_id,
+                item_command.removed_ingredient_ids);
+            ids.push_back(line.id);
+            order->items.push_back(line);
+        }
         refresh(*order);
         return change(order_id, true);
     }
@@ -229,12 +350,60 @@ public:
         throw AuthError(404, "ITEM_NOT_FOUND");
     }
     OrderChange update_item_quantity(int order_id, int item_id, int quantity) override {
+        UpdateItemCommand command;
+        command.quantity = quantity;
+        return update_item(order_id, item_id, command);
+    }
+    OrderChange update_order(int order_id,
+        const UpdateOrderCommand& command) override {
+        auto* order = open(order_id);
+        if (order->description == command.description) return change(order_id, false);
+        order->description = command.description;
+        return change(order_id, true);
+    }
+    OrderChange update_item(int order_id, int item_id,
+        const UpdateItemCommand& command) override {
         auto* order = open(order_id);
         if (!order->accounts.empty()) throw AuthError(409, "ACCOUNTS_EXIST");
         auto* line = item(*order, item_id);
-        if (quantity < line->delivered_quantity) throw AuthError(409, "ITEM_ALREADY_DELIVERED");
-        if (quantity == line->quantity) return change(order_id, false);
+        int quantity = command.quantity.value_or(line->quantity);
+        if (quantity < line->delivered_quantity)
+            throw AuthError(409, "ITEM_ALREADY_DELIVERED");
+        std::vector<int> removed = command.removed_ingredients_present
+            ? command.removed_ingredient_ids : line->removed_ingredient_ids;
+        if (command.removed_ingredients_present) {
+            auto* product = find_product(line->product_id, order->hall_id);
+            if (!product) throw AuthError(422, "VALIDATION_ERROR");
+            require_ingredients(*product, removed);
+        }
+        auto specifications = command.specifications_present
+            ? command.specifications : line->specifications;
+        auto parent_id = command.parent_present
+            ? command.parent_item_id : line->parent_order_item_id;
+        if (command.parent_present && parent_id) {
+            if (*parent_id == item_id) throw AuthError(422, "VALIDATION_ERROR");
+            auto* parent = item(*order, *parent_id);
+            if (parent->category_special || !line->category_special)
+                throw AuthError(422, "VALIDATION_ERROR");
+        }
+        bool changed = quantity != line->quantity ||
+            specifications != line->specifications ||
+            parent_id != line->parent_order_item_id ||
+            removed != line->removed_ingredient_ids;
+        if (!changed) return change(order_id, false);
         line->quantity = quantity;
+        line->specifications = specifications;
+        line->parent_order_item_id = parent_id;
+        line->removed_ingredient_ids = removed;
+        refresh(*order);
+        return change(order_id, true);
+    }
+    OrderChange undo_delivery(int order_id, int item_id) override {
+        auto* order = open(order_id);
+        auto* line = item(*order, item_id);
+        if (line->delivered_quantity < 1)
+            throw AuthError(409, "ITEM_NOT_DELIVERED");
+        --line->delivered_quantity;
         refresh(*order);
         return change(order_id, true);
     }
@@ -243,6 +412,9 @@ public:
         if (!order->accounts.empty()) throw AuthError(409, "ACCOUNTS_EXIST");
         auto* line = item(*order, item_id);
         if (line->delivered_quantity != 0) throw AuthError(409, "ITEM_ALREADY_DELIVERED");
+        for (const auto& candidate : order->items)
+            if (candidate.parent_order_item_id == item_id)
+                throw AuthError(409, "ITEM_HAS_CHILDREN");
         order->items.erase(std::remove_if(order->items.begin(), order->items.end(),
             [&](const OrderItem& candidate) { return candidate.id == item_id; }),
             order->items.end());
@@ -469,8 +641,12 @@ int main() {
             "/api/v1/operation/halls/1/products", drogon::Get, "GET")), 200);
         auto products = controller.handle(request(session, waiter,
             "/api/v1/operation/halls/1/products", drogon::Get, "GET"))->getJsonObject();
-        check((*products)["hallId"].asInt() == 1 && (*products)["products"].size() == 1);
+        check((*products)["hallId"].asInt() == 1 && (*products)["products"].size() == 3);
         check((*products)["products"][0]["id"].asInt() == 5);
+        check((*products)["products"][0]["categoryName"] == "Bebidas" &&
+            (*products)["products"][0]["categorySpecial"].isBool() &&
+            (*products)["products"][0]["ingredients"].size() == 2 &&
+            (*products)["products"][0]["ingredients"][0]["name"] == "Leche");
         expect_error(controller.handle(request(session, waiter,
             "/api/v1/operation/halls/3/products", drogon::Get, "GET")), 403, "HALL_FORBIDDEN");
         expect_error(controller.handle(request(session, waiter,
@@ -1110,6 +1286,202 @@ int main() {
             "/api/v1/operation/orders/" + std::to_string(hidden_id) + "/accounts",
             drogon::Post, "POST", R"({"kind":"amount","amount":1})")),
             403, "HALL_FORBIDDEN");
+
+        // Customization: notes, removed ingredients, parent/child lines,
+        // batch all-or-nothing, PATCH, undo delivery and history filters.
+        auto custom_created = controller.handle(request(session, waiter,
+            "/api/v1/operation/halls/1/orders", drogon::Post, "POST",
+            R"({"external":true,"customerName":"Personalización"})"));
+        expect_ok(custom_created, 201);
+        auto custom_id = (*custom_created->getJsonObject())["order"]["id"].asInt();
+        auto custom_base = "/api/v1/operation/orders/" + std::to_string(custom_id);
+        auto custom_parent = controller.handle(request(session, waiter,
+            custom_base + "/items", drogon::Post, "POST",
+            R"({"productId":5,"quantity":2,"specifications":"  sin hielo  ",
+                "removedIngredientIds":[1]})"));
+        expect_ok(custom_parent, 200);
+        auto custom_order = (*custom_parent->getJsonObject())["order"];
+        auto parent_item = custom_order["items"][0]["id"].asInt();
+        check(custom_order["items"][0]["specifications"] == "sin hielo" &&
+            custom_order["items"][0]["removedIngredientIds"].size() == 1 &&
+            custom_order["items"][0]["removedIngredientIds"][0].asInt() == 1 &&
+            custom_order["items"][0]["parentOrderItemId"].isNull() &&
+            custom_order["items"][0]["categoryName"] == "Bebidas" &&
+            !custom_order["items"][0]["categorySpecial"].asBool());
+        // A child needs an explicit parent id.
+        auto custom_child = controller.handle(request(session, waiter,
+            custom_base + "/items", drogon::Post, "POST",
+            "{\"productId\":9,\"quantity\":1,\"removedIngredientIds\":[3],"
+            "\"parentItemId\":" + std::to_string(parent_item) + "}"));
+        expect_ok(custom_child, 200);
+        auto child_item = (*custom_child->getJsonObject())["order"]["items"][1]["id"].asInt();
+        check((*custom_child->getJsonObject())["order"]["items"][1]
+            ["parentOrderItemId"].asInt() == parent_item &&
+            (*custom_child->getJsonObject())["order"]["items"][1]
+                ["categorySpecial"].asBool() &&
+            (*custom_child->getJsonObject())["order"]["items"][1]
+                ["categoryName"] == "Postres");
+        expect_error(controller.handle(request(session, waiter,
+            custom_base + "/items", drogon::Post, "POST",
+            R"({"productId":9,"quantity":1,"removedIngredientIds":[2]})")),
+            422, "VALIDATION_ERROR");
+        expect_error(controller.handle(request(session, waiter,
+            custom_base + "/items", drogon::Post, "POST",
+            R"({"productId":5,"quantity":1,"parentItemId":)" +
+                std::to_string(parent_item) + "}")),
+            422, "VALIDATION_ERROR");
+        expect_error(controller.handle(request(session, waiter,
+            custom_base + "/items", drogon::Post, "POST",
+            "{\"productId\":9,\"quantity\":1,\"parentItemId\":" +
+                std::to_string(child_item) + "}")),
+            422, "VALIDATION_ERROR");
+        expect_error(controller.handle(request(session, waiter,
+            custom_base + "/items", drogon::Post, "POST",
+            R"({"productId":9,"quantity":1,"parentItemId":999})")),
+            404, "ITEM_NOT_FOUND");
+        expect_error(controller.handle(request(session, waiter,
+            custom_base + "/items/" + std::to_string(parent_item),
+            drogon::Delete, "DELETE")), 409, "ITEM_HAS_CHILDREN");
+
+        // The order-level note is patched independently from its lines.
+        auto noted = controller.handle(request(session, waiter, custom_base,
+            drogon::Patch, "PATCH", R"({"description":"  sin sal  "})"));
+        expect_ok(noted, 200);
+        check((*noted->getJsonObject())["order"]["description"] == "sin sal" &&
+            publisher.events.back()["kind"] == "order.updated");
+        auto events_with_note = publisher.events.size();
+        auto note_version = orders.version(1);
+        auto same_note = controller.handle(request(session, waiter, custom_base,
+            drogon::Patch, "PATCH", R"({"description":"sin sal"})"));
+        expect_ok(same_note, 200);
+        check(orders.version(1) == note_version &&
+            publisher.events.size() == events_with_note);
+        auto cleared_note = controller.handle(request(session, waiter, custom_base,
+            drogon::Patch, "PATCH", R"({"description":null})"));
+        expect_ok(cleared_note, 200);
+        check((*cleared_note->getJsonObject())["order"]["description"].isNull() &&
+            publisher.events.back()["kind"] == "order.updated");
+        expect_error(controller.handle(request(session, waiter, custom_base,
+            drogon::Patch, "PATCH", R"({"description":"x","extra":1})")),
+            400, "INVALID_JSON");
+        expect_error(controller.handle(request(session, waiter, custom_base,
+            drogon::Patch, "PATCH", R"({"description":1})")),
+            400, "INVALID_JSON");
+        expect_error(controller.handle(request(session, waiter,
+            "/api/v1/operation/orders/" + std::to_string(external_id),
+            drogon::Patch, "PATCH", R"({"description":"x"})")),
+            403, "HALL_FORBIDDEN");
+
+        // Batch add updates the note and links parentIndex in one transaction.
+        auto batch_created = controller.handle(request(session, waiter,
+            "/api/v1/operation/halls/1/orders", drogon::Post, "POST",
+            R"({"external":true,"customerName":"Lote"})"));
+        expect_ok(batch_created, 201);
+        auto batch_id = (*batch_created->getJsonObject())["order"]["id"].asInt();
+        auto batch_base = "/api/v1/operation/orders/" + std::to_string(batch_id);
+        auto batch = controller.handle(request(session, waiter,
+            batch_base + "/items/batch", drogon::Post, "POST",
+            R"({"description":"  mesa 4  ","items":[
+                {"productId":5,"quantity":1,"specifications":"sin azúcar",
+                 "removedIngredientIds":[2]},
+                {"productId":9,"quantity":2,"parentIndex":0,
+                 "removedIngredientIds":[3]}]})"));
+        expect_ok(batch, 200);
+        auto batch_body = (*batch->getJsonObject())["order"];
+        check(batch_body["description"] == "mesa 4" &&
+            batch_body["items"].size() == 2 &&
+            batch_body["items"][1]["parentOrderItemId"].asInt() ==
+                batch_body["items"][0]["id"].asInt() &&
+            batch_body["items"][0]["specifications"] == "sin azúcar" &&
+            publisher.events.back()["kind"] == "order.item_added");
+        auto batch_items = batch_body["items"].size();
+        expect_error(controller.handle(request(session, waiter,
+            batch_base + "/items/batch", drogon::Post, "POST",
+            R"({"items":[{"productId":5,"quantity":1},
+                          {"productId":7,"quantity":1}]})")),
+            422, "PRODUCT_UNAVAILABLE");
+        check((*controller.handle(request(session, waiter, batch_base,
+            drogon::Get, "GET"))->getJsonObject())["order"]["items"].size() ==
+            batch_items);
+        expect_error(controller.handle(request(session, waiter,
+            batch_base + "/items/batch", drogon::Post, "POST",
+            R"({"items":[{"productId":9,"quantity":1,"parentIndex":0}]})")),
+            422, "VALIDATION_ERROR");
+        expect_error(controller.handle(request(session, waiter,
+            batch_base + "/items/batch", drogon::Post, "POST",
+            R"({"items":[{"productId":9,"quantity":1},
+                          {"productId":10,"quantity":1,"parentIndex":0}]})")),
+            422, "VALIDATION_ERROR");
+
+        // PATCH revalidates quantity, ingredients and parentage; undo delivery
+        // restores waiting and rejects a line with nothing delivered.
+        auto patch_item = batch_body["items"][0]["id"].asInt();
+        auto patched_child = controller.handle(request(session, waiter,
+            batch_base + "/items/" + std::to_string(batch_body["items"][1]["id"].asInt()),
+            drogon::Patch, "PATCH", R"({"specifications":"tibio"})"));
+        expect_ok(patched_child, 200);
+        check((*patched_child->getJsonObject())["order"]["items"][1]
+            ["specifications"] == "tibio" &&
+            publisher.events.back()["kind"] == "order.item_updated");
+        expect_error(controller.handle(request(session, waiter,
+            batch_base + "/items/" + std::to_string(patch_item),
+            drogon::Patch, "PATCH", R"({"removedIngredientIds":[3]})")),
+            422, "VALIDATION_ERROR");
+        expect_error(controller.handle(request(session, waiter,
+            batch_base + "/items/" + std::to_string(patch_item),
+            drogon::Patch, "PATCH",
+            R"({"parentItemId":)" + std::to_string(patch_item) + "}")),
+            422, "VALIDATION_ERROR");
+        expect_error(controller.handle(request(session, waiter,
+            batch_base + "/items/" + std::to_string(patch_item),
+            drogon::Patch, "PATCH", R"({"extra":1})")), 400, "INVALID_JSON");
+        auto undo_path = batch_base + "/items/" + std::to_string(patch_item) +
+            "/undo-delivery";
+        expect_error(controller.handle(request(session, waiter, undo_path,
+            drogon::Post, "POST")), 409, "ITEM_NOT_DELIVERED");
+        expect_ok(controller.handle(request(session, waiter,
+            batch_base + "/items/" + std::to_string(patch_item) + "/deliver",
+            drogon::Post, "POST", R"({"quantity":1})")), 200);
+        auto undone = controller.handle(request(session, waiter, undo_path,
+            drogon::Post, "POST"));
+        expect_ok(undone, 200);
+        check((*undone->getJsonObject())["order"]["items"][0]
+                ["deliveredQuantity"].asInt() == 0 &&
+            (*undone->getJsonObject())["order"]["status"] == "waiting" &&
+            publisher.events.back()["kind"] == "order.delivery_undone");
+
+        // History date and payment method filters keep the status, limit and
+        // authorization rules; invalid bounds never reach PostgreSQL.
+        auto history_request = [&](const std::string& from = "",
+            const std::string& to = "", const std::string& method = "") {
+            auto value = request(session, admin,
+                "/api/v1/operation/halls/3/orders/history", drogon::Get, "GET");
+            if (!from.empty()) value->setQueryParameter("from", from);
+            if (!to.empty()) value->setQueryParameter("to", to);
+            if (!method.empty()) value->setQueryParameter("paymentMethod", method);
+            return controller.handle(value);
+        };
+        auto filtered_by_method = history_request("", "", "cash");
+        expect_ok(filtered_by_method, 200);
+        check((*filtered_by_method->getJsonObject())["orders"].size() == 3);
+        auto no_method = history_request("", "", "bitcoin");
+        expect_ok(no_method, 200);
+        check((*no_method->getJsonObject())["orders"].empty());
+        auto future_history = history_request("2999-01-01T00:00:00Z", "", "");
+        expect_ok(future_history, 200);
+        check((*future_history->getJsonObject())["orders"].empty());
+        auto past_history = history_request("", "2000-01-01T00:00:00Z", "");
+        expect_ok(past_history, 200);
+        check((*past_history->getJsonObject())["orders"].empty());
+        for (const auto* bad : {"2026-13-01T00:00:00Z", "yesterday",
+                 "2026-11-26T00:00:00+00:00"})
+            expect_error(history_request(bad, "", ""), 400, "VALIDATION_ERROR");
+        auto long_method = std::string(41, 'x');
+        expect_error(history_request("", "", long_method), 400, "VALIDATION_ERROR");
+        auto denied_history = request(session, waiter,
+            "/api/v1/operation/halls/3/orders/history", drogon::Get, "GET");
+        denied_history->setQueryParameter("paymentMethod", "cash");
+        expect_error(controller.handle(denied_history), 403, "HALL_FORBIDDEN");
 
         // Versions includes ordersVersion for the hall (the split fake mirrors
         // the authoritative value produced by the order repository).

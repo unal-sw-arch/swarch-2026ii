@@ -78,6 +78,14 @@ int main() {
         auto created = repo.mutate("POST",product_path,product).body["product"];
         check(created["value"].asInt64() == 2147483648LL);
         int id = created["id"].asInt();
+        // A product in a subcategory exercises the ancestor path.
+        Json::Value deep = product;
+        deep["name"] = "Profundo";
+        deep["description"] = "con ancestros";
+        deep["categoryId"] = child["id"];
+        deep["value"] = 1000;
+        auto deep_created = repo.mutate("POST", product_path, deep).body["product"];
+        int deep_id = deep_created["id"].asInt();
         product["value"] = Json::Int64(9007199254740991LL);
         auto updated = repo.mutate("PATCH","/products/" + number(id),product).body["product"];
         check(updated["value"].asInt64() == 9007199254740991LL);
@@ -118,9 +126,25 @@ int main() {
         auto active_event = bootstrap_product(repo.bootstrap_products());
         check(active_event["active"].asBool() && active_event["value"].asInt64() == 1200);
         check(active_event["hallIds"] == ids_json({999,1000}));
+        // La proyección amplía el evento con la ruta de categoría, su carácter
+        // especial y los ingredientes ordenados por id.
+        check(active_event["categoryName"] == "Entradas");
+        check(active_event["categorySpecial"].asBool());
+        check(active_event["ingredients"].size() == 1 &&
+            active_event["ingredients"][0]["id"] == ingredient["id"] &&
+            active_event["ingredients"][0]["name"] == "Tomate");
+        auto deep_event = [&] {
+            for (const auto& item : repo.bootstrap_products())
+                if (item["id"].asInt() == deep_id) return item;
+            throw std::runtime_error("deep bootstrap product missing");
+        }();
+        check(deep_event["categoryName"] == "Entradas \u203a Nueva subcategoría" &&
+            deep_event["categorySpecial"].asBool() &&
+            deep_event["description"] == "con ancestros");
         Json::Value product_order; product_order["productIds"] = ids_json({id});
         repo.mutate("PUT","/categories/" + number(first["id"].asInt()) + "/product-order",product_order);
         check(repo.mutate("DELETE","/products/" + number(id),{}).status == 204);
+        check(repo.mutate("DELETE","/products/" + number(deep_id),{}).status == 204);
         rejects([&] { repo.mutate("DELETE","/products/" + number(id),{}); },404,"PRODUCT_NOT_FOUND");
         // El bootstrap incluye productos inactivos para reconstruir la proyección.
         auto inactive_event = bootstrap_product(repo.bootstrap_products());

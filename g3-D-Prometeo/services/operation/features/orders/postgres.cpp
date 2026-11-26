@@ -1,4 +1,5 @@
 #include "postgres.h"
+#include "features/auth/crypto.h"
 #include "features/halls/postgres.h"
 #include "features/halls/repository.h"
 #include <algorithm>
@@ -37,6 +38,41 @@ std::optional<long long> nullable_big_integer(const Result& result, int row, int
         throw AuthError(503, "DATABASE_UNAVAILABLE");
     return parsed;
 }
+std::vector<int> product_ingredient_ids(const std::string& payload) {
+    std::vector<int> ids;
+    try {
+        auto value = strict_json(payload);
+        if (!value.isArray()) return ids;
+        for (const auto& item : value)
+            if (item.isObject() && item["id"].isInt())
+                ids.push_back(item["id"].asInt());
+    } catch (const std::exception&) {
+        // A malformed projection cannot authorise removals; the empty set makes
+        // any requested ingredient fail validation.
+    }
+    return ids;
+}
+void require_removed_ingredients(const std::vector<int>& product_ids,
+    const std::vector<int>& removed) {
+    for (int id : removed)
+        if (std::find(product_ids.begin(), product_ids.end(), id) == product_ids.end())
+            throw AuthError(422, "VALIDATION_ERROR");
+}
+struct ProductProjection {
+    std::string name;
+    long long value;
+    std::string category_name;
+    bool category_special;
+    std::vector<int> ingredient_ids;
+};
+ProductProjection read_product_projection(Database& db, int product_id, int hall_id) {
+    auto product = db.query("SELECT name,value,category_name,category_special,ingredients "
+        "FROM public.catalog_products WHERE id=$1 AND active AND $2 = ANY(hall_ids)",
+        {number(product_id), number(hall_id)});
+    if (PQntuples(product.get()) == 0) throw AuthError(422, "PRODUCT_UNAVAILABLE");
+    return {text(product, 0, 0), big_integer(product, 0, 1), text(product, 0, 2),
+        boolean(product, 0, 3), product_ingredient_ids(text(product, 0, 4))};
+}
 Hall read_hall(const Result& result, int row) {
     return {integer(result, row, 0), text(result, row, 1),
         boolean(result, row, 2), boolean(result, row, 3)};
@@ -64,7 +100,7 @@ std::string order_columns() {
         "to_char(o.opened_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'),"
         "CASE WHEN o.closed_at IS NULL THEN NULL ELSE "
         "to_char(o.closed_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') END,"
-        "o.closed_by,o.payment_method,o.version";
+        "o.closed_by,o.payment_method,o.version,o.description";
 }
 
 Order read_order_row(const Result& result, int row) {
@@ -83,18 +119,46 @@ Order read_order_row(const Result& result, int row) {
     order.closed_by = nullable_integer(result, row, 9);
     order.payment_method = nullable_text(result, row, 10);
     order.version = big_integer(result, row, 11);
+    order.description = nullable_text(result, row, 12);
     return order;
+}
+
+OrderItem read_item_row(const Result& result, int row) {
+    OrderItem item;
+    item.id = integer(result, row, 0);
+    item.product_id = integer(result, row, 1);
+    item.product_name = text(result, row, 2);
+    item.unit_value = big_integer(result, row, 3);
+    item.quantity = integer(result, row, 4);
+    item.delivered_quantity = integer(result, row, 5);
+    item.specifications = nullable_text(result, row, 6);
+    item.parent_order_item_id = nullable_integer(result, row, 7);
+    item.category_name = text(result, row, 8);
+    item.category_special = boolean(result, row, 9);
+    return item;
 }
 
 std::vector<OrderItem> read_items(Database& db, int order_id) {
     auto result = db.query("SELECT id,product_id,product_name,unit_value,quantity,"
-        "delivered_quantity FROM public.order_items WHERE order_id=$1 ORDER BY id",
+        "delivered_quantity,specifications,parent_order_item_id,category_name,"
+        "category_special FROM public.order_items WHERE order_id=$1 ORDER BY id",
         {number(order_id)});
     std::vector<OrderItem> items;
-    for (int row = 0; row < PQntuples(result.get()); ++row)
-        items.push_back({integer(result, row, 0), integer(result, row, 1),
-            text(result, row, 2), big_integer(result, row, 3),
-            integer(result, row, 4), integer(result, row, 5)});
+    std::map<int, std::size_t> positions;
+    for (int row = 0; row < PQntuples(result.get()); ++row) {
+        items.push_back(read_item_row(result, row));
+        positions[items.back().id] = items.size() - 1;
+    }
+    auto removed = db.query("SELECT order_item_id,ingredient_id "
+        "FROM public.order_item_removed_ingredients WHERE order_item_id IN "
+        "(SELECT id FROM public.order_items WHERE order_id=$1) "
+        "ORDER BY order_item_id,ingredient_id", {number(order_id)});
+    for (int row = 0; row < PQntuples(removed.get()); ++row) {
+        auto found = positions.find(integer(removed, row, 0));
+        if (found != positions.end())
+            items[found->second].removed_ingredient_ids.push_back(
+                integer(removed, row, 1));
+    }
     return items;
 }
 
@@ -293,6 +357,27 @@ std::optional<OrderAccount> find_account(const Order& order, int account_id) {
         if (account.id == account_id) return account;
     return std::nullopt;
 }
+
+// Parent rules shared by add, batch and patch: a child line must belong to a
+// special category, the parent must exist in the same order, be non-special
+// and never be the line itself.
+void validate_parent(Database& db, int order_id, int item_id,
+    bool child_special, const std::optional<int>& parent_id) {
+    if (!parent_id) return;
+    if (*parent_id == item_id) throw AuthError(422, "VALIDATION_ERROR");
+    auto parent = db.query("SELECT category_special FROM public.order_items "
+        "WHERE id=$1 AND order_id=$2", {number(*parent_id), number(order_id)});
+    if (PQntuples(parent.get()) == 0) throw AuthError(404, "ITEM_NOT_FOUND");
+    if (boolean(parent, 0, 0) || !child_special)
+        throw AuthError(422, "VALIDATION_ERROR");
+}
+void insert_removed_ingredients(Database& db, int item_id,
+    const std::vector<int>& removed) {
+    for (int ingredient : removed)
+        db.query("INSERT INTO public.order_item_removed_ingredients"
+            "(order_item_id,ingredient_id) VALUES($1,$2)",
+            {number(item_id), number(ingredient)});
+}
 }  // namespace
 
 PostgresOrders::PostgresOrders(std::string conninfo) : conninfo_(std::move(conninfo)) {
@@ -318,20 +403,44 @@ std::optional<OrdersSnapshot> PostgresOrders::orders_snapshot(int user_id, int h
         snapshot.orders.push_back(read_order_row(orders, row));
     // One scoped items query keeps the snapshot consistent without N+1 reads.
     auto items = db.query("SELECT i.order_id,i.id,i.product_id,i.product_name,"
-        "i.unit_value,i.quantity,i.delivered_quantity "
+        "i.unit_value,i.quantity,i.delivered_quantity,i.specifications,"
+        "i.parent_order_item_id,i.category_name,i.category_special "
         "FROM public.order_items i JOIN public.orders o ON o.id=i.order_id "
         "WHERE o.hall_id=$1 AND o.closed_at IS NULL ORDER BY i.order_id,i.id",
         {number(hall_id)});
     std::size_t index = 0;
+    std::map<int, std::pair<std::size_t, std::size_t>> item_positions;
     for (int row = 0; row < PQntuples(items.get()); ++row) {
         auto order_id = integer(items, row, 0);
         while (index < snapshot.orders.size() && snapshot.orders[index].id < order_id)
             ++index;
         if (index >= snapshot.orders.size() || snapshot.orders[index].id != order_id)
             continue;
-        snapshot.orders[index].items.push_back({integer(items, row, 1),
-            integer(items, row, 2), text(items, row, 3), big_integer(items, row, 4),
-            integer(items, row, 5), integer(items, row, 6)});
+        OrderItem item;
+        item.id = integer(items, row, 1);
+        item.product_id = integer(items, row, 2);
+        item.product_name = text(items, row, 3);
+        item.unit_value = big_integer(items, row, 4);
+        item.quantity = integer(items, row, 5);
+        item.delivered_quantity = integer(items, row, 6);
+        item.specifications = nullable_text(items, row, 7);
+        item.parent_order_item_id = nullable_integer(items, row, 8);
+        item.category_name = text(items, row, 9);
+        item.category_special = boolean(items, row, 10);
+        item_positions[item.id] = {index, snapshot.orders[index].items.size()};
+        snapshot.orders[index].items.push_back(std::move(item));
+    }
+    auto removed = db.query("SELECT r.order_item_id,r.ingredient_id "
+        "FROM public.order_item_removed_ingredients r "
+        "JOIN public.order_items i ON i.id=r.order_item_id "
+        "JOIN public.orders o ON o.id=i.order_id "
+        "WHERE o.hall_id=$1 AND o.closed_at IS NULL "
+        "ORDER BY r.order_item_id,r.ingredient_id", {number(hall_id)});
+    for (int row = 0; row < PQntuples(removed.get()); ++row) {
+        auto found = item_positions.find(integer(removed, row, 0));
+        if (found == item_positions.end()) continue;
+        snapshot.orders[found->second.first].items[found->second.second]
+            .removed_ingredient_ids.push_back(integer(removed, row, 1));
     }
     // Partial payments are part of the open snapshot too, ordered by id.
     auto payments = db.query("SELECT p.order_id,p.id,p.method,p.amount,p.created_by,"
@@ -410,13 +519,33 @@ std::optional<HallProducts> PostgresOrders::products_for_hall(int user_id, int h
     HallProducts result;
     result.hall = read_hall(hall, 0);
     auto products = db.query("SELECT id,name,value,active,menu_id,category_id,"
-        "updated_at::text FROM public.catalog_products "
+        "updated_at::text,description,category_name,category_special,ingredients "
+        "FROM public.catalog_products "
         "WHERE active AND $1 = ANY(hall_ids) ORDER BY name,id", {number(hall_id)});
-    for (int row = 0; row < PQntuples(products.get()); ++row)
-        result.products.push_back({integer(products, row, 0), text(products, row, 1),
-            big_integer(products, row, 2), boolean(products, row, 3),
-            integer(products, row, 4), integer(products, row, 5), {},
-            text(products, row, 6)});
+    for (int row = 0; row < PQntuples(products.get()); ++row) {
+        CatalogProduct product;
+        product.id = integer(products, row, 0);
+        product.name = text(products, row, 1);
+        product.value = big_integer(products, row, 2);
+        product.active = boolean(products, row, 3);
+        product.menu_id = integer(products, row, 4);
+        product.category_id = integer(products, row, 5);
+        product.updated_at = text(products, row, 6);
+        product.description = nullable_text(products, row, 7);
+        product.category_name = text(products, row, 8);
+        product.category_special = boolean(products, row, 9);
+        try {
+            auto ingredients = strict_json(text(products, row, 10));
+            if (ingredients.isArray())
+                for (const auto& item : ingredients)
+                    product.ingredients.push_back({item["id"].asInt(),
+                        item["name"].asString()});
+        } catch (const std::exception&) {
+            db.query("COMMIT");
+            throw AuthError(503, "DATABASE_UNAVAILABLE");
+        }
+        result.products.push_back(std::move(product));
+    }
     db.query("COMMIT");
     return result;
 }
@@ -445,7 +574,9 @@ std::optional<OrderWithHall> PostgresOrders::order_with_hall(int user_id, int or
 }
 
 std::optional<OrderHistory> PostgresOrders::order_history(
-    int user_id, int hall_id, std::optional<OrderStatus> status, int limit) {
+    int user_id, int hall_id, std::optional<OrderStatus> status, int limit,
+    std::optional<std::string> from, std::optional<std::string> to,
+    std::optional<std::string> payment_method) {
     Database db(conninfo_);
     db.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
     auto hall = db.query(hall_summary_sql() + " WHERE h.id=$2",
@@ -462,11 +593,20 @@ std::optional<OrderHistory> PostgresOrders::order_history(
     auto order_by = status && *status == OrderStatus::Closed
         ? "o.closed_at DESC,o.id DESC"
         : "COALESCE(o.closed_at,o.opened_at) DESC,o.id DESC";
-    auto filter = " AND ($3='all' OR o.status=$3)";
+    // Date bounds apply to closed_at: from <= closed_at < to. The payment
+    // method matches the order's own method or any of its split payments,
+    // literally and without normalisation.
+    auto filter = " AND ($3='all' OR o.status=$3)"
+        " AND ($4::timestamptz IS NULL OR o.closed_at >= $4::timestamptz)"
+        " AND ($5::timestamptz IS NULL OR o.closed_at < $5::timestamptz)"
+        " AND ($6::text IS NULL OR o.payment_method=$6 OR EXISTS("
+        "SELECT 1 FROM public.order_payments method_payment "
+        "WHERE method_payment.order_id=o.id AND method_payment.method=$6))";
+    Params history_params{number(hall_id), number(limit), status_text, from, to,
+        payment_method};
     auto orders = db.query("SELECT " + order_columns() +
         " FROM public.orders o WHERE o.hall_id=$1" + filter +
-        " ORDER BY " + order_by + " LIMIT $2",
-        {number(hall_id), number(limit), status_text});
+        " ORDER BY " + order_by + " LIMIT $2", history_params);
     std::map<int, std::size_t> positions;
     for (int row = 0; row < PQntuples(orders.get()); ++row) {
         history.orders.push_back(read_order_row(orders, row));
@@ -474,18 +614,43 @@ std::optional<OrderHistory> PostgresOrders::order_history(
     }
     if (!history.orders.empty()) {
         auto items = db.query(std::string("SELECT i.order_id,i.id,i.product_id,"
-            "i.product_name,i.unit_value,i.quantity,i.delivered_quantity "
-            "FROM public.order_items i "
+            "i.product_name,i.unit_value,i.quantity,i.delivered_quantity,"
+            "i.specifications,i.parent_order_item_id,i.category_name,"
+            "i.category_special FROM public.order_items i "
             "WHERE i.order_id IN (SELECT o.id FROM public.orders o WHERE o.hall_id=$1") +
             filter + " ORDER BY " + order_by + " LIMIT $2) "
-            "ORDER BY i.order_id,i.id", {number(hall_id), number(limit), status_text});
+            "ORDER BY i.order_id,i.id", history_params);
+        std::map<int, std::pair<std::size_t, std::size_t>> item_positions;
         for (int row = 0; row < PQntuples(items.get()); ++row) {
             auto found = positions.find(integer(items, row, 0));
             if (found == positions.end()) continue;
-            history.orders[found->second].items.push_back({integer(items, row, 1),
-                integer(items, row, 2), text(items, row, 3),
-                big_integer(items, row, 4), integer(items, row, 5),
-                integer(items, row, 6)});
+            OrderItem item;
+            item.id = integer(items, row, 1);
+            item.product_id = integer(items, row, 2);
+            item.product_name = text(items, row, 3);
+            item.unit_value = big_integer(items, row, 4);
+            item.quantity = integer(items, row, 5);
+            item.delivered_quantity = integer(items, row, 6);
+            item.specifications = nullable_text(items, row, 7);
+            item.parent_order_item_id = nullable_integer(items, row, 8);
+            item.category_name = text(items, row, 9);
+            item.category_special = boolean(items, row, 10);
+            item_positions[item.id] = {found->second,
+                history.orders[found->second].items.size()};
+            history.orders[found->second].items.push_back(std::move(item));
+        }
+        auto removed = db.query(std::string("SELECT r.order_item_id,r.ingredient_id "
+            "FROM public.order_item_removed_ingredients r "
+            "WHERE r.order_item_id IN (SELECT i.id FROM public.order_items i "
+            "WHERE i.order_id IN (SELECT o.id FROM public.orders o "
+            "WHERE o.hall_id=$1") + filter +
+            " ORDER BY " + order_by + " LIMIT $2)) "
+            "ORDER BY r.order_item_id,r.ingredient_id", history_params);
+        for (int row = 0; row < PQntuples(removed.get()); ++row) {
+            auto found = item_positions.find(integer(removed, row, 0));
+            if (found == item_positions.end()) continue;
+            history.orders[found->second.first].items[found->second.second]
+                .removed_ingredient_ids.push_back(integer(removed, row, 1));
         }
         auto payments = db.query(std::string("SELECT p.order_id,p.id,p.method,p.amount,"
             "p.created_by,to_char(p.created_at AT TIME ZONE 'UTC',"
@@ -493,7 +658,7 @@ std::optional<OrderHistory> PostgresOrders::order_history(
             "FROM public.order_payments p "
             "WHERE p.order_id IN (SELECT o.id FROM public.orders o WHERE o.hall_id=$1") +
             filter + " ORDER BY " + order_by + " LIMIT $2) "
-            "ORDER BY p.order_id,p.id", {number(hall_id), number(limit), status_text});
+            "ORDER BY p.order_id,p.id", history_params);
         for (int row = 0; row < PQntuples(payments.get()); ++row) {
             auto found = positions.find(integer(payments, row, 0));
             if (found == positions.end()) continue;
@@ -510,7 +675,7 @@ std::optional<OrderHistory> PostgresOrders::order_history(
             "FROM public.order_accounts a "
             "WHERE a.order_id IN (SELECT o.id FROM public.orders o WHERE o.hall_id=$1") +
             filter + " ORDER BY " + order_by + " LIMIT $2) "
-            "ORDER BY a.order_id,a.id", {number(hall_id), number(limit), status_text});
+            "ORDER BY a.order_id,a.id", history_params);
         std::map<int, std::pair<std::size_t, std::size_t>> account_positions;
         for (int row = 0; row < PQntuples(accounts.get()); ++row) {
             auto found = positions.find(integer(accounts, row, 0));
@@ -535,8 +700,7 @@ std::optional<OrderHistory> PostgresOrders::order_history(
                 "WHERE a.order_id IN (SELECT o.id FROM public.orders o "
                 "WHERE o.hall_id=$1") + filter +
                 " ORDER BY " + order_by + " LIMIT $2)) "
-                "ORDER BY ai.account_id,ai.order_item_id",
-                {number(hall_id), number(limit), status_text});
+                "ORDER BY ai.account_id,ai.order_item_id", history_params);
             for (int row = 0; row < PQntuples(account_items.get()); ++row) {
                 auto found = account_positions.find(integer(account_items, row, 0));
                 if (found == account_positions.end()) continue;
@@ -605,19 +769,171 @@ OrderChange PostgresOrders::create_external_order(int hall_id,
 }
 
 OrderChange PostgresOrders::add_item(int order_id, int product_id, int quantity) {
+    return add_item(order_id, AddItemCommand{product_id, quantity, std::nullopt, {}, std::nullopt});
+}
+
+OrderChange PostgresOrders::add_item(int order_id, const AddItemCommand& command) {
     Database db(conninfo_);
     db.query("BEGIN");
     auto lock = lock_open_order(db, order_id);
     auto order = require_open_order(db, order_id);
     if (!order.accounts.empty()) throw AuthError(409, "ACCOUNTS_EXIST");
-    auto product = db.query("SELECT name,value FROM public.catalog_products "
-        "WHERE id=$1 AND active AND $2 = ANY(hall_ids)",
-        {number(product_id), number(order.hall_id)});
-    if (PQntuples(product.get()) == 0) throw AuthError(422, "PRODUCT_UNAVAILABLE");
-    db.query("INSERT INTO public.order_items"
-        "(order_id,product_id,product_name,unit_value,quantity) "
-        "VALUES($1,$2,$3,$4,$5)", {number(order_id), number(product_id),
-        text(product, 0, 0), text(product, 0, 1), number(quantity)});
+    auto product = read_product_projection(db, command.product_id, order.hall_id);
+    require_removed_ingredients(product.ingredient_ids,
+        command.removed_ingredient_ids);
+    validate_parent(db, order_id, 0, product.category_special,
+        command.parent_item_id);
+    auto inserted = db.query("INSERT INTO public.order_items"
+        "(order_id,product_id,product_name,unit_value,quantity,specifications,"
+        "parent_order_item_id,category_name,category_special) "
+        "VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id",
+        {number(order_id), number(command.product_id), product.name,
+        std::to_string(product.value), number(command.quantity),
+        command.specifications, command.parent_item_id
+            ? std::optional<std::string>(number(*command.parent_item_id))
+            : std::nullopt,
+        product.category_name, product.category_special ? "true" : "false"});
+    insert_removed_ingredients(db, integer(inserted, 0, 0),
+        command.removed_ingredient_ids);
+    refresh_status(db, order_id);
+    return finish(db, lock, order_id, true);
+}
+
+OrderChange PostgresOrders::add_items_batch(int order_id,
+    const BatchAddCommand& command) {
+    Database db(conninfo_);
+    db.query("BEGIN");
+    auto lock = lock_open_order(db, order_id);
+    auto order = require_open_order(db, order_id);
+    if (!order.accounts.empty()) throw AuthError(409, "ACCOUNTS_EXIST");
+    if (command.description_present)
+        db.query("UPDATE public.orders SET description=$1,updated_at=now() "
+            "WHERE id=$2", {command.description, number(order_id)});
+    std::vector<int> item_ids;
+    std::vector<bool> special;
+    for (std::size_t index = 0; index < command.items.size(); ++index) {
+        const auto& item = command.items[index];
+        auto product = read_product_projection(db, item.product_id, order.hall_id);
+        require_removed_ingredients(product.ingredient_ids,
+            item.removed_ingredient_ids);
+        std::optional<int> parent_id;
+        if (item.parent_index) {
+            // The parser already enforces the earlier-index rule; the
+            // repository repeats it so direct callers cannot corrupt the tree.
+            if (*item.parent_index < 0 ||
+                static_cast<std::size_t>(*item.parent_index) >= index)
+                throw AuthError(422, "VALIDATION_ERROR");
+            if (special[static_cast<std::size_t>(*item.parent_index)])
+                throw AuthError(422, "VALIDATION_ERROR");
+            if (!product.category_special)
+                throw AuthError(422, "VALIDATION_ERROR");
+            parent_id = item_ids[static_cast<std::size_t>(*item.parent_index)];
+        }
+        auto inserted = db.query("INSERT INTO public.order_items"
+            "(order_id,product_id,product_name,unit_value,quantity,"
+            "specifications,parent_order_item_id,category_name,category_special) "
+            "VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id",
+            {number(order_id), number(item.product_id), product.name,
+            std::to_string(product.value), number(item.quantity),
+            item.specifications,
+            parent_id ? std::optional<std::string>(number(*parent_id)) : std::nullopt,
+            product.category_name, product.category_special ? "true" : "false"});
+        auto item_id = integer(inserted, 0, 0);
+        insert_removed_ingredients(db, item_id, item.removed_ingredient_ids);
+        item_ids.push_back(item_id);
+        special.push_back(product.category_special);
+    }
+    refresh_status(db, order_id);
+    return finish(db, lock, order_id, true);
+}
+
+OrderChange PostgresOrders::update_order(int order_id,
+    const UpdateOrderCommand& command) {
+    Database db(conninfo_);
+    db.query("BEGIN");
+    auto lock = lock_open_order(db, order_id);
+    auto order = require_open_order(db, order_id);
+    if (order.description == command.description) {
+        db.query("COMMIT");
+        return OrderChange{order, lock.layout_version, lock.permissions_version,
+            lock.orders_version, false, false};
+    }
+    db.query("UPDATE public.orders SET description=$1,version=version+1,"
+        "updated_at=now() WHERE id=$2", {command.description, number(order_id)});
+    return finish(db, lock, order_id, true);
+}
+
+OrderChange PostgresOrders::update_item(int order_id, int item_id,
+    const UpdateItemCommand& command) {
+    Database db(conninfo_);
+    db.query("BEGIN");
+    auto lock = lock_open_order(db, order_id);
+    auto order = require_open_order(db, order_id);
+    if (!order.accounts.empty()) throw AuthError(409, "ACCOUNTS_EXIST");
+    auto row = db.query("SELECT product_id,quantity,delivered_quantity,"
+        "specifications,parent_order_item_id,category_special "
+        "FROM public.order_items WHERE id=$1 AND order_id=$2 FOR UPDATE",
+        {number(item_id), number(order_id)});
+    if (PQntuples(row.get()) == 0) throw AuthError(404, "ITEM_NOT_FOUND");
+    auto current = std::find_if(order.items.begin(), order.items.end(),
+        [&](const OrderItem& item) { return item.id == item_id; });
+    if (current == order.items.end()) throw AuthError(404, "ITEM_NOT_FOUND");
+    int quantity = command.quantity.value_or(integer(row, 0, 1));
+    if (quantity < integer(row, 0, 2))
+        throw AuthError(409, "ITEM_ALREADY_DELIVERED");
+    std::optional<std::string> specifications = command.specifications_present
+        ? command.specifications
+        : nullable_text(row, 0, 3);
+    std::optional<int> parent_id = command.parent_present
+        ? command.parent_item_id : nullable_integer(row, 0, 4);
+    std::vector<int> removed = command.removed_ingredients_present
+        ? command.removed_ingredient_ids : current->removed_ingredient_ids;
+    if (command.removed_ingredients_present) {
+        auto product = db.query("SELECT ingredients FROM public.catalog_products "
+            "WHERE id=$1", {number(integer(row, 0, 0))});
+        if (PQntuples(product.get()) == 0) throw AuthError(422, "VALIDATION_ERROR");
+        require_removed_ingredients(product_ingredient_ids(text(product, 0, 0)),
+            removed);
+    }
+    if (command.parent_present)
+        validate_parent(db, order_id, item_id, boolean(row, 0, 5), parent_id);
+    bool changed = quantity != integer(row, 0, 1) ||
+        specifications != nullable_text(row, 0, 3) ||
+        parent_id != nullable_integer(row, 0, 4) ||
+        removed != current->removed_ingredient_ids;
+    if (!changed) {
+        auto latest = read_order(db, order_id);
+        if (!latest) throw AuthError(404, "ORDER_NOT_FOUND");
+        db.query("COMMIT");
+        return OrderChange{*latest, lock.layout_version, lock.permissions_version,
+            lock.orders_version, false, false};
+    }
+    db.query("UPDATE public.order_items SET quantity=$1,specifications=$2,"
+        "parent_order_item_id=$3,updated_at=now() WHERE id=$4 AND order_id=$5",
+        {number(quantity), specifications,
+        parent_id ? std::optional<std::string>(number(*parent_id)) : std::nullopt,
+        number(item_id), number(order_id)});
+    if (command.removed_ingredients_present) {
+        db.query("DELETE FROM public.order_item_removed_ingredients "
+            "WHERE order_item_id=$1", {number(item_id)});
+        insert_removed_ingredients(db, item_id, removed);
+    }
+    refresh_status(db, order_id);
+    return finish(db, lock, order_id, true);
+}
+
+OrderChange PostgresOrders::undo_delivery(int order_id, int item_id) {
+    Database db(conninfo_);
+    db.query("BEGIN");
+    auto lock = lock_open_order(db, order_id);
+    require_open_order(db, order_id);
+    auto item = db.query("SELECT delivered_quantity FROM public.order_items "
+        "WHERE id=$1 AND order_id=$2 FOR UPDATE", {number(item_id), number(order_id)});
+    if (PQntuples(item.get()) == 0) throw AuthError(404, "ITEM_NOT_FOUND");
+    if (integer(item, 0, 0) < 1) throw AuthError(409, "ITEM_NOT_DELIVERED");
+    db.query("UPDATE public.order_items SET delivered_quantity=delivered_quantity-1,"
+        "updated_at=now() WHERE id=$1 AND order_id=$2",
+        {number(item_id), number(order_id)});
     refresh_status(db, order_id);
     return finish(db, lock, order_id, true);
 }
@@ -657,6 +973,10 @@ OrderChange PostgresOrders::remove_item(int order_id, int item_id) {
         "WHERE id=$1 AND order_id=$2 FOR UPDATE", {number(item_id), number(order_id)});
     if (PQntuples(item.get()) == 0) throw AuthError(404, "ITEM_NOT_FOUND");
     if (integer(item, 0, 0) != 0) throw AuthError(409, "ITEM_ALREADY_DELIVERED");
+    auto children = db.query("SELECT 1 FROM public.order_items "
+        "WHERE order_id=$1 AND parent_order_item_id=$2 LIMIT 1",
+        {number(order_id), number(item_id)});
+    if (PQntuples(children.get()) > 0) throw AuthError(409, "ITEM_HAS_CHILDREN");
     db.query("DELETE FROM public.order_items WHERE id=$1 AND order_id=$2",
         {number(item_id), number(order_id)});
     refresh_status(db, order_id);

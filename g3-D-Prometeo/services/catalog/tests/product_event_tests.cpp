@@ -19,6 +19,14 @@ Json::Value product(int id, const std::string& name, std::int64_t value, bool ac
     item["menuId"] = 1;
     item["categoryId"] = 2;
     item["hallIds"] = ids_json(halls);
+    item["description"] = Json::Value(Json::nullValue);
+    item["categoryName"] = "Bebidas \u203a Calientes";
+    item["categorySpecial"] = false;
+    item["ingredients"] = Json::Value(Json::arrayValue);
+    Json::Value ingredient;
+    ingredient["id"] = 2;
+    ingredient["name"] = "Leche";
+    item["ingredients"].append(ingredient);
     return item;
 }
 class FakeTransport final : public ProductEventTransport {
@@ -37,7 +45,7 @@ void check_upsert(const Json::Value& event, int id, const std::string& name,
     check(event["productId"].asInt() == id, "productId");
     check(event["occurredAt"] == "2026-11-26T12:00:00Z", "occurredAt");
     const auto& item = event["product"];
-    check(item.size() == 7, "exact product fields");
+    check(item.size() == 11, "exact product fields");
     check(item["id"].asInt() == id, "id");
     check(item["name"].asString() == name, "name");
     check(item["value"].asInt64() == value, "value");
@@ -47,6 +55,13 @@ void check_upsert(const Json::Value& event, int id, const std::string& name,
     check(item["hallIds"].size() == halls.size(), "hallIds size");
     for (Json::ArrayIndex index = 0; index < halls.size(); ++index)
         check(item["hallIds"][index].asInt() == halls[index], "hallIds order");
+    check(item["description"].isNull(), "description default");
+    check(item["categoryName"] == "Bebidas \u203a Calientes", "categoryName");
+    check(item["categorySpecial"].isBool() && !item["categorySpecial"].asBool(),
+        "categorySpecial");
+    check(item["ingredients"].isArray() && item["ingredients"].size() == 1 &&
+        item["ingredients"][0]["id"].asInt() == 2 &&
+        item["ingredients"][0]["name"] == "Leche", "ingredients");
 }
 }
 int main() {
@@ -76,13 +91,29 @@ int main() {
         check(transport.bodies.size() == 3, "baja published");
         check_upsert(body(transport.bodies[2]), 5, "Café grande", 4200, false, {2, 3});
 
+        // Un emisor antiguo sin los campos de personalización sigue generando
+        // un cuerpo completo con los valores por defecto del contrato.
+        Json::Value legacy;
+        legacy["id"] = 8; legacy["name"] = "Antiguo"; legacy["value"] = 100;
+        legacy["active"] = true; legacy["menuId"] = 1; legacy["categoryId"] = 2;
+        legacy["hallIds"] = ids_json({1});
+        publisher.publish(legacy);
+        auto legacy_event = body(transport.bodies.back())["product"];
+        check(legacy_event.size() == 11 && legacy_event["id"].asInt() == 8 &&
+            legacy_event["description"].isNull() &&
+            legacy_event["categoryName"].asString().empty() &&
+            legacy_event["categorySpecial"].isBool() &&
+            !legacy_event["categorySpecial"].asBool() &&
+            legacy_event["ingredients"].isArray() &&
+            legacy_event["ingredients"].empty(), "legacy defaults");
+
         // Bootstrap: todos los productos existentes, incluidos inactivos.
         std::vector<Json::Value> existing{product(1, "Agua", 100, true, {1}),
                                           product(2, "Retirado", 0, false, {})};
         publisher.bootstrap(existing);
-        check(transport.bodies.size() == 5, "bootstrap publishes each product");
-        check_upsert(body(transport.bodies[3]), 1, "Agua", 100, true, {1});
-        check_upsert(body(transport.bodies[4]), 2, "Retirado", 0, false, {});
+        check(transport.bodies.size() == 6, "bootstrap publishes each product");
+        check_upsert(body(transport.bodies[4]), 1, "Agua", 100, true, {1});
+        check_upsert(body(transport.bodies[5]), 2, "Retirado", 0, false, {});
 
         // Un fallo de broker nunca propaga ni impide el siguiente evento.
         FakeTransport failing;

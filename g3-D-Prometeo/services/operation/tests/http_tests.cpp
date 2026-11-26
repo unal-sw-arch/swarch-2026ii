@@ -298,7 +298,9 @@ public:
     std::optional<OrdersSnapshot> orders_snapshot(int, int) override { return std::nullopt; }
     std::optional<HallProducts> products_for_hall(int, int) override { return std::nullopt; }
     std::optional<OrderWithHall> order_with_hall(int, int) override { return std::nullopt; }
-    std::optional<OrderHistory> order_history(int, int, std::optional<OrderStatus>, int) override {
+    std::optional<OrderHistory> order_history(int, int, std::optional<OrderStatus>, int,
+        std::optional<std::string>, std::optional<std::string>,
+        std::optional<std::string>) override {
         return std::nullopt;
     }
     std::optional<OrderHistorySummary> order_history_summary(int) override {

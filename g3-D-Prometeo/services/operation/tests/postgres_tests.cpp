@@ -1246,6 +1246,175 @@ int main() {
             "WHERE author_id=$1 AND author_name=$2", {number(7), "Ana Pérez"});
         check(text(stored_activity, 0, 0) == "1");
 
+        // Orders v1.3: customization metadata, parent/child lines, batch,
+        // order note patch, undo delivery and history filters.
+        auto custom_hall = repo.create_hall("Orders Custom");
+        auto custom_table = repo.create_table(custom_hall.id,
+            {"CT", 0, 0, 80, 80, 0});
+        CatalogProduct base_product;
+        base_product.id = 930001;
+        base_product.name = "Café";
+        base_product.value = 3000;
+        base_product.active = true;
+        base_product.menu_id = 1;
+        base_product.category_id = 2;
+        base_product.hall_ids = {custom_hall.id};
+        base_product.category_name = "Bebidas";
+        base_product.ingredients = {{1, "Leche"}, {2, "Azúcar"}};
+        projection.upsert(base_product);
+        CatalogProduct special_product;
+        special_product.id = 930002;
+        special_product.name = "Postre";
+        special_product.value = 1500;
+        special_product.active = true;
+        special_product.menu_id = 1;
+        special_product.category_id = 3;
+        special_product.hall_ids = {custom_hall.id};
+        special_product.category_name = "Postres › Fríos";
+        special_product.category_special = true;
+        special_product.ingredients = {{3, "Crema"}, {4, "Salsa"}};
+        projection.upsert(special_product);
+        auto custom_products = order_repo.products_for_hall(7, custom_hall.id);
+        check(custom_products.has_value() && custom_products->products.size() == 2);
+        bool special_read = false;
+        for (const auto& product : custom_products->products)
+            if (product.id == 930002) {
+                special_read = product.category_name == "Postres › Fríos" &&
+                    product.category_special && product.ingredients.size() == 2 &&
+                    product.ingredients[0].id == 3 &&
+                    product.ingredients[0].name == "Crema";
+            }
+        check(special_read);
+
+        auto custom_order = order_repo.create_table_order(custom_hall.id,
+            custom_table.id, 7);
+        auto custom_lines = order_repo.add_item(custom_order.order.id,
+            AddItemCommand{930001, 2, std::optional<std::string>("sin hielo"),
+                {2}, std::nullopt});
+        auto custom_parent_id = custom_lines.order.items[0].id;
+        check(custom_lines.order.items[0].specifications ==
+                std::optional<std::string>("sin hielo") &&
+            custom_lines.order.items[0].removed_ingredient_ids ==
+                std::vector<int>({2}) &&
+            custom_lines.order.items[0].category_name == "Bebidas" &&
+            !custom_lines.order.items[0].category_special);
+        auto custom_child = order_repo.add_item(custom_order.order.id,
+            AddItemCommand{930002, 1, std::nullopt, {3},
+                std::optional<int>(custom_parent_id)});
+        auto custom_child_id = custom_child.order.items[1].id;
+        check(custom_child.order.items[1].parent_order_item_id ==
+                std::optional<int>(custom_parent_id) &&
+            custom_child.order.items[1].category_special &&
+            custom_child.order.items[1].category_name == "Postres › Fríos");
+        rejects([&] { order_repo.add_item(custom_order.order.id,
+            AddItemCommand{930002, 1, std::nullopt, {},
+                std::optional<int>(custom_child_id)}); }, 422, "VALIDATION_ERROR");
+        rejects([&] { order_repo.add_item(custom_order.order.id,
+            AddItemCommand{930001, 1, std::nullopt, {},
+                std::optional<int>(custom_parent_id)}); }, 422, "VALIDATION_ERROR");
+        rejects([&] { order_repo.add_item(custom_order.order.id,
+            AddItemCommand{930001, 1, std::nullopt, {3}, std::nullopt}); },
+            422, "VALIDATION_ERROR");
+        rejects([&] { order_repo.add_item(custom_order.order.id,
+            AddItemCommand{930002, 1, std::nullopt, {},
+                std::optional<int>(9999999)}); }, 404, "ITEM_NOT_FOUND");
+        rejects([&] { order_repo.remove_item(custom_order.order.id,
+            custom_parent_id); }, 409, "ITEM_HAS_CHILDREN");
+
+        auto noted = order_repo.update_order(custom_order.order.id,
+            UpdateOrderCommand{std::optional<std::string>("mesa 4")});
+        check(noted.effective && noted.order.description ==
+            std::optional<std::string>("mesa 4"));
+        auto note_version = noted.orders_version;
+        auto same_note = order_repo.update_order(custom_order.order.id,
+            UpdateOrderCommand{std::optional<std::string>("mesa 4")});
+        check(!same_note.effective && same_note.orders_version == note_version);
+
+        BatchAddCommand batch_command;
+        batch_command.description_present = true;
+        batch_command.description = std::string("lote");
+        batch_command.items = {
+            {930001, 1, std::optional<std::string>("tibio"), {1}, std::nullopt},
+            {930002, 2, std::nullopt, {3}, std::optional<int>(0)}};
+        auto batch = order_repo.add_items_batch(custom_order.order.id, batch_command);
+        check(batch.effective && batch.order.description ==
+                std::optional<std::string>("lote") &&
+            batch.order.items.size() == 4 &&
+            batch.order.items[2].specifications ==
+                std::optional<std::string>("tibio") &&
+            batch.order.items[3].parent_order_item_id ==
+                std::optional<int>(batch.order.items[2].id));
+        auto batch_count = batch.order.items.size();
+        BatchAddCommand invalid_batch;
+        invalid_batch.items = {{930001, 1, std::nullopt, {}, std::nullopt},
+                               {9999999, 1, std::nullopt, {}, std::nullopt}};
+        rejects([&] { order_repo.add_items_batch(custom_order.order.id,
+            invalid_batch); }, 422, "PRODUCT_UNAVAILABLE");
+        auto after_invalid_batch = order_repo.order_with_hall(7,
+            custom_order.order.id);
+        check(after_invalid_batch.has_value() &&
+            after_invalid_batch->order.items.size() == batch_count);
+
+        UpdateItemCommand patch_command;
+        patch_command.specifications_present = true;
+        patch_command.specifications = std::string("caliente");
+        patch_command.removed_ingredients_present = true;
+        patch_command.removed_ingredient_ids = {3, 4};
+        auto patched = order_repo.update_item(custom_order.order.id,
+            custom_child_id, patch_command);
+        check(patched.order.items[1].specifications ==
+                std::optional<std::string>("caliente") &&
+            patched.order.items[1].removed_ingredient_ids ==
+                std::vector<int>({3, 4}));
+        rejects([&] { order_repo.update_item(custom_order.order.id,
+            custom_child_id, UpdateItemCommand{.removed_ingredients_present = true,
+                .removed_ingredient_ids = {9}}); }, 422, "VALIDATION_ERROR");
+
+        auto custom_delivered = order_repo.deliver(custom_order.order.id,
+            custom_child_id, 1);
+        check(custom_delivered.order.items[1].delivered_quantity == 1);
+        auto undone = order_repo.undo_delivery(custom_order.order.id,
+            custom_child_id);
+        check(undone.effective &&
+            undone.order.items[1].delivered_quantity == 0);
+        rejects([&] { order_repo.undo_delivery(custom_order.order.id,
+            custom_child_id); }, 409, "ITEM_NOT_DELIVERED");
+
+        auto cash_history = order_repo.order_history(7, pay_hall.id,
+            OrderStatus::Closed, 50, std::optional<std::string>("2000-01-01T00:00:00Z"),
+            std::optional<std::string>("2999-01-01T00:00:00Z"),
+            std::optional<std::string>("cash"));
+        check(cash_history.has_value() && cash_history->orders.size() == 5);
+        auto card_history = order_repo.order_history(7, pay_hall.id,
+            OrderStatus::Closed, 50, std::nullopt, std::nullopt,
+            std::optional<std::string>("card"));
+        check(card_history.has_value() && card_history->orders.size() == 1);
+        auto future_history = order_repo.order_history(7, pay_hall.id,
+            OrderStatus::Closed, 50,
+            std::optional<std::string>("2999-01-01T00:00:00Z"));
+        check(future_history.has_value() && future_history->orders.empty());
+
+        // Migration 0007 constraints: no self-parent, positive removed
+        // ingredients, and parent deletion cascades to children at DB level.
+        rejects([&] { db.query("UPDATE public.order_items SET "
+            "parent_order_item_id=id WHERE id=$1", {number(custom_parent_id)}); },
+            503, "DATABASE_UNAVAILABLE");
+        rejects([&] { db.query("INSERT INTO public.order_item_removed_ingredients"
+            "(order_item_id,ingredient_id) VALUES($1,0)",
+            {number(custom_parent_id)}); }, 503, "DATABASE_UNAVAILABLE");
+        auto cascade_parent = insert(db, "INSERT INTO public.order_items"
+            "(order_id,product_id,product_name,unit_value,quantity) "
+            "VALUES($1,930001,'Café',3000,1)", {number(custom_order.order.id)});
+        auto cascade_child = insert(db, "INSERT INTO public.order_items"
+            "(order_id,product_id,product_name,unit_value,quantity,"
+            "parent_order_item_id) VALUES($1,930002,'Postre',1500,1,$2)",
+            {number(custom_order.order.id), number(cascade_parent)});
+        db.query("DELETE FROM public.order_items WHERE id=$1",
+            {number(cascade_parent)});
+        auto cascade_rows = db.query("SELECT count(*) FROM public.order_items "
+            "WHERE id=$1", {number(cascade_child)});
+        check(text(cascade_rows, 0, 0) == "0");
+
         ValidatedProof replay{Role::Waiter, 7, "Usuario #7", "jkt", "jti", 1700000061};
         auto first = std::async(std::launch::async, [&] { return repo.consume(replay, 1700000000); });
         auto second = std::async(std::launch::async, [&] { return repo.consume(replay, 1700000000); });

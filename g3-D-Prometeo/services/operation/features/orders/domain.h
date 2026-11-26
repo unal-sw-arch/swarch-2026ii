@@ -14,7 +14,12 @@ struct OrderItem {
     std::string product_name;
     long long unit_value;
     int quantity;
-    int delivered_quantity;
+    int delivered_quantity = 0;
+    std::optional<std::string> specifications;
+    std::optional<int> parent_order_item_id;
+    std::vector<int> removed_ingredient_ids;
+    std::string category_name;
+    bool category_special = false;
 };
 
 enum class AccountKind { Products, Amount };
@@ -72,6 +77,12 @@ struct Order {
     std::vector<OrderAccount> accounts;
     std::vector<OrderPayment> payments;
     long long version = 1;
+    std::optional<std::string> description;
+};
+
+struct CatalogIngredient {
+    int id;
+    std::string name;
 };
 
 // Catalog projection row. `hall_ids` are the effective halls published by
@@ -85,6 +96,10 @@ struct CatalogProduct {
     int category_id;
     std::vector<int> hall_ids;
     std::string updated_at;
+    std::optional<std::string> description;
+    std::string category_name;
+    bool category_special = false;
+    std::vector<CatalogIngredient> ingredients;
 };
 
 struct OrdersSnapshot {
@@ -157,8 +172,46 @@ std::optional<std::string> parse_create_external(const Json::Value& body);
 struct AddItemCommand {
     int product_id;
     int quantity;
+    std::optional<std::string> specifications;
+    std::vector<int> removed_ingredient_ids;
+    std::optional<int> parent_item_id;
 };
 AddItemCommand parse_add_item(const Json::Value& body);
+// One line of a batch add. `parent_index` points to an earlier element of the
+// same array, so the parent is always inserted in the same transaction.
+struct BatchItemCommand {
+    int product_id;
+    int quantity;
+    std::optional<std::string> specifications;
+    std::vector<int> removed_ingredient_ids;
+    std::optional<int> parent_index;
+};
+// `description_present` distinguishes "leave the note unchanged" from an
+// explicit null that clears it.
+struct BatchAddCommand {
+    bool description_present = false;
+    std::optional<std::string> description;
+    std::vector<BatchItemCommand> items;
+};
+BatchAddCommand parse_add_items_batch(const Json::Value& body);
+// A PATCH needs at least one field. Presence flags distinguish "unchanged"
+// from null (clear the value).
+struct UpdateItemCommand {
+    std::optional<int> quantity;
+    bool specifications_present = false;
+    std::optional<std::string> specifications;
+    bool removed_ingredients_present = false;
+    std::vector<int> removed_ingredient_ids;
+    bool parent_present = false;
+    std::optional<int> parent_item_id;
+};
+UpdateItemCommand parse_update_item(const Json::Value& body);
+// Patch the order-level note. The body has exactly `description`, a trimmed
+// string up to 1000 characters or null to clear it.
+struct UpdateOrderCommand {
+    std::optional<std::string> description;
+};
+UpdateOrderCommand parse_update_order(const Json::Value& body);
 int parse_item_quantity(const Json::Value& body);
 int parse_delivery_quantity(const Json::Value& body);
 int parse_transfer_table(const Json::Value& body);
@@ -190,4 +243,9 @@ AccountPaymentCommand parse_account_payment(const Json::Value& body);
 // Query `limit` for the recent history: integer 1..200. The caller applies the
 // default of 50 when the parameter is absent.
 int parse_history_limit(const std::string& raw);
+// Optional RFC3339 UTC bound. Empty means absent; malformed or out-of-range
+// values are 400 VALIDATION_ERROR without reaching PostgreSQL.
+std::optional<std::string> parse_history_time(const std::string& raw);
+// Optional payment method filter 1..40, compared literally (no normalization).
+std::optional<std::string> parse_history_payment_method(const std::string& raw);
 }  // namespace operation
