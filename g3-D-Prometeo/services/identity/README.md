@@ -39,6 +39,13 @@ requiere `/tmp` escribible, no el home. Los cuerpos admitidos permanecen en memo
   la sesión presentada y deja intactas las demás instalaciones.
 - `GET /health`: consulta real `SELECT 1` sobre PostgreSQL TLS; 200/503.
 - `GET /.well-known/jwks.json`: exclusivamente JWK RSA pública.
+- `GET /api/v1/identity/admin/employees`: listado administrativo de empleados,
+  activos e inactivos, ordenado por `id`.
+- `POST /api/v1/identity/admin/employees`: alta de empleado.
+- `PATCH /api/v1/identity/admin/employees/{id}`: actualización parcial; no cambia
+  `username`.
+- `DELETE /api/v1/identity/admin/employees/{id}`: baja lógica y revocación de
+  sesiones del empleado.
 - Registro ausente; ruta no registrada, 404.
 
 Todas las respuestas de autenticación son `Cache-Control: no-store`.
@@ -94,7 +101,7 @@ ctest --test-dir services/identity/build --output-on-failure
 Esquema externo requerido:
 
 ```text
-users(id integer, name, role, username, password_hash)
+users(id integer, name, role, username, password_hash, active boolean)
 dpop_replays(jkt text, jti text, expires_at timestamptz, PRIMARY KEY(jkt,jti))
 sessions(sid text PRIMARY KEY, user_id integer, client text, jkt text,
          issued_at timestamptz, expires_at timestamptz, revoked_at timestamptz)
@@ -140,6 +147,33 @@ Este alcance se comprueba en identidad: catálogo **no consulta `sessions`** y
 mantiene su validación local, por lo que un pase revocado aquí o anterior sin
 `sid` puede seguir siendo aceptado allí hasta `exp`. No hay revocación global
 ni propagación AMQP/WSS en P2a.
+
+## P8: gestión administrativa de empleados
+
+`features/employees/` expone rutas administrativas bajo
+`/api/v1/identity/admin/employees` con la misma autenticación JWT/DPoP y
+`AuthService::authenticate`; después exige rol `admin`. Detalle en
+[features/employees/README.md](features/employees/README.md).
+
+- La migración `database/postgres/migrations/identity/0004_user_active.sql`
+  añade `public.users.active BOOLEAN NOT NULL DEFAULT TRUE`.
+- El login filtra `active=TRUE`; el listado administrativo incluye activos e
+  inactivos ordenados por `id`.
+- La baja es lógica: `active=false` conserva filas, sesiones históricas y las
+  asignaciones de operación. En la misma transacción se ejecuta
+  `sessions.revoked_at = COALESCE(revoked_at, now)` para todas las sesiones del
+  usuario.
+- Un administrador no puede desactivarse a sí mismo (`409 SELF_DEACTIVATION`).
+  La baja y la degradación del último administrador activo se rechazan con
+  `409 LAST_ADMIN`; la comprobación se serializa con un advisory lock.
+- Un cambio efectivo de `role` revoca las sesiones del usuario en la misma
+  transacción; un pase con el rol anterior deja de validar en `/auth/session`.
+- `hash_password` genera el formato scrypt del origen
+  (`scrypt$131072$8$1$saltB64$keyB64`, salt 16, key 64) y se prueba con ida y
+  vuelta.
+- No se publica evento realtime en esta fase: un WSS ya abierto puede sobrevivir
+  hasta su siguiente control. Los JWT ya emitidos conservan su firma hasta
+  `exp`; otros servicios no consultan `active` en línea.
 
 ## Límites y verificaciones pendientes
 

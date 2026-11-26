@@ -1,5 +1,7 @@
 #include "features/auth/postgres_repository.h"
 #include "features/auth/crypto.h"
+#include "features/auth/password.h"
+#include "features/employees/postgres_employee_repository.h"
 #include "features/sessions/postgres_session_repository.h"
 #include "features/sessions/session_service.h"
 #include <cstdlib>
@@ -117,7 +119,71 @@ int main() {
             throw;
         }
         delete_temporary_user(direct.handle, user_id);
-        std::cout << "PASS PostgreSQL atomic replay/persistence/purge/TLS/sessions\n";
+        // Employees: logical deactivation keeps the row, filters login and
+        // revokes sessions in the same transaction.
+        PostgresEmployeeRepository employees(url);
+        auto employee_username = id + "-employee";
+        std::vector<int> employee_ids;
+        auto employee = employees.create({"Integration Employee", employee_username,
+            Role::waiter, hash_password("123456789012")});
+        employee_ids.push_back(employee.id);
+        auto other_admin = employees.create({"Integration Admin", id + "-admin",
+            Role::admin, hash_password("123456789012")});
+        employee_ids.push_back(other_admin.id);
+        int employee_id = employee.id;
+        try {
+            auto listed = employees.list();
+            bool found = false;
+            for (const auto& row : listed) {
+                if (row.id == employee_id) {
+                    found = row.username == employee_username && row.active &&
+                        row.role == Role::waiter;
+                }
+            }
+            if (!found) throw std::runtime_error("employee list");
+            PostgresRepository logins(url);
+            if (!logins.find(employee_username)) throw std::runtime_error("active login lookup");
+            auto employee_sid = random_url();
+            Session employee_session{{employee_id, "Integration", employee_username, Role::waiter},
+                Client::operational, static_cast<Timestamp>(now),
+                static_cast<Timestamp>(now) + 43200, random_url(), employee_sid};
+            PostgresSessionRepository sessions(url);
+            if (!sessions.create(employee_session)) throw std::runtime_error("employee session");
+            auto updated = employees.update(employee_id,
+                {{std::string("Renamed Employee")}, Role::admin, std::nullopt},
+                static_cast<Timestamp>(now));
+            if (!updated || updated->full_name != "Renamed Employee" ||
+                updated->role != Role::admin || updated->username != employee_username)
+                throw std::runtime_error("employee update");
+            auto revoked = sessions.load(employee_sid);
+            if (!revoked || !revoked->revoked_at)
+                throw std::runtime_error("role change session revocation");
+            if (employees.deactivate(employee_id, static_cast<Timestamp>(now)) !=
+                Deactivation::deactivated)
+                throw std::runtime_error("employee deactivation");
+            auto after_deactivation = sessions.load(employee_sid);
+            if (!after_deactivation || !after_deactivation->revoked_at)
+                throw std::runtime_error("employee session revocation");
+            if (logins.find(employee_username))
+                throw std::runtime_error("inactive login lookup");
+            bool retained = false;
+            for (const auto& row : employees.list())
+                if (row.id == employee_id) retained = !row.active;
+            if (!retained) throw std::runtime_error("logical deactivation row");
+            if (employees.deactivate(employee_id, static_cast<Timestamp>(now)) !=
+                Deactivation::not_found)
+                throw std::runtime_error("inactive employee deactivation");
+        } catch (...) {
+            for (int created : employee_ids) {
+                try { delete_temporary_user(direct.handle, created); }
+                catch (const std::exception&) {
+                    std::cerr << "FAIL employee fixture cleanup incomplete; inspect isolated database\n";
+                }
+            }
+            throw;
+        }
+        for (int created : employee_ids) delete_temporary_user(direct.handle, created);
+        std::cout << "PASS PostgreSQL atomic replay/persistence/purge/TLS/sessions/employees\n";
     } catch (const std::exception&) {
         std::cerr << "FAIL PostgreSQL integration (details redacted)\n";
         return 1;

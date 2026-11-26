@@ -108,15 +108,16 @@ class PostgresIntegrationTests(unittest.TestCase):
                 "category_product_positions\ndpop_replays\ningredient_categories\n"
                 "ingredients\nmenu\nmenu_categories\nmenu_halls\nproduct_halls\n"
                 "product_ingredients\nproducts",
-                "dpop_replays\nemployee_halls\nhall\nhall_tables\nhall_walls\n"
-                "table_group_members\ntable_groups",
+                "activity_log\ncatalog_products\ndpop_replays\nemployee_halls\n"
+                "hall\nhall_tables\nhall_walls\norder_items\norder_payments\n"
+                "orders\ntable_group_members\ntable_groups",
             )
             self.assertEqual(tables, expected[index])
         self.assertEqual(self.query("prometeo_identity", """
             SELECT string_agg(column_name, ',' ORDER BY ordinal_position)
             FROM information_schema.columns
             WHERE table_schema = 'public' AND table_name = 'users';
-        """), "id,name,role,username,password_hash")
+        """), "id,name,role,username,password_hash,active")
         self.assertEqual(self.query("prometeo_identity", """
             SELECT string_agg(column_name, ',' ORDER BY ordinal_position)
             FROM information_schema.columns

@@ -1,6 +1,8 @@
 #include "config.h"
 #include "features/auth/http_controller.h"
 #include "features/auth/postgres_repository.h"
+#include "features/employees/http_controller.h"
+#include "features/employees/postgres_employee_repository.h"
 #include "features/sessions/amqp_revocation_publisher.h"
 #include "features/sessions/postgres_session_repository.h"
 #include "features/sessions/session_service.h"
@@ -26,6 +28,8 @@ int main() {
         identity::PostgresRepository repository(config.database_url);
         identity::PostgresSessionRepository session_repository(config.database_url);
         identity::SessionService session_service(session_repository, clock);
+        identity::PostgresEmployeeRepository employee_repository(config.database_url);
+        identity::EmployeeService employee_service(employee_repository, clock);
         std::unique_ptr<identity::SessionAmqpTransport> amqp;
         std::unique_ptr<identity::AmqpRevocationPublisher> revocation;
         identity::RevocationPublisher* publisher = &identity::null_revocation_publisher();
@@ -41,6 +45,8 @@ int main() {
         identity::WorkerPool workers(2, 32);
         identity::HttpController controller(service, tokens, workers, [&] { return repository.healthy(); });
         controller.register_routes();
+        identity::EmployeeHttpController employee_controller(service, employee_service, workers);
+        employee_controller.register_routes();
         drogon::app().setLogLevel(trantor::Logger::kWarn)
             .setThreadNum(2).setClientMaxBodySize(8192).setClientMaxMemoryBodySize(8192)
             .setMaxConnectionNum(256).setIdleConnectionTimeout(30)

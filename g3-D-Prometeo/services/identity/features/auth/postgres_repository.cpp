@@ -45,7 +45,8 @@ void require_verified_database(const std::string& conninfo) {
 std::optional<StoredUser> PostgresRepository::find(const std::string& username) {
     auto conn = connect(conninfo_);
     auto rows = execute(conn.get(),
-        "SELECT id, name, role, username, password_hash FROM users WHERE username=$1 LIMIT 1", {username});
+        "SELECT id, name, role, username, password_hash FROM users "
+        "WHERE username=$1 AND active=TRUE LIMIT 1", {username});
     if (PQntuples(rows.get()) == 0) return std::nullopt;
     for (int column = 0; column < 5; ++column)
         if (PQgetisnull(rows.get(), 0, column)) unavailable();

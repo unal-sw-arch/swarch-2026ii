@@ -141,6 +141,8 @@ No sirve para importar o adoptar un esquema anterior.
 
 - `migrations/identity/0001_users.sql`: columnas `id`, `name`, `role`, `username`,
   `password_hash`; id entero identity, username único; roles `admin`/`waiter`.
+  `0003_sessions.sql` añade sesiones persistentes y `0004_user_active.sql`
+  añade `active` para la baja lógica de empleados; el login solo busca activos.
 - `0002_dpop_replays.sql`: `jkt TEXT`, `jti TEXT`, `expires_at TIMESTAMPTZ`,
   todos `NOT NULL`, PK `(jkt,jti)` e índice por `expires_at`.
 - `migrations.py` descubre versiones consecutivas y ordenadas. Cada migración

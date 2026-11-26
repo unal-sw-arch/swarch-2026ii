@@ -16,6 +16,9 @@ std::string text(Role value) { return value == Role::admin ? "admin" : "waiter";
 void require_role_client(Role role, Client client) {
     if ((role == Role::admin) != (client == Client::admin)) throw AuthError(403, "CLIENT_NOT_ALLOWED");
 }
+void require_admin(Role role) {
+    if (role != Role::admin) throw AuthError(403, "ADMIN_REQUIRED");
+}
 std::string iso8601(Timestamp timestamp) {
     auto time = static_cast<std::time_t>(timestamp);
     std::tm utc{};

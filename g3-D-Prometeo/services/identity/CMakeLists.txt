@@ -31,6 +31,8 @@ add_library(identity_core
   features/auth/dpop.cpp
   features/auth/access_tokens.cpp
   features/auth/auth_service.cpp
+  features/employees/domain.cpp
+  features/employees/employee_service.cpp
   features/sessions/session_service.cpp
   features/sessions/revocation_event.cpp)
 target_include_directories(identity_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${JWT_CPP_INCLUDE_DIR})
@@ -45,7 +47,9 @@ if(BUILD_TESTING)
 endif()
 
 add_library(identity_runtime config.cpp features/auth/postgres_repository.cpp
-  features/auth/http_controller.cpp features/sessions/postgres_session_repository.cpp
+  features/auth/http_controller.cpp features/employees/postgres_employee_repository.cpp
+  features/employees/http_controller.cpp
+  features/sessions/postgres_session_repository.cpp
   features/sessions/amqp_transport.cpp features/sessions/amqp_revocation_publisher.cpp
   worker_pool.cpp)
 target_link_libraries(identity_runtime PUBLIC identity_core PostgreSQL::PostgreSQL rabbitmq-static OpenSSL::SSL)
@@ -78,6 +82,9 @@ if(BUILD_TESTING)
     tests/session_interleaving_tests.cpp tests/test_keys.cpp)
   target_link_libraries(identity_session_interleaving_tests PRIVATE identity_core)
   add_test(NAME identity_session_interleaving COMMAND identity_session_interleaving_tests)
+  add_executable(identity_employees_tests tests/employees_tests.cpp tests/test_keys.cpp)
+  target_link_libraries(identity_employees_tests PRIVATE identity_runtime)
+  add_test(NAME identity_employees COMMAND identity_employees_tests)
   add_executable(identity_postgres_tests tests/postgres_tests.cpp)
   target_link_libraries(identity_postgres_tests PRIVATE identity_runtime)
   add_test(NAME identity_postgres COMMAND identity_postgres_tests)

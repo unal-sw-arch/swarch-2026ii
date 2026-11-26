@@ -20,6 +20,8 @@ Role parse_role(const std::string& value);
 std::string text(Client client);
 std::string text(Role role);
 void require_role_client(Role role, Client client);
+// Administrative routes: a waiter session is authenticated but not authorized.
+void require_admin(Role role);
 std::string normalize_username(std::string value);
 std::string iso8601(Timestamp timestamp);
 struct User {
