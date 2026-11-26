@@ -11,6 +11,9 @@ Contrato vinculante: [`docs/contratos/identidad.md`](../docs/contratos/identidad
 - `POST /api/v1/auth/login`, `GET /api/v1/auth/session`,
   `POST /api/v1/auth/logout`: se conservan ruta, método y cuerpo; identidad
   decide los métodos y resultados funcionales.
+- `/api/v1/identity` y sus descendientes (empleados admin) conservan ruta,
+  método y cuerpo hacia identidad; la excepción exacta
+  `/api/v1/identity/health` se reescribe a `/health`.
 - `/health`, `/.well-known/jwks.json`: se encaminan sin reescribir.
 - `/api/v1/catalog` y sus descendientes conservan ruta, método y cuerpo hacia
   catálogo, con CA/SNI/SAN `catalog`. La excepción exacta
@@ -25,8 +28,8 @@ Contrato vinculante: [`docs/contratos/identidad.md`](../docs/contratos/identidad
 - Authorization o X-Prometeo-Client con coma se rechazan con 401
   `INVALID_SESSION` y desafío DPoP; NGINX rechaza dos líneas Authorization
   durante parsing con 400, antes de cualquier upstream.
-- Preflight `OPTIONS` de auth, catálogo, operación y reportes responde antes de
-  exigir pruebas.
+- Preflight `OPTIONS` de auth, identidad admin, catálogo, operación y reportes
+  responde antes de exigir pruebas.
   Los orígenes web deben estar explícitamente preparados; ninguno se permite
   por defecto. No se usa `*` ni cookies/CORS con credenciales.
   Se permiten `Content-Type`, `Authorization`, `DPoP`, `X-Prometeo-Client`;
@@ -105,8 +108,9 @@ Se descarta el error log interno de NGINX porque puede incluir la línea complet
 de la solicitud, con queries sensibles. Esto limita el diagnóstico: usar estados
 y `/health`, nunca activar trazas con credenciales reales.
 
-La etapa Docker `config-test` ejecuta `nginx -t` y ocho pruebas sobre NGINX real
+La etapa Docker `config-test` ejecuta `nginx -t` y quince pruebas sobre NGINX real
 con un certificado efímero, HTTPS validado, sin upstream simulado y sin publicar
-puertos. Comprueba preflight/CORS, DPoP duplicada, rutas retiradas, logs seguros
-y configuración de verificación upstream. **No prueba la conexión real con
-Drogon ni PostgreSQL**: esa aceptación queda para integración.
+puertos. Comprueba preflight/CORS, DPoP duplicada, rutas retiradas, logs seguros,
+configuración de verificación upstream y el borde `/api/v1/identity`.
+**No prueba la conexión real con Drogon ni PostgreSQL**: esa aceptación queda
+para integración.
