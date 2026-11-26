@@ -8,6 +8,9 @@ import (
 	"os"
 	"strings"
 	"time"
+	"net"
+	"sync"
+	"golang.org/x/time/rate"
 )
 
 func main() {
@@ -27,7 +30,7 @@ func main() {
 
 	server := &http.Server{
 		Addr:              ":" + env("PORT", "8080"),
-		Handler:           logging(mux),
+		Handler:           logging(rateLimit(mux)),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	log.Printf("api gateway listening on %s", server.Addr)
@@ -90,4 +93,70 @@ func env(name, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+// Lab 4 Security
+type clientLimiter struct {
+    limiter *rate.Limiter
+    lastSeen time.Time
+}
+
+var (
+    clients = make(map[string]*clientLimiter)
+    clientsMu sync.Mutex
+)
+
+func getLimiter(ip string) *rate.Limiter {
+    clientsMu.Lock()
+    defer clientsMu.Unlock()
+
+    client, exists := clients[ip]
+
+    if !exists {
+        // 5 requests per second, with a burst capacity of 5.
+        limiter := rate.NewLimiter(5, 5)
+
+        clients[ip] = &clientLimiter{
+            limiter: limiter,
+            lastSeen: time.Now(),
+        }
+
+        return limiter
+    }
+
+    client.lastSeen = time.Now()
+    return client.limiter
+}
+
+// middleware para el throttling
+func rateLimit(next http.Handler) http.Handler {
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+
+        // excepcion del health check (evitar problemas con docker) 
+        if r.URL.Path == "/health" {
+            next.ServeHTTP(w, r)
+            return
+        }
+
+        // obtener ip del pedido
+        ip, _, err := net.SplitHostPort(r.RemoteAddr)
+        if err != nil {
+            ip = r.RemoteAddr
+        }
+
+        limiter := getLimiter(ip)
+
+        // responder con 429 ("Too many requests")
+        if !limiter.Allow() {
+            w.Header().Set("Retry-After", "1")
+            http.Error(
+                w,
+                "Too Many Requests",
+                http.StatusTooManyRequests,
+            )
+            return
+        }
+
+        next.ServeHTTP(w, r)
+    })
 }
