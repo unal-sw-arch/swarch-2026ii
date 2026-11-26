@@ -178,6 +178,8 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
 - [x] P5a: contrato realtime y handshake WSS con DPoP, anti-replay local y
   consulta AMQP de sesión; suscripciones, eventos y permisos por salón
   pendientes.
+- [x] P5 integración: Compose, TLS, credenciales y E2E real de WSS/AMQP
+  verificados; consumidor realtime y P5b pendientes.
 - [ ] P5: suscripciones, eventos, permisos/snapshot, cierre por logout e
   integración de stack pendientes.
 - [ ] P6a–d: planes aprobados / implementación / pruebas / revisión / hashes.
@@ -1213,13 +1215,14 @@ pares aud/role aprobados, DPoP ES256 con `htu`/`ath`, anti-replay en memoria
 | WSS real con certificado efímero | handshake válido + ping/pong; 4401 sin credenciales, proof inválido, query y replay |
 | Mutantes rol/aud, htu, ath, replay y firma | pruebas fallan |
 
-Límites: el E2E real realtime→RabbitMQ→identidad **no se ejecutó**; el cliente
-AMQP se probó con fake y contrato, no con broker. La guarda anti-replay es por
-instancia y se pierde al reiniciar. Sin suscripciones, eventos, snapshot,
-permisos por salón, cierre por logout ni multi-instancia. La integración de
-stack (Compose, certificados, publicación de puerto) queda para el siguiente
-incremento. Evidencia en `/tmp/opencode/p5a/`. Sin commits del worker; el commit
-es del coordinador.
+Límites: la guarda anti-replay es por instancia y se pierde al reiniciar. La
+cola reply P2b es compartida y la consume un único servicio con el usuario
+`client` (el `worker` no tiene ACL de lectura); una respuesta tardía tras un
+timeout puede requerir drenaje y no hay multiplexación acreditada. Sin
+suscripciones, eventos en WSS, snapshot, permisos por salón, cierre por logout
+ni multi-instancia. Evidencia en `/tmp/opencode/p5a/`; el E2E real del stack se
+registra en el incremento de integración. Sin commits del worker; el commit es
+del coordinador.
 
 ## Evidencia P4-eventos: publicación
 
@@ -1250,3 +1253,35 @@ Regresiones del coordinador: typecheck 0; npm 13/13; Flutter 87/87 y 65/65.
 Límites: sin consumidor realtime, replay, snapshot, historial ni exactly-once.
 Evidencia en `/tmp/opencode/p4-events/`. Sin commits del worker; los commits son
 del coordinador.
+
+## Evidencia P5 integración: stack local real
+
+Task de integración, 2026-11-25, worker OpenCode/Orca sin subagentes; base
+`00044c1`. Alcance: certificado y credenciales de realtime, Compose con
+identidad/operación AMQP y perfil realtime, documentación de scripts y E2E real
+aislado. Sin suscripciones ni consumidor de eventos en realtime.
+
+- `prepare_dev.py` genera `tls/realtime` (SAN `realtime` y `localhost`) y tres
+  archivos privados `0600` con las credenciales P2b, de operación y de servicios,
+  de forma aditiva e idempotente, sin rotar material previo ni imprimir secretos.
+- Compose pasa AMQP y CA a identidad y operación; realtime corre bajo el perfil
+  `realtime`, publica WSS solo en `127.0.0.1:${REALTIME_HTTPS_PORT:-9443}` y usa
+  el usuario P2b `client` porque su ACL permite escribir el exchange request y
+  leer la cola reply; el usuario `worker` no puede leer esa cola.
+- Sin credenciales, ambos servicios arrancan en modo degradado: operación no
+  publica y realtime rechaza todos los handshakes; nunca autoriza por ausencia.
+
+| Comando / evidencia | Resultado |
+|---|---|
+| Pruebas locales (`scripts/local`) | **125 OK**, 1 skip |
+| Build/CTest offline de realtime y operación | 0; 5/5 y 8/8 |
+| `docker compose --profile realtime config` con secretos temporales | exit 0 |
+| E2E real aislado | exit 0: eventos exactos, WSS admin/mesero, 4401 esperados, logout, paradas de identidad/broker y recuperación, broker caído sin reintento |
+| Puerto WSS | solo loopback |
+| Inventario/retirada | recursos propios retirados; conservados intactos |
+
+Límites: la cola reply P2b es compartida y una respuesta tardía tras un timeout
+puede requerir drenaje; no se acredita multiplexación ni recuperación automática.
+Sin suscripciones, permisos por salón, snapshot, cierre por logout ni clientes
+WSS. Evidencia en `/tmp/opencode/p5-integration/`. Sin commits del worker; los
+commits son del coordinador.

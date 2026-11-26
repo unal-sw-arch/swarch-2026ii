@@ -215,13 +215,31 @@ arranca en modo sin identidad y rechaza todos los handshakes.
 - Sin multi-instancia segura para replay ni persistencia de `(jkt, jti)`.
 - Sin topología RabbitMQ de producción, cola reply privada, DLQ, outbox,
   reconexión automática ni reintentos.
+- La cola reply P2b es **compartida**: realtime la consume con el usuario
+  `prometeo_p2b_client` (su ACL permite escribir el exchange request y leer la
+  cola reply; el usuario worker no puede leerla). Hay un único consumidor
+  previsto; no se acredita multiplexación. Una respuesta tardía de una consulta
+  agotada puede quedar en la cola y requerir drenaje antes de que la siguiente
+  consulta encuentre su reply; no hay recuperación automática.
 - El handshake se valida de forma síncrona en el hilo de Drogon; una consulta
   AMQP puede ocuparlo hasta 5 s. Es un límite de P5a, no un SLO, y no hay
   aislamiento por cola de trabajos todavía.
-- Sin integración en Compose, gateway, scripts locales, migraciones ni clientes
-  Flutter. El E2E real con identidad y el stack quedan para otro incremento.
+- Integrado como perfil `realtime` de Compose, con TLS generado por
+  `prepare_dev.py` y WSS publicado solo en `127.0.0.1:${REALTIME_HTTPS_PORT:-9443}`.
+  El gateway no participa en el handshake y el servicio no se publica fuera de
+  loopback. Sin suscripciones ni clientes Flutter WSS todavía.
 - La prueba de red de CTest usa certificado efímero y un cliente de identidad
-  inyectado; no sustituye la aceptación real del stack.
+  inyectado; la aceptación real del stack sí se ejecutó en el incremento de
+  integración (ver abajo).
+
+## Integración local
+
+`docker compose --profile realtime up` añade el servicio con las variables
+`REALTIME_*`, certificado `tls/realtime` (SAN `realtime` y `localhost`), clave
+pública JWT y CA del broker. Las credenciales AMQP se generan en archivos
+privados `0600` por `prepare_dev.py`; si faltan, el servicio arranca pero rechaza
+todos los handshakes con 4401. La provisión P2b y la de eventos de operación se
+ejecutan con sus scripts; el orden está en `scripts/local/README.md`.
 
 ## Verificación realizada
 
@@ -235,5 +253,9 @@ arranca en modo sin identidad y rechaza todos los handshakes.
   `ping`/`pong`.
 - Mutaciones de prueba (rol/aud, `htu`, `ath`, replay y firma RS256) hacen
   fallar las pruebas correspondientes; la evidencia está fuera del repositorio.
-- La consulta AMQP real, el broker y la integración con identidad no se
-  ejecutaron en este incremento.
+- Consulta AMQP real, broker e integración con identidad verificados en el E2E
+  aislado del incremento de integración: login real admin/mesero, handshake
+  aceptado, `ping`/`pong`, 4401 sin cabeceras, proof inválido, replay, token en
+  query y sesión tras logout; identidad o RabbitMQ detenidos también producen
+  4401, y el servicio se recupera al restablecerlos. El WSS solo escucha en
+  loopback en ese stack.
