@@ -270,7 +270,7 @@ class PrepareDevTests(unittest.TestCase):
         folder = self.output / "rabbitmq"
         self.assertEqual(stat.S_IMODE(folder.stat().st_mode), 0o700)
         files = {}
-        for name, count in (("p2b.env", 4), ("operation.env", 4), ("services.env", 12)):
+        for name, count in (("p2b.env", 4), ("operation.env", 8), ("services.env", 20)):
             path = folder / name
             self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600, name)
             lines = path.read_text().splitlines()
@@ -279,27 +279,38 @@ class PrepareDevTests(unittest.TestCase):
         p2b, operation, services = files["p2b.env"], files["operation.env"], files["services.env"]
         self.assertEqual(p2b["PROMETEO_P2B_CLIENT_USER"], "prometeo_p2b_client")
         self.assertEqual(p2b["PROMETEO_P2B_WORKER_USER"], "prometeo_p2b_worker")
-        self.assertEqual(operation["PROMETEO_OPERATION_PUBLISHER_USER"],
-                         "prometeo_operation_publisher")
-        self.assertEqual(operation["PROMETEO_OPERATION_CONSUMER_USER"],
-                         "prometeo_operation_events")
+        for role, user in (("PUBLISHER", "prometeo_operation_publisher"),
+                           ("CONSUMER", "prometeo_operation_events"),
+                           ("SERVICE", "prometeo_operation_service"),
+                           ("REALTIME", "prometeo_operation_realtime")):
+            self.assertEqual(operation[f"PROMETEO_OPERATION_{role}_USER"], user)
         secrets = [p2b["PROMETEO_P2B_CLIENT_PASSWORD"],
                    p2b["PROMETEO_P2B_WORKER_PASSWORD"],
                    operation["PROMETEO_OPERATION_PUBLISHER_PASSWORD"],
-                   operation["PROMETEO_OPERATION_CONSUMER_PASSWORD"]]
+                   operation["PROMETEO_OPERATION_CONSUMER_PASSWORD"],
+                   operation["PROMETEO_OPERATION_SERVICE_PASSWORD"],
+                   operation["PROMETEO_OPERATION_REALTIME_PASSWORD"]]
         for secret in secrets:
             self.assertRegex(secret, r"^[0-9a-f]{32}$")
-        self.assertEqual(len(set(secrets)), 4)
+        self.assertEqual(len(set(secrets)), 6)
         self.assertEqual(services["IDENTITY_RABBITMQ_URL"],
                          "amqps://rabbitmq:5671/prometeo-p2b-lab")
         self.assertEqual(services["REALTIME_RABBITMQ_URL"],
                          "amqps://rabbitmq:5671/prometeo-p2b-lab")
         self.assertEqual(services["OPERATION_RABBITMQ_URL"],
                          "amqps://rabbitmq:5671/prometeo-operation-lab")
+        self.assertEqual(services["REALTIME_OPERATION_RABBITMQ_URL"],
+                         "amqps://rabbitmq:5671/prometeo-operation-lab")
+        self.assertEqual(services["OPERATION_PERMISSIONS_RABBITMQ_URL"],
+                         "amqps://rabbitmq:5671/prometeo-operation-lab")
         self.assertEqual(services["IDENTITY_RABBITMQ_USER"], "prometeo_p2b_worker")
         self.assertEqual(services["REALTIME_RABBITMQ_USER"], "prometeo_p2b_client")
         self.assertEqual(services["OPERATION_RABBITMQ_USER"],
                          "prometeo_operation_publisher")
+        self.assertEqual(services["REALTIME_OPERATION_RABBITMQ_USER"],
+                         "prometeo_operation_realtime")
+        self.assertEqual(services["OPERATION_PERMISSIONS_RABBITMQ_USER"],
+                         "prometeo_operation_service")
         self.assertEqual(services["IDENTITY_RABBITMQ_PASSWORD"],
                          p2b["PROMETEO_P2B_WORKER_PASSWORD"])
         self.assertEqual(services["REALTIME_RABBITMQ_PASSWORD"],
@@ -308,7 +319,12 @@ class PrepareDevTests(unittest.TestCase):
                             services["REALTIME_RABBITMQ_PASSWORD"])
         self.assertEqual(services["OPERATION_RABBITMQ_PASSWORD"],
                          operation["PROMETEO_OPERATION_PUBLISHER_PASSWORD"])
-        for prefix in ("IDENTITY", "OPERATION", "REALTIME"):
+        self.assertEqual(services["REALTIME_OPERATION_RABBITMQ_PASSWORD"],
+                         operation["PROMETEO_OPERATION_REALTIME_PASSWORD"])
+        self.assertEqual(services["OPERATION_PERMISSIONS_RABBITMQ_PASSWORD"],
+                         operation["PROMETEO_OPERATION_SERVICE_PASSWORD"])
+        for prefix in ("IDENTITY", "OPERATION", "REALTIME",
+                       "REALTIME_OPERATION", "OPERATION_PERMISSIONS"):
             self.assertEqual(services[f"{prefix}_RABBITMQ_TLS_CA"],
                              "/run/tls-rabbitmq/ca.crt")
         visible = (self.prepared.stdout + self.prepared.stderr
@@ -316,6 +332,103 @@ class PrepareDevTests(unittest.TestCase):
                    + (self.output / "manifest.json").read_text())
         for secret in secrets:
             self.assertNotIn(secret, visible)
+
+    def test_legacy_four_key_operation_file_is_extended_without_rotation(self):
+        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as temporary:
+            output = Path(temporary) / "dev"
+            command = ["python3", str(SCRIPT), "--host", "localhost",
+                       "--output-dir", str(output)]
+            subprocess.run(command, check=True, capture_output=True)
+            folder = output / "rabbitmq"
+            operation_lines = (folder / "operation.env").read_text().splitlines(True)
+            services_lines = (folder / "services.env").read_text().splitlines(True)
+            self.assertEqual(len(operation_lines), 8)
+            self.assertEqual(len(services_lines), 20)
+            (folder / "operation.env").write_text("".join(operation_lines[:4]))
+            (folder / "services.env").write_text("".join(services_lines[:12]))
+            before = {path: path.read_bytes() for path in output.rglob("*")
+                      if path.is_file() and path.name not in ("operation.env", "services.env")}
+            subprocess.run(command, check=True, capture_output=True)
+            operation = (folder / "operation.env").read_text().splitlines(True)
+            services = (folder / "services.env").read_text().splitlines(True)
+            self.assertEqual(operation[:4], operation_lines[:4])
+            self.assertEqual(services[:12], services_lines[:12])
+            self.assertEqual(len(operation), 8)
+            self.assertEqual(len(services), 20)
+            operation_values = dict(line.strip().split("=", 1) for line in operation)
+            services_values = dict(line.strip().split("=", 1) for line in services)
+            self.assertEqual(operation_values["PROMETEO_OPERATION_SERVICE_USER"],
+                             "prometeo_operation_service")
+            self.assertEqual(operation_values["PROMETEO_OPERATION_REALTIME_USER"],
+                             "prometeo_operation_realtime")
+            self.assertEqual(services_values["OPERATION_PERMISSIONS_RABBITMQ_PASSWORD"],
+                             operation_values["PROMETEO_OPERATION_SERVICE_PASSWORD"])
+            self.assertEqual(services_values["REALTIME_OPERATION_RABBITMQ_PASSWORD"],
+                             operation_values["PROMETEO_OPERATION_REALTIME_PASSWORD"])
+            self.assertEqual(before, {path: path.read_bytes() for path in before})
+
+    def test_partial_operation_role_is_not_overwritten(self):
+        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as temporary:
+            output = Path(temporary) / "dev"
+            command = ["python3", str(SCRIPT), "--host", "localhost",
+                       "--output-dir", str(output)]
+            subprocess.run(command, check=True, capture_output=True)
+            folder = output / "rabbitmq"
+            lines = (folder / "operation.env").read_text().splitlines(True)
+            partial = "".join(line for line in lines
+                              if not line.startswith("PROMETEO_OPERATION_SERVICE_USER="))
+            (folder / "operation.env").write_text(partial)
+            before = {path: path.read_bytes() for path in output.rglob("*") if path.is_file()}
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(before, {path: path.read_bytes() for path in before})
+
+    def test_mismatched_permissions_credentials_are_not_overwritten(self):
+        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as temporary:
+            output = Path(temporary) / "dev"
+            command = ["python3", str(SCRIPT), "--host", "localhost",
+                       "--output-dir", str(output)]
+            subprocess.run(command, check=True, capture_output=True)
+            folder = output / "rabbitmq"
+            original = (folder / "services.env").read_text()
+            values = dict(line.split("=", 1) for line in original.splitlines())
+            values["OPERATION_PERMISSIONS_RABBITMQ_PASSWORD"] = "0" * 32
+            (folder / "services.env").write_text(
+                "".join(f"{key}={value}\n" for key, value in values.items()))
+            before = {path: path.read_bytes() for path in output.rglob("*") if path.is_file()}
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(before, {path: path.read_bytes() for path in before})
+
+    def test_legacy_operation_file_reuses_existing_services_secrets(self):
+        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as temporary:
+            output = Path(temporary) / "dev"
+            command = ["python3", str(SCRIPT), "--host", "localhost",
+                       "--output-dir", str(output)]
+            subprocess.run(command, check=True, capture_output=True)
+            folder = output / "rabbitmq"
+            operation_lines = (folder / "operation.env").read_text().splitlines(True)
+            services = (folder / "services.env").read_text()
+            (folder / "operation.env").write_text("".join(operation_lines[:4]))
+            subprocess.run(command, check=True, capture_output=True)
+            self.assertEqual((folder / "operation.env").read_text(),
+                             "".join(operation_lines))
+            self.assertEqual((folder / "services.env").read_text(), services)
+
+    def test_legacy_services_file_is_extended_from_operation_secrets(self):
+        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as temporary:
+            output = Path(temporary) / "dev"
+            command = ["python3", str(SCRIPT), "--host", "localhost",
+                       "--output-dir", str(output)]
+            subprocess.run(command, check=True, capture_output=True)
+            folder = output / "rabbitmq"
+            operation = (folder / "operation.env").read_text()
+            services_lines = (folder / "services.env").read_text().splitlines(True)
+            (folder / "services.env").write_text("".join(services_lines[:12]))
+            subprocess.run(command, check=True, capture_output=True)
+            self.assertEqual((folder / "operation.env").read_text(), operation)
+            self.assertEqual((folder / "services.env").read_text(),
+                             "".join(services_lines))
 
     def test_integration_credentials_are_added_additively_and_keep_existing_secrets(self):
         folder = self.output / "rabbitmq"

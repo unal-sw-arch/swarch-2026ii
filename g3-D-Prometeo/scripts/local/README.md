@@ -131,16 +131,30 @@ concretan en `infrastructure/rabbitmq/` (decisión
 - `rabbitmq/p2b.env`: usuarios `prometeo_p2b_client` y `prometeo_p2b_worker`.
   Es el archivo de `provision_identity_amqp.py`; identidad consume con el
   worker. Realtime consulta con el **client**, porque el contrato P2b le
-  autoriza escribir el exchange request y leer la cola reply; el worker no
-  puede leer esa cola.
-- `rabbitmq/operation.env`: usuarios `prometeo_operation_publisher` y
-  `prometeo_operation_events` para `provision_operation_amqp.py`.
-- `rabbitmq/services.env`: doce variables de servicio
-  `IDENTITY_RABBITMQ_*`, `OPERATION_RABBITMQ_*` y `REALTIME_RABBITMQ_*`.
-  Compose la monta como `env_file`; reutiliza exactamente los secretos de los
+  autoriza escribir el exchange request, leer la cola reply y consumir la cola
+  de revocaciones; el worker no puede leer esas colas.
+- `rabbitmq/operation.env`: ocho claves para `provision_operation_amqp.py`, con
+  los usuarios `prometeo_operation_publisher` (eventos),
+  `prometeo_operation_events` (consumidor de eventos), `prometeo_operation_service`
+  (RPC de permisos de operación) y `prometeo_operation_realtime` (permisos y
+  eventos desde realtime), cada uno con usuario y secreto propios.
+- `rabbitmq/services.env`: veinte variables de servicio con los grupos
+  `IDENTITY_RABBITMQ_*`, `OPERATION_RABBITMQ_*`,
+  `OPERATION_PERMISSIONS_RABBITMQ_*`, `REALTIME_RABBITMQ_*` y
+  `REALTIME_OPERATION_RABBITMQ_*`. Compose la monta como `env_file` en
+  identidad, operación y realtime; reutiliza exactamente los secretos de los
   dos archivos de provisión (no crea contraseñas divergentes) y no se imprime.
   Las URLs apuntan a `rabbitmq:5671`; la CA se monta en
   `/run/tls-rabbitmq/ca.crt`.
+
+La generación es aditiva e idempotente. Un `operation.env` anterior de cuatro
+claves se amplía con `SERVICE` y `REALTIME` sin rotar las claves existentes; un
+`services.env` anterior de doce variables se amplía con los grupos de operación
+para realtime y de permisos sin reescribir los valores previos. Si falta un
+archivo completo se crea; si falta una clave que ya debería existir, un usuario
+o secreto no coincide, o el modo no es `0600`, se detiene sin sobrescribir. El
+mismo secreto se reutiliza entre `operation.env` y `services.env`; una
+incoherencia entre ambos no se repara automáticamente.
 
 Orden de arranque y provisión, sobre un proyecto propio:
 
@@ -159,8 +173,18 @@ docker compose --env-file .local/dev.env --profile realtime up -d --build
 
 La provisión es idempotente; no arranca servicios ni muestra secretos. Si
 `services.env` no existe, `docker compose config` sigue renderizando y los
-servicios arrancan sin AMQP (operation publica deshabilitado y realtime rechaza
-todos los handshakes); no es un modo de autorización.
+servicios arrancan sin AMQP: operación deja deshabilitados el publicador de
+eventos y el consumidor de permisos; realtime arranca degradado, cierra todos
+los handshakes con `4401` y no consume eventos ni revocaciones. No es un modo de
+autorización.
+
+Identidad usa el grupo `IDENTITY_RABBITMQ_*` (usuario P2b worker). Operación usa
+`OPERATION_RABBITMQ_*` con el publicador y `OPERATION_PERMISSIONS_RABBITMQ_*`
+con el usuario service. Realtime usa `REALTIME_RABBITMQ_*` con el usuario P2b
+client para estado de sesión y revocaciones, y `REALTIME_OPERATION_RABBITMQ_*`
+con el usuario realtime de operación para permisos y eventos. Todos los grupos
+apuntan al vhost y CA correspondientes; sin el archivo no hay credenciales por
+defecto.
 
 Realtime escucha WSS en el contenedor `8443` y SOLO se publica en loopback:
 `127.0.0.1:${REALTIME_HTTPS_PORT:-9443}:8443`. `REALTIME_PUBLIC_ORIGIN` debe
@@ -191,8 +215,10 @@ Catálogo usa `CATALOG_DATABASE_URL`, base `prometeo_catalog`, usuario/secreto p
 TLS PostgreSQL verify-full y `CATALOG_TLS_CERT_FILE`/`CATALOG_TLS_KEY_FILE`.
 Solo recibe `JWT_PUBLIC_KEY_FILE=/run/secrets/jwt_public.pem`; comparte con identidad
 `JWT_KEY_ID`, `JWT_ISSUER`, `PUBLIC_API_ORIGIN` y `DPOP_MAX_AGE_SECONDS`.
-No se monta la privada JWT en catálogo. `prometeo_operation` no tiene servicio
-funcional añadido. Catálogo solo participa en redes `api` y `database`.
+No se monta la privada JWT en catálogo. Operación usa `OPERATION_DATABASE_URL`
+sobre `prometeo_operation`, TLS PostgreSQL verify-full y sus dos grupos AMQP;
+participa en `api`, `database` y `messaging`. Catálogo solo participa en redes
+`api` y `database`.
 Puertos/mounts y volumen nuevo:
 [gateway](../../api_gateway/README.md), [PostgreSQL](../../database/postgres/README.md).
 Las contraseñas generadas son hexadecimales para insertarse con seguridad en el
@@ -249,16 +275,19 @@ rechazo sin sobreescritura, rotación con backup y bloqueo de root/concurrencia.
 Los tests Compose renderizan JSON con secretos efímeros y comprueban namespace,
 puerto único, TLS/mounts y UID requerido; no crean contenedores ni volúmenes.
 Las pruebas nuevas cubren el certificado `realtime`, los tres archivos de
-credenciales, su reutilización sin rotación, el `env_file` opcional, la red
-`messaging`, la dependencia de RabbitMQ y la publicación exclusiva en loopback.
-`test_run_flutter.py` cubre la interfaz de `run_flutter.sh` con un `flutter`
-sustituto y material ficticio: no abre ventanas ni contacta servidores.
-Si no hay Docker se omiten explícitamente los de Compose.
-Las pruebas Docker del gateway se describen en su README.
+credenciales, la ampliación aditiva de 4 a 8 claves y de 12 a 20 variables, su
+reutilización sin rotación, la coherencia entre `operation.env` y
+`services.env`, el `env_file` opcional, la red `messaging`, la dependencia de
+RabbitMQ, los grupos `REALTIME_OPERATION_*`/`OPERATION_PERMISSIONS_*` y la
+publicación exclusiva en loopback. `test_run_flutter.py` cubre la interfaz de
+`run_flutter.sh` con un `flutter` sustituto y material ficticio: no abre
+ventanas ni contacta servidores. Si no hay Docker se omiten explícitamente los
+de Compose. Las pruebas Docker del gateway se describen en su README.
 
-No equivalen a login completo, confianza real en dispositivos, arranque del
-clúster, migraciones ni TLS entre servicios reales: pendientes del coordinador,
-sin ejecutar `compose up` desde esta tarea. Evidencia y acciones:
-[`WORK_LOG.md`](WORK_LOG.md).
-La evidencia específica de catálogo está en
-[`CATALOG_WORK_LOG.md`](CATALOG_WORK_LOG.md).
+Estas pruebas locales no sustituyen un E2E de stack. La integración P5d ejecutó
+uno real y aislado (login admin/mesero, WSS, suscripciones, eventos AMQP,
+`hall.hidden`, `employee.removed`, revocación por logout, caída/restauración y
+modo degradado); la evidencia está en
+`/tmp/opencode/p5d-integration/` del incremento, no en el repositorio. Evidencia
+histórica y acciones: [`WORK_LOG.md`](WORK_LOG.md). La evidencia específica de
+catálogo está en [`CATALOG_WORK_LOG.md`](CATALOG_WORK_LOG.md).

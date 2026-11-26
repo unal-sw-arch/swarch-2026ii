@@ -28,8 +28,10 @@ Sin secretos por defecto. No se imprime conninfo, tokens, cuerpos ni excepciones
 de bibliotecas. Configuración inválida impide abrir el listener. Rol técnico de
 operación sin privilegios DDL; migraciones las aplica el componente DB aparte.
 Si las cuatro variables de RabbitMQ están ausentes, el publicador queda
-deshabilitado y el servicio HTTPS funciona igual. Un broker caído no impide el
-arranque ni provoca errores al cliente: solo se registra el fallo de publicación.
+deshabilitado y el servicio HTTPS funciona igual. Lo mismo aplica por separado
+al consumidor de permisos: sin sus cuatro variables solo se deshabilita ese
+consumidor. Un broker caído no impide el arranque ni provoca errores al cliente:
+solo se registra el fallo de publicación.
 
 ## Rutas
 
@@ -103,15 +105,20 @@ con routing key `prometeo.operation.hall.<hallId>`:
 [`features/events/README.md`](features/events/README.md). `fields` contiene solo
 la geometría/identificador creado o las propiedades cambiadas por un `PATCH`;
 en bajas y eventos de empleado puede ser `null`. `entityId` identifica mesa,
-pared o grupo y es el `userId` en `employee.*`. `occurredAt` es RFC3339 UTC.
+pared o grupo y es el `userId` en `employee.*`; en `hall.created`,
+`hall.shown` y `hall.hidden` es `null`. `occurredAt` es RFC3339 UTC.
 
-En Compose el servicio recibe `OPERATION_RABBITMQ_*` desde
+En Compose el servicio recibe `OPERATION_RABBITMQ_*` y
+`OPERATION_PERMISSIONS_RABBITMQ_*` desde
 `<PROMETEO_LOCAL_DIR>/rabbitmq/services.env` (0600), monta la CA del broker en
 `/run/tls-rabbitmq/ca.crt`, se une a la red `messaging` y espera a RabbitMQ
-saludable. El archivo lo genera `scripts/local/prepare_dev.py`; la topología y
-las credenciales se aprovisionan con `provision_operation_amqp.py` después de
-arrancar PostgreSQL y RabbitMQ. Sin ese archivo, Compose sigue renderizando y
-el publicador queda deshabilitado.
+saludable. El archivo lo genera `scripts/local/prepare_dev.py` de forma aditiva:
+`operation.env` contiene ocho claves con los usuarios publisher, events, service
+y realtime; `services.env` reutiliza sus secretos y añade los grupos de
+operación y realtime. La topología y las credenciales se aprovisionan con
+`provision_operation_amqp.py` después de arrancar PostgreSQL y RabbitMQ. Sin
+ese archivo, Compose sigue renderizando y ambos consumidores quedan
+deshabilitados.
 
 La publicación ocurre **después** del COMMIT y solo si el cambio fue efectivo:
 no se publica en no-ops idempotentes, conflictos ni peticiones rechazadas. No
@@ -140,7 +147,10 @@ eventos. Contrato exacto y límites en
   versiones 0.
 - Cuatro variables `OPERATION_PERMISSIONS_RABBITMQ_*` independientes del
   publicador de eventos; si faltan, el consumidor queda deshabilitado y HTTPS
-  sigue funcionando.
+  sigue funcionando. En Compose llegan por `services.env` con el usuario
+  `prometeo_operation_service`; realtime consulta con
+  `prometeo_operation_realtime` y ambos se generan/provisionan junto al
+  publicador.
 - Un hilo, una conexión/canal, TLS verificado, prefetch 1, ack manual, sin
   declarar recursos, sin reconexión automática y parada limpia.
 

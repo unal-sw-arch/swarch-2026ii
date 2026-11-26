@@ -122,9 +122,20 @@ class ComposeTests(unittest.TestCase):
         for name in ("OPERATION_RABBITMQ_URL", "OPERATION_RABBITMQ_USER",
                      "OPERATION_RABBITMQ_PASSWORD", "OPERATION_RABBITMQ_TLS_CA"):
             self.assertEqual(env[name], credentials[name])
+        for name in ("OPERATION_PERMISSIONS_RABBITMQ_URL",
+                     "OPERATION_PERMISSIONS_RABBITMQ_USER",
+                     "OPERATION_PERMISSIONS_RABBITMQ_PASSWORD",
+                     "OPERATION_PERMISSIONS_RABBITMQ_TLS_CA"):
+            self.assertEqual(env[name], credentials[name])
         self.assertEqual(env["OPERATION_RABBITMQ_URL"],
                          "amqps://rabbitmq:5671/prometeo-operation-lab")
+        self.assertEqual(env["OPERATION_PERMISSIONS_RABBITMQ_URL"],
+                         "amqps://rabbitmq:5671/prometeo-operation-lab")
+        self.assertEqual(env["OPERATION_PERMISSIONS_RABBITMQ_USER"],
+                         "prometeo_operation_service")
         self.assertEqual(env["OPERATION_RABBITMQ_TLS_CA"], "/run/tls-rabbitmq/ca.crt")
+        self.assertEqual(env["OPERATION_PERMISSIONS_RABBITMQ_TLS_CA"],
+                         "/run/tls-rabbitmq/ca.crt")
         self.assertEqual(operation["depends_on"]["rabbitmq"]["condition"],
                          "service_healthy")
         ca_mounts = [mount for mount in operation["volumes"]
@@ -150,11 +161,21 @@ class ComposeTests(unittest.TestCase):
         self.assertEqual(env["REALTIME_PUBLIC_ORIGIN"], "wss://localhost:9443")
         self.assertEqual(env["REALTIME_LISTEN_PORT"], "8443")
         for name in ("REALTIME_RABBITMQ_URL", "REALTIME_RABBITMQ_USER",
-                     "REALTIME_RABBITMQ_PASSWORD", "REALTIME_RABBITMQ_TLS_CA"):
+                     "REALTIME_RABBITMQ_PASSWORD", "REALTIME_RABBITMQ_TLS_CA",
+                     "REALTIME_OPERATION_RABBITMQ_URL",
+                     "REALTIME_OPERATION_RABBITMQ_USER",
+                     "REALTIME_OPERATION_RABBITMQ_PASSWORD",
+                     "REALTIME_OPERATION_RABBITMQ_TLS_CA"):
             self.assertEqual(env[name], credentials[name])
         self.assertEqual(env["REALTIME_RABBITMQ_USER"], "prometeo_p2b_client")
         self.assertEqual(env["REALTIME_RABBITMQ_URL"],
                          "amqps://rabbitmq:5671/prometeo-p2b-lab")
+        self.assertEqual(env["REALTIME_OPERATION_RABBITMQ_USER"],
+                         "prometeo_operation_realtime")
+        self.assertEqual(env["REALTIME_OPERATION_RABBITMQ_URL"],
+                         "amqps://rabbitmq:5671/prometeo-operation-lab")
+        self.assertEqual(env["REALTIME_OPERATION_RABBITMQ_TLS_CA"],
+                         "/run/tls-rabbitmq/ca.crt")
         self.assertNotIn("JWT_PRIVATE_KEY_FILE", env)
         for dependency, condition in (("postgres", "service_healthy"),
                                       ("identity", "service_started"),
@@ -191,10 +212,22 @@ class ComposeTests(unittest.TestCase):
             ], cwd=ROOT, env=self.environment, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             rendered = json.loads(result.stdout)
-            self.assertNotIn("OPERATION_RABBITMQ_URL",
-                             rendered["services"]["operation"]["environment"])
-            self.assertNotIn("REALTIME_RABBITMQ_URL",
-                             rendered["services"]["realtime"]["environment"])
+            operation_env = rendered["services"]["operation"]["environment"]
+            realtime_env = rendered["services"]["realtime"]["environment"]
+            for name in ("OPERATION_RABBITMQ_URL", "OPERATION_RABBITMQ_USER",
+                         "OPERATION_RABBITMQ_PASSWORD", "OPERATION_RABBITMQ_TLS_CA",
+                         "OPERATION_PERMISSIONS_RABBITMQ_URL",
+                         "OPERATION_PERMISSIONS_RABBITMQ_USER",
+                         "OPERATION_PERMISSIONS_RABBITMQ_PASSWORD",
+                         "OPERATION_PERMISSIONS_RABBITMQ_TLS_CA"):
+                self.assertNotIn(name, operation_env)
+            for name in ("REALTIME_RABBITMQ_URL", "REALTIME_RABBITMQ_USER",
+                         "REALTIME_RABBITMQ_PASSWORD", "REALTIME_RABBITMQ_TLS_CA",
+                         "REALTIME_OPERATION_RABBITMQ_URL",
+                         "REALTIME_OPERATION_RABBITMQ_USER",
+                         "REALTIME_OPERATION_RABBITMQ_PASSWORD",
+                         "REALTIME_OPERATION_RABBITMQ_TLS_CA"):
+                self.assertNotIn(name, realtime_env)
         finally:
             credentials.write_bytes(original)
             credentials.chmod(0o600)

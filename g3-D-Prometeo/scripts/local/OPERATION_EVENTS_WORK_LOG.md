@@ -80,3 +80,47 @@ Pruebas: parseo/serialización, decisión asignado/no asignado/oculto/inexistent
 `UNAVAILABLE`, request inválido, correlación no enrutable, fallo de publicación,
 configuración y provisión aditiva. E2E real con stack aislado y cliente AMQP
 temporal fuera del repo.
+
+## P5d — integración final de stack y E2E real
+
+Integración de las piezas P5b/P5c/P5d en el Compose local:
+
+- `prepare_dev.py` genera `rabbitmq/operation.env` con las **8 claves** de los
+  cuatro usuarios de operación (publisher, events, service, realtime) y amplía
+  `rabbitmq/services.env` a **20 variables**: grupos `IDENTITY_RABBITMQ_*`,
+  `OPERATION_RABBITMQ_*`, `OPERATION_PERMISSIONS_RABBITMQ_*`,
+  `REALTIME_RABBITMQ_*` y `REALTIME_OPERATION_RABBITMQ_*`. La ampliación desde
+  los formatos anteriores de 4 claves/12 variables es aditiva, reutiliza los
+  secretos existentes entre archivos y no rota material.
+- Compose inyecta ambos grupos de operación y realtime mediante
+  `services.env`; sin el archivo, operación deshabilita publicador y RPC de
+  permisos, y realtime arranca degradado.
+- El consumidor realtime acepta `entityId:null` para `hall.created`,
+  `hall.shown` y `hall.hidden`, como publica operación, y conserva `null` al
+  reenviar `hall.shown`. Antes de este incremento el parser exigía entero >= 1
+  para todo `kind`, descartaba `hall.hidden` con ack y no retiraba la
+  suscripción; era un fallo no cubierto por las pruebas brokerless.
+
+Verificación:
+
+- Pruebas locales de `scripts/local`: prepare/compose con los formatos nuevos y
+  antiguos, coherencia entre archivos, rechazo sin sobrescritura.
+- Build offline de identidad, operación y realtime con `--network none` y
+  CTest: identidad 7/8 (postgres omitido), operación 8/9 (postgres omitido),
+  realtime 6/6.
+- E2E real aislado en `/tmp/opencode/p5d-integration/run-33d3c2b18e5e`:
+  login admin/mesero, `subscribed` con versiones, eventos `table.updated`
+  reales, mesero no asignado/oculto `HALL_FORBIDDEN`, `hall.hidden` retira sin
+  cerrar, `employee.removed` retira solo al afectado, logout cierra 4401 solo
+  la sesión revocada, RabbitMQ detenido produce `UNAVAILABLE` y handshakes
+  4401, restauración controlada y modo degradado sin credenciales.
+- El E2E verificó consumidores AMQP reales con `rabbitmqctl list_consumers`:
+  cola exclusiva `prometeo.operation.realtime.*`, RPC
+  `prometeo.operation.permissions.request.q` y cola
+  `prometeo.identity.session.revoked.q`, todos con `ack_required=true` y
+  prefetch 1. No se usaron fakes en el E2E.
+
+Límites: los consumidores no reconectan; tras una caída de RabbitMQ el arnés
+reinicia los servicios una vez y purga la cola reply P2b compartida en su
+propio stack. Los eventos no tienen snapshot, replay ni exactly-once. Sin
+commits ni staging.

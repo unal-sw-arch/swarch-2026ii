@@ -17,8 +17,9 @@ de login local está implementado y probado. El incremento administrativo de
 catálogo está implementado y verificado por componentes y E2E de transporte
 Flutter headless contra el stack real. UI/web y almacenamiento seguro físicos
 no están verificados. Operación ya publica eventos AMQP y el servicio realtime
-expone el handshake WSS descrito en su contrato; suscripciones, eventos de
-negocio, reportes y copias siguen pendientes.
+expone el handshake WSS, las suscripciones por salón, los eventos de operación y
+la revocación de sesión descritos en su contrato. Reportes, copias, UI WSS de
+los clientes y otros eventos de negocio siguen pendientes.
 Se reemplazará completamente el backend anterior, sin mantenerlo ejecutable ni diseñar una convivencia progresiva.
 El entorno nuevo usa una base de desarrollo independiente; no importa ni borra datos anteriores.
 
@@ -130,10 +131,12 @@ alta/borrado de mesas, paredes y grupos según el
 salones independientemente: un fallo de salones no oculta catálogo ni borra
 asignaciones existentes. No hay UI adaptada al nuevo servicio operativo,
 edición de geometría, comandos parciales, pedidos, pagos, dashboard completo,
-reportes, suscripciones WSS/eventos de negocio ni copias todavía; el handshake
-WSS y la publicación AMQP de operación están integrados en el stack local.
-La aceptación E2E conecta transporte Flutter con NGINX, Drogon y PostgreSQL
-reales; no acredita renderizado UI ni keystore físico.
+reportes, UI WSS en los clientes ni copias todavía. El stack local integra el
+handshake WSS, las suscripciones por salón con permisos de operación, los
+eventos AMQP y la revocación por logout; su E2E real está registrado en
+`/tmp/opencode/p5d-integration/` y no se versiona. La aceptación E2E conecta
+transporte Flutter con NGINX, Drogon, PostgreSQL, RabbitMQ y realtime reales; no
+acredita renderizado UI ni keystore físico.
 
 Catálogo valida JWT con pública montada y consume DPoP en su propia base;
 las mutaciones usan `/api/v1/catalog/admin/...`. Los precios son pesos enteros

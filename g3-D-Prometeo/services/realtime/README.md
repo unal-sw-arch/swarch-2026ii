@@ -35,8 +35,8 @@ Permisos y eventos: [operación](../../docs/contratos/operacion.md).
   sí solos.
 - En Compose se activa con el perfil `realtime` y publica solo loopback
   `127.0.0.1:${REALTIME_HTTPS_PORT:-9443}:8443`; el listener del contenedor es
-  `8443` y no se publica por la interfaz LAN. La integración de las nuevas
-  variables `REALTIME_OPERATION_RABBITMQ_*` en Compose queda pendiente.
+  `8443` y no se publica por la interfaz LAN. Compose inyecta los dos grupos
+  AMQP desde `<PROMETEO_LOCAL_DIR>/rabbitmq/services.env`.
 
 ## Estructura
 
@@ -77,13 +77,18 @@ pero las suscripciones responden `UNAVAILABLE` y no se consumen eventos ni
 revocaciones: P5d se habilita como un todo. No hay modo de autorización por
 ausencia.
 
-En Compose las variables P2b se toman de
-`<PROMETEO_LOCAL_DIR>/rabbitmq/services.env`, la CA se monta en
+En Compose los dos grupos se toman de
+`<PROMETEO_LOCAL_DIR>/rabbitmq/services.env` (0600), la CA se monta en
 `/run/tls-rabbitmq/ca.crt` y el certificado del listener en
-`/run/tls/realtime.crt`/`.key` (SAN `realtime` y `localhost`). Se usa el usuario
-P2b **client**: su ACL permite escribir el exchange request y leer la cola
-reply. El perfil de evento/permisos requiere el usuario
-`prometeo_operation_realtime` (P5b), pero Compose todavía no inyecta ese grupo.
+`/run/tls/realtime.crt`/`.key` (SAN `realtime` y `localhost`). El grupo P2b usa
+el usuario **client**: su ACL permite escribir el exchange request, leer la cola
+reply y consumir la cola de revocaciones. El grupo de operación usa
+`prometeo_operation_realtime`: su ACL permite escribir el exchange request de
+permisos, leer su reply, leer eventos y declarar/leer/escribir su cola exclusiva
+`prometeo.operation.realtime.*`. Si falta el archivo, el perfil `realtime` sigue
+arrancando en modo degradado: sin P2b los handshakes cierran `4401`; sin el
+grupo de operación las suscripciones no se autorizan y no hay eventos ni
+revocaciones.
 
 La tabla completa y los límites están en el [contrato](../../docs/contratos/realtime.md#configuración-realtime_).
 
@@ -106,7 +111,15 @@ levanta un listener TLS con certificado efímero, un cliente de identidad y un
 cliente de permisos inyectados, y comprueba suscripción autorizada/denegada,
 evento recibido, `unsubscribe` y cierre `4401` por revocación.
 
-El E2E real aislado de P5a sí se ejecutó en el incremento de integración. El
-consumo AMQP real de eventos y revocaciones de P5d **no se ha verificado aquí**;
-debe probarse en la integración de stack. Las pruebas brokerless no sustituyen
-esa aceptación.
+El E2E real aislado de P5d se ejecutó sobre un stack nuevo con imágenes locales:
+login admin/mesero, `subscribed` con versiones, eventos `table.updated` reales,
+denegación de mesero no asignado y de salón oculto, retirada por `hall.hidden` y
+`employee.removed`, cierre `4401` solo de la sesión revocada por logout,
+`UNAVAILABLE` con RabbitMQ detenido, restauración controlada y arranque
+degradado sin grupos AMQP. Evidencia en `/tmp/opencode/p5d-integration/`, fuera
+del repositorio. Las pruebas brokerless no sustituyen esa aceptación.
+
+El consumidor acepta `entityId:null` en `hall.created`, `hall.shown` y
+`hall.hidden`, como publica operación; el resto de `kind` exige entero positivo.
+`hall.hidden` retira suscripciones y `hall.shown` se reenvía conservando
+`entityId:null`.

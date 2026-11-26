@@ -149,6 +149,9 @@ services:
       JWT_ISSUER: ${JWT_ISSUER:?Falta emisor}
       PUBLIC_API_ORIGIN: ${PUBLIC_API_ORIGIN:?Falta origen HTTPS externo}
       DPOP_MAX_AGE_SECONDS: ${DPOP_MAX_AGE_SECONDS:-60}
+    # services.env (0600) aporta OPERATION_RABBITMQ_* (eventos) y
+    # OPERATION_PERMISSIONS_RABBITMQ_* (RPC P5b). Sin el archivo, ambos
+    # consumidores quedan deshabilitados y HTTPS sigue operativo.
     env_file:
       - path: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/rabbitmq/services.env
         required: false
@@ -197,6 +200,9 @@ services:
       REALTIME_PUBLIC_ORIGIN: ${REALTIME_PUBLIC_ORIGIN:-wss://localhost:9443}
       REALTIME_LISTEN_PORT: 8443
       REALTIME_DPOP_MAX_AGE_SECONDS: ${DPOP_MAX_AGE_SECONDS:-60}
+    # services.env (0600) aporta REALTIME_RABBITMQ_* (sesión/revocación en P2b)
+    # y REALTIME_OPERATION_RABBITMQ_* (permisos/eventos en operación). Sin el
+    # archivo arranca degradado: handshakes 4401 y suscripciones sin autorizar.
     env_file:
       - path: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/rabbitmq/services.env
         required: false
