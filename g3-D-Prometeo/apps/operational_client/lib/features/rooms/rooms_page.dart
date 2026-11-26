@@ -15,7 +15,7 @@ typedef LiveRoomBuilder =
     Widget Function(
       BuildContext context,
       ClientRoomSummary room,
-      ClientRealtimeService realtime,
+      ClientRealtimeService? realtime,
     );
 
 class RoomsPage extends StatefulWidget {
@@ -41,12 +41,11 @@ class RoomsPage extends StatefulWidget {
 }
 
 class _RoomsPageState extends State<RoomsPage> {
-  late final ClientRealtimeService _realtime =
-      widget.realtime ?? ClientRealtimeService(widget.session);
-  late final bool _ownsRealtime = widget.realtime == null;
+  // The legacy room realtime endpoint is no longer part of the operational
+  // backend. The operation view owns its own realtime connection; the list is
+  // refreshed by HTTPS and only injected test transports are observed here.
+  late final ClientRealtimeService? _realtime = widget.realtime;
   StreamSubscription<ClientRealtimeEvent>? _events;
-  StreamSubscription<ClientRealtimeConnectionState>? _connectionEvents;
-  OverlayEntry? _connectionBlocker;
   List<ClientRoomSummary> _rooms = const [];
   bool _loading = true;
   bool _loggingOut = false;
@@ -85,44 +84,13 @@ class _RoomsPageState extends State<RoomsPage> {
   @override
   void initState() {
     super.initState();
-    _events = _realtime.events.listen((event) {
-      if (event.type == 'room-assignments-changed') _load();
-    });
-    if (_ownsRealtime) {
-      _connectionEvents = _realtime.connectionStates.listen(
-        _handleConnectionState,
-      );
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && !_realtime.isConnected) _showConnectionBlocker();
+    final realtime = _realtime;
+    if (realtime != null) {
+      _events = realtime.events.listen((event) {
+        if (event.type == 'room-assignments-changed') _load();
       });
-      _realtime.start();
     }
     _load();
-  }
-
-  void _handleConnectionState(ClientRealtimeConnectionState state) {
-    if (!mounted) return;
-    if (state == ClientRealtimeConnectionState.connected) {
-      _hideConnectionBlocker();
-      if (_error != null && !_loading) _load();
-    } else if (state != ClientRealtimeConnectionState.closed) {
-      _showConnectionBlocker();
-    }
-  }
-
-  void _showConnectionBlocker() {
-    if (!mounted || _connectionBlocker != null) return;
-    final overlay = Navigator.of(context).overlay;
-    if (overlay == null) return;
-    _connectionBlocker = OverlayEntry(
-      builder: (_) => _ConnectionBlocker(spanish: widget.spanish),
-    );
-    overlay.insert(_connectionBlocker!);
-  }
-
-  void _hideConnectionBlocker() {
-    _connectionBlocker?.remove();
-    _connectionBlocker = null;
   }
 
   Future<void> _load() async {
@@ -155,9 +123,6 @@ class _RoomsPageState extends State<RoomsPage> {
   @override
   void dispose() {
     _events?.cancel();
-    _connectionEvents?.cancel();
-    _hideConnectionBlocker();
-    if (_ownsRealtime) _realtime.dispose();
     super.dispose();
   }
 
@@ -282,39 +247,6 @@ class _RoomsPageState extends State<RoomsPage> {
                 );
               },
             ),
-    ),
-  );
-}
-
-class _ConnectionBlocker extends StatelessWidget {
-  const _ConnectionBlocker({required this.spanish});
-
-  final bool spanish;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: const Color(0xEFFFFFFF),
-    child: PopScope(
-      canPop: false,
-      child: AbsorbPointer(
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const CircularProgressIndicator(),
-              const SizedBox(height: 18),
-              Text(
-                spanish ? 'Reconectando con el servidor…' : 'Reconnecting…',
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF4D5966),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     ),
   );
 }

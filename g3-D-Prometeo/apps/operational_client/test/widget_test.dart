@@ -153,7 +153,7 @@ void main() {
           initialChecks: completeChecksImmediately,
           restoreSession: () async => session,
           logout: (_) async => logoutCalls++,
-          roomsBuilder: (_, _, onLogout) => Scaffold(
+          homeBuilder: (_, _, onLogout) => Scaffold(
             body: TextButton(
               key: const ValueKey('restored-session-logout'),
               onPressed: onLogout,

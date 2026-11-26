@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:http/http.dart' as http;
 import 'package:device_auth/device_auth.dart';
 
 /// Historical name retained for domain APIs; identity now uses the local gateway.
@@ -24,35 +23,6 @@ Uri cloudRealtimeUri(String token) {
   return uri.replace(
     queryParameters: {...uri.queryParameters, 'access_token': token},
   );
-}
-
-Future<void> verifyCloudApiIsRunning() async {
-  final client = createIdentityTransport();
-  late http.Response response;
-  try {
-    response = await client
-        .get(cloudApiUri('/health'), headers: {'Accept': 'application/json'})
-        .timeout(const Duration(seconds: 8));
-  } finally {
-    client.close();
-  }
-  if (response.statusCode != 200) {
-    throw HttpException('HTTP_${response.statusCode}');
-  }
-  final decoded = jsonDecode(response.body);
-  if (decoded is! Map<String, dynamic> || decoded['status'] != 'ok') {
-    throw const FormatException('INVALID_HEALTH_RESPONSE');
-  }
-}
-
-/// Minimal replacement for `dart:io`'s HttpException so error messages stay the
-/// same without pulling in `dart:io` (unavailable on web).
-class HttpException implements Exception {
-  const HttpException(this.message);
-  final String message;
-
-  @override
-  String toString() => 'HttpException: $message';
 }
 
 String newIdempotencyKey() {

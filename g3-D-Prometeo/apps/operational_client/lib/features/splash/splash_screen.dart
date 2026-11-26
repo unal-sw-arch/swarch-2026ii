@@ -2,22 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../services/client_auth_api.dart';
-import '../../services/cloud_api.dart';
 import '../../models/client_user.dart';
 import '../auth/login_page.dart';
-import '../rooms/rooms_page.dart';
+import '../operation_reads/operation_home_page.dart';
 
 /// Punto único para las comprobaciones que deben terminar antes del login.
-/// Las verificaciones reales pueden añadirse a esta función sin cambiar la UI.
-Future<void> runInitialChecks() async {
-  await Future.wait([
-    verifyCloudApiIsRunning(),
-    // Mantiene visible la animación el tiempo suficiente para evitar un destello.
-    Future<void>.delayed(const Duration(milliseconds: 1400)),
-  ]);
-}
+/// El cliente ya no consulta el backend Cloudflare; la sesión local y el
+/// servidor de operación se validan al iniciar sesión.
+Future<void> runInitialChecks() => Future<void>.delayed(
+  // Mantiene visible la animación el tiempo suficiente para evitar un destello.
+  const Duration(milliseconds: 1400),
+);
 
-typedef ClientRoomsBuilder =
+typedef ClientHomeBuilder =
     Widget Function(
       ClientSession session,
       bool spanish,
@@ -31,14 +28,14 @@ class SplashScreen extends StatefulWidget {
     this.initialChecks = runInitialChecks,
     this.restoreSession = restoreStoredClientSession,
     this.logout = logoutClient,
-    this.roomsBuilder,
+    this.homeBuilder,
   });
 
   final AppStrings strings;
   final Future<void> Function() initialChecks;
   final Future<ClientSession?> Function() restoreSession;
   final Future<void> Function(ClientSession session) logout;
-  final ClientRoomsBuilder? roomsBuilder;
+  final ClientHomeBuilder? homeBuilder;
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -51,7 +48,6 @@ class _SplashScreenState extends State<SplashScreen>
   _StartupView _view = _StartupView.splash;
   ClientSession? _authenticatedSession;
   bool _loginIsFading = false;
-  final _roomsKey = GlobalKey();
 
   @override
   void initState() {
@@ -84,7 +80,7 @@ class _SplashScreenState extends State<SplashScreen>
     setState(
       () => _view = _authenticatedSession == null
           ? _StartupView.login
-          : _StartupView.rooms,
+          : _StartupView.home,
     );
   }
 
@@ -106,14 +102,13 @@ class _SplashScreenState extends State<SplashScreen>
     });
   }
 
-  Widget _rooms() =>
-      widget.roomsBuilder?.call(
+  Widget _home() =>
+      widget.homeBuilder?.call(
         _authenticatedSession!,
         widget.strings.isSpanish,
         _logout,
       ) ??
-      RoomsPage(
-        key: _roomsKey,
+      OperationHomePage(
         session: _authenticatedSession!,
         spanish: widget.strings.isSpanish,
         onLogout: _logout,
@@ -140,21 +135,21 @@ class _SplashScreenState extends State<SplashScreen>
       ),
       transitionBuilder: (child, animation) =>
           _FadeOutTransition(animation: animation, child: child),
-      child: _view == _StartupView.rooms
-          ? _rooms()
+      child: _view == _StartupView.home
+          ? _home()
           : _view == _StartupView.login
           ? Stack(
               key: const ValueKey('login-stage'),
               fit: StackFit.expand,
               children: [
-                if (_authenticatedSession != null) _rooms(),
+                if (_authenticatedSession != null) _home(),
                 AnimatedOpacity(
                   opacity: _loginIsFading ? 0 : 1,
                   duration: const Duration(milliseconds: 560),
                   curve: Curves.easeInOut,
                   onEnd: () {
                     if (_loginIsFading && mounted) {
-                      setState(() => _view = _StartupView.rooms);
+                      setState(() => _view = _StartupView.home);
                     }
                   },
                   child: IgnorePointer(
@@ -204,7 +199,7 @@ class _SplashScreenState extends State<SplashScreen>
   }
 }
 
-enum _StartupView { splash, unavailable, login, rooms }
+enum _StartupView { splash, unavailable, login, home }
 
 class _CloudUnavailable extends StatelessWidget {
   const _CloudUnavailable({

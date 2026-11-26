@@ -29,7 +29,7 @@ class DailyOrdersDialog extends StatefulWidget {
 
 class _DailyOrdersDialogState extends State<DailyOrdersDialog> {
   late List<ClientOrder> _orders;
-  int _fromHour = 1;
+  int _fromHour = 0;
   int _toHour = 24;
   ClientPaymentMethod? _paymentMethod;
   bool _loading = false;
@@ -146,9 +146,9 @@ class _DailyOrdersDialogState extends State<DailyOrdersDialog> {
                         ),
                         RangeSlider(
                           key: const ValueKey('sales-history-hour-range'),
-                          min: 1,
+                          min: 0,
                           max: 24,
-                          divisions: 23,
+                          divisions: 24,
                           values: RangeValues(
                             _fromHour.toDouble(),
                             _toHour.toDouble(),
