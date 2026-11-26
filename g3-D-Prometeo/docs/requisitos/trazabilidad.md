@@ -393,6 +393,23 @@ El detalle consta en el
 y en `/tmp/opencode/regressions-20261126/` y
 `/tmp/opencode/recovery-e2e/run-828a19682025/`.
 
+## Pedidos v1: catálogo → operación → realtime → clientes
+
+Contrato: [pedidos](../contratos/pedidos.md). Implementa mesa libre→ocupada,
+un solo pedido abierto por mesa, líneas, entrega, traslado, cierre, externos,
+proyección de catálogo por eventos y eventos `order.*` con `ordersVersion`.
+
+| Requisito | Implementación / referencia portable | Evidencia y límite |
+|---|---|---|
+| RF-019 parcial | [`services/operation/features/orders`](../../services/operation/features/orders), migración 0003 | Ocupación atómica, reutilización del pedido abierto, traslado y cierre; PostgreSQL concurrente y E2E real. Sin pagos parciales, propina ni historial |
+| RF-015/RF-016/RF-017 parciales | Operación y ambas vistas Flutter | Pedidos en vivo en ambos clientes, admin conserva ocultos, mesero se retira por ocultación/desasignación. Historial y UI Linux renderizada pendientes |
+| RNF-003 | [`services/catalog/features/catalog/product_events`](../../services/catalog/features/catalog/product_events.cpp), consumidor en operación | E2E real demuestra producto creado→RabbitMQ→proyección→`/products`; sin consulta directa catálogo→operación |
+| RNF-012/RNF-014 | Exchange/cola/ACL, eventos tras COMMIT | E2E real de dos clientes con pérdida de eventos y reparación HTTPS; sin outbox ni replay |
+
+El detalle consta en el
+[plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-pedidos-v1-catálogo--operación--realtime--clientes)
+y en `/tmp/opencode/orders-e2e/run-ee6d1a6e52c6/`.
+
 ## Decisiones futuras de tiempo real y operación
 
 Base histórica: catálogo `6e3115d`; P1 documentado en `25023b8`. Se conserva toda la
@@ -401,9 +418,10 @@ no se reejecutó esa aceptación en este incremento documental. Identidad y
 catálogo conservan sus pruebas históricas; P2a añade sesiones y revocación
 solo en identidad según la sección anterior, sin operación ni WSS.
 
-RF-013/RF-014 son parciales por P2a/P2b; el resto de requisitos siguientes, salvo
-el broker aislado P1, tiene estado **APROBADO PENDIENTE**. La columna describe pruebas
-futuras, no archivos de pruebas creados ni resultados obtenidos.
+RF-013/RF-014, RF-015…RF-019, RNF-003/004/012/013/014 están implementados o
+verificados en el alcance descrito; reportes/MongoDB, respaldo, migración,
+historial, UI Linux renderizada, Android y multi-instancia siguen pendientes. La
+columna describe el límite vigente, no una promesa de producción.
 
 | Requisito | Responsable objetivo | Aceptación futura / límite |
 |---|---|---|
@@ -411,14 +429,14 @@ futuras, no archivos de pruebas creados ni resultados obtenidos.
 | RF-014 | Identidad, realtime, ambos Flutter | P2a y P5c cubren revocación individual persistida y evento de sesión; realtime cierra solo los WSS de ese `sid` con 4401. La revocación global de JWT está **fuera de alcance**, no pendiente; el mejor esfuerzo ante pérdida sigue documentado |
 | RF-015 | Operación PostgreSQL, ambos Flutter | Lecturas, escrituras de salón, estructura, geometría, gestión, eventos, permisos por salón, versiones y recuperación por snapshot implementados: admin todos (ocultos visibles), waiter asignados no ocultos, 403/404, UI administrativa y edición desde ambos clientes. Pendientes: otros permisos CRUD y aceptación funcional completa/E2E conjunto |
 | RF-016 | Operación e historial | Ocultación lógica conservando contenido y trazabilidad, sin borrado físico; el admin conserva acceso a ocultos y no se retira por evento. Historial de cambios sigue pendiente |
-| RF-017 | Operación | **PARCIAL**: cambios parciales, último procesado por campo, versión atómica por salón, snapshot consistente con `layoutVersion`/`permissionsVersion` y `/versions`. Pendientes: historial y aceptación funcional completa; no hay replay ni previousVersion |
-| RF-018 | Ambos Flutter Linux, HTTPS y WSS | Snapshot versionado, secuencia consecutiva, descarte de duplicados/antiguos, reparación HTTPS ante hueco, revisión al abrir/reconectar/cada 30 s visible, reconexión WSS 1–30 s, nueva autenticación hasta exp, 4401 sin refresh y barrera de permisos. E2E conjunto real pendiente de ejecución; sin replay |
-| RF-019 | Operación, futuro dominio de pedidos | FUTURA, excluida de aceptación actual: comprobación atómica ocupa mesa libre con un solo pedido y bloquea otro hasta liberación; detalles aplazados |
+| RF-017 | Operación | **PARCIAL**: cambios parciales, último procesado por campo, versión atómica por salón, snapshot consistente y `/versions`; E2E real. Pendientes: historial y aceptación formal; sin replay |
+| RF-018 | Ambos Flutter Linux, HTTPS y WSS | Snapshot versionado, secuencia consecutiva, duplicados/antiguos, reparación HTTPS, revisión al abrir/reconectar/cada 30 s, reconexión 1–30 s, 4401 sin refresh y barrera de permisos. E2E real 1/1; sin replay |
+| RF-019 | Operación, dominio de pedidos | **PARCIAL v1**: pedido sobre mesa libre la ocupa; segundo pedido reutiliza el abierto; traslado exige mesa libre; cierre libera; externos. Pagos parciales, propina e historial pendientes |
 | RNF-012 | Todos los servicios, RabbitMQ TLS, NGINX, realtime | AMQP 0-9-1/TLS sin mTLS entre servicios; HTTPS por gateway y WSS directo, datos de negocio solo hacia Flutter. Canales P1/P2b/operación/realtime implementados con E2E de transporte; multi-instancia y reply privada pendientes |
 | RNF-013 | Operación → RabbitMQ → realtime | Permisos por suscripción con versión aparte; auditoría al abrir/restablecer consumo y cada 30 s; suspensión ante incoherencia o caída del consumidor, con auditoría fresca antes de reanudar. No retirada instantánea ni máximo de 30 s ante fallos |
 | RNF-014 | Operación, realtime y ambos Flutter | Publicación después de guardar puede perderse; la reparación es snapshot HTTPS+versiones y suscripción, sin replay. **Outbox descartado definitivamente**; sin exactly-once |
 | RNF-015 / RNF-004 | Ambos clientes Flutter Linux | Transporte WSS, reconexión y recuperación implementados y ejecutados en E2E conjunto real de convergencia (1/1). Sin UI Linux renderizada; Android operativo futuro pendiente, sin emulador |
-| RNF-003 | Catálogo → RabbitMQ → operación | Sigue pendiente, no satisfecha por instalar/probar broker. Productores de catálogo excluidos del mínimo |
+| RNF-003 | Catálogo → RabbitMQ → operación | Implementado y verificado con E2E real: `product.upserted` desde catálogo, cola durable y proyección local en operación; sin HTTP ni consulta cruzada. |
 
 ### Validación del incremento documental anterior
 

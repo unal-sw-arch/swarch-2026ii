@@ -155,7 +155,7 @@ decisión de objetivo, no permiso para implementar sin una nueva propuesta.
 
 - **Descripción:** identidad registrará en su PostgreSQL cada sesión de 12 horas y atenderá la validación solicitada por realtime mediante petición/respuesta por RabbitMQ.
 - **Prioridad:** base del recorrido futuro de tiempo real, antes de operación.
-- **Estado:** PARCIAL: registro y consulta HTTPS implementados en P2a con aceptación real y revisión final independiente `ctx_9ec90d32752d` aprobadas; commits pendientes del coordinador. AMQP/WSS pendientes.
+- **Estado:** implementado y verificado: registro y consulta HTTPS de P2a, consulta AMQP de P2b y handshake WSS con DPoP de P5a; E2E real de realtime. Multi-instancia segura sigue pendiente.
 - **Aceptación P2a registrada:** dos instalaciones con `sid` distintos, persistencia tras reinicios, 401 ante fila inválida y tokens sin `sid`, 503 con DB caída. La fila coincide con `sub/aud/jkt/iat/exp`; JWT RS256 de 12h y DPoP permanecen. Expiración mediante fixture vencido, no espera real de 12h.
 - **Aceptación futura:** validación realtime → RabbitMQ → identidad → RabbitMQ → realtime y prueba técnica de posesión WSS, cuyo perfil requiere aprobación.
 - **Límite:** [ADR 0006](../arquitectura/decisiones/0006_sesiones_persistentes_identidad_p2a.md) concreta P2a; no hay AMQP de sesiones ni WSS. Catálogo valida localmente, sin consultar sesiones.
@@ -164,7 +164,7 @@ decisión de objetivo, no permiso para implementar sin una nueva propuesta.
 
 - **Descripción:** logout invalidará únicamente la sesión que lo solicita y cerrará sus conexiones WSS; las sesiones de otros dispositivos seguirán válidas.
 - **Prioridad:** junto con RF-013.
-- **Estado:** PARCIAL: revocación individual en identidad implementada y probada en P2a; cierre WSS/propagación pendientes.
+- **Estado:** implementado: revocación individual persistida en identidad, evento de sesión y cierre de solo sus WSS con 4401; E2E real. La revocación global JWT está fuera de alcance.
 - **Aceptación P2a registrada:** revocada 401 y otra instalación 200 incluso tras reinicios; logout secuencial repetido 401. Una solicitud ya autorizada leyendo sesión activa puede terminar aunque logout complete primero; nuevas lecturas tras revocación reciben 401 y logout simultáneos pueden devolver 204. Semántica aprobada, sin locks nuevos; tres casos deterministas de interleaving verdes con AuthService/JWT/DPoP reales y repositorios fake, no concurrencia PostgreSQL con hilos.
 - **Aceptación futura:** cerrar WSS de esa sesión sin afectar otras, con mecanismo/latencia ante fallos acordados. No revocación instantánea ni global: catálogo puede aceptar JWT revocados o anteriores sin `sid` hasta `exp`; conservar borrado local ante fallo de red.
 
@@ -172,39 +172,39 @@ decisión de objetivo, no permiso para implementar sin una nueva propuesta.
 
 - **Descripción:** operación será propietaria de salones, mesas, paredes, posición, tamaño, enlaces lógicos y asignaciones. Administrador accede a todos los salones; mesero solo a los asignados; un salón admite varios meseros. Ambos pueden modificar layout dentro de su acceso.
 - **Prioridad:** primer recorrido futuro de operación, después del broker y la base de sesiones, antes de la distribución WSS.
-- **Estado:** APROBADO PENDIENTE.
-- **Aceptación futura:** mostrar esos elementos en ambos clientes, probar acceso administrativo total, acceso de dos meseros asignados al mismo salón y rechazo de otro no asignado; demostrar edición de layout por mesero autorizado.
-- **Pendientes:** matriz detallada de otros permisos CRUD y contratos; no se deduce autorización para crear/borrar salones, mesas o asignaciones.
+- **Estado:** implementado parcialmente y verificado: admin ve todos los salones (ocultos incluidos), mesero solo asignados y visibles, edición de geometría por mesero, UI de ambos clientes y E2E de dos clientes. Quedan otros permisos CRUD y la aceptación formal completa.
+- **Aceptación futura:** dos meseros asignados al mismo salón y rechazo de otro no asignado en el mismo escenario real; UI Linux renderizada.
+- **Pendientes:** matriz detallada de otros permisos CRUD; no se deduce autorización para crear/borrar salones, mesas o asignaciones.
 
 ## RF-016 Bajas lógicas de operación
 
 - **Descripción:** las bajas serán lógicas, no borrados físicos; dar de baja un salón oculta también su contenido y conserva la trazabilidad.
 - **Prioridad:** junto con la persistencia operativa futura.
-- **Estado:** APROBADO PENDIENTE.
-- **Aceptación futura:** dar de baja un salón con contenido, verificar que deja de mostrarse con ese contenido y que sus registros y relaciones históricas siguen conservados; no ejecutar borrado físico. Aprobar antes el permiso CRUD correspondiente.
+- **Estado:** implementado parcialmente: ocultación lógica de salón con contenido, sin borrado físico ni cascadas; E2E verifica que desaparece para el mesero y se conserva para el admin. El historial consultable sigue pendiente.
+- **Aceptación futura:** historial de cambios y retención aprobada; aceptación formal completa.
 
 ## RF-017 Comandos parciales de layout
 
 - **Descripción:** los comandos expresarán cambios parciales, no reemplazos completos de salón o mesa; cambios de propiedades distintas se conservan ambos, y para el mismo campo gana el último procesado.
 - **Prioridad:** primer recorrido futuro de edición operativa.
-- **Estado:** APROBADO PENDIENTE.
-- **Aceptación futura:** dos clientes modifican propiedades distintas de la misma entidad y se conservan las dos; modifican el mismo campo y prevalece el último procesado. Una versión antigua por sí sola no rechaza el comando. Probar orden de procesamiento por salón y aumento atómico de su versión; las versiones de permisos son independientes (RNF-013).
-- **Pendientes:** representación de comandos y propiedades, validaciones y límites técnicos; no se aprueban payloads.
+- **Estado:** implementado y verificado con PATCH parciales, último procesado por campo, versión atómica por salón, versiones de permisos independientes y E2E de dos clientes. Queda la aceptación formal completa.
+- **Aceptación futura:** UI Linux renderizada y ampliación de propiedades si se aprueba.
+- **Pendientes:** representación de comandos y propiedades adicionales, validaciones y límites técnicos.
 
 ## RF-018 Recuperación de vistas Flutter
 
 - **Descripción:** ambos Flutter aplicarán eventos consecutivos, ignorarán duplicados/antiguos y recargarán el estado por HTTPS si detectan un hueco; revisarán la versión al abrir, reconectar y cada 30 segundos mientras la vista sea visible.
 - **Prioridad:** junto con la integración futura de operación y realtime.
-- **Estado:** APROBADO PENDIENTE.
-- **Aceptación futura:** en ambos clientes Linux inyectar eventos que identifiquen versión anterior y nueva, secuencia consecutiva, duplicado, evento antiguo y hueco; comprobar aplicación, descarte o recarga HTTPS según corresponda y revisión de versión en los tres momentos. Obtener un snapshot consistente y probar carreras entre su respuesta HTTPS y eventos WSS sin retroceder a una versión anterior; el protocolo detallado queda pendiente de aprobación. Reconectar exige autenticación nueva y solo es válido hasta la expiración; desconectarse puede perder eventos sin replay garantizado.
+- **Estado:** implementado y verificado en ambos clientes con snapshots versionados, eventos, polling de 30 s, reconexión y E2E real de pérdida de eventos y convergencia. Sin replay.
+- **Aceptación futura:** UI Linux renderizada y aceptación formal completa.
 
 ## RF-019 Exclusión de pedidos por mesa ocupada
 
 - **Descripción:** en un incremento posterior de pedidos, crear un pedido sobre una mesa libre la ocupará y bloqueará otro pedido hasta liberarla, con comprobación atómica.
 - **Prioridad:** FUTURA; fuera de aceptación del incremento actual y del recorrido mínimo de layout.
-- **Estado:** APROBADO PENDIENTE.
-- **Aceptación futura:** cuando se apruebe ese incremento, dos solicitudes concurrentes sobre una mesa libre solo permiten un pedido y la mesa no acepta otro hasta liberarse.
-- **Pendientes:** detalles de pedidos, ciclo de vida y liberación; no se incorporan pagos, reportes ni reglas anteriores por inferencia.
+- **Estado:** implementado parcialmente (pedidos v1): un pedido sobre mesa libre la ocupa; un segundo pedido sobre la mesa reutiliza el abierto; traslado exige mesa libre; el cierre libera la mesa. Verificado con PostgreSQL concurrente y E2E real.
+- **Aceptación futura:** cobros parciales, cuentas separadas, propina e historial; aceptación formal completa.
+- **Pendientes:** detalles de pagos y ciclo de vida; no se incorporan reglas anteriores por inferencia.
 
 ## Inventario existente NO aprobado como alcance del reemplazo
 

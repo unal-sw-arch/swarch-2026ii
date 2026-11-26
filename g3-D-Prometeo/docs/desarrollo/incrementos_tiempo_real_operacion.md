@@ -9,10 +9,11 @@ P2a tiene implementación, aceptación real y revisión final independiente
 aprobadas y commits `08e4bb6`, `70f95a0`, `4c1b2a6`, `c7809fc`.
 P2b tiene topología/provisión, adaptador y E2E real de consulta de estado
 implementados, revisados y commiteados. P3–P6 están implementados por partes; la
-recuperación por snapshot versionado y su E2E conjunto de dos clientes están
-commiteados y verificados. Quedan la aceptación funcional completa, UI Linux
-renderizada, Android, multi-instancia y la reply privada. **Outbox está
-descartado definitivamente y la revocación global de JWT queda fuera de
+recuperación por snapshot versionado, su E2E de dos clientes y **pedidos v1**
+(catálogo→operación→realtime→clientes) están commiteados y verificados. Quedan
+la aceptación funcional completa, UI Linux renderizada, Android, multi-instancia,
+historial, reportes/MongoDB, respaldo y migración del backend anterior. **Outbox
+está descartado definitivamente y la revocación global de JWT queda fuera de
 alcance.** Consultar hashes vigentes con `git log` sobre las rutas afectadas.**
 Leer primero `AGENTS.md`, `CONTRIBUTING.md`, cargar `ub-mode` y revisar
 `git status` sin revertir cambios ajenos. La
@@ -210,16 +211,19 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
   reconverge por HTTPS; admin conserva oculto; mesero se retira por
   ocultación/desasignación; logout cierra 4401. Stack nuevo retirado con
   inventario sin residuos.
+- [x] Pedidos v1: catálogo por eventos, ocupación atómica, líneas, entrega,
+  traslado, cierre, externos, UI en ambos clientes y E2E real con pérdida de
+  eventos. Sin pagos parciales, propina, historial ni reportes.
 - [ ] P6: UI Linux renderizada, Android y aceptación funcional completa
   pendientes.
 
-**Siguiente acción vigente:** el bloque de recuperación backend/admin/operativo
-y su E2E conjunto están commiteados y verificados. No repetir aceptación
-P1/P2a/P2b, crear servicios no aprobados, limpiar recursos conservados ni marcar
-P2/P3/P5 completos. Lo siguiente autorizable es UI Linux renderizada, Android,
-multi-instancia/reply privada y aceptación funcional completa; nada de ello se
-infiere de este cierre. Las bitácoras inferiores conservan los estados
-históricos, no instrucciones vigentes.
+**Siguiente acción vigente:** recuperación y pedidos v1 están commiteados y
+verificados. No repetir aceptación P1/P2a/P2b, crear servicios no aprobados,
+limpiar recursos conservados ni marcar P2/P3/P5 completos. Lo siguiente
+autorizable es el cobro detallado (medios, cuentas, propina), historial,
+reportes/MongoDB, respaldo, migración/retiro, UI Linux renderizada, Android y
+multi-instancia. Nada de ello se infiere de este cierre. Las bitácoras
+inferiores conservan los estados históricos, no instrucciones vigentes.
 
 ### Propuesta histórica anterior a P2a (no es la siguiente acción vigente)
 
@@ -1512,3 +1516,55 @@ loopback y sin descargas:
 No se usó UI renderizada, keystore físico, red externa ni `pub get`; las
 imágenes de servicio se construyeron desde bases locales y se retiraron. No se
 tocaron recursos conservados de P1/P2a/P2b/P5/P6 ni de los workers.
+
+## Evidencia pedidos v1 (catálogo → operación → realtime → clientes)
+
+2026-11-26. Contrato: [pedidos](../contratos/pedidos.md). Base `04ee421`; cinco
+workers OpenCode/Orca con rutas disjuntas y revisión del coordinador.
+
+| Commit | Propósito |
+|---|---|
+| `29f1031` | `feat(catalog)`: eventos `product.upserted`, bootstrap, topología, ACL y Compose |
+| `3c94adc` | `feat(operation)`: migración 0003, pedidos, `ordersVersion`, proyección y consumidor |
+| `ed85e40` | `feat(realtime)`: siete `order.*` y `ordersVersion` en el envelope |
+| `2e79a85` | `feat(flutter)`: pedidos en ambos clientes y E2E opt-in |
+
+Reglas implementadas: mesa libre→ocupada; segundo pedido sobre la mesa reutiliza
+el abierto; `waiting`/`eating`/`closed`; cobro al final; admin y mesero pueden
+crear, editar, trasladar y cobrar; externos sin mesa; catálogo solo por eventos.
+
+| Verificación | Resultado | Evidencia |
+|---|---|---|
+| CTest operación | **13/13** (2 integraciones omitidas sin DB en la repetición) | `/tmp/opencode/orders-regressions/operation-ctest.log` |
+| PostgreSQL operación | ocupación concurrente, estados, traslado, cierre, snapshots y versiones | `/tmp/opencode/orders-operation/postgres.log` |
+| CTest realtime | **7/7** | `/tmp/opencode/orders-regressions/realtime-ctest.log` |
+| CTest catálogo | **8/8** (2 integraciones omitidas) | `/tmp/opencode/orders-regressions/catalog-ctest.log` |
+| PostgreSQL catálogo | `hallIds` efectivos y bootstrap con inactivos | `/tmp/opencode/orders-catalog/postgres-integration.log` |
+| Python local | **134 OK**, 1 omitida | `/tmp/opencode/orders-regressions/python-local.log` |
+| Flutter admin | analyze 0; **179** pasadas, 3 opt-in omitidas | `/tmp/opencode/orders-regressions/admin-test-final.log` |
+| Flutter operativo | analyze 0; **145** pasadas | `/tmp/opencode/orders-regressions/operational-test.log` |
+| npm/typecheck | exit 0 | `/tmp/opencode/orders-regressions/` |
+
+### E2E real de pedidos
+
+Prueba opt-in `apps/admin_client/test/orders_e2e_test.dart`, stack Compose nuevo
+y aislado, solo loopback, sin descargas:
+
+- Crea salón/mesas/asignación y un menú/producto por la API de catálogo.
+- Espera a que operación reciba el `product.upserted` y lo exponga en
+  `/halls/{id}/products` (prueba real catálogo→RabbitMQ→proyección).
+- Admin crea pedido de mesa y línea; el mesero lo ve por WSS.
+- Entrega total → `eating`; el mesero añade línea → vuelve a `waiting`.
+- Se corta el transporte del admin, el mesero añade líneas y el admin reconecta
+  y repara por snapshot HTTPS+`ordersVersion`.
+- Traslado a mesa libre; pedido externo y cierre; la mesa se libera y admite un
+  pedido nuevo; logout cierra ambos WSS con `4401`.
+
+Resultado **1/1 passed**, exit 0. Evidencia:
+`/tmp/opencode/orders-e2e/run-ee6d1a6e52c6/`. Inventario final sin
+contenedores, redes, volúmenes ni imágenes propios; recursos conservados
+intactos.
+
+Límites de esta v1: sin pagos parciales, cuentas separadas, propina, historial
+consultable, reportes/MongoDB, UI Linux renderizada, Android ni multi-instancia.
+Outbox sigue descartado y la revocación global JWT fuera de alcance.

@@ -99,5 +99,20 @@ comando. Timeout/saturación devuelve 503, sin reintentos implícitos.
 
 `Idempotency-Key` no implementa deduplicación, almacenamiento ni garantía:
 su envío no vuelve idempotente ningún comando. No reintentar mutaciones a ciegas
-ante respuesta perdida. No hay eventos RabbitMQ, outbox, lectura operativa de
-salones ni contrato de réplica en este incremento.
+ante respuesta perdida. No hay outbox, lectura operativa de salones por HTTP ni
+contrato de réplica en este incremento.
+
+## Eventos de producto para operación
+
+Catálogo publica eventos de producto para la proyección local de operación,
+descrita en [pedidos](pedidos.md#proyección-de-catálogo-en-operación):
+
+- Exchange `prometeo.catalog.events` (topic, durable), vhost
+  `prometeo-operation-lab`, routing key `prometeo.catalog.product`.
+- Cuerpo `product.upserted` con el producto y sus `hallIds` efectivos.
+- Publicación best-effort después del COMMIT en alta, actualización, baja
+  lógica y reasignación de menús a salones. Un fallo del broker no altera la
+  respuesta HTTP.
+- Bootstrap al arrancar con todos los productos, incluidos inactivos.
+- Sin outbox ni reintento: la proyección se reconstruye con el siguiente
+  bootstrap o evento.

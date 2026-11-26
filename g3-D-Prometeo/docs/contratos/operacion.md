@@ -45,7 +45,9 @@ global quedan **pendientes** y no se deducen de este documento.
 |---|---|---|
 | GET `/api/v1/operation/halls` | admin, waiter | 200 `{halls:[{id,name,hidden}]}` |
 | GET `/api/v1/operation/halls/{id}/layout` | admin, waiter | 200 `{hall:{id,name,hidden},tables:[...],walls:[...],groups:[...],layoutVersion:int,permissionsVersion:int}` |
-| GET `/api/v1/operation/halls/{id}/versions` | admin, waiter | 200 `{hallId:int,layoutVersion:int,permissionsVersion:int}` |
+| GET `/api/v1/operation/halls/{id}/versions` | admin, waiter | 200 `{hallId:int,layoutVersion:int,permissionsVersion:int,ordersVersion:int}` |
+| GET `/api/v1/operation/halls/{id}/products` | admin, waiter | 200 `{hallId:int,products:[{id,name,value}]}` |
+| GET `/api/v1/operation/halls/{id}/orders` | admin, waiter | 200 `{hallId:int,ordersVersion:int,orders:[...]}` |
 | POST `/api/v1/operation/halls` | admin | 201 `{id,name,hidden:false}` |
 | PATCH `/api/v1/operation/halls/{id}` | admin | 200 `{id,name,hidden}` |
 | POST `/api/v1/operation/halls/{id}/employees` | admin | 204 sin cuerpo |
@@ -77,7 +79,11 @@ ONLY`**. Un comando concurrente puede dejar la respuesta anticuada, pero nunca
 etiquetar datos viejos con una versión nueva ni mezclar colecciones de snapshots
 distintos. No se añade un bloqueo de escritura a la lectura.
 
-`/versions` lee resumen, autorización y ambas versiones en una única transacción
+Pedidos, productos y sus comandos se especifican en [pedidos](pedidos.md).
+`ordersVersion` es independiente de layout/permisos y avanza una vez por
+comando efectivo de pedido.
+
+`/versions` lee resumen, autorización y las tres versiones en una única transacción
 `REPEATABLE READ READ ONLY`; no carga las colecciones. Tiene los mismos permisos
 que `/layout`: admin accede a cualquier salón existente, incluso oculto; waiter
 solo asignado y visible (403 `HALL_FORBIDDEN` en caso contrario); inexistente o

@@ -9,13 +9,12 @@ final independiente aprobadas, con commits pendientes. UI/web y keystore
 físicos siguen sin verificar. La aprobación de alcance no acredita por sí sola
 verificación.
 
-Base histórica de catálogo: `6e3115d`; P1 documentado en `25023b8`. RabbitMQ ya
-tiene un broker de laboratorio aislado y aceptado; la integración de servicios,
-realtime y operación siguen sin implementar. RF-013/RF-014 están **PARCIAL**:
-P2a registra y revoca sesiones en identidad, no completa AMQP/WSS ni P2.
-RF-015 a RF-019 y RNF-012 a RNF-015 siguen **APROBADO PENDIENTE**.
-RNF-016 registra el broker P1 como implementado y aceptado, sin
-completar RNF-003 ni RNF-012.
+Base histórica de catálogo: `6e3115d`; P1 documentado en `25023b8`. RabbitMQ
+tiene broker de laboratorio aislado y aceptado. Identidad, catálogo, operación,
+realtime, ambos clientes Flutter y pedidos v1 están implementados con pruebas y
+E2E reales; reportes/MongoDB, respaldo, migración/retiro del backend anterior,
+UI Linux renderizada y Android siguen pendientes. Outbox está descartado
+definitivamente y la revocación global JWT queda fuera de alcance.
 
 ## Lectura y autoridad
 
