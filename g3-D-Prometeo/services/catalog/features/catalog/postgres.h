@@ -24,4 +24,8 @@ Json::Value nullable(const Result& result, int row, int column);
 Ids select_ids(Database& db, const std::string& sql, const Params& params = {});
 Json::Value read_snapshot(Database& db, int menu_id);
 Json::Value read_product(Database& db, int id);
+// Proyección del evento `product.upserted`: solo campos del contrato y
+// `hallIds` efectivos (menú primario + asignaciones del producto).
+Json::Value read_product_projection(Database& db, int id);
+std::vector<Json::Value> read_products_for_events(Database& db);
 }

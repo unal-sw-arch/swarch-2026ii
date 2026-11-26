@@ -8,7 +8,23 @@ find_package(OpenSSL REQUIRED)
 find_package(PostgreSQL REQUIRED)
 find_package(ICU 72 REQUIRED COMPONENTS uc)
 set(JWT_CPP_INCLUDE_DIR "/opt/jwt-cpp/include" CACHE PATH "Pinned jwt-cpp headers")
-add_library(catalog_core features/auth/crypto.cpp features/auth/security.cpp features/catalog/domain.cpp)
+
+# rabbitmq-c v0.15.0 release commit, same pin as identity/operation.
+# Static linkage keeps the runtime image independent of a new .so.
+include(FetchContent)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(BUILD_STATIC_LIBS ON CACHE BOOL "" FORCE)
+set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+set(BUILD_API_DOCS OFF CACHE BOOL "" FORCE)
+set(ENABLE_SSL_SUPPORT ON CACHE BOOL "" FORCE)
+FetchContent_Declare(rabbitmq_c
+  GIT_REPOSITORY https://github.com/alanxz/rabbitmq-c.git
+  GIT_TAG 84b81cd97a1b5515d3d4b304796680da24c666d8)
+FetchContent_MakeAvailable(rabbitmq_c)
+
+add_library(catalog_core features/auth/crypto.cpp features/auth/security.cpp
+  features/catalog/domain.cpp features/catalog/product_events.cpp)
 target_include_directories(catalog_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${JWT_CPP_INCLUDE_DIR})
 target_link_libraries(catalog_core PUBLIC Drogon::Drogon OpenSSL::Crypto ICU::uc)
 target_compile_options(catalog_core PRIVATE -Wall -Wextra -Wpedantic)
@@ -22,13 +38,18 @@ if(BUILD_TESTING)
   add_test(NAME catalog_domain COMMAND catalog_domain_tests)
 endif()
 add_library(catalog_runtime config.cpp worker_pool.cpp features/catalog/postgres.cpp
-  features/catalog/read_model.cpp features/catalog/mutations.cpp features/catalog/http_controller.cpp)
-target_link_libraries(catalog_runtime PUBLIC catalog_core PostgreSQL::PostgreSQL)
+  features/catalog/read_model.cpp features/catalog/mutations.cpp features/catalog/http_controller.cpp
+  features/catalog/amqp_product_transport.cpp)
+target_link_libraries(catalog_runtime PUBLIC catalog_core PostgreSQL::PostgreSQL
+  rabbitmq-static OpenSSL::SSL)
 target_compile_options(catalog_runtime PRIVATE -Wall -Wextra -Wpedantic)
 add_executable(catalog main.cpp)
 target_link_libraries(catalog PRIVATE catalog_runtime)
 install(TARGETS catalog RUNTIME DESTINATION bin)
 if(BUILD_TESTING)
+  add_executable(catalog_product_events_tests tests/product_event_tests.cpp)
+  target_link_libraries(catalog_product_events_tests PRIVATE catalog_runtime)
+  add_test(NAME catalog_product_events COMMAND catalog_product_events_tests)
   foreach(test config http postgres worker_pool network)
     add_executable(catalog_${test}_tests tests/${test}_tests.cpp)
     target_link_libraries(catalog_${test}_tests PRIVATE catalog_runtime)

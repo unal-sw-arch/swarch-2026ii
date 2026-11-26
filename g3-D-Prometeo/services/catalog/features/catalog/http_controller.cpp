@@ -85,6 +85,10 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
             (verb == "POST" || verb == "PUT" || verb == "PATCH" || verb == "DELETE")) {
             auto body = verb == "DELETE" ? Json::Value(Json::objectValue) : json_body(request);
             auto reply = repository_.mutate(verb,path.substr(std::string("/api/v1/catalog/admin").size()),body);
+            // El repositorio ya hizo COMMIT. Un fallo de broker no revierte ni
+            // altera la respuesta; el publicador lo contiene.
+            if (products_) for (const auto& product : reply.product_events)
+                products_->publish(product);
             return response(reply.status,reply.body);
         }
         return error_response(404,"NOT_FOUND");

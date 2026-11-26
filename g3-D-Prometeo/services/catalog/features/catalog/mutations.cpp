@@ -1,5 +1,6 @@
 #include "repository.h"
 #include "postgres.h"
+#include "product_events.h"
 #include <algorithm>
 #include <regex>
 #include <set>
@@ -138,7 +139,9 @@ Reply create_product(Database& db, int menu, const Json::Value& body) {
     db.query("INSERT INTO category_product_positions(category_id,product_id,position) VALUES($1,$2,$3)",
         {number(product.category_id),number(id),number(position)});
     product_relations(db, id, product);
-    return {201, wrap("product", read_product(db, id))};
+    Reply reply{201, wrap("product", read_product(db, id))};
+    reply.product_events.push_back(read_product_projection(db, id));
+    return reply;
 }
 Reply update_product(Database& db, int id, const Json::Value& body) {
     auto current = db.query("SELECT menu_id,category_id FROM products WHERE id=$1 AND is_active", {number(id)});
@@ -150,7 +153,9 @@ Reply update_product(Database& db, int id, const Json::Value& body) {
     db.query("DELETE FROM product_ingredients WHERE product_id=$1", {number(id)});
     db.query("DELETE FROM product_halls WHERE product_id=$1", {number(id)});
     product_relations(db, id, product);
-    return {200, wrap("product", read_product(db, id))};
+    Reply reply{200, wrap("product", read_product(db, id))};
+    reply.product_events.push_back(read_product_projection(db, id));
+    return reply;
 }
 Reply product_order(Database& db, int category, const Json::Value& body) {
     found(db, "menu_categories", category, "CATEGORY_NOT_FOUND");
@@ -165,7 +170,10 @@ Reply product_order(Database& db, int category, const Json::Value& body) {
 Reply delete_product(Database& db, int id) {
     auto result = db.query("UPDATE products SET is_active=false WHERE id=$1 AND is_active RETURNING id", {number(id)});
     if (!id || !PQntuples(result.get())) throw AuthError(404, "PRODUCT_NOT_FOUND");
-    return {204, Json::nullValue};
+    // La baja lógica publica active=false con la proyección ya actualizada.
+    Reply reply{204, Json::nullValue};
+    reply.product_events.push_back(read_product_projection(db, id));
+    return reply;
 }
 Reply hall_menus(Database& db, int hall, const Json::Value& body) {
     if (!hall) throw AuthError(404, "HALL_NOT_FOUND");
@@ -183,16 +191,31 @@ Reply hall_menus(Database& db, int hall, const Json::Value& body) {
         for (int id : ids) require(std::find(current.begin(), current.end(), id) != current.end(), "INVALID_MENU_ASSIGNMENTS");
         parsed.emplace_back(menu, ids);
     }
+    // Productos cuya proyección depende de este salón antes del cambio.
+    auto previous_primary = select_ids(db, "SELECT p.id FROM products p "
+        "JOIN menu_halls mh ON mh.menu_id=p.menu_id AND mh.is_primary WHERE mh.hall_id=$1",
+        {number(hall)});
+    auto previous_assigned = select_ids(db, "SELECT product_id FROM product_halls WHERE hall_id=$1",
+        {number(hall)});
     db.query("DELETE FROM product_halls WHERE hall_id=$1", {number(hall)});
     db.query("DELETE FROM menu_halls WHERE hall_id=$1", {number(hall)});
     db.query("INSERT INTO menu_halls(menu_id,hall_id,is_primary) VALUES($1,$2,true)", {number(primary),number(hall)});
     Json::Value result; result["primaryMenuId"] = primary; result["secondaryMenus"] = Json::Value(Json::arrayValue);
+    Ids current_assigned;
     for (const auto& [menu, ids] : parsed) {
         db.query("INSERT INTO menu_halls(menu_id,hall_id,is_primary) VALUES($1,$2,false)", {number(menu),number(hall)});
-        for (int id : ids) db.query("INSERT INTO product_halls(product_id,hall_id) VALUES($1,$2)", {number(id),number(hall)});
+        for (int id : ids) {
+            db.query("INSERT INTO product_halls(product_id,hall_id) VALUES($1,$2)", {number(id),number(hall)});
+            current_assigned.push_back(id);
+        }
         Json::Value item; item["menuId"] = menu; item["productIds"] = ids_json(ids); result["secondaryMenus"].append(item);
     }
-    return {200, result};
+    auto current_primary = select_ids(db, "SELECT id FROM products WHERE menu_id=$1", {number(primary)});
+    Reply reply{200, result};
+    for (int id : affected_product_ids(previous_primary, previous_assigned,
+                                       current_primary, current_assigned))
+        reply.product_events.push_back(read_product_projection(db, id));
+    return reply;
 }
 Reply route(Database& db, const std::string& method, const std::string& path, const Json::Value& body) {
     if (method == "POST" && path == "/ingredient-categories") return ingredient_category(db, body);

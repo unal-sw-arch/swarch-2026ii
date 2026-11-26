@@ -133,24 +133,29 @@ concretan en `infrastructure/rabbitmq/` (decisión
   worker. Realtime consulta con el **client**, porque el contrato P2b le
   autoriza escribir el exchange request, leer la cola reply y consumir la cola
   de revocaciones; el worker no puede leer esas colas.
-- `rabbitmq/operation.env`: ocho claves para `provision_operation_amqp.py`, con
+- `rabbitmq/operation.env`: doce claves para `provision_operation_amqp.py`, con
   los usuarios `prometeo_operation_publisher` (eventos),
-  `prometeo_operation_events` (consumidor de eventos), `prometeo_operation_service`
-  (RPC de permisos de operación) y `prometeo_operation_realtime` (permisos y
-  eventos desde realtime), cada uno con usuario y secreto propios.
-- `rabbitmq/services.env`: veinte variables de servicio con los grupos
+  `prometeo_operation_events` (consumidor de eventos),
+  `prometeo_operation_service` (RPC de permisos de operación),
+  `prometeo_operation_realtime` (permisos y eventos desde realtime),
+  `prometeo_catalog_publisher` (eventos de catálogo) y
+  `prometeo_operation_catalog` (consumidor de la proyección de catálogo), cada
+  uno con usuario y secreto propios.
+- `rabbitmq/services.env`: veintiocho variables de servicio con los grupos
   `IDENTITY_RABBITMQ_*`, `OPERATION_RABBITMQ_*`,
-  `OPERATION_PERMISSIONS_RABBITMQ_*`, `REALTIME_RABBITMQ_*` y
-  `REALTIME_OPERATION_RABBITMQ_*`. Compose la monta como `env_file` en
-  identidad, operación y realtime; reutiliza exactamente los secretos de los
-  dos archivos de provisión (no crea contraseñas divergentes) y no se imprime.
-  Las URLs apuntan a `rabbitmq:5671`; la CA se monta en
-  `/run/tls-rabbitmq/ca.crt`.
+  `OPERATION_PERMISSIONS_RABBITMQ_*`, `REALTIME_RABBITMQ_*`,
+  `REALTIME_OPERATION_RABBITMQ_*`, `CATALOG_RABBITMQ_*` y
+  `OPERATION_CATALOG_RABBITMQ_*`. Compose la monta como `env_file` en
+  identidad, catálogo, operación y realtime; reutiliza exactamente los secretos
+  de los dos archivos de provisión (no crea contraseñas divergentes) y no se
+  imprime. Las URLs apuntan a `rabbitmq:5671`; catálogo usa la CA ya montada en
+  `/run/tls/ca.crt` y el resto `/run/tls-rabbitmq/ca.crt`.
 
 La generación es aditiva e idempotente. Un `operation.env` anterior de cuatro
-claves se amplía con `SERVICE` y `REALTIME` sin rotar las claves existentes; un
-`services.env` anterior de doce variables se amplía con los grupos de operación
-para realtime y de permisos sin reescribir los valores previos. Si falta un
+u ocho claves se amplía con `SERVICE`, `REALTIME` y las dos cuentas de catálogo
+sin rotar las claves existentes; un `services.env` anterior de doce o veinte
+variables se amplía con los grupos de operación para realtime, de permisos y de
+catálogo sin reescribir los valores previos. Si falta un
 archivo completo se crea; si falta una clave que ya debería existir, un usuario
 o secreto no coincide, o el modo no es `0600`, se detiene sin sobrescribir. El
 mismo secreto se reutiliza entre `operation.env` y `services.env`; una
@@ -173,18 +178,23 @@ docker compose --env-file .local/dev.env --profile realtime up -d --build
 
 La provisión es idempotente; no arranca servicios ni muestra secretos. Si
 `services.env` no existe, `docker compose config` sigue renderizando y los
-servicios arrancan sin AMQP: operación deja deshabilitados el publicador de
-eventos y el consumidor de permisos; realtime arranca degradado, cierra todos
+servicios arrancan sin AMQP: catálogo deja deshabilitado el publicador de
+eventos de producto; operación deja deshabilitados el publicador de eventos, el
+consumidor de permisos y el consumidor de catálogo; realtime arranca degradado, cierra todos
 los handshakes con `4401` y no consume eventos ni revocaciones. No es un modo de
 autorización.
 
-Identidad usa el grupo `IDENTITY_RABBITMQ_*` (usuario P2b worker). Operación usa
-`OPERATION_RABBITMQ_*` con el publicador y `OPERATION_PERMISSIONS_RABBITMQ_*`
-con el usuario service. Realtime usa `REALTIME_RABBITMQ_*` con el usuario P2b
-client para estado de sesión y revocaciones, y `REALTIME_OPERATION_RABBITMQ_*`
-con el usuario realtime de operación para permisos y eventos. Todos los grupos
-apuntan al vhost y CA correspondientes; sin el archivo no hay credenciales por
-defecto.
+Identidad usa el grupo `IDENTITY_RABBITMQ_*` (usuario P2b worker). Catálogo usa
+`CATALOG_RABBITMQ_*` con `prometeo_catalog_publisher`; publica
+`prometeo.catalog.product` al exchange `prometeo.catalog.events` después del
+COMMIT y en bootstrap, sin bloquear HTTPS. Operación usa
+`OPERATION_RABBITMQ_*` con el publicador, `OPERATION_PERMISSIONS_RABBITMQ_*`
+con el usuario service y `OPERATION_CATALOG_RABBITMQ_*` con
+`prometeo_operation_catalog` para su cola `prometeo.operation.catalog.q`.
+Realtime usa `REALTIME_RABBITMQ_*` con el usuario P2b client para estado de
+sesión y revocaciones, y `REALTIME_OPERATION_RABBITMQ_*` con el usuario realtime
+de operación para permisos y eventos. Todos los grupos apuntan al vhost y CA
+correspondientes; sin el archivo no hay credenciales por defecto.
 
 Realtime escucha WSS en el contenedor `8443` y SOLO se publica en loopback:
 `127.0.0.1:${REALTIME_HTTPS_PORT:-9443}:8443`. `REALTIME_PUBLIC_ORIGIN` debe
@@ -215,7 +225,9 @@ Catálogo usa `CATALOG_DATABASE_URL`, base `prometeo_catalog`, usuario/secreto p
 TLS PostgreSQL verify-full y `CATALOG_TLS_CERT_FILE`/`CATALOG_TLS_KEY_FILE`.
 Solo recibe `JWT_PUBLIC_KEY_FILE=/run/secrets/jwt_public.pem`; comparte con identidad
 `JWT_KEY_ID`, `JWT_ISSUER`, `PUBLIC_API_ORIGIN` y `DPOP_MAX_AGE_SECONDS`.
-No se monta la privada JWT en catálogo. Operación usa `OPERATION_DATABASE_URL`
+No se monta la privada JWT en catálogo. Con `services.env` recibe
+`CATALOG_RABBITMQ_*`, participa en `messaging` y usa `/run/tls/ca.crt` como CA
+del broker; sin esas credenciales no publica eventos. Operación usa `OPERATION_DATABASE_URL`
 sobre `prometeo_operation`, TLS PostgreSQL verify-full y sus dos grupos AMQP;
 participa en `api`, `database` y `messaging`. Catálogo solo participa en redes
 `api` y `database`.
@@ -275,11 +287,11 @@ rechazo sin sobreescritura, rotación con backup y bloqueo de root/concurrencia.
 Los tests Compose renderizan JSON con secretos efímeros y comprueban namespace,
 puerto único, TLS/mounts y UID requerido; no crean contenedores ni volúmenes.
 Las pruebas nuevas cubren el certificado `realtime`, los tres archivos de
-credenciales, la ampliación aditiva de 4 a 8 claves y de 12 a 20 variables, su
+credenciales, la ampliación aditiva de 4 a 12 claves y de 12 a 28 variables, su
 reutilización sin rotación, la coherencia entre `operation.env` y
 `services.env`, el `env_file` opcional, la red `messaging`, la dependencia de
-RabbitMQ, los grupos `REALTIME_OPERATION_*`/`OPERATION_PERMISSIONS_*` y la
-publicación exclusiva en loopback. `test_run_flutter.py` cubre la interfaz de
+RabbitMQ, los grupos `REALTIME_OPERATION_*`/`OPERATION_PERMISSIONS_*`/
+`CATALOG_*`/`OPERATION_CATALOG_*` y la publicación exclusiva en loopback. `test_run_flutter.py` cubre la interfaz de
 `run_flutter.sh` con un `flutter` sustituto y material ficticio: no abre
 ventanas ni contacta servidores. Si no hay Docker se omiten explícitamente los
 de Compose. Las pruebas Docker del gateway se describen en su README.

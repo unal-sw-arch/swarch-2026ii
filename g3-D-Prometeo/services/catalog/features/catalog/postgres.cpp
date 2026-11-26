@@ -93,4 +93,11 @@ Json::Value PostgresRepository::snapshot(int menu_id) {
     db.query("COMMIT");
     return result;
 }
+std::vector<Json::Value> PostgresRepository::bootstrap_products() {
+    Database db(conninfo_);
+    db.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    auto products = read_products_for_events(db);
+    db.query("COMMIT");
+    return products;
+}
 }

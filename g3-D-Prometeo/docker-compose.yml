@@ -111,6 +111,11 @@ services:
       JWT_ISSUER: ${JWT_ISSUER:?Falta emisor}
       PUBLIC_API_ORIGIN: ${PUBLIC_API_ORIGIN:?Falta origen HTTPS externo}
       DPOP_MAX_AGE_SECONDS: ${DPOP_MAX_AGE_SECONDS:-60}
+    # services.env (0600) aporta CATALOG_RABBITMQ_* (publicador de eventos).
+    # Sin el archivo, catálogo sigue operativo por HTTPS y no publica.
+    env_file:
+      - path: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/rabbitmq/services.env
+        required: false
     volumes:
       - type: bind
         source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/tls/catalog
@@ -127,9 +132,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     networks:
       - api
       - database
+      - messaging
 
   operation:
     build:

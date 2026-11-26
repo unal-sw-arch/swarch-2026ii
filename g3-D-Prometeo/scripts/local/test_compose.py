@@ -88,7 +88,7 @@ class ComposeTests(unittest.TestCase):
         catalog = self.config["services"]["catalog"]
         env = catalog["environment"]
         identity = self.config["services"]["identity"]["environment"]
-        self.assertEqual(set(catalog["networks"]), {"api", "database"})
+        self.assertEqual(set(catalog["networks"]), {"api", "database", "messaging"})
         for value in ("dbname=prometeo_catalog", "user=prometeo_catalog_service",
                       "sslmode=verify-full", "sslrootcert=/run/tls/ca.crt"):
             self.assertIn(value, env["CATALOG_DATABASE_URL"])
@@ -100,6 +100,20 @@ class ComposeTests(unittest.TestCase):
         self.assertEqual(env["CATALOG_TLS_CERT_FILE"], "/run/tls/catalog.crt")
         self.assertEqual(env["CATALOG_TLS_KEY_FILE"], "/run/tls/catalog.key")
         self.assertFalse(any("private.pem" in mount["source"]
+                             for mount in catalog["volumes"]))
+        credentials = dict(line.split("=", 1) for line in
+                           (self.output / "rabbitmq/services.env").read_text().splitlines())
+        for name in ("CATALOG_RABBITMQ_URL", "CATALOG_RABBITMQ_USER",
+                     "CATALOG_RABBITMQ_PASSWORD", "CATALOG_RABBITMQ_TLS_CA"):
+            self.assertEqual(env[name], credentials[name])
+        self.assertEqual(env["CATALOG_RABBITMQ_URL"],
+                         "amqps://rabbitmq:5671/prometeo-operation-lab")
+        self.assertEqual(env["CATALOG_RABBITMQ_USER"], "prometeo_catalog_publisher")
+        # Reutiliza la CA ya montada en /run/tls; no añade otro bind de broker.
+        self.assertEqual(env["CATALOG_RABBITMQ_TLS_CA"], "/run/tls/ca.crt")
+        self.assertEqual(catalog["depends_on"]["rabbitmq"]["condition"],
+                         "service_healthy")
+        self.assertFalse(any(mount["target"] == "/run/tls-rabbitmq/ca.crt"
                              for mount in catalog["volumes"]))
 
     def test_operation_uses_own_database_public_key_and_shared_identity_profile(self):
@@ -212,8 +226,12 @@ class ComposeTests(unittest.TestCase):
             ], cwd=ROOT, env=self.environment, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             rendered = json.loads(result.stdout)
+            catalog_env = rendered["services"]["catalog"]["environment"]
             operation_env = rendered["services"]["operation"]["environment"]
             realtime_env = rendered["services"]["realtime"]["environment"]
+            for name in ("CATALOG_RABBITMQ_URL", "CATALOG_RABBITMQ_USER",
+                         "CATALOG_RABBITMQ_PASSWORD", "CATALOG_RABBITMQ_TLS_CA"):
+                self.assertNotIn(name, catalog_env)
             for name in ("OPERATION_RABBITMQ_URL", "OPERATION_RABBITMQ_USER",
                          "OPERATION_RABBITMQ_PASSWORD", "OPERATION_RABBITMQ_TLS_CA",
                          "OPERATION_PERMISSIONS_RABBITMQ_URL",
@@ -296,14 +314,14 @@ class ComposeTests(unittest.TestCase):
         expected = {
             "postgres": {"database"},
             "identity": {"api", "database", "messaging"},
-            "catalog": {"api", "database"},
+            "catalog": {"api", "database", "messaging"},
             "operation": {"api", "database", "messaging"},
             "realtime": {"api", "messaging"},
             "gateway": {"api"},
         }
         for name, networks in expected.items():
             self.assertEqual(set(self.config["services"][name]["networks"]), networks)
-        for name in ("postgres", "catalog", "gateway"):
+        for name in ("postgres", "gateway"):
             self.assertNotIn("messaging", self.config["services"][name]["networks"])
 
     def test_rabbitmq_uses_dedicated_named_volume(self):

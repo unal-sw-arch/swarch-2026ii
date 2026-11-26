@@ -1,8 +1,11 @@
 #include "config.h"
 #include "features/catalog/http_controller.h"
+#include "features/catalog/product_events.h"
 #include <chrono>
 #include <cstdlib>
 #include <iostream>
+#include <memory>
+#include <thread>
 int main() {
     try {
         auto config = catalog::load_config([](const std::string& name) {
@@ -15,8 +18,25 @@ int main() {
         catalog::Security security(catalog::read_file(config.public_key_file),config.key_id,config.issuer,
             config.public_origin,clock,config.dpop_max_age);
         catalog::PostgresRepository repository(config.database_url);
+        std::unique_ptr<catalog::AmqpProductEventTransport> transport;
+        std::unique_ptr<catalog::ProductEventPublisher> products;
+        std::jthread bootstrap;
+        if (config.rabbitmq) {
+            catalog::read_file(config.rabbitmq->tls_ca);
+            transport = std::make_unique<catalog::AmqpProductEventTransport>(*config.rabbitmq);
+            products = std::make_unique<catalog::ProductEventPublisher>(*transport, clock);
+            // Bootstrap best-effort en segundo plano: no retrasa ni bloquea el
+            // listener HTTPS. Incluye productos inactivos.
+            bootstrap = std::jthread([&repository, &products] {
+                try { products->bootstrap(repository.bootstrap_products()); }
+                catch (const std::exception&) {
+                    std::cerr << "Catalog bootstrap events skipped; database unavailable "
+                                 "(no automatic retry)\n";
+                }
+            });
+        }
         catalog::WorkerPool workers(2,32);
-        catalog::HttpController controller(security,repository,workers,clock);
+        catalog::HttpController controller(security,repository,workers,clock,products.get());
         controller.register_routes();
         drogon::app().setLogLevel(trantor::Logger::kWarn)
             .setThreadNum(2).setClientMaxBodySize(65536).setClientMaxMemoryBodySize(65536)

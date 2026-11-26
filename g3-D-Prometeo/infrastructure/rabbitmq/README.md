@@ -106,6 +106,14 @@ Sin DLQ/DLX, TTL, políticas, cuarentena ni colas quorum, y sin límites de
 mensaje, cola o prefetch: se conservan los valores por defecto del broker. El
 JSON está ordenado por claves para que el diff sea estable.
 
+`operation_definitions.json` es el archivo aditivo del laboratorio de operación,
+importado por `scripts/local/provision_operation_amqp.py`, no por el arranque
+del broker. Declara en `prometeo-operation-lab` el exchange topic durable
+`prometeo.catalog.events`, la cola durable `prometeo.operation.catalog.q` y el
+binding `prometeo.catalog.product`; el publicador de catálogo y el consumidor de
+operación se aprovisionan con ACL separadas. Tampoco contiene usuarios,
+contraseñas ni políticas.
+
 ## Verificación
 
 Sin contenedores (contrato de archivos y Compose renderizado):

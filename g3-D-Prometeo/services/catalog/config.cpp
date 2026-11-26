@@ -28,6 +28,13 @@ Config load_config(const Environment& env) {
         required(env,"JWT_KEY_ID"),required(env,"JWT_ISSUER"),required(env,"PUBLIC_API_ORIGIN"),60};
     require_origin(config.public_origin);
     require_verified_database(config.database_url);
+    if (!env("CATALOG_RABBITMQ_URL").empty() || !env("CATALOG_RABBITMQ_USER").empty() ||
+        !env("CATALOG_RABBITMQ_PASSWORD").empty() || !env("CATALOG_RABBITMQ_TLS_CA").empty()) {
+        config.rabbitmq = RabbitMqConfig{
+            required(env, "CATALOG_RABBITMQ_URL"), required(env, "CATALOG_RABBITMQ_USER"),
+            required(env, "CATALOG_RABBITMQ_PASSWORD"), required(env, "CATALOG_RABBITMQ_TLS_CA")};
+        validate_rabbitmq_config(*config.rabbitmq);
+    }
     auto age = env("DPOP_MAX_AGE_SECONDS");
     if (!age.empty()) {
         auto [end, error] = std::from_chars(age.data(),age.data()+age.size(),config.dpop_max_age);

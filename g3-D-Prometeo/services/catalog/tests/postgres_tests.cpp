@@ -99,10 +99,33 @@ int main() {
         check(repo.snapshot()["menus"].size() == 2);
         product["value"] = 1200; product["hallIds"] = ids_json({999});
         check(repo.mutate("PATCH","/products/" + number(id),product).status == 200);
+        // El salón primario del menú y los product_halls forman hallIds efectivos.
+        Json::Value primary_assignment; primary_assignment["primaryMenuId"] = menu_id;
+        primary_assignment["secondaryMenus"] = Json::Value(Json::arrayValue);
+        auto hall_change = repo.mutate("PUT","/halls/1000/menus",primary_assignment);
+        check(hall_change.status == 200);
+        bool published = false;
+        for (const auto& event : hall_change.product_events)
+            if (event["id"].asInt() == id) {
+                published = true;
+                check(event["hallIds"] == ids_json({999,1000}));
+            }
+        check(published);
+        auto bootstrap_product = [&](const std::vector<Json::Value>& products) {
+            for (const auto& item : products) if (item["id"].asInt() == id) return item;
+            throw std::runtime_error("bootstrap product missing");
+        };
+        auto active_event = bootstrap_product(repo.bootstrap_products());
+        check(active_event["active"].asBool() && active_event["value"].asInt64() == 1200);
+        check(active_event["hallIds"] == ids_json({999,1000}));
         Json::Value product_order; product_order["productIds"] = ids_json({id});
         repo.mutate("PUT","/categories/" + number(first["id"].asInt()) + "/product-order",product_order);
         check(repo.mutate("DELETE","/products/" + number(id),{}).status == 204);
         rejects([&] { repo.mutate("DELETE","/products/" + number(id),{}); },404,"PRODUCT_NOT_FOUND");
+        // El bootstrap incluye productos inactivos para reconstruir la proyección.
+        auto inactive_event = bootstrap_product(repo.bootstrap_products());
+        check(!inactive_event["active"].asBool() &&
+              inactive_event["hallIds"] == ids_json({999,1000}));
         auto after_delete = repo.snapshot(menu_id);
         for (const auto& category_row : after_delete["menus"][0]["categories"])
             check(category_row["products"].empty());

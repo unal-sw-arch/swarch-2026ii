@@ -159,13 +159,17 @@ OPERATION_USERS = {
     "CONSUMER": "prometeo_operation_events",
     "SERVICE": "prometeo_operation_service",
     "REALTIME": "prometeo_operation_realtime",
+    "CATALOG_PUBLISHER": "prometeo_catalog_publisher",
+    "CATALOG_CONSUMER": "prometeo_operation_catalog",
 }
 OPERATION_PREFIX = "PROMETEO_OPERATION"
 INTEGRATION_PREFIXES = ("IDENTITY", "OPERATION", "REALTIME",
-                        "REALTIME_OPERATION", "OPERATION_PERMISSIONS")
+                        "REALTIME_OPERATION", "OPERATION_PERMISSIONS",
+                        "CATALOG", "OPERATION_CATALOG")
 P2B_URL = "amqps://rabbitmq:5671/prometeo-p2b-lab"
 OPERATION_URL = "amqps://rabbitmq:5671/prometeo-operation-lab"
 RABBITMQ_CA = "/run/tls-rabbitmq/ca.crt"
+CATALOG_CA = "/run/tls/ca.crt"
 FIELDS = ("USER", "PASSWORD")
 
 
@@ -245,6 +249,8 @@ def integration_credentials(p2b, operation):
     publisher = operation["PROMETEO_OPERATION_PUBLISHER_PASSWORD"]
     service = operation["PROMETEO_OPERATION_SERVICE_PASSWORD"]
     realtime = operation["PROMETEO_OPERATION_REALTIME_PASSWORD"]
+    catalog_publisher = operation["PROMETEO_OPERATION_CATALOG_PUBLISHER_PASSWORD"]
+    catalog_consumer = operation["PROMETEO_OPERATION_CATALOG_CONSUMER_PASSWORD"]
     return {
         "IDENTITY_RABBITMQ_URL": P2B_URL,
         "IDENTITY_RABBITMQ_USER": P2B_USERS["WORKER"],
@@ -266,6 +272,16 @@ def integration_credentials(p2b, operation):
         "OPERATION_PERMISSIONS_RABBITMQ_USER": OPERATION_USERS["SERVICE"],
         "OPERATION_PERMISSIONS_RABBITMQ_PASSWORD": service,
         "OPERATION_PERMISSIONS_RABBITMQ_TLS_CA": RABBITMQ_CA,
+        # Catálogo publica sus eventos con la CA ya montada en /run/tls; no
+        # necesita otro bind. Operación consume la cola con el usuario nuevo.
+        "CATALOG_RABBITMQ_URL": OPERATION_URL,
+        "CATALOG_RABBITMQ_USER": OPERATION_USERS["CATALOG_PUBLISHER"],
+        "CATALOG_RABBITMQ_PASSWORD": catalog_publisher,
+        "CATALOG_RABBITMQ_TLS_CA": CATALOG_CA,
+        "OPERATION_CATALOG_RABBITMQ_URL": OPERATION_URL,
+        "OPERATION_CATALOG_RABBITMQ_USER": OPERATION_USERS["CATALOG_CONSUMER"],
+        "OPERATION_CATALOG_RABBITMQ_PASSWORD": catalog_consumer,
+        "OPERATION_CATALOG_RABBITMQ_TLS_CA": RABBITMQ_CA,
     }
 
 
@@ -363,9 +379,12 @@ def inspect_services(path):
     if len(set(old_secrets)) != len(old_secrets):
         raise ValueError("credenciales de integración con secretos repetidos; no se sobrescriben")
     preferred = {"PUBLISHER": values["OPERATION_RABBITMQ_PASSWORD"]}
-    for role, prefix, user in (
-            ("SERVICE", "OPERATION_PERMISSIONS", OPERATION_USERS["SERVICE"]),
-            ("REALTIME", "REALTIME_OPERATION", OPERATION_USERS["REALTIME"])):
+    for role, prefix, user, ca in (
+            ("SERVICE", "OPERATION_PERMISSIONS", OPERATION_USERS["SERVICE"], RABBITMQ_CA),
+            ("REALTIME", "REALTIME_OPERATION", OPERATION_USERS["REALTIME"], RABBITMQ_CA),
+            ("CATALOG_PUBLISHER", "CATALOG", OPERATION_USERS["CATALOG_PUBLISHER"], CATALOG_CA),
+            ("CATALOG_CONSUMER", "OPERATION_CATALOG", OPERATION_USERS["CATALOG_CONSUMER"],
+             RABBITMQ_CA)):
         keys = {f"{prefix}_RABBITMQ_{field}" for field in fields}
         present = keys & set(values)
         if present and present != keys:
@@ -374,7 +393,7 @@ def inspect_services(path):
             continue
         if (values[f"{prefix}_RABBITMQ_URL"] != OPERATION_URL
                 or values[f"{prefix}_RABBITMQ_USER"] != user
-                or values[f"{prefix}_RABBITMQ_TLS_CA"] != RABBITMQ_CA
+                or values[f"{prefix}_RABBITMQ_TLS_CA"] != ca
                 or not valid_secret(values[f"{prefix}_RABBITMQ_PASSWORD"])):
             raise ValueError("credenciales de integración inesperadas; no se sobrescriben")
         preferred[role] = values[f"{prefix}_RABBITMQ_PASSWORD"]

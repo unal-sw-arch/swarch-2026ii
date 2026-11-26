@@ -1,9 +1,12 @@
 # Servicio catálogo C++20 / Drogon
 
 HTTPS/TLS en `8080`, PostgreSQL propio `prometeo_catalog`, tablas `public`.
-No hay llamadas a identidad/operación, RabbitMQ, lectura operativa de salones,
-cache D1, eventos, idempotencia ni migración automática al arrancar.
-Contrato: [`../../docs/contratos/catalogo.md`](../../docs/contratos/catalogo.md).
+Publica de forma opcional eventos `product.upserted` a RabbitMQ; no hay
+llamadas a identidad/operación, lectura operativa de salones, cache D1,
+idempotencia ni migración automática al arrancar.
+Contrato: [`../../docs/contratos/catalogo.md`](../../docs/contratos/catalogo.md)
+y proyección de catálogo en
+[`../../docs/contratos/pedidos.md`](../../docs/contratos/pedidos.md).
 
 ## Configuración requerida
 
@@ -15,9 +18,17 @@ Contrato: [`../../docs/contratos/catalogo.md`](../../docs/contratos/catalogo.md)
 | `JWT_KEY_ID` / `JWT_ISSUER` | Deben coincidir con identidad |
 | `PUBLIC_API_ORIGIN` | Origen HTTPS externo sin path, query ni barra final; incluye puerto externo si aplica |
 | `DPOP_MAX_AGE_SECONDS` | Opcional, 60 por defecto, rango 1..3600, sin tolerancia de futuro |
+| `CATALOG_RABBITMQ_URL` / `USER` / `PASSWORD` / `TLS_CA` | Opcionales y **todas o nada**: publicador AMQP del catálogo (`amqps`, vhost `prometeo-operation-lab`) |
 
 Sin secretos por defecto. No se imprime conninfo, tokens, cuerpos ni excepciones
-de bibliotecas. Configuración inválida impide abrir el listener. Rol técnico de
+de bibliotecas. Configuración inválida impide abrir el listener. Con RabbitMQ
+configurado, el arranque publica un `product.upserted` por producto existente
+(incluidos inactivos) en un hilo best-effort que no bloquea el listener; tras
+cada alta, actualización o baja lógica publica después del COMMIT; la
+reasignación de menús de un salón publica todos los productos cuyo `hallIds`
+efectivo cambia (primario anterior/nuevo y asignados). Un fallo de broker no
+revierte la mutación ni cambia la respuesta y no se reintenta. Sin
+`CATALOG_RABBITMQ_*` el servicio funciona igual y no publica. Rol técnico de
 catálogo sin privilegios DDL; migraciones las aplica el componente DB aparte.
 
 ## Construcción y pruebas
@@ -35,8 +46,9 @@ JsonCpp / ICU 72 / libpq. Parche local obligatorio contra cabeceras DPoP y
 Authorization duplicadas; CMake permite probar el parser real con
 `-DDROGON_SOURCE_DIR=/tmp/drogon`.
 
-CTest incluye seguridad, dominio, configuración, HTTP/parser y saturación de
-cola. `catalog_postgres` devuelve **77/omitido** si falta
+CTest incluye seguridad, dominio, configuración, HTTP/parser, eventos de
+producto (transporte falso: alta, actualización, baja, `hallIds` efectivos,
+bootstrap y fallo de broker) y saturación de cola. `catalog_postgres` devuelve **77/omitido** si falta
 `CATALOG_TEST_DATABASE_URL`; no se presenta ese resultado como integración verde.
 Para ejecutarlo se exige una base TLS **nueva, vacía y aislada**, con las tres
 migraciones `database/postgres/migrations/catalog` ya aplicadas:
@@ -66,7 +78,12 @@ threads, cuerpo 64 KiB, 256 conexiones e inactividad 30 s.
 Las conexiones se abren por operación y se cierran al terminar; no existe pool
 persistente de conexiones que crezca sin límite.
 
-Los snapshots usan REPEATABLE READ READ ONLY. Las mutaciones serializan sus
+El publicador AMQP mantiene una conexión/canal propio, una publicación en vuelo
+y confirmación positiva con esperas acotadas; rabbitmq-c se enlaza
+estáticamente con el mismo commit fijado que identidad/operación. No declara
+recursos del broker: exchange, cola y binding los aprovisiona
+`scripts/local/provision_operation_amqp.py`. Los snapshots usan REPEATABLE READ
+READ ONLY. Las mutaciones serializan sus
 invariantes cruzadas mediante `pg_advisory_xact_lock(17852026,1)` bajo transacción
 READ COMMITTED; reordenación de categorías usa posiciones temporales fuera del
 rango previo para no colisionar con índices únicos inmediatos.

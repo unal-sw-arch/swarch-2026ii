@@ -1,9 +1,22 @@
 #include "postgres.h"
+#include "product_events.h"
 #include <map>
+#include <string>
 namespace catalog {
 namespace {
 std::string text(const Result& rows, int row, int column) { return PQgetvalue(rows.get(), row, column); }
 bool boolean(const Result& rows, int row, int column) { return text(rows, row, column) == "t"; }
+Json::Value event_product(const Result& rows, int row, Ids hall_ids) {
+    Json::Value product;
+    product["id"] = integer(rows, row, 0);
+    product["name"] = text(rows, row, 1);
+    product["value"] = Json::Int64(std::stoll(text(rows, row, 2)));
+    product["active"] = boolean(rows, row, 5);
+    product["menuId"] = integer(rows, row, 3);
+    product["categoryId"] = integer(rows, row, 4);
+    product["hallIds"] = ids_json(hall_ids);
+    return product;
+}
 Json::Value product_row(const Result& rows, int row) {
     Json::Value product;
     product["id"] = integer(rows, row, 0); product["name"] = text(rows, row, 1);
@@ -101,6 +114,41 @@ Json::Value read_snapshot(Database& db, int menu_id) {
         for (const auto& ingredient : result["ingredients"])
             if (ingredient["categoryId"] == item["id"]) item["ingredients"].append(ingredient);
         result["ingredientCategories"].append(item);
+    }
+    return result;
+}
+Json::Value read_product_projection(Database& db, int id) {
+    auto rows = db.query("SELECT id,name,value,menu_id,category_id,is_active "
+        "FROM products WHERE id=$1", {number(id)});
+    if (!PQntuples(rows.get())) throw AuthError(404, "PRODUCT_NOT_FOUND");
+    auto primary = select_ids(db,
+        "SELECT hall_id FROM menu_halls WHERE menu_id=$1 AND is_primary",
+        {number(integer(rows, 0, 3))});
+    auto assigned = select_ids(db, "SELECT hall_id FROM product_halls WHERE product_id=$1",
+        {number(id)});
+    return event_product(rows, 0, effective_hall_ids(primary, assigned));
+}
+std::vector<Json::Value> read_products_for_events(Database& db) {
+    auto rows = db.query("SELECT id,name,value,menu_id,category_id,is_active "
+        "FROM products ORDER BY id");
+    std::map<int, Json::Value> products;
+    for (int row = 0; row < PQntuples(rows.get()); ++row) {
+        auto product = event_product(rows, row, {});
+        products.emplace(product["id"].asInt(), product);
+    }
+    // Unión por producto en una sola consulta: menú primario del salón y
+    // asignaciones secundarias del producto, sin duplicados y ordenada.
+    auto halls = db.query("SELECT p.id,h.hall_id FROM products p JOIN LATERAL ("
+        "SELECT mh.hall_id FROM menu_halls mh WHERE mh.menu_id=p.menu_id AND mh.is_primary "
+        "UNION SELECT ph.hall_id FROM product_halls ph WHERE ph.product_id=p.id"
+        ") h ON true ORDER BY p.id,h.hall_id");
+    std::map<int, Ids> hall_ids;
+    for (int row = 0; row < PQntuples(halls.get()); ++row)
+        hall_ids[integer(halls, row, 0)].push_back(integer(halls, row, 1));
+    std::vector<Json::Value> result;
+    for (auto& [id, product] : products) {
+        product["hallIds"] = ids_json(hall_ids[id]);
+        result.push_back(product);
     }
     return result;
 }

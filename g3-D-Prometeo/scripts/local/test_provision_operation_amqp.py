@@ -16,8 +16,11 @@ from test_provision_rabbitmq import FakeBroker, fail, ok
 
 PUBLISHER, CONSUMER = "prometeo_operation_publisher", "prometeo_operation_events"
 SERVICE, REALTIME = "prometeo_operation_service", "prometeo_operation_realtime"
+CATALOG_PUBLISHER = "prometeo_catalog_publisher"
+CATALOG_CONSUMER = "prometeo_operation_catalog"
 SECRETS = {PUBLISHER: "a" * 32, CONSUMER: "b" * 32,
-           SERVICE: "c" * 32, REALTIME: "d" * 32}
+           SERVICE: "c" * 32, REALTIME: "d" * 32,
+           CATALOG_PUBLISHER: "e" * 32, CATALOG_CONSUMER: "f" * 32}
 CREDENTIALS = (
     f"PROMETEO_OPERATION_PUBLISHER_USER={PUBLISHER}\n"
     f"PROMETEO_OPERATION_PUBLISHER_PASSWORD={SECRETS[PUBLISHER]}\n"
@@ -27,6 +30,10 @@ CREDENTIALS = (
     f"PROMETEO_OPERATION_SERVICE_PASSWORD={SECRETS[SERVICE]}\n"
     f"PROMETEO_OPERATION_REALTIME_USER={REALTIME}\n"
     f"PROMETEO_OPERATION_REALTIME_PASSWORD={SECRETS[REALTIME]}\n"
+    f"PROMETEO_OPERATION_CATALOG_PUBLISHER_USER={CATALOG_PUBLISHER}\n"
+    f"PROMETEO_OPERATION_CATALOG_PUBLISHER_PASSWORD={SECRETS[CATALOG_PUBLISHER]}\n"
+    f"PROMETEO_OPERATION_CATALOG_CONSUMER_USER={CATALOG_CONSUMER}\n"
+    f"PROMETEO_OPERATION_CATALOG_CONSUMER_PASSWORD={SECRETS[CATALOG_CONSUMER]}\n"
 )
 
 
@@ -85,6 +92,8 @@ class ProvisionOperationTests(unittest.TestCase):
         self.assertEqual(self.broker.users[CONSUMER], "")
         self.assertEqual(self.broker.users[SERVICE], "")
         self.assertEqual(self.broker.users[REALTIME], "")
+        self.assertEqual(self.broker.users[CATALOG_PUBLISHER], "")
+        self.assertEqual(self.broker.users[CATALOG_CONSUMER], "")
         self.assertEqual(self.broker.users["guest"], "administrator")
         self.assertIn("prometeo_p1_client", self.broker.users)
         self.assertIn("prometeo-p1-lab", self.broker.vhosts)
@@ -102,9 +111,11 @@ class ProvisionOperationTests(unittest.TestCase):
         self.assertEqual(data["vhosts"], [{"name": "prometeo-operation-lab"}])
         exchanges = {exchange["name"]: exchange for exchange in data["exchanges"]}
         self.assertEqual(set(exchanges), {
+            "prometeo.catalog.events",
             "prometeo.operation.events",
             "prometeo.operation.permissions.request",
             "prometeo.operation.permissions.reply"})
+        self.assertEqual(exchanges["prometeo.catalog.events"]["type"], "topic")
         self.assertEqual(exchanges["prometeo.operation.events"]["type"], "topic")
         self.assertEqual(exchanges["prometeo.operation.permissions.request"]["type"], "direct")
         self.assertEqual(exchanges["prometeo.operation.permissions.reply"]["type"], "topic")
@@ -115,6 +126,7 @@ class ProvisionOperationTests(unittest.TestCase):
             self.assertEqual(exchange["vhost"], "prometeo-operation-lab")
         queues = {queue["name"]: queue for queue in data["queues"]}
         self.assertEqual(set(queues), {
+            "prometeo.operation.catalog.q",
             "prometeo.operation.permissions.request.q",
             "prometeo.operation.permissions.reply.q"})
         for queue in queues.values():
@@ -124,6 +136,9 @@ class ProvisionOperationTests(unittest.TestCase):
         bindings = {(binding["source"], binding["destination"], binding["routing_key"])
                     for binding in data["bindings"]}
         self.assertEqual(bindings, {
+            ("prometeo.catalog.events",
+             "prometeo.operation.catalog.q",
+             "prometeo.catalog.product"),
             ("prometeo.operation.permissions.request",
              "prometeo.operation.permissions.request.q",
              "prometeo.operation.permissions.query"),
@@ -146,7 +161,9 @@ class ProvisionOperationTests(unittest.TestCase):
                 provision.QUEUE_PATTERN,
                 r"^(prometeo\.operation\.permissions\.request|prometeo\.operation\.realtime\..*)$",
                 r"^(prometeo\.operation\.events|prometeo\.operation\.permissions\.reply\.q"
-                r"|prometeo\.operation\.realtime\..*)$")}
+                r"|prometeo\.operation\.realtime\..*)$"),
+            CATALOG_PUBLISHER: ("^$", r"^prometeo\.catalog\.events$", "^$"),
+            CATALOG_CONSUMER: ("^$", "^$", r"^prometeo\.operation\.catalog\.q$")}
         self.assertEqual(provision.PERMISSIONS, expected)
         for acl in expected.values():
             for regex in acl:
@@ -168,16 +185,31 @@ class ProvisionOperationTests(unittest.TestCase):
                                        "prometeo.operation.permissions.reply"))
         self.assertIsNotNone(re.fullmatch(expected[PUBLISHER][1],
                                           "prometeo.operation.events"))
+        self.assertIsNotNone(re.fullmatch(expected[CATALOG_PUBLISHER][1],
+                                          "prometeo.catalog.events"))
+        self.assertIsNone(re.fullmatch(expected[CATALOG_PUBLISHER][1],
+                                       "prometeo.operation.events"))
+        self.assertIsNotNone(re.fullmatch(expected[CATALOG_CONSUMER][2],
+                                          "prometeo.operation.catalog.q"))
+        self.assertIsNone(re.fullmatch(expected[CATALOG_CONSUMER][2],
+                                       "prometeo.operation.catalog.q.other"))
+        # El publicador de catálogo no lee y el consumidor no escribe ni configura.
+        self.assertEqual(expected[CATALOG_PUBLISHER][0], "^$")
+        self.assertEqual(expected[CATALOG_PUBLISHER][2], "^$")
+        self.assertEqual(expected[CATALOG_CONSUMER][0], "^$")
+        self.assertEqual(expected[CATALOG_CONSUMER][1], "^$")
 
     def test_definitions_file_is_durable_and_additive(self):
         data = json.loads(provision.DEFINITIONS.read_text())
         self.assertEqual(data["vhosts"], [{"name": provision.VHOST}])
         self.assertEqual({exchange["name"] for exchange in data["exchanges"]}, {
-            provision.EXCHANGE, provision.REQUEST_EXCHANGE, provision.REPLY_EXCHANGE})
+            provision.EXCHANGE, provision.REQUEST_EXCHANGE, provision.REPLY_EXCHANGE,
+            provision.CATALOG_EXCHANGE})
         self.assertEqual({queue["name"] for queue in data["queues"]}, {
             "prometeo.operation.permissions.request.q",
-            "prometeo.operation.permissions.reply.q"})
-        self.assertEqual(len(data["bindings"]), 2)
+            "prometeo.operation.permissions.reply.q",
+            provision.CATALOG_QUEUE})
+        self.assertEqual(len(data["bindings"]), 3)
         for resource in data["exchanges"] + data["queues"]:
             self.assertTrue(resource["durable"])
             self.assertFalse(resource["auto_delete"])
@@ -188,8 +220,10 @@ class ProvisionOperationTests(unittest.TestCase):
         code, out, err = self.invoke("--dry-run", runner=forbidden)
         self.assertEqual((code, err), (0, ""))
         for name in (provision.VHOST, PUBLISHER, CONSUMER, SERVICE, REALTIME,
+                     CATALOG_PUBLISHER, CATALOG_CONSUMER,
                      provision.EXCHANGE, provision.REQUEST_EXCHANGE,
-                     provision.REPLY_EXCHANGE):
+                     provision.REPLY_EXCHANGE, provision.CATALOG_EXCHANGE,
+                     provision.CATALOG_QUEUE):
             self.assertIn(name, out)
 
     def test_dry_run_executable_exits_zero(self):
@@ -221,6 +255,9 @@ class ProvisionOperationTests(unittest.TestCase):
             (CREDENTIALS.replace(SERVICE, PUBLISHER), 0o600),
             (CREDENTIALS.replace(SECRETS[CONSUMER], SECRETS[PUBLISHER]), 0o600),
             (CREDENTIALS.replace(SECRETS[REALTIME], SECRETS[SERVICE]), 0o600),
+            (CREDENTIALS.replace(SECRETS[CATALOG_PUBLISHER], SECRETS[PUBLISHER]), 0o600),
+            (CREDENTIALS.replace(CATALOG_CONSUMER, PUBLISHER), 0o600),
+            (CREDENTIALS.replace(SECRETS[CATALOG_CONSUMER], "bad"), 0o600),
             (CREDENTIALS.replace(SECRETS[PUBLISHER], "bad"), 0o600),
             (CREDENTIALS + "OTHER=value\n", 0o600),
             (CREDENTIALS.splitlines()[0] + "\n", 0o600),

@@ -2,6 +2,14 @@
   "bindings": [
     {
       "arguments": {},
+      "destination": "prometeo.operation.catalog.q",
+      "destination_type": "queue",
+      "routing_key": "prometeo.catalog.product",
+      "source": "prometeo.catalog.events",
+      "vhost": "prometeo-operation-lab"
+    },
+    {
+      "arguments": {},
       "destination": "prometeo.operation.permissions.request.q",
       "destination_type": "queue",
       "routing_key": "prometeo.operation.permissions.query",
@@ -18,6 +26,15 @@
     }
   ],
   "exchanges": [
+    {
+      "arguments": {},
+      "auto_delete": false,
+      "durable": true,
+      "internal": false,
+      "name": "prometeo.catalog.events",
+      "type": "topic",
+      "vhost": "prometeo-operation-lab"
+    },
     {
       "arguments": {},
       "auto_delete": false,
@@ -47,6 +64,13 @@
     }
   ],
   "queues": [
+    {
+      "arguments": {},
+      "auto_delete": false,
+      "durable": true,
+      "name": "prometeo.operation.catalog.q",
+      "vhost": "prometeo-operation-lab"
+    },
     {
       "arguments": {},
       "auto_delete": false,

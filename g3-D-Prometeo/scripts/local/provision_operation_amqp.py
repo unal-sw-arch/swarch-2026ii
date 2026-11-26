@@ -15,6 +15,10 @@ El archivo explícito, regular y 0600 contiene exactamente:
   PROMETEO_OPERATION_SERVICE_PASSWORD=<32 hex minúsculos distintos>
   PROMETEO_OPERATION_REALTIME_USER=prometeo_operation_realtime
   PROMETEO_OPERATION_REALTIME_PASSWORD=<32 hex minúsculos distintos>
+  PROMETEO_OPERATION_CATALOG_PUBLISHER_USER=prometeo_catalog_publisher
+  PROMETEO_OPERATION_CATALOG_PUBLISHER_PASSWORD=<32 hex minúsculos distintos>
+  PROMETEO_OPERATION_CATALOG_CONSUMER_USER=prometeo_operation_catalog
+  PROMETEO_OPERATION_CATALOG_CONSUMER_PASSWORD=<32 hex minúsculos distintos>
 
 No genera, muestra ni reutiliza secretos de P1/P2b. Los secretos llegan por
 stdin al contenedor usando el transporte de provision_rabbitmq.py. --dry-run
@@ -41,9 +45,13 @@ PUBLISHER = "prometeo_operation_publisher"
 CONSUMER = "prometeo_operation_events"
 SERVICE = "prometeo_operation_service"
 REALTIME = "prometeo_operation_realtime"
+CATALOG_PUBLISHER = "prometeo_catalog_publisher"
+CATALOG_CONSUMER = "prometeo_operation_catalog"
 EXCHANGE = "prometeo.operation.events"
 REQUEST_EXCHANGE = "prometeo.operation.permissions.request"
 REPLY_EXCHANGE = "prometeo.operation.permissions.reply"
+CATALOG_EXCHANGE = "prometeo.catalog.events"
+CATALOG_QUEUE = "prometeo.operation.catalog.q"
 QUEUE_PATTERN = r"^prometeo\.operation\.realtime\..*$"
 PERMISSIONS = {
     PUBLISHER: ("^$", r"^prometeo\.operation\.events$", "^$"),
@@ -55,6 +63,10 @@ PERMISSIONS = {
                r"^(prometeo\.operation\.permissions\.request|prometeo\.operation\.realtime\..*)$",
                r"^(prometeo\.operation\.events|prometeo\.operation\.permissions\.reply\.q"
                r"|prometeo\.operation\.realtime\..*)$"),
+    # Publicador de catálogo: escribe solo el exchange nuevo, no configura ni lee.
+    CATALOG_PUBLISHER: ("^$", r"^prometeo\.catalog\.events$", "^$"),
+    # Consumidor de operación: lee solo su cola de catálogo, sin escribir ni configurar.
+    CATALOG_CONSUMER: ("^$", "^$", r"^prometeo\.operation\.catalog\.q$"),
 }
 # Un archivo temporal privado dentro del contenedor evita asumir que
 # rabbitmqctl import_definitions interpreta '-' como stdin.
@@ -79,13 +91,16 @@ def read_credentials(path):
         raise ValueError("formato de credenciales de operación inválido")
     values = dict(pairs)
     keys = {f"PROMETEO_OPERATION_{role}_{field}"
-            for role in ("PUBLISHER", "CONSUMER", "SERVICE", "REALTIME")
+            for role in ("PUBLISHER", "CONSUMER", "SERVICE", "REALTIME",
+                 "CATALOG_PUBLISHER", "CATALOG_CONSUMER")
             for field in ("USER", "PASSWORD")}
     if len(values) != len(pairs) or set(values) != keys:
         raise ValueError("claves de credenciales de operación incompletas o inesperadas")
     accounts = {}
     for role, user in (("PUBLISHER", PUBLISHER), ("CONSUMER", CONSUMER),
-                       ("SERVICE", SERVICE), ("REALTIME", REALTIME)):
+                       ("SERVICE", SERVICE), ("REALTIME", REALTIME),
+                       ("CATALOG_PUBLISHER", CATALOG_PUBLISHER),
+                       ("CATALOG_CONSUMER", CATALOG_CONSUMER)):
         if values[f"PROMETEO_OPERATION_{role}_USER"] != user:
             raise ValueError("usuario de operación inesperado")
         secret = values[f"PROMETEO_OPERATION_{role}_PASSWORD"]
@@ -187,7 +202,7 @@ def main(argv=None, runner=None):
         return run(args, runner or transport.run_command)
     except (ValueError, UnicodeError):
         print("Configuración inválida: revisar Compose, dev.env y credenciales de "
-              "operación (archivo regular 0600 con las cuatro claves documentadas).",
+              "operación (archivo regular 0600 con las seis cuentas documentadas).",
               file=sys.stderr)
         return 2
     except (transport.BrokerError, OSError):
