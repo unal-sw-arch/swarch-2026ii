@@ -6,8 +6,8 @@ import '../operation_reads/operation_halls_view.dart';
 /// Pantalla principal del cliente operativo tras autenticarse.
 ///
 /// Envoltorio mínimo de `OperationHallsView`: la vista ya contiene el listado
-/// de salones asignados y el panel de pedidos del nuevo backend. No usa el
-/// listado legacy de `RoomsPage` ni abre su transporte.
+/// de salones asignados y el panel de pedidos del nuevo backend, sin un
+/// listado ni transporte de salones separado.
 class OperationHomePage extends StatefulWidget {
   const OperationHomePage({
     super.key,

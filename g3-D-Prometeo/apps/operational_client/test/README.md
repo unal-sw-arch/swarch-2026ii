@@ -22,7 +22,9 @@ la clave por `IdentityClient` con `MockClient` y almacenamiento seguro simulado.
 Ahora la indisponibilidad se propaga al splash para reintentar en lugar de
 confundirse con sesión inexistente; conserva el registro seguro.
 Se añade rechazo explícito del token anterior sin clave.
-No se alteran las pruebas operativas de dominios aún pendientes del backend nuevo.
+La suite legacy de `features/rooms` se retiró con esa UI; la operación vigente
+se cubre en `operation_api_test`, `operation_halls_view_test`,
+`orders_controller_test` y las pruebas de recuperación y tiempo real.
 
 `operation_recovery_test.dart` verifica snapshots y versiones HTTPS con
 completers y `support/manual_scheduler.dart`: carreras, duplicados, huecos,

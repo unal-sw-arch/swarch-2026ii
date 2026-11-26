@@ -4,8 +4,8 @@
 `operational` y rol `waiter`; adapta respuestas a `ClientSession`.
 `client_session_store.dart`: namespace propio de almacenamiento seguro coherente.
 DPoP y transporte HTTPS/CA se comparten en el paquete independiente `device_auth`.
-`cloud_api.dart` conserva su nombre público pero configura el gateway local HTTPS.
-`operation_api/` expone las lecturas de salones y layout con la instancia única
-`clientIdentity`; solo transporte y modelos, sin UI.
-Las demás APIs HTTP/WebSocket no se migran en este incremento; sus dominios no
-están implementados por el nuevo servicio de identidad.
+`operation_api/`: transporte y modelos tipados de `/api/v1/operation` (salones,
+layout, productos, pedidos, cuentas, cobros e historial) con la instancia única
+`clientIdentity`; sin UI.
+`realtime_api/`: conexión WSS autenticada con DPoP, suscripción y eventos de
+operación; sin UI.

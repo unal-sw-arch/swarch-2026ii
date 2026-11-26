@@ -1,11 +1,11 @@
 # Cliente operativo
 
-Aplicación Flutter para seleccionar salones, operar mesas, tomar y entregar pedidos, facturar, dividir cuentas y consultar ventas del turno.
+Aplicación Flutter para seleccionar salones, operar mesas, tomar y entregar pedidos, facturar, dividir cuentas y consultar el historial de cierres.
 
 ## Código
 
 - `lib/features`: pantallas y flujos agrupados por capacidad.
-- `lib/models`: contratos que representan usuarios, salones y pedidos.
+- `lib/models`: identidad y usuario del cliente operativo.
 - `lib/services`: HTTP, WebSocket, sesión segura y adaptación de respuestas.
 - `lib/utils`: utilidades transversales de presentación.
 - `test`: pruebas unitarias y de widgets.
@@ -36,8 +36,11 @@ Token y clave se guardan juntos en almacenamiento seguro; sin clave no se restau
 Una indisponibilidad conserva el registro y presenta reintento, no una falsa sesión
 autorizada. Logout borra ambos incluso sin conexión.
 
-**Límite:** las pantallas posteriores se conservan sin rediseño, pero sus módulos
-de salones, pedidos, catálogo, pagos y tiempo real todavía no están adaptados al
-nuevo backend. No se simulan sus respuestas ni se afirma funcionamiento completo.
+**Límite:** la operación vigente vive en `features/operation_reads` y consume
+`services/operation_api` y `services/realtime_api`. La UI y el transporte legacy
+de `features/rooms` se retiraron; las capacidades que no forman parte del
+contrato de pedidos v1 (ingredientes/notas/productos especiales, deshacer
+entrega e historial filtrable por hora o medio) no están reimplementadas. Las
+pruebas no acreditan E2E real.
 El Dockerfile web ahora requiere contexto `apps/`:
 `docker build -f apps/operational_client/Dockerfile apps`.
