@@ -164,13 +164,26 @@ class _Api extends OperationApi {
   OperationApiException? historyError;
 
   @override
-  Future<OrderHistory> orderHistory(int hallId, {int limit = 50}) {
+  Future<OrderHistory> orderHistory(
+    int hallId, {
+    int limit = 50,
+    DateTime? from,
+    DateTime? to,
+    String? paymentMethod,
+  }) {
     historyCalls++;
     historyLimits.add(limit);
+    historyFrom = from;
+    historyTo = to;
+    historyMethod = paymentMethod;
     final error = historyError;
     if (error != null) return Future.error(error);
     return readHistory?.call(hallId, limit) ?? Future.value(historyResult);
   }
+
+  DateTime? historyFrom;
+  DateTime? historyTo;
+  String? historyMethod;
 
   OperationOrder mutationResult = orderFrom(orderJson());
   OperationApiException? mutationError;
@@ -199,8 +212,56 @@ class _Api extends OperationApi {
   Future<OperationOrder> addOrderItem(
     int orderId,
     int productId,
-    int quantity,
-  ) => _mutate('addOrderItem', [orderId, productId, quantity]);
+    int quantity, {
+    String? specifications,
+    List<int> removedIngredientIds = const [],
+    int? parentItemId,
+  }) => _mutate('addOrderItem', [
+    orderId,
+    productId,
+    quantity,
+    specifications,
+    removedIngredientIds,
+    parentItemId,
+  ]);
+
+  @override
+  Future<OperationOrder> addOrderItemsBatch(
+    int orderId,
+    List<OrderItemBatchEntry> items, {
+    String? description,
+  }) => _mutate('addOrderItemsBatch', [orderId, items, description]);
+
+  @override
+  Future<OperationOrder> updateOrderItem(
+    int orderId,
+    int itemId, {
+    int? quantity,
+    String? specifications,
+    bool clearSpecifications = false,
+    List<int>? removedIngredientIds,
+    int? parentItemId,
+    bool clearParent = false,
+  }) => _mutate('updateOrderItem', [
+    orderId,
+    itemId,
+    quantity,
+    specifications,
+    clearSpecifications,
+    removedIngredientIds,
+    parentItemId,
+    clearParent,
+  ]);
+
+  @override
+  Future<OperationOrder> updateOrderDescription(
+    int orderId,
+    String? description,
+  ) => _mutate('updateOrderDescription', [orderId, description]);
+
+  @override
+  Future<OperationOrder> undoDelivery(int orderId, int itemId) =>
+      _mutate('undoDelivery', [orderId, itemId]);
 
   @override
   Future<OperationOrder> updateOrderItemQuantity(
@@ -477,7 +538,7 @@ void main() {
     final order = await controller.addItem(7, 5, 3);
     expect(order.items.single.quantity, 3);
     expect(api.lastMutation, 'addOrderItem');
-    expect(api.lastArgs, [7, 5, 3]);
+    expect(api.lastArgs, [7, 5, 3, null, [], null]);
     expect(controller.orders.single.items.single.quantity, 3);
     expect(controller.ordersVersion, 12);
     expect(api.ordersCalls, 1);

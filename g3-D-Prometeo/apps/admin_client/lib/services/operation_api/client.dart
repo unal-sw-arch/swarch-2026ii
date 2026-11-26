@@ -340,18 +340,44 @@ class OperationApi {
   }
 
   /// Historial filtrado por estado; `all` incluye abiertos y cerrados.
+  ///
+  /// `from` y `to` se envían siempre en UTC (RFC3339 con `Z`); el rango es
+  /// `[from, to)`. `paymentMethod` filtra por el método del pedido o de
+  /// cualquiera de sus pagos.
   Future<OrderHistory> history(
     int hallId, {
     int limit = 50,
     String status = 'closed',
+    DateTime? from,
+    DateTime? to,
+    String? paymentMethod,
   }) async {
     _requireHistoryStatus(status);
-    return _readHistory(hallId, limit: limit, status: status);
+    return _readHistory(
+      hallId,
+      limit: limit,
+      status: status,
+      from: from,
+      to: to,
+      paymentMethod: paymentMethod,
+    );
   }
 
   /// Pedidos cerrados recientes del salón, ordenados por el servidor.
-  Future<OrderHistory> orderHistory(int hallId, {int limit = 50}) async {
-    final history = await _readHistory(hallId, limit: limit);
+  Future<OrderHistory> orderHistory(
+    int hallId, {
+    int limit = 50,
+    DateTime? from,
+    DateTime? to,
+    String? paymentMethod,
+  }) async {
+    final history = await _readHistory(
+      hallId,
+      limit: limit,
+      from: from,
+      to: to,
+      paymentMethod: paymentMethod,
+    );
     if (!history.orders.every((order) => order.isClosed)) {
       throw _invalidResponse();
     }
@@ -362,16 +388,29 @@ class OperationApi {
     int hallId, {
     required int limit,
     String? status,
+    DateTime? from,
+    DateTime? to,
+    String? paymentMethod,
   }) async {
     _requirePositive(hallId, 'hallId');
     if (limit < 1 || limit > 200) {
       throw ArgumentError.value(limit, 'limit', 'must be between 1 and 200');
     }
-    final query = status == null
-        ? '?limit=$limit'
-        : '?status=$status&limit=$limit';
+    if (from != null && to != null && !from.isBefore(to)) {
+      throw ArgumentError.value(to, 'to', 'must be after from');
+    }
+    final method = _optionalFilter(paymentMethod, 'paymentMethod');
+    final query = Uri(
+      queryParameters: {
+        'status': ?status,
+        'limit': '$limit',
+        'from': ?from?.toUtc().toIso8601String(),
+        'to': ?to?.toUtc().toIso8601String(),
+        'paymentMethod': ?method,
+      },
+    ).query;
     final history = OrderHistory.fromJson(
-      await _get('/api/v1/operation/halls/$hallId/orders/history$query'),
+      await _get('/api/v1/operation/halls/$hallId/orders/history?$query'),
     );
     if (history.hallId != hallId) throw _invalidResponse();
     return history;
@@ -421,8 +460,11 @@ class OperationApi {
   Future<OperationOrder> addOrderItem(
     int orderId,
     int productId,
-    int quantity,
-  ) async {
+    int quantity, {
+    String? specifications,
+    List<int> removedIngredientIds = const [],
+    int? parentItemId,
+  }) async {
     _requirePositive(orderId, 'orderId');
     _requirePositive(productId, 'productId');
     _requireQuantity(quantity, 'quantity');
@@ -430,7 +472,88 @@ class OperationApi {
       await _request(
         'POST',
         '/api/v1/operation/orders/$orderId/items',
-        body: {'productId': productId, 'quantity': quantity},
+        body: {
+          'productId': productId,
+          'quantity': quantity,
+          'specifications': ?_note(specifications),
+          if (removedIngredientIds.isNotEmpty)
+            'removedIngredientIds': _removedIngredients(removedIngredientIds),
+          if (parentItemId != null) 'parentItemId': _parent(parentItemId),
+        },
+      ),
+    );
+  }
+
+  /// Alta atómica de varias líneas; `parentIndex` referencia una línea previa.
+  ///
+  /// `description` reemplaza la nota general del pedido cuando se informa; una
+  /// cadena en blanco la limpia.
+  Future<OperationOrder> addOrderItemsBatch(
+    int orderId,
+    List<OrderItemBatchEntry> items, {
+    String? description,
+  }) async {
+    _requirePositive(orderId, 'orderId');
+    if (items.isEmpty) throw ArgumentError.value(items, 'items');
+    final note = _noteAllowEmpty(description, 'description');
+    return _order(
+      await _request(
+        'POST',
+        '/api/v1/operation/orders/$orderId/items/batch',
+        body: {
+          'description': ?note,
+          'items': [
+            for (var index = 0; index < items.length; index++)
+              _batchItem(items[index], index),
+          ],
+        },
+      ),
+    );
+  }
+
+  /// PATCH de una línea con solo los campos presentes (200).
+  ///
+  /// `clearSpecifications` y `clearParent` permiten enviar `null` explícito;
+  /// `specifications` en blanco también limpia la nota.
+  Future<OperationOrder> updateOrderItem(
+    int orderId,
+    int itemId, {
+    int? quantity,
+    String? specifications,
+    bool clearSpecifications = false,
+    List<int>? removedIngredientIds,
+    int? parentItemId,
+    bool clearParent = false,
+  }) async {
+    _requirePositive(orderId, 'orderId');
+    _requirePositive(itemId, 'itemId');
+    if (quantity == null &&
+        specifications == null &&
+        !clearSpecifications &&
+        removedIngredientIds == null &&
+        parentItemId == null &&
+        !clearParent) {
+      throw ArgumentError('At least one order item field is required.');
+    }
+    final note = clearSpecifications ? null : _note(specifications);
+    return _order(
+      await _request(
+        'PATCH',
+        '/api/v1/operation/orders/$orderId/items/$itemId',
+        body: {
+          if (quantity != null)
+            'quantity': _requireQuantity(quantity, 'quantity'),
+          if (clearSpecifications || (specifications != null && note == null))
+            'specifications': null
+          else
+            'specifications': ?note,
+          if (removedIngredientIds != null)
+            'removedIngredientIds': _removedIngredients(removedIngredientIds),
+          if (clearParent)
+            'parentItemId': null
+          else if (parentItemId != null)
+            'parentItemId': _parent(parentItemId),
+        },
       ),
     );
   }
@@ -440,17 +563,48 @@ class OperationApi {
     int orderId,
     int itemId,
     int quantity,
-  ) async {
+  ) => updateOrderItem(orderId, itemId, quantity: quantity);
+
+  /// Resta una unidad entregada de la línea y devuelve el pedido (200).
+  Future<OperationOrder> undoDelivery(int orderId, int itemId) async {
     _requirePositive(orderId, 'orderId');
     _requirePositive(itemId, 'itemId');
-    _requireQuantity(quantity, 'quantity');
+    return _order(
+      await _request(
+        'POST',
+        '/api/v1/operation/orders/$orderId/items/$itemId/undo-delivery',
+      ),
+    );
+  }
+
+  /// Cambia la nota general del pedido; una nota en blanco la limpia.
+  Future<OperationOrder> updateOrderDescription(
+    int orderId,
+    String? description,
+  ) async {
+    _requirePositive(orderId, 'orderId');
     return _order(
       await _request(
         'PATCH',
-        '/api/v1/operation/orders/$orderId/items/$itemId',
-        body: {'quantity': quantity},
+        '/api/v1/operation/orders/$orderId',
+        body: {'description': _noteAllowEmpty(description, 'description')},
       ),
     );
+  }
+
+  Map<String, Object?> _batchItem(OrderItemBatchEntry entry, int index) {
+    final parent = entry.parentIndex;
+    if (parent != null && (parent < 0 || parent >= index)) {
+      throw ArgumentError.value(parent, 'parentIndex');
+    }
+    return {
+      'productId': _requirePositive(entry.productId, 'productId'),
+      'quantity': _requireQuantity(entry.quantity, 'quantity'),
+      'specifications': ?_note(entry.specifications),
+      if (entry.removedIngredientIds.isNotEmpty)
+        'removedIngredientIds': _removedIngredients(entry.removedIngredientIds),
+      'parentIndex': ?parent,
+    };
   }
 
   /// Quita una línea sin unidades entregadas (200).
@@ -544,6 +698,47 @@ class OperationApi {
 
   OperationOrder _order(Map<String, dynamic> body) =>
       OperationOrder.fromJson(_object(body['order']));
+
+  int _parent(int value) {
+    if (value <= 0) throw ArgumentError.value(value, 'parentItemId');
+    return value;
+  }
+
+  /// Nota opcional: recorta y omite si queda vacía.
+  String? _note(String? value) {
+    final text = value?.trim();
+    if (text == null || text.isEmpty) return null;
+    if (text.length > 1000) throw ArgumentError.value(value, 'note');
+    return text;
+  }
+
+  /// Nota opcional que conserva la cadena vacía para limpiarla en el servidor.
+  String? _noteAllowEmpty(String? value, String name) {
+    if (value == null) return null;
+    final text = value.trim();
+    if (text.length > 1000) throw ArgumentError.value(value, name);
+    return text;
+  }
+
+  List<int> _removedIngredients(List<int> ids) {
+    final unique = <int>{};
+    for (final id in ids) {
+      if (id <= 0 || !unique.add(id)) {
+        throw ArgumentError.value(id, 'removedIngredientIds');
+      }
+    }
+    return List.unmodifiable(unique);
+  }
+
+  /// Filtro de texto opcional de 1..40 caracteres.
+  String? _optionalFilter(String? value, String name) {
+    if (value == null) return null;
+    final text = value.trim();
+    if (text.isEmpty || text.length > 40) {
+      throw ArgumentError.value(value, name, 'must be 1..40 chars');
+    }
+    return text;
+  }
 
   int _requirePositive(int value, String name) {
     if (value <= 0) throw ArgumentError.value(value, name, 'must be positive');

@@ -25,6 +25,21 @@ String ordersErrorMessage(Object error, bool spanish) {
         return spanish
             ? 'La línea ya no existe en el pedido.'
             : 'The line no longer exists in the order.';
+      case 'ITEM_HAS_CHILDREN':
+        return spanish
+            ? 'No se puede quitar una línea que tiene productos especiales '
+                  'asociados.'
+            : 'A line with special products cannot be removed.';
+      case 'ITEM_NOT_DELIVERED':
+        return spanish
+            ? 'La línea no tiene unidades entregadas que deshacer.'
+            : 'The line has no delivered units to undo.';
+      case 'PARENT_NOT_FOUND':
+      case 'PARENT_NOT_ELIGIBLE':
+        return spanish
+            ? 'Ese producto especial necesita una línea padre válida del '
+                  'mismo pedido.'
+            : 'That special product needs a valid parent line in the order.';
       case 'TABLE_OCCUPIED':
         return spanish
             ? 'La mesa destino ya tiene un pedido abierto.'

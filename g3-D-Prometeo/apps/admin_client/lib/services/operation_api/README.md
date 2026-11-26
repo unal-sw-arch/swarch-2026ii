@@ -98,3 +98,33 @@ El endpoint de productos se interpreta como `{"hallId":N,"products":[{...}]}`,
 en paralelo al snapshot de pedidos; los campos `active`, `menuId`,
 `categoryId` y `hallIds` de la proyección no se modelan porque la respuesta solo
 publica productos activos del salón.
+
+## Personalización de pedidos (P14)
+
+- `products(hallId)`: `HallProduct` añade `description` (máx. 500, recortada),
+  `categoryName`, `categorySpecial` e `ingredients`
+  (`ProductIngredient{id,name}`). Los snapshots anteriores sin esos campos se
+  aceptan con `description == null`, `categoryName == ''`,
+  `categorySpecial == false` e `ingredients == []`; un campo presente con otro
+  tipo falla con `INVALID_RESPONSE`.
+- Pedidos: `OperationOrder.description` (nota general de hasta 1000, recortada)
+  y `OrderItem` con `specifications`, `parentOrderItemId`,
+  `removedIngredientIds`, `categoryName` y `categorySpecial`. Se validan ids
+  positivos y únicos, padre existente/no propio/no especial y ausencia de
+  ciclos; una línea especial exige padre.
+- `addOrderItem(orderId, productId, quantity, {specifications,
+  removedIngredientIds, parentItemId})`: envía solo los campos informados.
+  `addOrderItemsBatch(orderId, items, {description})` exige al menos una
+  entrada y `parentIndex` anterior; `description` en blanco limpia la nota.
+- `updateOrderItem(orderId, itemId, {quantity, specifications,
+  clearSpecifications, removedIngredientIds, parentItemId, clearParent})`
+  envía solo los campos presentes y permite limpiar nota o padre con `null`
+  explícito. `updateOrderItemQuantity` se conserva como atajo.
+- `undoDelivery(orderId, itemId)`: `POST .../undo-delivery`, resta una unidad
+  entregada y devuelve el pedido completo.
+- `updateOrderDescription(orderId, description)`: `PATCH /orders/{orderId}`
+  con `description`. **Límite:** el contrato P13 no detalla esta ruta y el
+  backend actual solo expone `GET` del pedido; queda pendiente de backend.
+- `history` y `orderHistory` aceptan `from`, `to` y `paymentMethod`. Las fechas
+  se envían en UTC RFC3339 (`[from, to)`) y el método se recorta de 1..40; un
+  rango invertido o un método vacío se rechazan antes de enviar.

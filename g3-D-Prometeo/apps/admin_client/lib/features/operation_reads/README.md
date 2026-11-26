@@ -82,11 +82,11 @@ id.
   cobro y cierre, edición de la cantidad de una línea y retirada de la línea.
   La edición valida entero 1..99 y cantidad ≥ unidades entregadas; la retirada
   se bloquea localmente si ya hay unidades entregadas. Ambas reflejan la
-  respuesta de la mutación al instante. `parts/orders_dialogs.dart` contiene el
-  alta de línea (cantidad 1..99), la edición de cantidad, el pedido externo
-  (nombre opcional 1..80), el pago (restante, método obligatorio e importe; el
-  backend decide sobrepago y cierre) y el cierre con atajo de restante (medio
-  obligatorio si queda pendiente). La acción «Historial» abre los pedidos
+  respuesta de la mutación al instante. `parts/order_item_dialogs.dart` contiene
+  el alta y la edición de línea; `parts/orders_dialogs.dart`, el pedido externo
+  (nombre opcional 1..80), el traslado, el pago (restante, método obligatorio e
+  importe; el backend decide sobrepago y cierre) y el cierre con atajo de
+  restante (medio obligatorio si queda pendiente). La acción «Historial» abre los pedidos
   cerrados recientes con total, pagado y pagos; los errores del backend
   (`PAYMENT_EXCEEDS_TOTAL`, `PAYMENT_METHOD_REQUIRED`, `ORDER_CLOSED`, 409...)
   se muestran dentro del diálogo o del panel y no cierran la selección. Cada
@@ -109,3 +109,55 @@ resuscripción; la UI distingue sincronización, estado no vivo, error y reinten
 Los controladores admiten scheduler/reloj y el transporte un conector para
 pruebas deterministas sin red ni paquetes adicionales. El E2E real es opt-in y
 no forma parte de estas pruebas locales.
+
+## Personalización de pedidos (P14)
+
+`services/operation_api` amplía el snapshot de productos con `description`,
+`categoryName`, `categorySpecial` e `ingredients`, y el de pedidos con
+`description` general y, por línea, `specifications`, `parentOrderItemId`,
+`removedIngredientIds`, `categoryName` y `categorySpecial`. Los snapshots
+antiguos se aceptan con valores por defecto; la jerarquía padre/hijo se valida
+sin ciclos y una línea especial exige un padre no especial del mismo pedido.
+
+- `parts/order_card.dart`: tarjeta de pedido con nota general inline
+  (`order-note`/`order-note-save`), líneas indentadas, factura agrupada y
+  acciones de entrega, deshacer, edición, traslado y cobro.
+- `parts/orders_panel.dart`: la nota general se edita en el propio panel
+  (`order-note`, guardado con `order-note-save`). Muestra la factura agrupada
+  por líneas idénticas (`invoice-group-*`, total en `invoice-total-<orderId>`)
+  y las líneas hijas indentadas bajo su padre (`order-parent-<id>`). Añade
+  entrega unitaria, deshacer entrega (`order-item-undo-delivery-<id>`) y el
+  acceso al editor por lote (`order-add-batch`). El detalle de cada línea
+  muestra categoría, nota y ingredientes retirados. Quitar un padre con hijos
+  se bloquea localmente y el backend conserva la decisión final
+  (`ITEM_HAS_CHILDREN`).
+- `parts/order_item_dialogs.dart`: el alta y la edición de línea aceptan nota de hasta 1000
+  caracteres (`order-item-note-new`), ingredientes retirables del producto
+  (`order-ingredient-<productId>-<ingredientId>`) y padre para productos
+  especiales (`order-parent-new`). La edición de línea usa
+  `order-item-note-<id>` y `order-parent-<id>`, valida cantidad 1..99 y nunca
+  por debajo de lo entregado.
+- `parts/order_composer_dialog.dart`: `OrderComposerDialog` mantiene un
+  borrador local de varias líneas, permite quitar o **Deshacer**
+  (`order-composer-undo`) antes de enviar y usa `addOrderItemsBatch`
+  (`items/batch`); `parentIndex` apunta a una línea anterior del mismo lote.
+  Claves: `order-composer`, `order-composer-note`,
+  `order-composer-add-line`, `order-composer-submit`.
+- `parts/order_history_dialog.dart`: historial diario con rango horario
+  (`history-from`, `history-to`) y método de pago (`history-method`), límites
+  interpretados en hora local y enviados como UTC `[from, to)`; cada pedido
+  muestra su factura agrupada (`invoice-group-history-*`). `history-apply`
+  recarga y `history-clear` limpia los filtros.
+- `parts/invoice_grouping.dart`: `orderedOrderItems` coloca cada padre antes
+  de sus hijos e `invoiceGroups` agrupa por producto, especificaciones,
+  ingredientes retirados y padre, con cantidad y total agregados.
+- `order-add-batch`, `order-composer*`, `order-item-note-<id>`,
+  `order-item-undo-delivery-<id>`, `order-parent-<id>`, `order-note`,
+  `history-*` e `invoice-group-*` son las claves estables compartidas con el
+  cliente operativo.
+
+**Límite:** la edición de la nota general usa `PATCH /orders/{orderId}` con el
+campo `description`; el contrato P13 no detalla esa ruta y el backend actual
+solo expone `GET` sobre el pedido, por lo que la vista muestra el error del
+servidor si la ruta no está disponible. El alta de líneas sí usa las rutas
+P13 (`items`, `items/batch`, PATCH de línea y `undo-delivery`).

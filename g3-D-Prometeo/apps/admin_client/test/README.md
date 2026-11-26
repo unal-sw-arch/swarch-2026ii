@@ -80,3 +80,18 @@ salones; la navegación y los flujos restantes siguen cubiertos.
 Ejecutar `flutter analyze --no-pub` y `flutter test --no-pub` en esta carpeta.
 El E2E con servicios reales es opt-in (`REALTIME_E2E=true`); la suite normal lo
 omite y no acredita integración real.
+
+`orders_api_test.dart` cubre además la personalización P14: productos con
+descripción/categoría/ingredientes y defaults retrocompatibles, pedidos con nota
+general y jerarquía padre/hijo validada, alta de línea con nota/ingredientes/
+padre, alta por lote con `parentIndex`, PATCH con `null` explícito, deshacer
+entrega y filtros de historial `from`/`to`/`paymentMethod` enviados en UTC.
+`orders_view_test.dart` cubre la nota general en el panel, la factura agrupada,
+la indentación de hijos, el editor por lote con **Deshacer**, deshacer entrega
+y el historial diario con filtros y factura agrupada. Las claves estables
+nuevas (`order-note`, `order-add-batch`, `order-composer*`,
+`order-item-note-<id>`, `order-item-undo-delivery-<id>`, `order-parent-<id>`,
+`history-*`, `invoice-group-*`) coinciden con el cliente operativo.
+`invoice_grouping_test.dart` fija el orden padre→hijos (conservando huérfanos)
+y la agrupación de factura por producto, especificaciones, ingredientes
+retirados y padre, con cantidad y total agregados.

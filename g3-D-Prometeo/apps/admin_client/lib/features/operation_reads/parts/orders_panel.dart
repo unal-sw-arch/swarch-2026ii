@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../services/operation_api/operation_api.dart';
-import '../../../utils/money.dart';
+import 'order_composer_dialog.dart';
+import 'order_card.dart';
+import 'order_history_dialog.dart';
+import 'order_item_dialogs.dart';
 import 'orders_controller.dart';
 import 'orders_dialogs.dart';
 import 'orders_messages.dart';
@@ -74,11 +77,46 @@ class _OrdersPanelState extends State<OrdersPanel> {
       builder: (_) => AddOrderItemDialog(
         spanish: _es,
         products: _controller.products,
-        onSubmit: (productId, quantity) async {
-          await _controller.addItem(order.id, productId, quantity);
+        parentOptions: _parentOptions(order),
+        onSubmit: (draft) async {
+          await _controller.addItem(
+            order.id,
+            draft.productId,
+            draft.quantity,
+            specifications: draft.specifications,
+            removedIngredientIds: draft.removedIngredientIds,
+            parentItemId: draft.parentItemId,
+          );
         },
       ),
     );
+  }
+
+  Future<void> _addBatch(OperationOrder order) async {
+    await showDialog<bool>(
+      context: context,
+      builder: (_) => OrderComposerDialog(
+        spanish: _es,
+        products: _controller.products,
+        initialDescription: order.description,
+        onSubmit: (description, items) async {
+          await _controller.addItemsBatch(
+            order.id,
+            items,
+            description: description,
+          );
+        },
+      ),
+    );
+  }
+
+  Future<String?> _saveNote(OperationOrder order, String? note) async {
+    try {
+      await _controller.updateDescription(order.id, note);
+      return null;
+    } on Object catch (error) {
+      return ordersErrorMessage(error, _es);
+    }
   }
 
   Future<void> _transfer(OperationOrder order) async {
@@ -142,8 +180,19 @@ class _OrdersPanelState extends State<OrdersPanel> {
       builder: (_) => EditOrderItemDialog(
         spanish: _es,
         item: item,
-        onSubmit: (quantity) async {
-          await _controller.updateItemQuantity(order.id, item.id, quantity);
+        product: _productFor(item.productId),
+        parentOptions: _parentOptions(order),
+        onSubmit: (quantity, specifications, removed, parentItemId) async {
+          await _controller.updateItem(
+            order.id,
+            item.id,
+            quantity: quantity,
+            specifications: specifications,
+            clearSpecifications: specifications == null,
+            removedIngredientIds: removed,
+            parentItemId: parentItemId,
+            clearParent: parentItemId == null,
+          );
         },
       ),
     );
@@ -158,9 +207,38 @@ class _OrdersPanelState extends State<OrdersPanel> {
       });
       return;
     }
+    final hasChildren = order.items.any(
+      (candidate) => candidate.parentOrderItemId == item.id,
+    );
+    if (hasChildren) {
+      setState(() {
+        _actionError = ordersErrorMessage(
+          const OperationApiException('ITEM_HAS_CHILDREN', statusCode: 409),
+          _es,
+        );
+      });
+      return;
+    }
     await _run(() async {
       await _controller.removeItem(order.id, item.id);
     });
+  }
+
+  Future<void> _undoDelivery(OperationOrder order, OrderItem item) =>
+      _run(() async {
+        await _controller.undoDelivery(order.id, item.id);
+      });
+
+  List<OrderItem> _parentOptions(OperationOrder order) => [
+    for (final item in order.items)
+      if (!item.categorySpecial) item,
+  ];
+
+  HallProduct? _productFor(int productId) {
+    for (final product in _controller.products) {
+      if (product.id == productId) return product;
+    }
+    return null;
   }
 
   List<HallTable> get _freeTables {
@@ -287,15 +365,18 @@ class _OrdersPanelState extends State<OrdersPanel> {
             )
           else
             for (final order in orders) ...[
-              _OrderCard(
+              OrderCard(
                 order: order,
                 title: _orderTitle(order),
                 status: _statusLabel(order),
                 spanish: _es,
                 busy: _busy,
                 onAddItem: () => _addItem(order),
+                onAddBatch: () => _addBatch(order),
+                onEditNote: (note) => _saveNote(order, note),
                 onEditItem: (item) => _editItem(order, item),
                 onRemoveItem: (item) => _removeItem(order, item),
+                onUndoDelivery: (item) => _undoDelivery(order, item),
                 onDeliverItem: (item) => _run(() async {
                   await _controller.deliverItem(order.id, item.id, 1);
                 }),
@@ -308,194 +389,6 @@ class _OrdersPanelState extends State<OrdersPanel> {
               ),
               const SizedBox(height: 12),
             ],
-        ],
-      ),
-    );
-  }
-}
-
-class _OrderCard extends StatelessWidget {
-  const _OrderCard({
-    required this.order,
-    required this.title,
-    required this.status,
-    required this.spanish,
-    required this.busy,
-    required this.onAddItem,
-    required this.onEditItem,
-    required this.onRemoveItem,
-    required this.onDeliverItem,
-    required this.onDeliverAll,
-    required this.onTransfer,
-    required this.onPay,
-    required this.onClose,
-  });
-
-  final OperationOrder order;
-  final String title;
-  final String status;
-  final bool spanish;
-  final bool busy;
-  final VoidCallback onAddItem;
-  final ValueChanged<OrderItem> onEditItem;
-  final ValueChanged<OrderItem> onRemoveItem;
-  final ValueChanged<OrderItem> onDeliverItem;
-  final VoidCallback onDeliverAll;
-  final VoidCallback onTransfer;
-  final VoidCallback onPay;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final pending = order.items.any((item) => item.pendingQuantity > 0);
-    return Container(
-      key: ValueKey('orders-order-${order.id}'),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF7F8FA),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: 10,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: _ink,
-                ),
-              ),
-              _Chip(label: status),
-              Text(
-                '${spanish ? 'Total' : 'Total'}: '
-                '${formatPesos(order.total)}',
-                key: ValueKey('orders-total-${order.id}'),
-                style: const TextStyle(
-                  color: _ink,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              Text(
-                '${spanish ? 'Pagado' : 'Paid'}: '
-                '${formatPesos(order.totalPaid)}',
-                key: ValueKey('orders-paid-${order.id}'),
-                style: const TextStyle(color: _muted),
-              ),
-              Text(
-                '${spanish ? 'Restante' : 'Remaining'}: '
-                '${formatPesos(order.remaining)}',
-                key: ValueKey('orders-remaining-${order.id}'),
-                style: TextStyle(
-                  color: order.isPaid ? _muted : _ink,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (order.items.isEmpty)
-            Text(
-              spanish ? 'Sin líneas todavía.' : 'No lines yet.',
-              style: const TextStyle(color: _muted),
-            ),
-          for (final item in order.items)
-            Padding(
-              key: ValueKey('orders-item-${order.id}-${item.id}'),
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${item.name} · ${item.quantity} × '
-                      '${formatPesos(item.unitValue)} · '
-                      '${item.deliveredQuantity}/${item.quantity} '
-                      '${spanish ? 'entregado' : 'delivered'}',
-                      style: const TextStyle(color: _ink),
-                    ),
-                  ),
-                  if (item.pendingQuantity > 0)
-                    TextButton(
-                      key: ValueKey(
-                        'orders-deliver-item-${order.id}-${item.id}',
-                      ),
-                      onPressed: busy ? null : () => onDeliverItem(item),
-                      child: Text(spanish ? 'Entregar 1' : 'Deliver 1'),
-                    ),
-                  IconButton(
-                    key: ValueKey('orders-edit-item-${order.id}-${item.id}'),
-                    tooltip: spanish ? 'Editar cantidad' : 'Edit quantity',
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                    onPressed: busy ? null : () => onEditItem(item),
-                  ),
-                  IconButton(
-                    key: ValueKey('orders-remove-item-${order.id}-${item.id}'),
-                    tooltip: spanish ? 'Quitar línea' : 'Remove line',
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.delete_outline, size: 18),
-                    onPressed: busy ? null : () => onRemoveItem(item),
-                  ),
-                ],
-              ),
-            ),
-          const SizedBox(height: 6),
-          if (order.payments.isEmpty)
-            Text(
-              spanish ? 'Sin pagos registrados.' : 'No payments recorded.',
-              key: ValueKey('orders-no-payments-${order.id}'),
-              style: const TextStyle(color: _muted),
-            )
-          else
-            for (final payment in order.payments)
-              Text(
-                '${spanish ? 'Pago' : 'Payment'} · ${payment.method} · '
-                '${formatPesos(payment.amount)}',
-                key: ValueKey('orders-payment-${order.id}-${payment.id}'),
-                style: const TextStyle(color: _muted),
-              ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              OutlinedButton.icon(
-                key: ValueKey('orders-add-item-${order.id}'),
-                onPressed: busy ? null : onAddItem,
-                icon: const Icon(Icons.add_shopping_cart_outlined, size: 18),
-                label: Text(spanish ? 'Añadir producto' : 'Add product'),
-              ),
-              OutlinedButton.icon(
-                key: ValueKey('orders-deliver-all-${order.id}'),
-                onPressed: busy || !pending ? null : onDeliverAll,
-                icon: const Icon(Icons.done_all_outlined, size: 18),
-                label: Text(spanish ? 'Entregar todo' : 'Deliver all'),
-              ),
-              OutlinedButton.icon(
-                key: ValueKey('orders-transfer-${order.id}'),
-                onPressed: busy ? null : onTransfer,
-                icon: const Icon(Icons.swap_horiz_outlined, size: 18),
-                label: Text(spanish ? 'Trasladar' : 'Transfer'),
-              ),
-              FilledButton.icon(
-                key: ValueKey('orders-pay-${order.id}'),
-                onPressed: busy || order.remaining <= 0 ? null : onPay,
-                icon: const Icon(Icons.payments_outlined, size: 18),
-                label: Text(spanish ? 'Añadir pago' : 'Add payment'),
-              ),
-              FilledButton.icon(
-                key: ValueKey('orders-close-${order.id}'),
-                onPressed: busy ? null : onClose,
-                icon: const Icon(Icons.point_of_sale_outlined, size: 18),
-                label: Text(spanish ? 'Cobrar y cerrar' : 'Charge and close'),
-              ),
-            ],
-          ),
         ],
       ),
     );

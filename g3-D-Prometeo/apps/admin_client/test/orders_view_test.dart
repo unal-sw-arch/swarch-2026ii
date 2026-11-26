@@ -148,12 +148,25 @@ class _FakeOperationApi extends OperationApi {
   Future<HallProductSnapshot> products(int hallId) async => productSnapshot;
 
   @override
-  Future<OrderHistory> orderHistory(int hallId, {int limit = 50}) async {
+  Future<OrderHistory> orderHistory(
+    int hallId, {
+    int limit = 50,
+    DateTime? from,
+    DateTime? to,
+    String? paymentMethod,
+  }) async {
     historyCalls++;
+    historyFrom = from;
+    historyTo = to;
+    historyMethod = paymentMethod;
     final error = historyError;
     if (error != null) throw error;
     return historyResult;
   }
+
+  DateTime? historyFrom;
+  DateTime? historyTo;
+  String? historyMethod;
 
   Future<OperationOrder> _write(String name, List<Object?> args) async {
     mutationCalls++;
@@ -182,11 +195,21 @@ class _FakeOperationApi extends OperationApi {
   Future<OperationOrder> addOrderItem(
     int orderId,
     int productId,
-    int quantity,
-  ) async {
+    int quantity, {
+    String? specifications,
+    List<int> removedIngredientIds = const [],
+    int? parentItemId,
+  }) async {
     mutationCalls++;
     lastMutation = 'addOrderItem';
-    lastArgs = [orderId, productId, quantity];
+    lastArgs = [
+      orderId,
+      productId,
+      quantity,
+      specifications,
+      removedIngredientIds,
+      parentItemId,
+    ];
     return _order(
       id: orderId,
       items: [
@@ -331,14 +354,28 @@ class _FakeOperationApi extends OperationApi {
   }
 
   @override
-  Future<OperationOrder> updateOrderItemQuantity(
+  Future<OperationOrder> updateOrderItem(
     int orderId,
-    int itemId,
-    int quantity,
-  ) async {
+    int itemId, {
+    int? quantity,
+    String? specifications,
+    bool clearSpecifications = false,
+    List<int>? removedIngredientIds,
+    int? parentItemId,
+    bool clearParent = false,
+  }) async {
     mutationCalls++;
-    lastMutation = 'updateOrderItemQuantity';
-    lastArgs = [orderId, itemId, quantity];
+    lastMutation = 'updateOrderItem';
+    lastArgs = [
+      orderId,
+      itemId,
+      quantity,
+      specifications,
+      clearSpecifications,
+      removedIngredientIds,
+      parentItemId,
+      clearParent,
+    ];
     final error = itemMutationError;
     if (error != null) throw error;
     final base = _baseOrder(orderId);
@@ -352,8 +389,109 @@ class _FakeOperationApi extends OperationApi {
                   productId: item.productId,
                   name: item.name,
                   unitValue: item.unitValue,
-                  quantity: quantity,
+                  quantity: quantity ?? item.quantity,
                   deliveredQuantity: item.deliveredQuantity,
+                  specifications: clearSpecifications
+                      ? null
+                      : specifications ?? item.specifications,
+                  parentOrderItemId: clearParent
+                      ? null
+                      : parentItemId ?? item.parentOrderItemId,
+                  removedIngredientIds:
+                      removedIngredientIds ?? item.removedIngredientIds,
+                  categoryName: item.categoryName,
+                  categorySpecial: item.categorySpecial,
+                )
+              : item,
+      ],
+    );
+  }
+
+  @override
+  Future<OperationOrder> addOrderItemsBatch(
+    int orderId,
+    List<OrderItemBatchEntry> items, {
+    String? description,
+  }) async {
+    mutationCalls++;
+    lastMutation = 'addOrderItemsBatch';
+    lastArgs = [orderId, items, description];
+    final base = _baseOrder(orderId);
+    var nextId = 100;
+    return _order(
+      id: base.id,
+      tableId: base.tableId,
+      external: base.external,
+      customerName: base.customerName,
+      status: base.status,
+      items: [
+        ...base.items,
+        for (final entry in items)
+          OrderItem(
+            id: nextId++,
+            productId: entry.productId,
+            name: 'Producto ${entry.productId}',
+            unitValue: 1000,
+            quantity: entry.quantity,
+            deliveredQuantity: 0,
+          ),
+      ],
+    );
+  }
+
+  @override
+  Future<OperationOrder> updateOrderDescription(
+    int orderId,
+    String? description,
+  ) async {
+    mutationCalls++;
+    lastMutation = 'updateOrderDescription';
+    lastArgs = [orderId, description];
+    final base = _baseOrder(orderId);
+    return OperationOrder(
+      id: base.id,
+      hallId: base.hallId,
+      tableId: base.tableId,
+      external: base.external,
+      customerName: base.customerName,
+      status: base.status,
+      openedBy: base.openedBy,
+      openedAt: base.openedAt,
+      closedAt: base.closedAt,
+      items: base.items,
+      total: base.total,
+      payments: base.payments,
+      totalPaid: base.totalPaid,
+      remaining: base.remaining,
+      description: description == null || description.isEmpty
+          ? null
+          : description,
+    );
+  }
+
+  @override
+  Future<OperationOrder> undoDelivery(int orderId, int itemId) async {
+    mutationCalls++;
+    lastMutation = 'undoDelivery';
+    lastArgs = [orderId, itemId];
+    final base = _baseOrder(orderId);
+    return _copyOrder(
+      base,
+      items: [
+        for (final item in base.items)
+          item.id == itemId
+              ? OrderItem(
+                  id: item.id,
+                  productId: item.productId,
+                  name: item.name,
+                  unitValue: item.unitValue,
+                  quantity: item.quantity,
+                  deliveredQuantity: item.deliveredQuantity - 1,
+                  specifications: item.specifications,
+                  parentOrderItemId: item.parentOrderItemId,
+                  removedIngredientIds: item.removedIngredientIds,
+                  categoryName: item.categoryName,
+                  categorySpecial: item.categorySpecial,
                 )
               : item,
       ],
@@ -456,7 +594,7 @@ void main() {
     );
     await _tap(tester, 'orders-product-submit');
     expect(api.lastMutation, 'addOrderItem');
-    expect(api.lastArgs, [7, 5, 2]);
+    expect(api.lastArgs, [7, 5, 2, null, [], null]);
     expect(find.byKey(const ValueKey('orders-product-dialog')), findsNothing);
     expect(find.textContaining('Té'), findsNothing);
     expect(find.textContaining('2 ×'), findsWidgets);
@@ -617,8 +755,8 @@ void main() {
     );
     await _tap(tester, 'orders-edit-quantity-submit');
     expect(find.text('La línea ya tiene unidades entregadas.'), findsOneWidget);
-    expect(api.lastMutation, 'updateOrderItemQuantity');
-    expect(api.lastArgs, [7, 11, 3]);
+    expect(api.lastMutation, 'updateOrderItem');
+    expect(api.lastArgs, [7, 11, 3, null, true, [], null, true]);
     expect(
       find.byKey(const ValueKey('orders-edit-item-dialog')),
       findsOneWidget,
@@ -919,5 +1057,320 @@ void main() {
     await _tap(tester, 'orders-history-retry');
     expect(api.historyCalls, 2);
     expect(find.text('No hay pedidos cerrados recientes.'), findsOneWidget);
+  });
+
+  testWidgets('batch composer drafts, undoes and sends parent indexes', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7)],
+      layouts: {7: _layout()},
+    );
+    api.ordersSnapshot = OrderSnapshot(
+      hallId: 7,
+      ordersVersion: 1,
+      orders: [_order()],
+    );
+    api.productSnapshot = HallProductSnapshot.fromJson({
+      'hallId': 7,
+      'products': [
+        {'id': 5, 'name': 'Café', 'value': 3500},
+        {'id': 6, 'name': 'Té', 'value': 2500},
+        {
+          'id': 7,
+          'name': 'Extra',
+          'value': 500,
+          'categoryName': 'Adiciones',
+          'categorySpecial': true,
+        },
+      ],
+    });
+    await _pump(tester, api);
+    await _selectHall(tester);
+
+    await _tap(tester, 'order-add-batch');
+    expect(find.byKey(const ValueKey('order-composer')), findsOneWidget);
+
+    await _tap(tester, 'order-composer-add-line');
+    expect(find.byKey(const ValueKey('order-composer-line-0')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('order-composer-product')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Extra').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('order-composer-parent')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Café · 1').last);
+    await tester.pumpAndSettle();
+    await _tap(tester, 'order-composer-add-line');
+    expect(find.byKey(const ValueKey('order-composer-line-1')), findsOneWidget);
+
+    await _tap(tester, 'order-composer-undo');
+    expect(find.byKey(const ValueKey('order-composer-line-1')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('order-composer-parent')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Café · 1').last);
+    await tester.pumpAndSettle();
+    await _tap(tester, 'order-composer-add-line');
+    await _tap(tester, 'order-composer-submit');
+
+    expect(api.lastMutation, 'addOrderItemsBatch');
+    final args = api.lastArgs;
+    expect(args[0], 7);
+    expect(args[2], '');
+    final entries = args[1]! as List<OrderItemBatchEntry>;
+    expect(entries, hasLength(2));
+    expect(entries.first.productId, 5);
+    expect(entries.first.parentIndex, isNull);
+    expect(entries.last.productId, 7);
+    expect(entries.last.parentIndex, 0);
+  });
+
+  testWidgets('edits the order note and undoes a delivery', (tester) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7)],
+      layouts: {7: _layout()},
+    );
+    api.ordersSnapshot = OrderSnapshot(
+      hallId: 7,
+      ordersVersion: 1,
+      orders: [_order(items: _items(quantity: 2, delivered: 1))],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester);
+    await _reveal(tester, 'order-note');
+
+    await tester.enterText(
+      find.byKey(const ValueKey('order-note')),
+      'Mesa para dos',
+    );
+    await _tap(tester, 'order-note-save');
+    expect(api.lastMutation, 'updateOrderDescription');
+    expect(api.lastArgs, [7, 'Mesa para dos']);
+    final noteField = tester.widget<TextField>(
+      find.byKey(const ValueKey('order-note')),
+    );
+    expect(noteField.controller!.text, 'Mesa para dos');
+
+    await _tap(tester, 'order-item-undo-delivery-11');
+    expect(api.lastMutation, 'undoDelivery');
+    expect(api.lastArgs, [7, 11]);
+    await _reveal(tester, 'orders-order-7');
+    expect(find.textContaining('0/2 entregado'), findsOneWidget);
+  });
+
+  testWidgets('invoice groups identical lines and separates notes', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7)],
+      layouts: {7: _layout()},
+    );
+    api.ordersSnapshot = OrderSnapshot(
+      hallId: 7,
+      ordersVersion: 1,
+      orders: [
+        _order(
+          items: [
+            const OrderItem(
+              id: 11,
+              productId: 5,
+              name: 'Café',
+              unitValue: 3500,
+              quantity: 1,
+              deliveredQuantity: 0,
+            ),
+            const OrderItem(
+              id: 12,
+              productId: 5,
+              name: 'Café',
+              unitValue: 3500,
+              quantity: 2,
+              deliveredQuantity: 0,
+            ),
+            const OrderItem(
+              id: 13,
+              productId: 5,
+              name: 'Café',
+              unitValue: 3500,
+              quantity: 1,
+              deliveredQuantity: 0,
+              specifications: 'Sin azúcar',
+            ),
+          ],
+        ),
+      ],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester);
+    await _reveal(tester, 'orders-order-7');
+
+    expect(find.byKey(const ValueKey('order-invoice-7')), findsOneWidget);
+    expect(find.byKey(const ValueKey('invoice-group-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('invoice-group-1')), findsOneWidget);
+    expect(find.textContaining('3 × Café'), findsOneWidget);
+    expect(find.textContaining('1 × Café'), findsOneWidget);
+    expect(find.textContaining('Sin azúcar'), findsWidgets);
+    expect(find.byKey(const ValueKey('invoice-total-7')), findsOneWidget);
+  });
+
+  testWidgets('daily history filters by hours and method and groups invoice', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7)],
+      layouts: {7: _layout()},
+    );
+    api.historyResult = OrderHistory(
+      hallId: 7,
+      orders: [
+        _order(
+          id: 8,
+          status: OperationOrderStatus.closed,
+          closedAt: DateTime.utc(2026, 11, 26, 13),
+          items: [
+            const OrderItem(
+              id: 21,
+              productId: 6,
+              name: 'Té',
+              unitValue: 2500,
+              quantity: 2,
+              deliveredQuantity: 2,
+            ),
+            const OrderItem(
+              id: 22,
+              productId: 6,
+              name: 'Té',
+              unitValue: 2500,
+              quantity: 1,
+              deliveredQuantity: 1,
+            ),
+          ],
+          payments: [
+            OrderPayment(
+              id: 41,
+              method: 'cash',
+              amount: 7500,
+              createdBy: 9,
+              createdAt: DateTime.utc(2026, 11, 26, 13),
+            ),
+          ],
+        ),
+      ],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester);
+
+    await _tap(tester, 'orders-history-button');
+    expect(find.byKey(const ValueKey('history-from')), findsOneWidget);
+    expect(find.byKey(const ValueKey('history-to')), findsOneWidget);
+    expect(find.byKey(const ValueKey('history-method')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('invoice-group-history-8-0')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('3 × Té'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const ValueKey('history-from')), '8');
+    await tester.enterText(find.byKey(const ValueKey('history-to')), '10');
+    await tester.enterText(
+      find.byKey(const ValueKey('history-method')),
+      'cash',
+    );
+    await _tap(tester, 'history-apply');
+
+    expect(api.historyMethod, 'cash');
+    expect(api.historyFrom, isNotNull);
+    expect(api.historyTo, isNotNull);
+    expect(api.historyFrom!.hour, 8);
+    expect(api.historyTo!.hour, 10);
+  });
+
+  testWidgets('edits line note, removed ingredients and special parent', (
+    tester,
+  ) async {
+    final api = _FakeOperationApi(
+      hallsResult: [_hall(7)],
+      layouts: {7: _layout()},
+    );
+    api.productSnapshot = HallProductSnapshot.fromJson({
+      'hallId': 7,
+      'products': [
+        {
+          'id': 5,
+          'name': 'Café',
+          'value': 3500,
+          'categoryName': 'Bebidas',
+          'ingredients': [
+            {'id': 2, 'name': 'Leche'},
+          ],
+        },
+        {
+          'id': 7,
+          'name': 'Extra',
+          'value': 500,
+          'categoryName': 'Adiciones',
+          'categorySpecial': true,
+          'ingredients': [
+            {'id': 9, 'name': 'Sal'},
+          ],
+        },
+      ],
+    });
+    api.ordersSnapshot = OrderSnapshot(
+      hallId: 7,
+      ordersVersion: 1,
+      orders: [
+        _order(
+          items: const [
+            OrderItem(
+              id: 11,
+              productId: 5,
+              name: 'Café',
+              unitValue: 3500,
+              quantity: 2,
+              deliveredQuantity: 0,
+              categoryName: 'Bebidas',
+            ),
+            OrderItem(
+              id: 12,
+              productId: 7,
+              name: 'Extra',
+              unitValue: 500,
+              quantity: 1,
+              deliveredQuantity: 0,
+              parentOrderItemId: 11,
+              categoryName: 'Adiciones',
+              categorySpecial: true,
+            ),
+          ],
+        ),
+      ],
+    );
+    await _pump(tester, api);
+    await _selectHall(tester);
+    await _reveal(tester, 'orders-edit-item-7-12');
+    await _tap(tester, 'orders-edit-item-7-12');
+
+    expect(find.byKey(const ValueKey('order-parent-12')), findsWidgets);
+    await tester.enterText(
+      find.byKey(const ValueKey('order-item-note-12')),
+      'Sin sal',
+    );
+    await _tap(tester, 'order-ingredient-7-9');
+    await _tap(tester, 'orders-edit-quantity-submit');
+
+    expect(api.lastMutation, 'updateOrderItem');
+    expect(api.lastArgs, [
+      7,
+      12,
+      1,
+      'Sin sal',
+      false,
+      [9],
+      11,
+      false,
+    ]);
   });
 }

@@ -196,7 +196,12 @@ class OrdersController {
   ///
   /// Una nueva petición o un cambio de salón invalida la respuesta anterior;
   /// el resultado nunca se adopta si la generación ya no es la vigente.
-  Future<void> history({int limit = 50}) async {
+  Future<void> history({
+    int limit = 50,
+    DateTime? from,
+    DateTime? to,
+    String? paymentMethod,
+  }) async {
     final hall = _hall;
     if (_disposed ||
         hall == null ||
@@ -210,7 +215,13 @@ class OrdersController {
     _historyError = null;
     _notify();
     try {
-      final result = await api.orderHistory(hall, limit: limit);
+      final result = await api.orderHistory(
+        hall,
+        limit: limit,
+        from: from,
+        to: to,
+        paymentMethod: paymentMethod,
+      );
       if (!_current(generation) ||
           request != _historyRequest ||
           _hall != hall) {
@@ -314,14 +325,64 @@ class OrdersController {
   Future<OperationOrder> createExternalOrder([String? name]) =>
       _mutate(api.createExternalOrder(_requireHall(), name));
 
-  Future<OperationOrder> addItem(int orderId, int productId, int quantity) =>
-      _mutate(api.addOrderItem(orderId, productId, quantity));
+  Future<OperationOrder> addItem(
+    int orderId,
+    int productId,
+    int quantity, {
+    String? specifications,
+    List<int> removedIngredientIds = const [],
+    int? parentItemId,
+  }) => _mutate(
+    api.addOrderItem(
+      orderId,
+      productId,
+      quantity,
+      specifications: specifications,
+      removedIngredientIds: removedIngredientIds,
+      parentItemId: parentItemId,
+    ),
+  );
+
+  Future<OperationOrder> addItemsBatch(
+    int orderId,
+    List<OrderItemBatchEntry> items, {
+    String? description,
+  }) =>
+      _mutate(api.addOrderItemsBatch(orderId, items, description: description));
+
+  Future<OperationOrder> updateItem(
+    int orderId,
+    int itemId, {
+    int? quantity,
+    String? specifications,
+    bool clearSpecifications = false,
+    List<int>? removedIngredientIds,
+    int? parentItemId,
+    bool clearParent = false,
+  }) => _mutate(
+    api.updateOrderItem(
+      orderId,
+      itemId,
+      quantity: quantity,
+      specifications: specifications,
+      clearSpecifications: clearSpecifications,
+      removedIngredientIds: removedIngredientIds,
+      parentItemId: parentItemId,
+      clearParent: clearParent,
+    ),
+  );
 
   Future<OperationOrder> updateItemQuantity(
     int orderId,
     int itemId,
     int quantity,
   ) => _mutate(api.updateOrderItemQuantity(orderId, itemId, quantity));
+
+  Future<OperationOrder> updateDescription(int orderId, String? description) =>
+      _mutate(api.updateOrderDescription(orderId, description));
+
+  Future<OperationOrder> undoDelivery(int orderId, int itemId) =>
+      _mutate(api.undoDelivery(orderId, itemId));
 
   Future<OperationOrder> removeItem(int orderId, int itemId) =>
       _mutate(api.removeOrderItem(orderId, itemId));
