@@ -180,6 +180,10 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
   pendientes.
 - [x] P5 integración: Compose, TLS, credenciales y E2E real de WSS/AMQP
   verificados; consumidor realtime y P5b pendientes.
+- [x] P5b: consulta AMQP de permisos en operación y ACL de realtime.
+- [x] P5c: identidad publica `session.revoked` tras logout efectivo.
+- [ ] P5d: consumidor realtime de eventos, suscripciones, permisos y cierre
+  4401 por revocación; E2E real y P6d pendientes.
 - [ ] P5: suscripciones, eventos, permisos/snapshot, cierre por logout e
   integración de stack pendientes.
 - [ ] P6a–d: planes aprobados / implementación / pruebas / revisión / hashes.
@@ -1285,3 +1289,34 @@ puede requerir drenaje; no se acredita multiplexación ni recuperación automát
 Sin suscripciones, permisos por salón, snapshot, cierre por logout ni clientes
 WSS. Evidencia en `/tmp/opencode/p5-integration/`. Sin commits del worker; los
 commits son del coordinador.
+
+## Evidencia P5b/c: contratos de permisos y revocación
+
+Dos incrementos paralelos, 2026-11-26, workers OpenCode/Orca sin subagentes;
+base `29b1bd3`. Rutas disjuntas: operación y su provisión; identidad y la suya.
+Sin consumidor realtime.
+
+**P5b (operación).** Consumidor AMQP propio con request/reply estricto,
+prefetch 1, ack manual y confirmación; reply con `AUTHORIZED`/`DENIED` según
+asignación (no rol), `hidden` y ambas versiones. `UNAVAILABLE` ante request
+inválido o base caída; correlación no enrutable sin reply. Topología/ACL
+aditivas para `prometeo_operation_service` y `prometeo_operation_realtime`.
+
+**P5c (identidad).** Publicador tras logout efectivo con envelope
+`sid,userId,client,revokedAt`; segundo logout 401 sin evento; broker caído
+mantiene 204 sin reintento. Exchange/cola/ACL aditivas en el vhost P2b.
+
+| Comando / evidencia | Resultado |
+|---|---|
+| Build offline y CTest | operación 8/9 (1 opt-in); identidad 7/7 (1 opt-in) |
+| PostgreSQL real aislado | verde en ambos |
+| Provisión | 19/19 y 21/21 |
+| E2E operación (TLS/ACL reales) | admin/waiter asignado AUTHORIZED, no asignado DENIED, oculto hidden=true, inexistente DENIED, DB caída UNAVAILABLE, HTTPS 200 con broker caído |
+| E2E identidad | logout 204 → un evento exacto; segundo 401 sin evento; broker caído 204 sin evento; ACL de realtime lee la cola |
+| Regresiones del coordinador | typecheck 0; npm 13/13; Flutter 87/87 y 65/65 |
+
+Límites: `AUTHORIZED` no implica rol admin; lo resuelve realtime. La provisión de
+operación exige 8 claves y `prepare_dev` aún no las genera (siguiente
+integración). Los E2E de P5c retuvieron recursos propios pendientes de limpieza
+autorizada. Sin consumidor realtime, exactly-once ni outbox. Evidencia en
+`/tmp/opencode/p5b-contract/` y `/tmp/opencode/p5c-revocation/`.

@@ -296,6 +296,29 @@ informe: los manifiestos previos son históricos, no recursos aún existentes.
 Siguen pendientes posesión WSS, propagación/logout socket, cliente operativo
 AMQP real, expiración real de 12 h, reconexión y aceptación de P2 global/P3–P6.
 
+## Evento de revocación de sesión (P5c)
+
+Tras un logout **efectivo** (204) identidad publica un evento de mejor esfuerzo
+para que realtime cierre los WSS de esa sesión. Un logout repetido o inválido
+(401) no publica. Si el broker falla, el logout sigue devolviendo 204, se
+registra un mensaje genérico y no hay reintento: el cierre puntual en realtime
+no se garantiza.
+
+- Vhost `prometeo-p2b-lab`; exchange topic durable
+  `prometeo.identity.session.events`.
+- Routing key `prometeo.identity.session.revoked`; cola preprovisionada
+  `prometeo.identity.session.revoked.q` con ese binding.
+- Envelope:
+
+```json
+{"sid":"<SID>","userId":1,"client":"admin","revokedAt":"2026-11-26T01:13:33Z"}
+```
+
+Sin JWT, prueba DPoP, `jkt` ni tokens. `revokedAt` es RFC3339 UTC con precisión
+de segundos. El usuario AMQP de identidad solo puede escribir el exchange; el
+consumidor de realtime solo puede leer la cola. Sin exactly-once ni orden
+global; la revocación en base es la fuente de verdad.
+
 ## Errores
 
 Para HTTPS: cuerpo `{"error":"CODIGO"}`, sin detalles internos ni credenciales.

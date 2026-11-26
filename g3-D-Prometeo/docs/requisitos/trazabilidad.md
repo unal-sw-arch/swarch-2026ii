@@ -306,6 +306,20 @@ topic aislado. No hay consumidor realtime todavía; no completa RF-018.
 El detalle consta en el
 [plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-p4-eventos-publicación).
 
+## Incrementos P5b/P5c: contratos de permisos y revocación
+
+Operación responde consultas AMQP de asignación/visibilidad y identidad publica
+la revocación de una sesión tras logout. Realtime aún no los consume.
+
+| Requisito | Implementación / referencia portable | Evidencia y límite |
+|---|---|---|
+| RF-015 parcial | [`services/operation/features/permissions`](../../services/operation/features/permissions), [contrato](operacion.md#consulta-amqp-de-permisos-p5b) | Reply con asignación, oculto y versiones; sin roles. 9/9 CTest (1 opt-in), PostgreSQL real y E2E TLS/ACL con admin, meseros, oculto, inexistente y DB caída |
+| RF-014 parcial | [`services/identity/features/sessions`](../../services/identity/features/sessions), [contrato](identidad.md#evento-de-revocación-de-sesión-p5c) | Evento `session.revoked` solo tras logout efectivo; broker caído no cambia el 204 ni reintenta. Sin consumidor realtime todavía |
+| RNF-012 parcial | Topología/provisión aditivas en ambos vhosts | ACL de publicador/consumidor acotadas; provisioning 19/19 y 21/21. Sin consumes realtime ni exactly-once |
+
+El detalle consta en el
+[plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-p5bc-contratos-de-permisos-y-revocación).
+
 ## Decisiones futuras de tiempo real y operación
 
 Base histórica: catálogo `6e3115d`; P1 documentado en `25023b8`. Se conserva toda la

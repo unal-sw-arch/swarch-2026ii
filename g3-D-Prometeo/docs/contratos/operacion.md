@@ -308,6 +308,42 @@ automático; la reparación prevista es la recarga HTTPS.
   El publicador solo puede escribir el exchange; el consumidor de realtime solo
   puede declarar colas `prometeo.operation.realtime.*` y leer el exchange.
 
+## Consulta AMQP de permisos (P5b)
+
+Realtime consulta a operación la asignación/visibilidad de un usuario para un
+salón antes de aceptar una suscripción. Operación **no conoce roles**: el rol se
+resuelve en realtime con el JWT.
+
+- Vhost `prometeo-operation-lab`. Exchange request `direct` durable
+  `prometeo.operation.permissions.request`; cola
+  `prometeo.operation.permissions.request.q` con routing
+  `prometeo.operation.permissions.query`.
+- Exchange reply `topic` durable `prometeo.operation.permissions.reply`; cola
+  `prometeo.operation.permissions.reply.q` con binding
+  `prometeo.operation.permissions.#`; routing
+  `prometeo.operation.permissions.<correlation_id>`.
+- Request estricto:
+
+```json
+{"correlation_id":"perm-1","userId":7,"hallId":1}
+```
+
+La propiedad AMQP `correlation_id` debe coincidir; correlación de 1–200
+caracteres ASCII `[A-Za-z0-9_-]`. Sin correlación enrutable se descarta con ack
+sin reply.
+
+- Reply exacto:
+
+```json
+{"correlation_id":"perm-1","status":"AUTHORIZED","hallId":1,"assigned":true,"hidden":false,"layoutVersion":5,"permissionsVersion":2}
+```
+
+`status` es `AUTHORIZED` si el usuario está en `employee_halls` y `DENIED` si no;
+**no significa rol admin**. `hidden` se informa sin negar. Salón inexistente:
+`DENIED`, `hidden=false`, versiones 0. Request inválido o fallo de base:
+`UNAVAILABLE`, versiones 0. Realtime aplica: admin siempre autorizado; mesero
+solo con `AUTHORIZED`, `assigned=true` y `hidden=false`.
+
 ## Límites
 
 P3-3b implementa alta y borrado de mesas, paredes y grupos, más enlaces
