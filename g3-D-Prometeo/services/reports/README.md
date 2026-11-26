@@ -25,10 +25,24 @@ responde, `/health` y las lecturas devuelven 503.
 - `GET /health`: ping MongoDB; 200 `{status:"ok",database:"ok"}` o 503.
 - `GET /api/v1/reports/summary?hallId=N&date=YYYY-MM-DD`.
 - `GET /api/v1/reports/sales?hallId=N&limit=50` (1..200).
+- `GET /api/v1/reports/overview?period=minute|hour|day|month|year&range=N`.
 
 Todas las rutas de negocio usan JWT RS256/DPoP admin con la misma pública y
 origen que catálogo. No se persiste anti-replay porque solo hay lecturas; se
 documenta en el contrato.
+
+`overview` es de solo lectura y agrega la proyección `sales` para el dashboard:
+
+- `period` opcional, `day` por defecto. `range` opcional con límites
+  `minute` 2..30 (30), `day` 2..31 (7), `month` 2..24 (6), `year` 2..10 (5).
+  En `hour` se ignora `range` y siempre se devuelven 24 franjas.
+- Parámetros desconocidos, repetidos o valores inválidos: 400 `INVALID_QUERY`.
+- Zona horaria **America/Bogota** modelada como offset fijo UTC-5, sin DST ni
+  `tzdata`; el día local empieza a las 05:00 UTC.
+- `salesToday`, `ordersToday` y `averageTicket` usan el día local actual;
+  `points` usa las franjas del periodo y `topProduct` las ventas del rango.
+- `categories` siempre es `[]`: la proyección no guarda categorías y no se
+  consulta el catálogo. Ver el README de la feature.
 
 ## Consumidor
 

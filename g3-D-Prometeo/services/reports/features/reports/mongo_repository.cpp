@@ -267,6 +267,59 @@ Json::Value MongoReportRepository::sales(int hall_id, int limit) {
     return sales_json(hall_id, result);
 }
 
+Json::Value MongoReportRepository::overview(const std::string& period, int range,
+                                            Timestamp now) {
+    std::lock_guard lock(mutex_);
+    ensure_schema();
+    auto window = overview_window(period, range, now);
+    bson_t filter = BSON_INITIALIZER, closed_range;
+    bson_append_document_begin(&filter, "closedAt", -1, &closed_range);
+    auto start = utc_timestamp(window.start);
+    auto end = utc_timestamp(window.end);
+    BSON_APPEND_UTF8(&closed_range, "$gte", start.c_str());
+    BSON_APPEND_UTF8(&closed_range, "$lt", end.c_str());
+    bson_append_document_end(&filter, &closed_range);
+    bson_t options = BSON_INITIALIZER, projection, sort;
+    bson_append_document_begin(&options, "projection", -1, &projection);
+    BSON_APPEND_INT32(&projection, "orderJson", 1);
+    BSON_APPEND_INT32(&projection, "closedAt", 1);
+    bson_append_document_end(&options, &projection);
+    bson_append_document_begin(&options, "sort", -1, &sort);
+    BSON_APPEND_INT32(&sort, "closedAt", 1);
+    BSON_APPEND_INT32(&sort, "_id", 1);
+    bson_append_document_end(&options, &sort);
+    mongoc_cursor_t* cursor = mongoc_collection_find_with_opts(
+        sales_, &filter, &options, nullptr);
+    bson_destroy(&filter);
+    bson_destroy(&options);
+    if (!cursor) throw DatabaseError();
+    std::vector<Sale> result;
+    const bson_t* document = nullptr;
+    bson_error_t error{};
+    while (mongoc_cursor_next(cursor, &document)) {
+        bson_iter_t iterator;
+        if (!bson_iter_init_find(&iterator, document, "orderJson") ||
+            !BSON_ITER_HOLDS_UTF8(&iterator)) {
+            mongoc_cursor_destroy(cursor);
+            throw DatabaseError();
+        }
+        std::uint32_t length = 0;
+        const char* value = bson_iter_utf8(&iterator, &length);
+        try {
+            auto sale = parse_closed_order(strict_json(std::string(value, length)));
+            if (!sale) throw std::runtime_error("stored sale is invalid");
+            result.push_back(std::move(*sale));
+        } catch (const std::exception&) {
+            mongoc_cursor_destroy(cursor);
+            throw DatabaseError();
+        }
+    }
+    bool failed = mongoc_cursor_error(cursor, &error);
+    mongoc_cursor_destroy(cursor);
+    if (failed) throw DatabaseError();
+    return overview_json(period, range, result, now);
+}
+
 void MongoReportRepository::record_sale(const Sale& sale) {
     std::lock_guard lock(mutex_);
     ensure_schema();

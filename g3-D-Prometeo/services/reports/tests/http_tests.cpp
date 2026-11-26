@@ -11,10 +11,13 @@ public:
     bool database_failure = false;
     bool internal_failure = false;
     int summary_calls = 0, sales_calls = 0, records = 0;
-    int last_hall = 0, last_limit = 0;
-    std::string last_date;
+    int overview_calls = 0;
+    int last_hall = 0, last_limit = 0, last_range = 0;
+    Timestamp last_now = 0;
+    std::string last_date, last_period;
     Json::Value summary_body;
     Json::Value sales_body;
+    Json::Value overview_body;
     bool healthy() override { return health; }
     Json::Value summary(int hall_id, const std::string& date) override {
         ++summary_calls;
@@ -32,6 +35,16 @@ public:
         if (internal_failure) throw std::runtime_error("SECRET MUST NOT ESCAPE");
         return sales_body;
     }
+    Json::Value overview(const std::string& period, int range,
+                         Timestamp now) override {
+        ++overview_calls;
+        last_period = period;
+        last_range = range;
+        last_now = now;
+        if (database_failure) throw DatabaseError();
+        if (internal_failure) throw std::runtime_error("SECRET MUST NOT ESCAPE");
+        return overview_body;
+    }
     void record_sale(const Sale&) override { ++records; }
 };
 int main() {
@@ -45,6 +58,9 @@ int main() {
             "orders":0,"total":0,"payments":{"count":0,"total":0,"byMethod":{}},
             "topProducts":[]})");
         repository.sales_body = strict_json(R"({"hallId":1,"sales":[]})");
+        repository.overview_body = strict_json(R"({"period":"day","range":7,
+            "salesToday":0,"ordersToday":0,"averageTicket":0,"points":[],
+            "topProduct":null,"categories":[]})");
         WorkerPool workers(1, 1);
         HttpController controller(security, repository, workers, now);
         auto request = [](const std::string& path) {
@@ -133,6 +149,71 @@ int main() {
                                   {{"hallId", "7"}, {"limit", "abc"}}),
                     400, "INVALID_QUERY"))
             return 1;
+
+        if (!expect(authenticated("/api/v1/reports/overview", "GET"), 200))
+            return 1;
+        if (repository.last_period != "day" || repository.last_range != 7 ||
+            repository.last_now != session.now)
+            return 1;
+        if (!expect(authenticated("/api/v1/reports/overview", "GET",
+                                  {{"period", "minute"}, {"range", "2"}}),
+                    200))
+            return 1;
+        if (repository.last_period != "minute" || repository.last_range != 2)
+            return 1;
+        if (!expect(authenticated("/api/v1/reports/overview", "GET",
+                                  {{"period", "hour"}, {"range", "99"}}),
+                    200))
+            return 1;
+        if (repository.last_period != "hour" || repository.last_range != 24)
+            return 1;
+        if (!expect(authenticated("/api/v1/reports/overview", "GET",
+                                  {{"period", "month"}}), 200) ||
+            repository.last_range != 6)
+            return 1;
+        if (!expect(authenticated("/api/v1/reports/overview", "GET",
+                                  {{"period", "year"}, {"range", "10"}}),
+                    200) ||
+            repository.last_range != 10)
+            return 1;
+        auto overview_before = repository.overview_calls;
+        if (!expect(authenticated("/api/v1/reports/overview", "GET",
+                                  {{"period", "week"}}), 400, "INVALID_QUERY") ||
+            !expect(authenticated("/api/v1/reports/overview", "GET",
+                                  {{"period", "minute"}, {"range", "1"}}),
+                    400, "INVALID_QUERY") ||
+            !expect(authenticated("/api/v1/reports/overview", "GET",
+                                  {{"period", "minute"}, {"range", "31"}}),
+                    400, "INVALID_QUERY") ||
+            !expect(authenticated("/api/v1/reports/overview", "GET",
+                                  {{"period", "day"}, {"range", "1"}}),
+                    400, "INVALID_QUERY") ||
+            !expect(authenticated("/api/v1/reports/overview", "GET",
+                                  {{"period", "day"}, {"range", "32"}}),
+                    400, "INVALID_QUERY") ||
+            !expect(authenticated("/api/v1/reports/overview", "GET",
+                                  {{"period", "month"}, {"range", "25"}}),
+                    400, "INVALID_QUERY") ||
+            !expect(authenticated("/api/v1/reports/overview", "GET",
+                                  {{"period", "year"}, {"range", "11"}}),
+                    400, "INVALID_QUERY") ||
+            !expect(authenticated("/api/v1/reports/overview", "GET",
+                                  {{"period", "day"}, {"range", "abc"}}),
+                    400, "INVALID_QUERY") ||
+            !expect(authenticated("/api/v1/reports/overview", "GET",
+                                  {{"period", "day"}, {"hallId", "1"}}),
+                    400, "INVALID_QUERY"))
+            return 1;
+        if (repository.overview_calls != overview_before) return 1;
+        try {
+            reject_repeated_query("period=day&period=hour");
+            return 1;
+        } catch (const AuthError& error) {
+            if (error.status != 400 ||
+                error.what() != std::string("INVALID_QUERY"))
+                return 1;
+        }
+        reject_repeated_query("period=day&range=7");
 
         if (!expect(authenticated("/api/v1/reports/other", "GET"), 404, "NOT_FOUND"))
             return 1;

@@ -5,6 +5,9 @@
 #include <drogon/drogon.h>
 namespace reports {
 using Callback = std::function<void(const drogon::HttpResponsePtr&)>;
+// Raw query names are validated before Drogon's decoded map collapses repeats.
+// Exposed for tests so repeated parameters are rejected with 400 INVALID_QUERY.
+void reject_repeated_query(const std::string& raw_query);
 class HttpController {
 public:
     HttpController(Security& security, ReportRepository& repository,

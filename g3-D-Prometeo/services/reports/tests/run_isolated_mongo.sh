@@ -25,10 +25,12 @@ docker run -d --pull never --name "$name" --network none \
   "$image" >/dev/null
 cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; }
 trap cleanup EXIT INT TERM
-# Bounded readiness of our own new DB, not an agent polling loop.
+# Bounded readiness of our own new DB, not an agent polling loop. Wait for the
+# application user (created by init.js), not just the temporary root listener,
+# so the test never races the official image's initialization phase.
 attempt=0
 until docker exec "$name" mongosh --quiet --host 127.0.0.1 --port 27017 \
-      -u "$root_user" -p "$root_password" --authenticationDatabase admin \
+      -u "$app_user" -p "$app_password" --authenticationDatabase "$database" \
       --eval 'quit(db.runCommand({ping:1}).ok ? 0 : 1)' >/dev/null 2>&1; do
   attempt=$((attempt+1)); test "$attempt" -lt 40; sleep 1
 done

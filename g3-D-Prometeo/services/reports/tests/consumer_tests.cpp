@@ -59,6 +59,10 @@ public:
         return sales_json(hall_id, values);
     }
     Json::Value sales(int hall_id, int) override { return sales_json_for(hall_id); }
+    Json::Value overview(const std::string& period, int range,
+                         Timestamp now) override {
+        return overview_json(period, range, {}, now);
+    }
     void record_sale(const Sale& sale) override {
         ++records;
         if (fail) throw DatabaseError();

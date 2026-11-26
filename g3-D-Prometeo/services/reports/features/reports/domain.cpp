@@ -4,8 +4,11 @@
 #include <array>
 #include <charconv>
 #include <ctime>
+#include <iomanip>
 #include <limits>
 #include <map>
+#include <sstream>
+#include <utility>
 namespace reports {
 namespace {
 bool integer(const Json::Value& value, long long& parsed) {
@@ -58,6 +61,112 @@ bool parse_date_parts(const std::string& value, int& year, int& month, int& day)
         return false;
     return year >= 1 && year <= 9999 && month >= 1 && month <= 12 &&
            day >= 1 && day <= days_in_month(year, month);
+}
+
+struct LocalDate {
+    int year = 1970, month = 1, day = 1;
+    int hour = 0, minute = 0;
+};
+
+LocalDate local_date(Timestamp timestamp) {
+    std::time_t seconds = static_cast<std::time_t>(timestamp + kLocalOffsetSeconds);
+    std::tm local{};
+    if (gmtime_r(&seconds, &local) == nullptr)
+        throw std::invalid_argument("invalid timestamp");
+    return {local.tm_year + 1900, local.tm_mon + 1, local.tm_mday, local.tm_hour,
+            local.tm_min};
+}
+
+// `timestamp` is UTC; format it as America/Bogota wall-clock time.
+std::string format_local(Timestamp timestamp, const char* format,
+                         std::size_t capacity) {
+    std::time_t seconds = static_cast<std::time_t>(timestamp + kLocalOffsetSeconds);
+    std::tm local{};
+    if (gmtime_r(&seconds, &local) == nullptr)
+        throw std::invalid_argument("invalid timestamp");
+    std::string buffer(capacity, '\0');
+    auto written = std::strftime(buffer.data(), buffer.size(), format, &local);
+    if (written == 0) throw std::invalid_argument("invalid timestamp");
+    buffer.resize(written);
+    return buffer;
+}
+
+// UTC instant of the given America/Bogota local midnight.
+Timestamp local_midnight_utc(int year, int month, int day) {
+    std::tm local{};
+    local.tm_year = year - 1900;
+    local.tm_mon = month - 1;
+    local.tm_mday = day;
+    std::time_t midnight = timegm(&local);
+    return static_cast<Timestamp>(midnight) - kLocalOffsetSeconds;
+}
+
+std::pair<int, int> add_months(int year, int month, int offset) {
+    int total = year * 12 + (month - 1) - offset;
+    return {total / 12, total % 12 + 1};
+}
+
+struct Bucket {
+    Timestamp start = 0;
+    Timestamp end = 0;
+    std::string label;
+};
+
+std::vector<Bucket> build_buckets(const std::string& period, int range,
+                                  Timestamp now) {
+    std::vector<Bucket> result;
+    if (period == "minute") {
+        Timestamp end = (now / 60) * 60;
+        for (int offset = range - 1; offset >= 0; --offset) {
+            Timestamp start = end - offset * 60;
+            result.push_back({start, start + 60,
+                              format_local(start, "%H:%M", 6)});
+        }
+        return result;
+    }
+    if (period == "hour") {
+        auto today = local_date(now);
+        Timestamp day_start = local_midnight_utc(today.year, today.month, today.day);
+        for (int hour = 0; hour < 24; ++hour) {
+            Timestamp start = day_start + hour * 3600;
+            result.push_back({start, start + 3600,
+                              format_local(start, "%H:00", 6)});
+        }
+        return result;
+    }
+    if (period == "day") {
+        auto today = local_date(now);
+        Timestamp day_start = local_midnight_utc(today.year, today.month, today.day);
+        for (int offset = range - 1; offset >= 0; --offset) {
+            Timestamp start = day_start - offset * 86400;
+            result.push_back({start, start + 86400,
+                              format_local(start, "%d/%m", 6)});
+        }
+        return result;
+    }
+    if (period == "month") {
+        auto today = local_date(now);
+        for (int offset = range - 1; offset >= 0; --offset) {
+            auto [year, month] = add_months(today.year, today.month, offset);
+            Timestamp start = local_midnight_utc(year, month, 1);
+            auto [next_year, next_month] = add_months(year, month, -1);
+            Timestamp end = local_midnight_utc(next_year, next_month, 1);
+            result.push_back(
+                {start, end, format_local(start, "%m/%Y", 8)});
+        }
+        return result;
+    }
+    if (period == "year") {
+        auto today = local_date(now);
+        for (int offset = range - 1; offset >= 0; --offset) {
+            int year = today.year - offset;
+            Timestamp start = local_midnight_utc(year, 1, 1);
+            Timestamp end = local_midnight_utc(year + 1, 1, 1);
+            result.push_back({start, end, format_local(start, "%Y", 5)});
+        }
+        return result;
+    }
+    throw std::invalid_argument("invalid overview period");
 }
 }  // namespace
 
@@ -293,5 +402,152 @@ int parse_limit(const std::string& raw) {
         limit < 1 || limit > 200)
         throw AuthError(400, "INVALID_QUERY");
     return limit;
+}
+
+std::string parse_overview_period(const std::string& raw) {
+    if (raw == "minute" || raw == "hour" || raw == "day" || raw == "month" ||
+        raw == "year")
+        return raw;
+    throw AuthError(400, "INVALID_QUERY");
+}
+
+int parse_overview_range(const std::string& period,
+                         const std::optional<std::string>& raw) {
+    struct Bounds {
+        int minimum;
+        int maximum;
+        int default_value;
+    };
+    Bounds bounds{};
+    if (period == "hour") return 24;
+    if (period == "minute") {
+        bounds = {2, 30, 30};
+    } else if (period == "day") {
+        bounds = {2, 31, 7};
+    } else if (period == "month") {
+        bounds = {2, 24, 6};
+    } else if (period == "year") {
+        bounds = {2, 10, 5};
+    } else {
+        throw AuthError(400, "INVALID_QUERY");
+    }
+    if (!raw) return bounds.default_value;
+    if (raw->empty() || raw->size() > 3 ||
+        raw->find_first_not_of("0123456789") != std::string::npos)
+        throw AuthError(400, "INVALID_QUERY");
+    int value = 0;
+    auto [end, error] =
+        std::from_chars(raw->data(), raw->data() + raw->size(), value);
+    if (error != std::errc{} || end != raw->data() + raw->size() ||
+        value < bounds.minimum || value > bounds.maximum)
+        throw AuthError(400, "INVALID_QUERY");
+    return value;
+}
+
+std::optional<Timestamp> parse_utc_timestamp(const std::string& value) {
+    if (!valid_rfc3339_utc(value)) return std::nullopt;
+    std::tm utc{};
+    std::istringstream stream(value);
+    stream >> std::get_time(&utc, "%Y-%m-%dT%H:%M:%SZ");
+    if (stream.fail()) return std::nullopt;
+    std::time_t seconds = timegm(&utc);
+    auto timestamp = static_cast<Timestamp>(seconds);
+    if (utc_timestamp(timestamp) != value) return std::nullopt;
+    return timestamp;
+}
+
+OverviewWindow overview_window(const std::string& period, int range,
+                               Timestamp now) {
+    auto buckets = build_buckets(period, range, now);
+    if (buckets.empty()) throw std::invalid_argument("empty overview range");
+    auto today = local_date(now);
+    Timestamp today_start = local_midnight_utc(today.year, today.month, today.day);
+    Timestamp today_end = today_start + 86400;
+    return {std::min(buckets.front().start, today_start),
+            std::max(buckets.back().end, today_end)};
+}
+
+Json::Value overview_json(const std::string& period, int range,
+                          const std::vector<Sale>& sales, Timestamp now) {
+    auto buckets = build_buckets(period, range, now);
+    if (buckets.empty()) throw std::invalid_argument("empty overview range");
+    auto today = local_date(now);
+    Timestamp today_start = local_midnight_utc(today.year, today.month, today.day);
+    Timestamp today_end = today_start + 86400;
+    Timestamp range_start = buckets.front().start;
+    Timestamp range_end = buckets.back().end;
+
+    long long sales_today = 0, orders_today = 0;
+    std::vector<long long> values(buckets.size(), 0);
+    struct ProductTotal {
+        std::string name;
+        long long unit_value = 0;
+        long long quantity = 0;
+        long long total = 0;
+    };
+    std::map<int, ProductTotal> products;
+
+    for (const auto& sale : sales) {
+        auto closed = parse_utc_timestamp(sale.closed_at);
+        if (!closed) continue;
+        if (*closed >= today_start && *closed < today_end) {
+            sales_today += sale.total;
+            ++orders_today;
+        }
+        if (*closed < range_start || *closed >= range_end) continue;
+        for (std::size_t index = 0; index < buckets.size(); ++index) {
+            if (*closed >= buckets[index].start && *closed < buckets[index].end) {
+                values[index] += sale.total;
+                break;
+            }
+        }
+        for (const auto& item : sale.items) {
+            auto& product = products[item.product_id];
+            if (product.name.empty()) {
+                product.name = item.name;
+                product.unit_value = item.unit_value;
+            }
+            product.quantity += item.quantity;
+            product.total += item.unit_value * item.quantity;
+        }
+    }
+
+    std::vector<std::pair<int, ProductTotal>> ordered(products.begin(),
+                                                      products.end());
+    std::sort(ordered.begin(), ordered.end(), [](const auto& left, const auto& right) {
+        if (left.second.total != right.second.total)
+            return left.second.total > right.second.total;
+        if (left.second.quantity != right.second.quantity)
+            return left.second.quantity > right.second.quantity;
+        return left.first < right.first;
+    });
+
+    Json::Value body(Json::objectValue);
+    body["period"] = period;
+    body["range"] = range;
+    body["salesToday"] = Json::Value(static_cast<Json::Int64>(sales_today));
+    body["ordersToday"] = Json::Value(static_cast<Json::Int64>(orders_today));
+    body["averageTicket"] = Json::Value(static_cast<Json::Int64>(
+        orders_today == 0 ? 0 : (sales_today + orders_today / 2) / orders_today));
+    body["points"] = Json::Value(Json::arrayValue);
+    for (std::size_t index = 0; index < buckets.size(); ++index) {
+        Json::Value point(Json::objectValue);
+        point["label"] = buckets[index].label;
+        point["value"] = Json::Value(static_cast<Json::Int64>(values[index]));
+        body["points"].append(point);
+    }
+    if (ordered.empty()) {
+        body["topProduct"] = Json::Value(Json::nullValue);
+    } else {
+        const auto& [product_id, product] = ordered.front();
+        (void)product_id;
+        Json::Value top(Json::objectValue);
+        top["name"] = product.name;
+        top["value"] = Json::Value(static_cast<Json::Int64>(product.unit_value));
+        top["quantity"] = Json::Value(static_cast<Json::Int64>(product.quantity));
+        body["topProduct"] = top;
+    }
+    body["categories"] = Json::Value(Json::arrayValue);
+    return body;
 }
 }  // namespace reports

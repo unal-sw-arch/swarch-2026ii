@@ -5,6 +5,9 @@
 #include <string>
 #include <vector>
 namespace reports {
+// America/Bogota is modelled as a fixed UTC-5 offset: Colombia has no DST and
+// no tzdata/zoneinfo is consulted. The local day always starts at 05:00 UTC.
+inline constexpr Timestamp kLocalOffsetSeconds = -5 * 60 * 60;
 // One closed order projected from `order.closed`. `order` is the complete
 // operation snapshot received in `fields.order` and is stored verbatim.
 struct ReportPayment {
@@ -52,4 +55,27 @@ Json::Value sales_json(int hall_id, const std::vector<Sale>& sales);
 // Query parameters. Invalid values are 400 INVALID_QUERY.
 int parse_hall_id(const std::string& raw);
 int parse_limit(const std::string& raw);
+std::string parse_overview_period(const std::string& raw);
+// Applies the per-period default and bounds. `hour` ignores the supplied value
+// and always returns 24 because its fixed shape is 24 local hours.
+int parse_overview_range(const std::string& period,
+                         const std::optional<std::string>& raw);
+
+// Strict UTC RFC3339 `YYYY-MM-DDTHH:MM:SSZ` -> Unix seconds.
+std::optional<Timestamp> parse_utc_timestamp(const std::string& value);
+
+// UTC interval [start, end) fetched from the projection for the requested
+// period plus the current local day needed by salesToday/ordersToday.
+struct OverviewWindow {
+    Timestamp start = 0;
+    Timestamp end = 0;
+};
+OverviewWindow overview_window(const std::string& period, int range,
+                               Timestamp now);
+
+// Aggregated administrative dashboard overview. `sales` may contain the whole
+// fetched window; values outside the requested buckets are ignored. Pure and
+// independent of storage so projection and tests share the same rules.
+Json::Value overview_json(const std::string& period, int range,
+                          const std::vector<Sale>& sales, Timestamp now);
 }

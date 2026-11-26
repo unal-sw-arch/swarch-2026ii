@@ -51,6 +51,27 @@ int main() {
         check(sales["sales"].size() == 2);
         check(sales["sales"][0]["order"]["id"] == 1002);
 
+        auto now = parse_utc_timestamp("2026-11-26T15:00:00Z");
+        check(now.has_value());
+        auto overview = repository.overview("day", 7, *now);
+        check(overview["period"] == "day" && overview["range"] == 7);
+        check(overview["salesToday"] == 16000);
+        check(overview["ordersToday"] == 2);
+        check(overview["averageTicket"] == 8000);
+        check(overview["points"].size() == 7);
+        check(overview["points"][6]["label"] == "26/11");
+        check(overview["points"][6]["value"] == 16000);
+        check(overview["topProduct"]["name"] == "Café");
+        check(overview["topProduct"]["value"] == 3500);
+        check(overview["topProduct"]["quantity"] == 4);
+        check(overview["categories"].size() == 0);
+        auto minute = repository.overview("minute", 2, *now);
+        check(minute["points"].size() == 2);
+        check(minute["points"][0]["value"] == 0);
+        check(minute["points"][1]["value"] == 0);
+        check(minute["salesToday"] == 16000);
+        check(minute["topProduct"].isNull());
+
         auto elsewhere = parse_order_closed_event(
             fixture::event("order.closed", 1003, other_hall));
         check(elsewhere.has_value());

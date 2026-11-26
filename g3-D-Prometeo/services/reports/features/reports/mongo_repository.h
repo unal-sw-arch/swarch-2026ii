@@ -18,6 +18,8 @@ public:
     bool healthy() override;
     Json::Value summary(int hall_id, const std::string& date) override;
     Json::Value sales(int hall_id, int limit) override;
+    Json::Value overview(const std::string& period, int range,
+                         Timestamp now) override;
     void record_sale(const Sale& sale) override;
 private:
     void ensure_schema();

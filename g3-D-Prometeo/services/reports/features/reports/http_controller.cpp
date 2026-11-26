@@ -4,6 +4,21 @@
 #include <cctype>
 #include <set>
 namespace reports {
+void reject_repeated_query(const std::string& raw_query) {
+    std::set<std::string> seen;
+    std::size_t start = 0;
+    while (start <= raw_query.size()) {
+        auto end = raw_query.find('&', start);
+        if (end == std::string::npos) end = raw_query.size();
+        auto pair = raw_query.substr(start, end - start);
+        auto separator = pair.find('=');
+        auto name = drogon::utils::urlDecode(pair.substr(0, separator));
+        if (!name.empty() && !seen.insert(name).second)
+            throw AuthError(400, "INVALID_QUERY");
+        if (end == raw_query.size()) break;
+        start = end + 1;
+    }
+}
 namespace {
 drogon::HttpResponsePtr response(int status, const Json::Value& body) {
     auto result = drogon::HttpResponse::newHttpJsonResponse(body);
@@ -23,6 +38,7 @@ std::string method(const drogon::HttpRequestPtr& request) {
 }
 std::map<std::string, std::string> parameters(const drogon::HttpRequestPtr& request,
                                               const std::set<std::string>& allowed) {
+    reject_repeated_query(request->getQuery());
     std::map<std::string, std::string> result;
     for (const auto& [name, value] : request->getParameters()) {
         if (!allowed.contains(name)) throw AuthError(400, "INVALID_QUERY");
@@ -72,6 +88,17 @@ drogon::HttpResponsePtr HttpController::handle(const drogon::HttpRequestPtr& req
         // has no writes of its own and a repeated proof only repeats a read.
         (void)proof;
         if (verb != "GET") return error_response(404, "NOT_FOUND");
+        if (path == "/api/v1/reports/overview") {
+            auto query = parameters(request, {"period", "range"});
+            std::string period = "day";
+            if (auto found = query.find("period"); found != query.end())
+                period = parse_overview_period(found->second);
+            std::optional<std::string> raw_range;
+            if (auto found = query.find("range"); found != query.end())
+                raw_range = found->second;
+            int range = parse_overview_range(period, raw_range);
+            return response(200, repository_.overview(period, range, clock_()));
+        }
         if (path == "/api/v1/reports/summary") {
             auto query = parameters(request, {"hallId", "date"});
             auto hall = query.find("hallId");

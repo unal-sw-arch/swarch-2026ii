@@ -18,6 +18,8 @@ public:
     virtual bool healthy() = 0;
     virtual Json::Value summary(int hall_id, const std::string& date) = 0;
     virtual Json::Value sales(int hall_id, int limit) = 0;
+    virtual Json::Value overview(const std::string& period, int range,
+                                 Timestamp now) = 0;
     virtual void record_sale(const Sale& sale) = 0;
 };
 }
