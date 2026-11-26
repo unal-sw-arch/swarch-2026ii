@@ -334,9 +334,10 @@ sesiones de 12 horas como futuro de identidad sin copiar `cloud_sessions`.
 
 Restricciones respetadas: sin código, infraestructura, servicios, datos,
 instalaciones, commits, staging ni push; sin editar `diagrams/`, generador,
-modelo JSON, PNG, requisitos u otros documentos; outbox sigue siendo solo una
-mejora futura, los 30 segundos no son garantía, los comandos de layout son
-parciales y la posesión técnica WSS sigue pendiente de contrato. Comprobaciones
+modelo JSON, PNG, requisitos u otros documentos; **outbox está hoy descartado
+definitivamente** (la frase histórica “mejora futura” ya no es vigente), los 30
+segundos no son garantía, los comandos de layout son parciales y la posesión
+técnica WSS sigue pendiente de contrato. Comprobaciones
 de este worker: relección del diff final, whitespace y enlaces relativos de los
 cinco archivos editados. No se ejecutaron pruebas funcionales ni suites
 npm/Flutter; no se atribuyen pruebas históricas del coordinador.
@@ -433,7 +434,7 @@ completan handshake, pero parte del rechazo puede venir del cliente moderno; la
 CA ajena se representó con el almacén público del sistema. Prefetch y límites de
 cola/mensaje quedan en defaults y no son contrato aprobado. RNF-003 y RNF-012
 completos siguen pendientes. Los 30 s siguen siendo periodicidad de comprobación,
-no garantía, y outbox solo una mejora futura.
+no garantía; **outbox está descartado definitivamente**, no es una mejora futura.
 
 Pendiente inmediato: revisión del coordinador y commit local de P1 (el hash se
 consulta después, no se fija aquí). La siguiente propuesta es P2 (sesiones en
