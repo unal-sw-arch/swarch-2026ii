@@ -87,7 +87,8 @@ void permission_contract() {
     reject(R"({"correlation_id":"perm-1","status":"AUTHORIZED","hallId":1,"assigned":true,"hidden":false,"layoutVersion":5,"permissionsVersion":2} trailing)");
 }
 
-OperationEvent event(int hall, const std::string& kind, int entity, int user = 0) {
+OperationEvent event(int hall, const std::string& kind, std::optional<int> entity,
+    int user = 0) {
     OperationEvent value;
     value.hall_id = hall;
     value.layout_version = 3;
@@ -139,7 +140,13 @@ void hub_limits_and_routing() {
 
     first->sent.clear();
     second->sent.clear();
-    hub.publish(event(1, "hall.hidden", 1));
+    hub.publish(event(1, "hall.shown", std::nullopt));
+    check(first->sent.size() == 1 && second->sent.size() == 1 &&
+          first->sent[0].find(R"("entityId":null)") != std::string::npos,
+        "hall.shown with null entityId is forwarded");
+    first->sent.clear();
+    second->sent.clear();
+    hub.publish(event(1, "hall.hidden", std::nullopt));
     check(first->sent.size() == 1 && second->sent.size() == 1 &&
           first->sent[0] == R"({"type":"error","error":"HALL_FORBIDDEN"})",
         "hall.hidden removes subscriptions with HALL_FORBIDDEN");
@@ -218,6 +225,18 @@ void operation_events() {
     check(message["type"] == "event" && message["event"]["hallId"] == 1 &&
           message["event"]["kind"] == "table.updated", "event WSS message");
 
+    for (const auto* kind : {"hall.created", "hall.shown", "hall.hidden"}) {
+        auto hall_event = parse_operation_event(
+            R"({"hallId":1,"layoutVersion":3,"permissionsVersion":2,"kind":")" +
+            std::string(kind) +
+            R"(","entityId":null,"fields":{"hidden":true},"occurredAt":"2026-11-25T20:00:00Z"})");
+        check(hall_event.kind == kind && !hall_event.entity_id.has_value(),
+            "hall event accepts null entityId");
+        auto hall_message = strict_json(event_message(hall_event));
+        check(hall_message["event"]["entityId"].isNull(),
+            "hall event forwards null entityId");
+    }
+
     auto reject = [](const std::string& body) {
         try {
             (void)parse_operation_event(body);
@@ -234,6 +253,12 @@ void operation_events() {
     reject(R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"kind":"table.updated","entityId":3,"fields":[],"occurredAt":"2026-11-25T20:00:00Z"})");
     reject(R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"kind":"table.updated","entityId":3,"fields":null,"occurredAt":"yesterday"})");
     reject(R"({"hallId":1,"layoutVersion":5,"permissionsVersion":2,"kind":"table.updated","entityId":3,"fields":null,"occurredAt":"2026-11-25T20:00:00Z"} trailing)");
+    reject(R"({"hallId":1,"layoutVersion":3,"permissionsVersion":2,"kind":"table.updated","entityId":null,"fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
+    reject(R"({"hallId":1,"layoutVersion":3,"permissionsVersion":2,"kind":"hall.created","entityId":"1","fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
+    reject(R"({"hallId":1,"layoutVersion":3,"permissionsVersion":2,"kind":"hall.hidden","entityId":0,"fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
+    reject(R"({"hallId":1,"layoutVersion":3,"permissionsVersion":2,"kind":"hall.hidden","entityId":true,"fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
+    reject(R"({"hallId":1,"layoutVersion":3,"permissionsVersion":2,"kind":"hall.hidden","fields":null,"occurredAt":"2026-11-25T20:00:00Z"})");
+    reject(R"({"hallId":1,"layoutVersion":3,"permissionsVersion":2,"kind":"hall.hidden","fields":null,"occurredAt":"2026-11-25T20:00:00Z","extra":1})");
 
     check(event_forbids_subscription(event(1, "hall.hidden", 1), 7), "hall.hidden forbids all");
     check(event_forbids_subscription(event(1, "employee.removed", 7), 7),

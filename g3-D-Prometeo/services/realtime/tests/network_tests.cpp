@@ -323,7 +323,7 @@ void expect_event(const Frame& frame, int hall) {
         "event message: " + frame.payload);
 }
 
-OperationEvent event(int hall, const std::string& kind, int entity) {
+OperationEvent event(int hall, const std::string& kind, std::optional<int> entity) {
     OperationEvent value;
     value.hall_id = hall;
     value.layout_version = 9;
@@ -481,7 +481,7 @@ int main() {
                 "unsubscribe is idempotent and stops events");
             client.send_text(R"({"type":"subscribe","hallId":1})");
             expect_subscribed(client.expect_message(), 1, 7, 3);
-            server.hub.publish(event(1, "hall.hidden", 1));
+            server.hub.publish(event(1, "hall.hidden", std::nullopt));
             expect_error(client.expect_message(), "HALL_FORBIDDEN");
             client.send_text(R"({"type":"ping"})");
             check(client.expect_message().payload == R"({"type":"pong"})",

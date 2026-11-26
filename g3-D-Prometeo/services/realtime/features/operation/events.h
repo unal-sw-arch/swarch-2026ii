@@ -1,15 +1,17 @@
 #pragma once
 #include <json/json.h>
+#include <optional>
 #include <string>
 
 namespace realtime {
 // Operation event envelope consumed from `prometeo.operation.events`.
+// Hall events (created/shown/hidden) carry a null entityId in the producer.
 struct OperationEvent {
     int hall_id = 0;
     int layout_version = 0;
     int permissions_version = 0;
     std::string kind;
-    int entity_id = 0;
+    std::optional<int> entity_id;
     Json::Value fields;
     std::string occurred_at;
 };

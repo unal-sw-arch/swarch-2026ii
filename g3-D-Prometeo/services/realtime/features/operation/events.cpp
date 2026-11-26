@@ -48,7 +48,13 @@ OperationEvent parse_operation_event(const std::string& body) {
     event.permissions_version = integer_field(json, "permissionsVersion", 0);
     event.kind = string_field(json, "kind");
     require(known_kind(event.kind));
-    event.entity_id = integer_field(json, "entityId", 1);
+    require(json.isMember("entityId"));
+    const bool hall_event = event.kind == "hall.created" ||
+        event.kind == "hall.shown" || event.kind == "hall.hidden";
+    if (json["entityId"].isNull())
+        require(hall_event);
+    else
+        event.entity_id = integer_field(json, "entityId", 1);
     require(json.isMember("fields") &&
         (json["fields"].isNull() || json["fields"].isObject()));
     event.fields = json["fields"];
@@ -65,7 +71,8 @@ std::string event_message(const OperationEvent& event) {
     envelope["layoutVersion"] = event.layout_version;
     envelope["permissionsVersion"] = event.permissions_version;
     envelope["kind"] = event.kind;
-    envelope["entityId"] = event.entity_id;
+    envelope["entityId"] = event.entity_id
+        ? Json::Value(*event.entity_id) : Json::Value(Json::nullValue);
     envelope["fields"] = event.fields;
     envelope["occurredAt"] = event.occurred_at;
     Json::Value message(Json::objectValue);
@@ -76,6 +83,7 @@ std::string event_message(const OperationEvent& event) {
 
 bool event_forbids_subscription(const OperationEvent& event, int user_id) {
     if (event.kind == "hall.hidden") return true;
-    return event.kind == "employee.removed" && event.entity_id == user_id;
+    return event.kind == "employee.removed" && event.entity_id &&
+        *event.entity_id == user_id;
 }
 }
