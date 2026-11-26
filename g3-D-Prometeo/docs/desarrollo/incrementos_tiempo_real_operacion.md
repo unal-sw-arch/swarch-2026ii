@@ -184,11 +184,17 @@ sin emulador. No confundir E2E de transporte histórico con UI Linux real.
 - [x] P5c: identidad publica `session.revoked` tras logout efectivo.
 - [x] P5d: consumidor realtime de eventos y revocaciones, suscripciones,
   permisos por salón y cierre 4401; E2E real de stack verificado.
-- [ ] P5: snapshot inicial, replay, comprobación periódica de permisos,
-  reconexión automática, multi-instancia y clientes Flutter WSS pendientes.
+- [x] P5e: reconexión AMQP con backoff, auditoría de permisos cada 30 s con
+  suspensión de envíos, cierre por expiración del JWT y reanudación.
+- [ ] P5: snapshot inicial, replay de eventos, multi-instancia y reconexión
+  automática del cliente WSS pendientes.
 - [ ] P5: suscripciones, eventos, permisos/snapshot, cierre por logout e
   integración de stack pendientes.
-- [ ] P6a–d: planes aprobados / implementación / pruebas / revisión / hashes.
+- [x] P6a–c: transporte de lecturas/escrituras y UI de operación en ambos clientes.
+- [x] P6d: transporte WSS real con DPoP y E2E headless verificado.
+- [x] P6e: eventos en vivo aplicados en la UI de ambos clientes (con fakes).
+- [ ] P6: UI Linux renderizada, integración WSS en más pantallas, Android y
+  aceptación funcional completa pendientes.
 
 **Siguiente acción vigente:** P3 y P6a‑c tienen commits locales; P4 publica
 eventos y P5a tiene handshake WSS verificado de forma aislada. Quedan la
@@ -1355,3 +1361,58 @@ multi-instancia, comprobación periódica de permisos ni reconexión automática
 la revocación es best-effort y la restauración puede requerir purgar la reply
 P2b compartida. Sin clientes Flutter WSS ni UI real. Evidencia en
 `/tmp/opencode/p5d-integration/`.
+
+## Evidencia P6d/e: transporte WSS y UI en vivo
+
+Tasks 2026-11-26, workers OpenCode/Orca sin subagentes; base `eb021e9`.
+
+**P6d transporte.** `device_auth` expone cabeceras DPoP para una petición
+arbitraria (firma `https` y `wss`, token persistido, sin HTTP). Ambos clientes
+añaden `realtime_api`: conexión WSS nativa, `subscribe`/`unsubscribe`, parser
+estricto, errores y cierre 4401 tipados, con la instancia única de identidad.
+E2E real headless: login admin/mesero, suscripción, edición HTTPS con
+`OperationApi` y evento `table.updated`, `HALL_FORBIDDEN` y cierre 4401 tras
+logout.
+
+**P6e UI.** La vista de operación se suscribe al salón visible, aplica
+`table/wall.updated` en sitio, recarga ante altas/bajas/enlaces, limpia la
+selección por `hall.hidden`/`employee.removed` y degrada a HTTPS con aviso y
+reintento; 4401 pide nueva sesión sin cerrar la app.
+
+| Comando / evidencia | Resultado |
+|---|---|
+| device_auth | analyze 0; **32/32**, 4 omitidas opt-in |
+| Flutter admin | analyze 0; **109/109** (1 opt-in omitida) |
+| Flutter operativo | analyze 0; **87/87** |
+| E2E WSS real | login, suscripción, evento, 403 y 4401; stack propio retirado |
+
+Límites: sin UI renderizada Linux ni Android, sin integración WSS en otras
+pantallas, sin reconexión automática del cliente, heartbeat ni buffering.
+Evidencia en `/tmp/opencode/p6d/` y `/tmp/opencode/p6e/`.
+
+## Evidencia P5e: robustez realtime
+
+Task 2026-11-26, worker OpenCode/Orca sin subagentes; base `eb021e9`.
+Implementado en `services/realtime`:
+
+- Reconexión AMQP automática con backoff 1–30 s y redeclaración de la cola
+  exclusiva y su binding; los eventos perdidos durante la caída no se recuperan.
+- Auditoría de permisos cada 30 s con el cliente P5b: denegación definitiva
+  retira con `HALL_FORBIDDEN`; si no se puede confirmar (`nullopt`,
+  `UNAVAILABLE`, timeout), la suscripción **se suspende**: sigue abierta, deja
+  de recibir eventos y avisa una sola vez `PERMISSIONS_UNAVAILABLE`; una
+  confirmación posterior reanuda en silencio. Admin se suspende igual. Esto
+  aplica la decisión 0004 de suspender envíos protegidos al no haber coherencia.
+- Cierre con 4401 al alcanzar el `exp` del JWT, con comprobación también en el
+  enrutado; sin refresh.
+
+| Comando / evidencia | Resultado |
+|---|---|
+| Build CMake offline sin red | exit 0, sin warnings |
+| CTest | **7/7** (`security`, `replay`, `identity_contract`, `subscriptions`, `config`, `network`, `resilience`) |
+| Rojo por mutaciones | 5 copias: backoff, redeclaración, intervalo 30 s, fail-open y expiración |
+| Regresiones del coordinador | typecheck 0; npm 13/13; device_auth 32/32; Flutter 109/109 y 87/87 |
+
+Límites: reanudación silenciosa, hasta 30 s de latencia de coherencia, sin
+replay de eventos perdidos, sin reconexión automática del cliente WSS ni
+multi-instancia. Evidencia en `/tmp/opencode/p5e/`.

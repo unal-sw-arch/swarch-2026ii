@@ -330,10 +330,40 @@ verificado con consumidores AMQP reales.
 |---|---|---|
 | RF-018 parcial | [`services/realtime/features/subscriptions`](../../services/realtime/features/subscriptions), [contrato](realtime.md) | `subscribe`/`unsubscribe`/`event` con versiones; admin siempre, mesero asignado y visible; `hall.hidden` y `employee.removed` retiran con `HALL_FORBIDDEN`. Sin snapshot ni replay |
 | RF-014 parcial | Consumidor de `session.revoked` | Logout real cierra 4401 solo la sesión revocada; la otra sigue recibiendo eventos. Sin garantía si el evento se pierde |
-| RNF-012 parcial | Topología/ACL y Compose | Consumidores reales con prefetch 1 y ack; 8 claves de operación y 20 variables; cola de eventos por instancia. Sin multi-instancia ni reconexión |
+| RNF-012 parcial | Topología/ACL y Compose | Consumidores reales con prefetch 1 y ack; 8 claves de operación y 20 variables; cola de eventos por instancia. Reconexión AMQP con backoff; sin multi-instancia ni reconexión del cliente WSS |
 
 El detalle consta en el
 [plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-p5d-suscripciones-y-e2e-real).
+
+## Incremento P5e: robustez realtime
+
+Los consumidores AMQP reconectan con backoff acotado, la auditoría de permisos
+corre cada 30 s y el JWT vencido cierra el WSS. Si la auditoría no puede
+confirmar permisos, la suscripción **no recibe eventos** hasta confirmar
+(suspensión con aviso único), conforme a 0004; una denegación definitiva retira.
+
+| Requisito | Implementación / referencia portable | Evidencia y límite |
+|---|---|---|
+| RNF-013/RF-014 parciales | [`subscriptions/audit`](../../services/realtime/features/subscriptions/audit.cpp), [contrato](realtime.md) | Auditoría 30 s, suspensión ante incoherencia, reanudación silenciosa y cierre 4401 por exp. Sin replay de eventos perdidos |
+| RNF-012 parcial | [`amqp/backoff`](../../services/realtime/features/amqp/backoff.cpp) | Reconexión 1–30 s con redeclaración de cola; sin exactly-once ni recuperación de backlog |
+
+El detalle consta en el
+[plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-p5e-robustez-realtime).
+
+## Incrementos P6d/P6e: transporte WSS y UI en vivo
+
+Ambos clientes obtienen cabeceras DPoP reutilizables, un cliente WSS nativo y la
+vista de operación aplica eventos en vivo. El E2E es de transporte headless, no
+UI renderizada.
+
+| Requisito | Implementación / referencia portable | Evidencia y límite |
+|---|---|---|
+| RF-018 parcial | [`realtime_api`](../../apps/admin_client/lib/services/realtime_api) en ambos clientes, [contrato](realtime.md) | WSS con DPoP, `subscribe`/`unsubscribe`, eventos y cierre 4401 tipado. E2E real: login, suscripción, edición HTTPS y evento; sin UI renderizada |
+| RF-015 parcial | Vistas `operation_reads` de ambos clientes | Aplican `table/wall.updated` en sitio, recargan altas/bajas, limpian por `hall.hidden`/`employee.removed` y degradan a HTTPS con reintento. Sin edición concurrente de listas/asignaciones |
+| RNF-009 parcial | `device_auth` | Firma WSS con la clave persistida y token propio; no hay segunda sesión. Solo nativo `dart:io`, no web |
+
+El detalle consta en el
+[plan](../desarrollo/incrementos_tiempo_real_operacion.md#evidencia-p6de-transporte-wss-y-ui-en-vivo).
 
 ## Decisiones futuras de tiempo real y operación
 
