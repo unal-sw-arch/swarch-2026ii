@@ -1,6 +1,6 @@
 # Datos, distribución por dominio y copias
 
-**Estado: esquemas identidad, catálogo y layout de operación aprobados e implementados; pedidos, historial, demás reparto detallado, importación y copias pendientes.**
+**Estado: identidad, catálogo y operación (layout, pedidos, pagos, cuentas, personalización, actividades e historial) implementados; proyecciones de reportes en MongoDB implementadas; importación de datos y copias pendientes.**
 
 El [primer recorrido de identidad](decisiones/0002_login_local_y_dispositivos.md)
 concreta un servidor PostgreSQL con tres bases y una base nueva, sin importación
@@ -37,7 +37,8 @@ Las categorías y productos pertenecen al mismo menú mediante FK compuesta
 por bloqueo asesor transaccional entre instancias. La baja de producto es lógica.
 `menu_halls.hall_id` y `product_halls.hall_id` son referencias externas positivas:
 sin FK compartida, consulta a operación ni comprobación de existencia.
-Operación tiene esquema de layout, sin pedidos ni proyección por eventos.
+Operación mantiene una proyección local de productos (`catalog_products`)
+alimentada por eventos de catálogo, sin llamada directa entre servicios.
 
 La semilla mínima `database/postgres/seeds/catalog_development.sql` exige
 opt-in de desarrollo y catálogo vacío; no llena datos parciales, sobreescribe
@@ -45,21 +46,26 @@ datos existentes ni asigna salones. IDs generados sin reajustar secuencias.
 La evidencia aislada de migraciones, límites y concurrencia consta en
 `database/postgres/WORK_LOG.md`; no certifica importación ni restauración.
 
-## Esquema aprobado de operación (layout)
+## Esquema implementado de operación
 
-`prometeo_operation.public` contiene `hall`, `hall_tables`, `hall_walls`,
-`table_groups`, `table_group_members` y `employee_halls`, creadas por
-`database/postgres/migrations/operation/0001_operation_layout.sql`. Un salón
+`prometeo_operation.public` contiene el layout (`hall`, `hall_tables`,
+`hall_walls`, `table_groups`, `table_group_members`, `employee_halls`), los
+pedidos y su historial (`orders`, `order_items` con unidades entregadas y
+`order_item_removed_ingredients`), los pagos (`order_payments`), las cuentas
+divididas (`order_accounts`, `order_account_items`), el registro de actividades
+(`activity_log`) y la proyección `catalog_products`. Las migraciones acumulativas están en
+`database/postgres/migrations/operation/` (0001 a 0007). Un salón
 tiene nombre único, baja lógica mediante `hidden_at` y versiones separadas
 `layout_version`/`permissions_version` (enteros positivos con valor inicial 1).
 Mesas y paredes guardan posición, dimensiones positivas y rotación en `[0, 360)`;
 el identificador de mesa es único por salón y la mesa pertenece como máximo a un
 grupo. `employee_halls` vincula un `user_id` positivo con sus salones, admite
 varios meseros por salón y no tiene FK a identidad porque son bases separadas.
-Todas las FK usan `ON DELETE RESTRICT`; no se copian estados de mesa, cascadas ni
-tablas de historial/eventos. Este esquema no implementa HTTP, CRUD, permisos,
-eventos ni historial: P3-1 solo habilita persistencia y sigue pendiente el resto
-de operación.
+Todas las FK usan `ON DELETE RESTRICT`. El servicio implementa HTTP, permisos,
+eventos y lectura de historial; no hay outbox ni replay de eventos, y la
+reparación de huecos es una recarga por HTTPS. Los precios y totales se guardan
+como snapshots de la línea, para no reescribir el historial cuando cambie el
+catálogo.
 
 ## Mapa de origen: aprobado parcialmente, resto propuesto
 
@@ -81,9 +87,9 @@ historial y migración de datos anteriores siguen sin aprobación.
 | `menu_halls`, `product_halls` | Catálogo aprobado, por sus asignaciones de oferta | Referencia externa hall sin FK; transporte futuro por eventos pendiente, no implementado |
 | `hall`, `hall_tables`, `hall_walls`, `table_groups`, `table_group_members` | Operación, layout aprobado | Esquema físico en `0001_operation_layout.sql`; CRUD, permisos, eventos e importación pendientes |
 | `employee_halls` | Operación, asignaciones de meseros aprobadas en [0004](decisiones/0004_eventos_sesiones_y_operacion_minima.md) | Esquema físico en `0001_operation_layout.sql`, sin FK a identidad; comprobación de acceso pendiente |
-| `orders`, `order_items`, `order_item_deliveries`, `order_item_removed_ingredients`, `removed_order_items`, `order_modifications` | Operación, incluido historial | Referencias a catálogo e identidad, snapshots y conservación de hechos históricos |
-| `order_split_accounts`, `order_split_allocations` | Operación | Adaptación a pagos mixtos, división por productos y propina porcentual, sin asumir que el esquema actual los cubre |
-| `activity_log` | Operación como candidato inicial | Alcance de la actividad de otros dominios, autoría y preservación histórica |
+| `orders`, `order_items`, `order_item_removed_ingredients` | Operación, incluido historial | Implementado con snapshots de producto y precio; importación de datos anteriores pendiente |
+| `order_accounts`, `order_account_items`, `order_payments` | Operación | Implementado: pagos parciales, cuentas por productos o importe, propina y cambio; no hay medias unidades |
+| `activity_log` | Operación | Implementado como registro best-effort para actividades administrativas |
 | Proyecciones `hall_sales_totals`, `hall_order_status_totals`, `sales_metric_buckets`, `daily_product_sales`, `daily_category_sales` | Reportes en MongoDB | Estructura de proyecciones, información de origen y contratos de eventos |
 | `resource_versions`, `mutation_receipts`, `async_jobs` | Responsabilidad técnica por decidir | No trasladar automáticamente mecanismos del backend anterior ni dar por aprobadas idempotencia, colas o versiones |
 
@@ -115,6 +121,9 @@ No se mantienen copias de bases binarias en el repositorio.
 
 ## Backup horario incremental
 
+**Estado: objetivo aprobado, no implementado.** No existe sincronizador ni
+escritura a D1/Workers KV; esta sección describe el comportamiento previsto.
+
 El sincronizador se ejecuta localmente y no contiene reglas de negocio.
 En cada ejecución horaria copia los cambios desde la última actualización confirmada:
 
@@ -126,6 +135,9 @@ En cada ejecución horaria copia los cambios desde la última actualización con
 | MongoDB de proyecciones de reportes | Workers KV | Documentos serializados como JSON |
 
 Las conexiones a los orígenes usan PostgreSQL/TLS y MongoDB Wire/TLS; los destinos se escriben por las API REST D1 y Workers KV mediante HTTPS/TLS.
+**Nota de implementación actual:** PostgreSQL sí usa TLS verificado; la
+conexión reportes→MongoDB es `mongodb://` dentro de la red Docker interna y no
+activa TLS todavía.
 El avance del punto confirmado depende de confirmar la copia, no solo de iniciar el envío.
 La unidad de confirmación, su almacenamiento y su representación quedan pendientes: no se prescribe un checkpoint conjunto de todos los dominios.
 Tampoco se fija el mecanismo para identificar cambios o representar eliminaciones.
@@ -139,9 +151,11 @@ No se han aprobado garantías de completitud ni consistencia entre dominios dura
 
 ## Pendientes explícitos
 
-- Pedidos e historial de operación, proyecciones de reportes, transformaciones e
-  importación; identidad, catálogo y layout de operación ya tienen esquema
-  aprobado en bases nuevas.
+- Importación y transformación de datos anteriores; los esquemas nuevos de
+  identidad, catálogo y operación ya están implementados.
+- Copias: el sincronizador y las escrituras a D1/KV no existen todavía.
+- TLS en la conexión interna reportes→MongoDB: hoy usa `mongodb://` dentro de
+  una red Docker interna, sin cifrado de transporte.
 - Migración y validación sin pérdida de datos; conservación de historial y credenciales.
 - Captura incremental, primera copia, cambios de esquema, borrados y confirmación de avance.
 - Serialización PostgreSQL → D1 y MongoDB → JSON KV.

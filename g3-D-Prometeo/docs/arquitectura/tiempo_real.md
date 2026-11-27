@@ -1,7 +1,9 @@
 # Eventos y tiempo real
 
-**Estado: decisiones aprobadas; broker RabbitMQ de laboratorio P1 implementado y
-aceptado; realtime, operación e integración por eventos NO implementados.**
+**Estado: decisiones aprobadas y núcleo implementado: realtime WSS,
+suscripciones por salón, eventos de operación, integración catálogo→operación y
+proyecciones de reportes funcionan con pruebas y E2E. Siguen abiertos outbox,
+replay, garantías de entrega y multi-instancia.**
 Fuente normativa de las reglas nuevas:
 [decisión 0004](decisiones/0004_eventos_sesiones_y_operacion_minima.md).
 Broker aislado: [decisión 0005](decisiones/0005_rabbitmq_aislado_p1.md).
@@ -13,7 +15,7 @@ Para continuar: [plan y punto de reanudación](../desarrollo/incrementos_tiempo_
 |---|---|
 | Flutter → HTTPS/TLS → NGINX → REST | Consultas, snapshots y comandos de negocio |
 | Servicios ↔ RabbitMQ AMQP 0-9-1/TLS, sin mTLS | Toda comunicación interservicio, incluida petición/respuesta |
-| Flutter ↔ WSS directo realtime | Datos de negocio solo hacia Flutter; autenticación, mantenimiento y control de suscripciones en ambos sentidos según contrato pendiente |
+| Flutter ↔ WSS directo realtime | Datos de negocio solo hacia Flutter; autenticación DPoP, suscripciones por salón y mensajes de control según el [contrato de tiempo real](../contratos/realtime.md) |
 
 Los clientes no acceden a broker ni bases. Identidad posee sesiones autorizadas
 de 12 horas en PostgreSQL; realtime posee sockets y consulta validación por
@@ -47,7 +49,7 @@ volumen, y no completa RNF-003 ni RNF-012.
 
 ## Lectura operativa de las decisiones
 
-- Posesión ligada a WSS obligatoria, sin token en URL; formato pendiente.
+- Posesión ligada a WSS obligatoria, sin token en URL; implementada con DPoP.
   No se retiran pública JWT, roles ni perfil de seguridad vigente por inferencia.
 - Logout invalida la sesión concreta y cierra sus WSS, no otros dispositivos;
   mecanismo y latencia ante pérdida pendientes. Cierre por expiración y
@@ -66,16 +68,16 @@ volumen, y no completa RNF-003 ni RNF-012.
 - Publicar después de guardar puede perder notificación; reparación periódica.
   No outbox aprobado, no replay desconectado ni exactamente una vez.
 
-## Fuera del incremento y contratos abiertos
+## Contratos abiertos y límites vigentes
 
-Catálogo→operación por eventos y proyecciones de reportes siguen siendo objetivo,
-no productores a implementar ahora. No se incorporan pagos, pedidos ni respaldo.
-La aceptación actual usa ambos Flutter en Linux; Android se difiere sin emulador.
-
-No están aprobados nombres/payloads de eventos, endpoints nuevos, topología
-definitiva del broker, límites, retención, reintentos, confirmaciones, perfil WSS
-ni protocolo de snapshot. La topología y ACL de laboratorio de P1 están
-implementadas y aceptadas, pero no son contrato definitivo. Números como 16
+Los payloads y la topología están implementados y documentados en los contratos,
+pero no se garantizan entrega exactly-once, replay desconectado ni outbox. La
+publicación es best-effort: un evento que falla tras el commit no se reintenta y
+la reparación es una recarga por HTTPS. La topología y ACL de laboratorio de P1
+conservan su carácter histórico; los incrementos posteriores añadieron las
+colas y usuarios de catálogo, operación, reportes y tiempo real.
+La aceptación actual usa ambos Flutter en Linux y APK compilados; Android físico
+sigue sin verificar. Números como 16
 conexiones/16 KiB no son restricciones confirmadas. Los 30 s aprobados son
 periodicidad de comprobación, no garantía de latencia máxima. Las pruebas futuras
 se detallan en el plan; la

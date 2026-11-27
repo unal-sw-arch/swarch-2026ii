@@ -2,16 +2,42 @@
 
 ## Estado y alcance
 
-La [arquitectura objetivo](../arquitectura/README.md) está aprobada. Identidad y
-login y catálogo administrativo tienen aceptación registrada, incluido E2E de
-transporte Flutter headless contra stack real. Operación, reportes,
-realtime, eventos y copias siguen pendientes. P1 tiene aceptación de broker
-aislado; P2a tiene aceptación de sesiones HTTPS persistentes, no AMQP/WSS.
-Las pruebas del login no demuestran disponibilidad, consistencia o recuperación de los dominios futuros.
+La [arquitectura objetivo](../arquitectura/README.md) está aprobada y su núcleo
+está implementado: identidad, catálogo, operación (layout, pedidos, cuentas,
+cobros e historial), reportes sobre MongoDB, tiempo real WSS, eventos AMQP y
+ambos clientes Flutter. Hay E2E de transporte, UI Linux renderizada y pruebas
+por componente; no acreditan UI web, keystore físico ni aceptación en Android
+físico. Siguen pendientes las copias Cloudflare, el TLS interno de MongoDB, el
+reintento de eventos y la restauración.
+Las pruebas de un dominio no demuestran disponibilidad, consistencia o recuperación de los demás.
 El resultado de las comprobaciones ejecutadas se informa al entregar el incremento, no se presupone en este documento.
 
 Las comprobaciones del código aún presente se mantienen mientras ese código exista.
 Esto no implica preservar un backend anterior ejecutable, definir una transición progresiva ni usar sus pruebas como contrato de los nuevos servicios.
+
+## Comprobaciones ejecutadas (2026-11-27)
+
+| Comando | Resultado |
+|---|---|
+| `flutter analyze --no-pub` en `apps/operational_client` | Sin incidencias |
+| `flutter test --no-pub` en `apps/operational_client` | 210 aprobadas, 1 omitida (opt-in) |
+| `flutter analyze --no-pub` en `apps/admin_client` | Sin incidencias |
+| `flutter test --no-pub` en `apps/admin_client` | 292 aprobadas, 3 omitidas (opt-in) |
+| `flutter analyze --no-pub` en `apps/packages/hall_layout_editor` | Sin incidencias |
+| `flutter test --no-pub` en `apps/packages/hall_layout_editor` | 76 aprobadas |
+
+APK release compilados con `https://prometeo:8443`, `wss://prometeo:9443` y la CA
+de `.local` embebidos en las tres ABI:
+
+| Cliente | Tamaño | SHA-256 |
+|---|---|---|
+| Operativo | 58 311 141 B | `1c094c6926cb6ad711e4248ecd4488a6b0a6dc5c1f53f67de2980ba7b2ee44f4` |
+| Admin | 60 330 205 B | `ffb47df9844c3e3bde6c3c0dc866dc7d7da547d58d879b7dd39398af74c3486b` |
+
+Firma v2 válida con certificado Android Debug (desarrollo). No se instalaron ni
+probaron en un dispositivo Android físico. Las integraciones Linux opt-in del
+operativo pasaron con capturas; el arnés admin no se ejecutó por sus borrados de
+fixture.
 
 ## Comprobaciones del código existente
 
@@ -34,21 +60,25 @@ Las pruebas de [identidad](../../services/identity/README.md),
 [catálogo](../../services/catalog/README.md), [PostgreSQL](../../database/postgres/README.md),
 [gateway](../../api_gateway/README.md), [preparación](../../scripts/local/README.md)
 y [autenticación Flutter](../../apps/packages/device_auth/README.md) tienen comandos propios.
-MongoDB sigue pendiente; el broker RabbitMQ aislado P1 tiene evidencia en
-su bitácora. No se anuncian pipelines de integración interservicio inexistentes.
+MongoDB de reportes y el flujo de eventos entre servicios están implementados y
+tienen pruebas propias; el broker RabbitMQ aislado P1 conserva su evidencia en
+la bitácora. No se anuncian pipelines de integración interservicio inexistentes.
 
-## Pruebas propuestas, no ejecutadas
+## Cobertura por área
 
-| Área | Evidencia a diseñar cuando se apruebe el comportamiento |
+Las filas marcadas como implementadas tienen pruebas en los servicios y
+clientes correspondientes; el resto sigue siendo evidencia por diseñar.
+
+| Área | Estado y evidencia |
 |---|---|
 | Contratos HTTP y clientes | Compatibilidad de nombres públicos, respuestas, errores y consumidores; identificar cambios aprobados |
 | Roles y acceso | Solo mesero/admin; acceso a operaciones y suscripciones según permisos acordados |
-| Cobros | Pagos mixtos tarjeta/efectivo/transferencia en cualquier orden, división por productos y propina porcentual; detalle de cálculo pendiente |
+| Cobros | Implementado y probado: pagos directos y por cuenta, efectivo/tarjeta/transferencia, propina y cambio; la división usa cantidades enteras |
 | Migración de datos | Preservación de usuarios, relaciones, importes, snapshots e historial; validación del reparto por dominio sin pérdida de datos |
-| Catálogo por eventos | Datos recibidos por operación mediante RabbitMQ, sin llamada directa catálogo-operación |
-| Tiempo real | Autenticación WSS, audiencias y suscripciones; contratos y reconexión por definir |
+| Catálogo por eventos | Implementado: operación consume la proyección por RabbitMQ; la publicación es best-effort, sin outbox ni reintento |
+| Tiempo real | Implementado con DPoP, suscripciones por salón, revisión de permisos y revocación; sin replay ni exactly-once |
 | Caché | Invalidación y alcance por recurso conforme a la política que se acuerde |
-| Copias cloud | Copia lógica PostgreSQL → D1 y MongoDB → JSON KV; periodicidad horaria y avance desde actualización confirmada |
+| Copias cloud | **No implementado**: falta el sincronizador, la serialización y el checkpoint |
 | Consistencia y fallos | Casos de duplicados, retrasos, desconexiones, ejecuciones incompletas y reintentos, sin fijar todavía la respuesta esperada |
 | Recuperación | Integridad de copias, sesiones restauradas, retención, RPO/RTO y procedimiento de restore una vez aprobados |
 
@@ -66,7 +96,9 @@ Una copia programada cada hora no demuestra RPO de una hora ante caídas.
 
 ## Resultado del incremento documental
 
-Se intentaron las comprobaciones obligatorias sin instalar dependencias ni modificar producto:
+**Histórico (2026-11-25, antes de preparar dependencias).** No describe el
+estado actual: hoy los paquetes están resueltos y las suites se ejecutan. Se
+conserva como registro del bloqueo de entonces.
 
 | Comando y ubicación | Resultado observado |
 |---|---|

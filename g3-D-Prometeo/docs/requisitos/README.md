@@ -11,19 +11,21 @@ verificación.
 
 Base histórica de catálogo: `6e3115d`; P1 documentado en `25023b8`. RabbitMQ
 tiene broker de laboratorio aislado y aceptado. Identidad, catálogo, operación,
-realtime, ambos clientes Flutter, pedidos v1.1 y reportes/MongoDB están
-implementados con pruebas y E2E; la UI Linux renderizada de operación está
-aceptada, la UI administrativa de reportes está implementada con pruebas de
-widget, las lecturas administrativas P7 (historial, actividades y overview en
-America/Bogota) y los empleados/usuarios con baja lógica están implementados y
-verificados; el backend de cuentas divididas, propina y cambio, su UI en ambos
-clientes, la personalización de pedidos, la migración de salones/layout, el
-realtime admin con DPoP y la retirada del backend Cloudflare/D1 anterior están
-completados, igual que los integration tests Linux renderizados de las pantallas
-nuevas, la configuración de exposición LAN (DNS/IP en SAN, WSS directo y CA en
-los builds), el descubrimiento automático por UDP en la misma red y el canvas
-visual de salón compartido por ambos clientes. Quedan respaldo horario, Android,
-multi-instancia y aceptación formal completa.
+realtime, ambos clientes Flutter, pedidos v1.1, cuentas divididas, propina y
+cambio, reportes/MongoDB y la UI visual de salón están implementados con pruebas
+y E2E. La UI Linux renderizada de operación está aceptada; la administrativa
+tiene pruebas de widget; las lecturas administrativas P7 (historial, actividades
+y overview en America/Bogota) y los empleados/usuarios con baja lógica están
+implementados y verificados. También están completos los integration tests Linux
+renderizados de las pantallas nuevas, la exposición LAN (DNS/IP en SAN, WSS
+directo y CA en los builds), el descubrimiento automático por UDP en la misma
+red y el canvas visual compartido. La UI operativa usa páginas completas para
+pedido, cobro, historial y personalización; el pedido nuevo y el existente
+comparten catálogo, el cobro permite dividir cuentas y el traslado mueve el
+pedido a una mesa libre. Los APK Android están compilados con orígenes y CA
+embebidos, sin aceptación en dispositivo físico.
+Quedan respaldo horario, TLS interno de MongoDB, outbox/reintento de eventos,
+multi-instancia, restauración, UI web y aceptación formal completa.
 Outbox está descartado definitivamente y la revocación global JWT queda fuera
 de alcance.
 

@@ -10,7 +10,15 @@
 
 ## Estado de la documentación
 
-La arquitectura objetivo sustituye completamente el backend anterior. Login y catálogo administrativo están implementados y probados, incluido E2E de transporte Flutter headless contra NGINX/Drogon/PostgreSQL reales; no acredita renderizado UI/web ni almacenamiento seguro físico. Operación, reportes, tiempo real, eventos y copias siguen pendientes.
+La arquitectura objetivo sustituye completamente el backend anterior. Su núcleo
+está implementado: identidad, catálogo administrativo, operación con pedidos,
+cuentas, cobros e historial, reportes sobre MongoDB, tiempo real WSS, eventos
+AMQP entre servicios, gateway, descubrimiento LAN y ambos clientes Flutter. Hay
+E2E de transporte y UI Linux renderizada; no acredita UI web, keystore físico ni
+aceptación en Android físico.
+Siguen pendientes el sincronizador y las copias horarias a Cloudflare, el TLS
+interno de MongoDB, el reintento de eventos perdidos, multi-instancia y la
+restauración de copias.
 El estado de ejecución se acredita mediante pruebas, no por la aprobación del objetivo.
 El código que todavía existe sirve para identificar datos y comportamientos de origen, no para redefinir el objetivo.
 No se propone mantener un backend anterior ejecutable ni una convivencia progresiva.

@@ -10,6 +10,26 @@ contenido solo puede consultarse en Git. Las comprobaciones `npm run
 cloud:typecheck`/`npm test` citadas en bitácoras son históricas y ya no son
 comandos del proyecto.
 
+## Estado actual (2026-11-27)
+
+La matriz y las bitácoras siguientes son **históricas** y describen el punto de
+partida y los incrementos por separado. El estado vigente del código es:
+
+- **Implementado y probado:** identidad (login, restauración, logout, sesiones,
+  empleados y asignaciones), catálogo administrativo y semilla demo, operación
+  (layout visual, pedidos, personalización, entrega, traslado, cuentas
+  divididas, propina, cambio, cobros, cierre, historial y actividades), reportes
+  (`summary`, `sales`, `overview`), tiempo real WSS, eventos AMQP entre
+  servicios, gateway NGINX, descubrimiento LAN y ambos clientes Flutter.
+- **Verificado en Linux:** UI renderizada de ambos clientes, E2E de transporte
+  e integraciones opt-in contra el stack real.
+- **No verificado:** UI web, keystore físico, aceptación en Android/iOS físicos.
+- **Pendiente:** sincronizador y copias Cloudflare D1/KV, TLS interno de
+  MongoDB, outbox/reintento de eventos, multi-instancia y restauración.
+
+Los contratos vigentes están en [contratos](../contratos/README.md) y las
+comprobaciones en [verificación](../development/testing.md).
+
 ## Matriz
 
 La matriz inicial conserva verificaciones propuestas para los dominios pendientes.

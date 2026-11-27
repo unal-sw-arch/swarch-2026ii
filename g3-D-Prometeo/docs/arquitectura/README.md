@@ -1,6 +1,6 @@
 # Arquitectura objetivo
 
-**Estado: objetivo aprobado; identidad y catálogo administrativo implementados y probados, incluido E2E de transporte Flutter headless contra stack real; broker RabbitMQ de laboratorio P1 implementado y aceptado; realtime, operación e integración por eventos pendientes.**
+**Estado: objetivo aprobado y núcleo implementado; copias Cloudflare, TLS interno de MongoDB y reintento de eventos siguen pendientes.**
 
 La decisión es un **reemplazo completo**, sin mantener un backend anterior ejecutable ni una transición progresiva.
 La presencia de código anterior en el repositorio no significa que se haya implementado esta arquitectura.
@@ -29,9 +29,8 @@ Los puertos P/R expresan interfaces provistas/requeridas, no números TCP.
 Son cinco servicios C++/Drogon: identidad, catálogo, operación, reportes y tiempo real.
 Los tres dominios PostgreSQL y las proyecciones MongoDB son locales.
 Operación incluye el historial; los reportes no lo sustituyen como fuente de los hechos operativos.
-Estas etiquetas no fijan por sí solas nombres físicos: identidad y catálogo
-ya concretan sus bases y esquemas en [datos](datos.md); operación no tiene
-todavía esquema funcional.
+Los nombres físicos y los esquemas concretos de las tres bases están en
+[datos](datos.md); operación incluye layout, pedidos, pagos, cuentas e historial.
 
 ## Recorridos aprobados
 
@@ -44,12 +43,12 @@ Servir un build web de Flutter con NGINX no equivale a implementar este gateway 
 Los clientes se conectan por WSS al servicio de tiempo real, que valida las
 sesiones autorizadas con identidad mediante petición/respuesta RabbitMQ según la
 [decisión 0004](decisiones/0004_eventos_sesiones_y_operacion_minima.md);
-no existe HTTP interno realtime→identidad y ese conector sigue sin implementar.
-El login del primer recorrido está concretado en el [contrato de identidad](../contratos/identidad.md).
-El [contrato de catálogo](../contratos/catalogo.md) concreta lecturas y comandos
-administrativos por gateway HTTPS, sin ampliar permisos a mesero.
-La autenticación y autorización de suscripciones WSS siguen pendientes.
-No se fijan rutas públicas, números de puerto ni formatos de mensajes en esta vista.
+no existe HTTP interno realtime→identidad. El login está concretado en el
+[contrato de identidad](../contratos/identidad.md) y el catálogo en el
+[contrato de catálogo](../contratos/catalogo.md). La autenticación y la
+autorización de suscripciones WSS están implementadas y probadas según el
+[contrato de tiempo real](../contratos/realtime.md): handshake con DPoP,
+suscripción por salón y revisión periódica de permisos.
 
 ### Integración por eventos
 
@@ -57,16 +56,19 @@ Identidad, catálogo y operación se integran con RabbitMQ; reportes y tiempo re
 **Toda comunicación interservicio es estrictamente RabbitMQ** (AMQP 0-9-1 sobre TLS, sin mTLS), incluida la petición/respuesta; los HTTPS y WSS de los clientes no son comunicación interservicio.
 **Operación recibe el catálogo por eventos: no hay llamada directa catálogo-operación.**
 El modelo de lectura derivado del catálogo no convierte a operación en propietaria del catálogo.
-El diseño detallado de topología, eventos y garantías queda pendiente; la
-[decisión 0004](decisiones/0004_eventos_sesiones_y_operacion_minima.md)
-aprueba las reglas sin concretarlos.
-El incremento de catálogo no publica eventos ni integra RabbitMQ u operación;
-la tabla de componentes describe el objetivo, no conectores ya implementados.
+El diseño detallado de topología, eventos y garantías está documentado en los
+contratos de operación, reportes y tiempo real. El
+incremento de catálogo publica eventos de producto y operación los consume para
+mantener su proyección de productos; reportes consume `order.closed` y tiempo
+real consume los eventos de operación. No hay outbox ni reintento de un evento
+que falle tras el commit: la reparación es una recarga por HTTPS.
 
 El incremento P1 sí implementa y acepta un **broker de laboratorio aislado**:
 imagen fijada, único listener AMQP/TLS en `5671`, sin puertos host, volumen
-nombrado, red `messaging`, topología y ACL de laboratorio. No añade productores
-ni consumidores de negocio y no convierte esa topología en contrato definitivo.
+nombrado, red `messaging`, topología y ACL de laboratorio. En P1 no añadía
+productores ni consumidores de negocio; los incrementos posteriores sí los
+añadieron (catálogo publica productos, operación publica pedidos y consume
+catálogo, reportes consume cierres y tiempo real consume operación y sesiones).
 Véase la [decisión 0005](decisiones/0005_rabbitmq_aislado_p1.md) y su
 [bitácora](../../infrastructure/rabbitmq/WORK_LOG.md).
 
@@ -74,16 +76,39 @@ Véase la [decisión 0005](decisiones/0005_rabbitmq_aislado_p1.md) y su
 
 Los servicios de dominio utilizan sus almacenes locales: PostgreSQL por identidad, catálogo y operación; MongoDB para proyecciones de reportes.
 Los conectores del diagrama indican PostgreSQL/TLS y MongoDB Wire/TLS.
+**Estado:** PostgreSQL sí usa TLS verificado. La conexión de reportes a MongoDB
+es `mongodb://` dentro de la red Docker interna y **no activa TLS hoy**; es una
+diferencia conocida frente al diagrama.
 No se establece una base compartida para sustituir la separación por dominios.
 
 El sincronizador local realiza un backup **horario e incremental desde la última actualización confirmada**:
 PostgreSQL hacia copias lógicas D1 y documentos MongoDB hacia JSON en Workers KV.
+**Estado: el sincronizador y las copias no están implementados**; esta sección
+describe el objetivo aprobado, no una capacidad disponible.
 La comunicación con D1 y KV utiliza sus API REST sobre HTTPS/TLS.
 Cloudflare contiene **solo copias**, no servicios de negocio ni la fuente operativa.
 No se propone replicación nativa ni sincronización bidireccional.
 
 La ejecución horaria no promete un RPO de una hora ante caídas.
 Confirmación, tratamiento de borrados y recuperación requieren diseño adicional; véase [datos](datos.md).
+
+## Estado de implementación (2026-11-27)
+
+| Pieza del diagrama | Estado |
+|---|---|
+| Cliente operativo y administrativo Flutter | Implementados con UI Linux verificada y APK compilados; falta aceptación en Android/iOS físicos |
+| API gateway NGINX | Implementado, con TLS, CORS explícito y encaminamiento por servicio |
+| Identidad, catálogo, operación, reportes y tiempo real | Implementados en C++/Drogon |
+| PostgreSQL por dominio | Implementado: `prometeo_identity`, `prometeo_catalog`, `prometeo_operation` |
+| MongoDB de reportes | Implementado; sin TLS en la conexión interna |
+| RabbitMQ con eventos y petición/respuesta | Implementado; publicación best-effort sin outbox |
+| WSS de clientes | Implementado con DPoP, suscripciones y retirada por permisos |
+| Descubrimiento LAN | Implementado por UDP `5354` (añadido respecto al diagrama) |
+| Sincronizador local → Cloudflare D1/KV | **No implementado** |
+
+La UI de operación ya cubre layout visual, pedidos, cuentas divididas, propina,
+cobros, historial, reportes y actividades. El detalle funcional está en
+[requisitos](../requisitos/README.md) y los contratos en [contratos](../contratos/README.md).
 
 ## Alcance funcional relacionado
 
@@ -95,10 +120,10 @@ El detalle funcional y sus pendientes se centralizan en [requisitos](../requisit
 ## Límites de esta aprobación
 
 - Conservar en lo posible tablas y estructura de datos, separándolas por servicio, no autoriza pérdida de información ni aprueba un esquema físico.
-- La distribución fuera de los esquemas aprobados de identidad y catálogo sigue como [propuesta](datos.md); no se autoriza importar datos anteriores.
-- Los contratos fuera de identidad y catálogo administrativo, eventos, WSS y política de caché deben acordarse; JWT/DPoP y HTTPS están concretados para ambos recorridos. Las reglas de sesiones, permisos y versiones de layout aprobadas en la [decisión 0004](decisiones/0004_eventos_sesiones_y_operacion_minima.md) no los completan: nombres, topología definitiva, payloads, garantías e implementación quedan pendientes. El broker aislado de P1 solo aporta transporte de laboratorio y ACL de prueba.
-- Consistencia distribuida, fallos, idempotencia y recuperación están aplazados, no resueltos por usar RabbitMQ o PostgreSQL.
-- RPO, RTO, retención y restauración siguen pendientes.
+- La distribución fuera de los esquemas implementados de identidad, catálogo y operación sigue como [propuesta](datos.md); no se autoriza importar datos anteriores.
+- Los contratos de identidad, catálogo, operación, pedidos, reportes y tiempo real están documentados en [contratos](../contratos/README.md) e implementados en los recorridos descritos. La política de caché y las garantías de entrega no están aprobadas.
+- Consistencia distribuida, fallos, idempotencia y recuperación están aplazados, no resueltos por usar RabbitMQ o PostgreSQL. La publicación de eventos no se reintenta tras un fallo.
+- RPO, RTO, retención y restauración siguen pendientes; tampoco existe el sincronizador de copias.
 - No se aprueban outbox, checkpoints conjuntos, failover ni garantías de entrega por inferencia.
 - No se autoriza recrear `source/backend`, SQLite local, mDNS, mTLS ni emparejamiento QR.
 
@@ -108,8 +133,8 @@ La [decisión de catálogo](decisiones/0003_catalogo_administrativo_local.md)
 concreta el siguiente incremento sin modificar las decisiones históricas.
 La [decisión de eventos, sesiones y operación mínima](decisiones/0004_eventos_sesiones_y_operacion_minima.md)
 aprueba RabbitMQ estricto con petición/respuesta, sesiones de 12 horas, permisos
-y versiones; sigue pendiente de implementación salvo el broker aislado de P1.
+y versiones; sus servicios están implementados y probados.
 La [decisión del broker aislado](decisiones/0005_rabbitmq_aislado_p1.md)
 concreta la imagen, el TLS sin mTLS, la topología y ACL de laboratorio y su
-evidencia; no completa los servicios ni los contratos de eventos.
+evidencia.
 Las reglas de organización y verificación permanecen en [desarrollo](../development/adding-a-feature.md).

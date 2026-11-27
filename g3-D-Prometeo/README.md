@@ -12,14 +12,23 @@
 
 ## Estado del proyecto
 
-La arquitectura siguiente está **aprobada como objetivo final**. El primer recorrido
-de login local está implementado y probado. El incremento administrativo de
-catálogo está implementado y verificado por componentes y E2E de transporte
-Flutter headless contra el stack real. UI/web y almacenamiento seguro físicos
-no están verificados. Operación ya publica eventos AMQP y el servicio realtime
-expone el handshake WSS, las suscripciones por salón, los eventos de operación y
-la revocación de sesión descritos en su contrato. Reportes, copias, UI WSS de
-los clientes y otros eventos de negocio siguen pendientes.
+La arquitectura siguiente está **aprobada como objetivo final** y su núcleo ya
+está implementado: ambos clientes Flutter, gateway NGINX, servicios de
+identidad, catálogo, operación, reportes y tiempo real, PostgreSQL separado por
+dominio, MongoDB para proyecciones, RabbitMQ para la comunicación entre
+servicios y WSS directo para los clientes. El flujo completo de salón (layout
+visual, pedidos, cuentas divididas, propinas, cobros e historial) funciona con
+pruebas por componente y E2E de transporte; la UI Linux renderizada está
+verificada y los APK Android están compilados con la CA y los orígenes de la
+LAN, aunque **no se han probado en un dispositivo físico**.
+
+**Diferencias conocidas frente al diagrama:** el sincronizador local y las
+copias horarias a Cloudflare D1/Workers KV **no están implementados**, y el
+servicio de reportes abre MongoDB sin TLS (`mongodb://` lógico, red Docker
+interna) aunque el diagrama dibuje MongoDB Wire/TLS. La publicación de eventos
+es best-effort: si RabbitMQ falla tras guardar un cambio, ese evento no se
+reintenta (no hay outbox). UI web, keystore físico y restauración de copias
+siguen sin verificar.
 El backend anterior se retiró por completo, sin mantenerlo ejecutable ni diseñar una convivencia progresiva.
 El entorno nuevo usa una base de desarrollo independiente; no importa ni borra datos anteriores.
 
@@ -38,7 +47,7 @@ asunto distinto de conservar el backend anterior.
 - **MongoDB:** proyecciones de reportes.
 - **RabbitMQ:** publicación-suscripción AMQP 0-9-1/TLS. Operación recibe el catálogo por eventos, sin llamada directa al servicio de catálogo.
 - **Tiempo real WSS:** conexiones autenticadas y suscripciones autorizadas.
-- **Sincronizador local:** respaldo lógico unidireccional, sin negocio, hacia Cloudflare D1 y Workers KV.
+- **Sincronizador local:** respaldo lógico unidireccional, sin negocio, hacia Cloudflare D1 y Workers KV. **Todavía no implementado.**
 
 Cloudflare será **exclusivamente respaldo**, actualizado cada hora desde la última actualización confirmada.
 La frecuencia no define por sí sola garantías ante fallos, RPO, RTO, retención o restauración.
@@ -92,12 +101,16 @@ broadcast. Si hay firewall, debe permitir `5354/udp` además de `8443/tcp` y
 
 La vista de **Operación** de ambos clientes incluye el canvas visual del salón:
 arrastrar, redimensionar, rotar, snap, colisiones, grupos, copiar/pegar, zoom y
-colores por estado de pedido. En admin, crear mesas/paredes/grupos se hace desde
-la sidebar/panel de estructura; el canvas se usa para manipular. El operativo
-tiene barra inferior Pedido/Mover mesas/Cobrar, botones flotantes de Historial,
-Filtrar historial y Pedido sin mesa, y ya no muestra las listas textuales de
-mesas/paredes/grupos debajo del canvas. Los cambios se guardan por objeto al
-soltar.
+colores por estado de pedido. En admin, al abrir un salón la barra lateral se
+colapsa y solo queda el editor a pantalla completa: el alta de mesa y pared está
+en la barra inferior del lienzo (mesa pide solo el identificador; pared se crea
+directa), ambas centradas en el contenido y movidas al hueco libre más cercano
+si hay colisión; las bajas y agrupaciones viven en el menú contextual del
+lienzo. Las asignaciones se eligen por nombre de usuario. En el operativo la
+barra inferior es Pedido/Mover/Cobrar/Trasladar, con Historial en un único
+acceso y Pedido sin mesa como acción flotante; las vistas de pedido, cobro,
+historial y personalización son páginas completas, no diálogos. Los cambios de
+geometría se guardan por objeto al soltar.
 
 Con el servidor arrancado, el cliente se lanza así:
 
@@ -133,27 +146,31 @@ Consulta [preparación, certificados y comandos Flutter](scripts/local/README.md
 para confiar en la CA y para la variante manual de `flutter run`.
 En web también debes declarar los orígenes permitidos con `--cors-origin`;
 no hay CORS abierto por defecto. No desactives la validación de certificados.
-La confianza de la CA y la conectividad desde otro dispositivo requieren
-configuración manual; no hay descubrimiento automático de la IP.
+La CA de desarrollo va incluida en los APK; en web el navegador debe confiar en
+ella. En la misma red local el cliente descubre la IP del servidor por UDP
+`5354` y conserva el host lógico `prometeo` para TLS/DPoP; si la red bloquea
+broadcast o aísla clientes, hay que resolver el nombre o usar la IP como host
+adicional.
 
 El token dura 12 horas y exige prueba DPoP con la clave de esa instalación.
 Varias instalaciones pueden usar una cuenta simultáneamente; copiar únicamente
 el token no permite restaurarlo en otra.
 
-**Alcance:** login, restauración y logout, lecturas y comandos de catálogo
-exclusivos de administrador según el [contrato de catálogo](docs/contratos/catalogo.md),
-y lecturas de salones/layout, alta/ocultación/asignación de salones y
-alta/borrado de mesas, paredes y grupos según el
-[contrato de operación](docs/contratos/operacion.md). La UI carga catálogo y
-salones independientemente: un fallo de salones no oculta catálogo ni borra
-asignaciones existentes. No hay UI adaptada al nuevo servicio operativo,
-edición de geometría, comandos parciales, pedidos, pagos, dashboard completo,
-reportes, UI WSS en los clientes ni copias todavía. El stack local integra el
-handshake WSS, las suscripciones por salón con permisos de operación, los
-eventos AMQP y la revocación por logout; su E2E real está registrado en
-`/tmp/opencode/p5d-integration/` y no se versiona. La aceptación E2E conecta
+**Alcance implementado:** login, restauración y logout con JWT/DPoP; lecturas y
+comandos de catálogo exclusivos de administrador; alta/ocultación/asignación de
+salones; CRUD de mesas, paredes y grupos; geometría parcial por objeto con
+versiones; pedidos sobre mesa o externos, líneas con nota e ingredientes
+retirables, entrega, traslado y cierre; pagos parciales y totales, cuentas
+divididas, propina y cambio; historial filtrado y actividades administrativas;
+reportes por `summary`, `sales` y `overview` sobre MongoDB; handshake WSS con
+suscripciones por salón y retirada por permisos o revocación; descubrimiento
+LAN por UDP; catálogo demo de desarrollo para pruebas manuales.
+**Pendiente o no verificado:** sincronizador y copias Cloudflare, TLS interno
+de MongoDB, outbox/reintento de eventos, multi-instancia, restauración de
+copias, UI web y aceptación en Android físico. La aceptación E2E conecta
 transporte Flutter con NGINX, Drogon, PostgreSQL, RabbitMQ y realtime reales; no
-acredita renderizado UI ni keystore físico.
+acredita renderizado UI ni keystore físico. Evidencia E2E en `/tmp/opencode/`
+(fuera del repositorio).
 
 Catálogo valida JWT con pública montada y consume DPoP en su propia base;
 las mutaciones usan `/api/v1/catalog/admin/...`. Los precios son pesos enteros

@@ -7,6 +7,14 @@
 > este documento son registro de incrementos pasados, no código ni comandos
 > vigentes. D1/KV solo se mantiene como destino futuro de copias.
 
+> **Estado 2026-11-27:** este plan ya se ejecutó en su mayor parte. Están
+> implementados y verificados operación, pedidos, cuentas, cobros, reportes,
+> realtime, eventos y la UI Linux de las pantallas nuevas; los APK Android están
+> compilados pero no probados en dispositivo físico. Siguen pendientes las
+> copias Cloudflare, el TLS interno de MongoDB, el reintento de eventos,
+> multi-instancia y la restauración. Úsese el resto del documento como bitácora
+> y contexto, no como lista de trabajo pendiente.
+
 ## Punto de entrada para el siguiente agente
 
 **Bases históricas: implementación hasta el catálogo `6e3115d`; documentos de
