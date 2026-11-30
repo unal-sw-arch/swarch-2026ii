@@ -112,12 +112,10 @@ class _LoginPageState extends State<LoginPage> {
         transitionStarted = true;
         widget.onAuthenticated!(user);
       }
-    } on Object {
+    } on Object catch (error) {
       if (mounted) {
         setState(
-          () => _error = widget.strings.isSpanish
-              ? 'Credenciales incorrectas o servidor no disponible.'
-              : 'Incorrect credentials or server unavailable.',
+          () => _error = _loginError(error),
         );
       }
     } finally {
@@ -125,6 +123,24 @@ class _LoginPageState extends State<LoginPage> {
         setState(() => _isSubmitting = false);
       }
     }
+  }
+
+  String _loginError(Object error) {
+    if (error is ClientLoginException) {
+      if (error.code == 'INVALID_CREDENTIALS') {
+        return widget.strings.isSpanish
+            ? 'Usuario o contraseña incorrectos.'
+            : 'Incorrect username or password.';
+      }
+      if (error.code == 'CLIENT_NOT_ALLOWED') {
+        return widget.strings.isSpanish
+            ? 'Esta cuenta no puede acceder al cliente operativo.'
+            : 'This account cannot access the operational client.';
+      }
+    }
+    return widget.strings.isSpanish
+        ? 'Servidor no disponible. Reintenta sin perder tu sesión guardada.'
+        : 'Server unavailable. Retry without losing your saved session.';
   }
 
   @override

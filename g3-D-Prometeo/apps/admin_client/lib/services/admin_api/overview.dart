@@ -4,73 +4,69 @@ Future<AdminOverviewMetrics> getAdminOverview(
   String token, {
   String period = 'day',
   int range = 7,
+  IdentityClient? identity,
 }) async {
-  final endpoint = getCloudApiBaseUri().resolve(
-    '/api/v1/admin/overview?period=$period&range=$range',
-  );
-  final response = await http
-      .get(endpoint, headers: {'authorization': 'Bearer $token'})
-      .timeout(const Duration(seconds: 8));
-  final body = jsonDecode(response.body);
-  if (response.statusCode != 200 || body is! Map<String, dynamic>) {
-    throw AdminRegistrationException(
-      'OVERVIEW_LOAD_FAILED',
-      statusCode: response.statusCode,
+  try {
+    final overview = await ReportsApi(
+      token: token,
+      identity: identity,
+    ).overview(period: period, range: range);
+    return AdminOverviewMetrics(
+      salesToday: overview.salesToday,
+      tipToday: overview.tipToday,
+      ordersToday: overview.ordersToday,
+      averageTicket: overview.averageTicket,
+      points: List.unmodifiable(
+        overview.points.map(
+          (point) => AdminRevenuePoint(
+            label: point.label,
+            value: point.value.toDouble(),
+          ),
+        ),
+      ),
+      topProduct: overview.topProduct == null
+          ? null
+          : AdminTopProduct(
+              name: overview.topProduct!.name,
+              value: overview.topProduct!.value,
+              quantity: overview.topProduct!.quantity,
+            ),
+      categories: List.unmodifiable(
+        overview.categories.map(
+          (category) => AdminCategoryMetric(
+            name: category.name,
+            value: category.value.toDouble(),
+          ),
+        ),
+      ),
     );
+  } on ReportsApiException catch (error) {
+    throw AdminRegistrationException(error.code, statusCode: error.statusCode);
   }
-  return AdminOverviewMetrics.fromJson(body);
 }
 
-Future<List<AdminActivity>> getAdminActivities(String token) async {
-  final endpoint = getCloudApiBaseUri().resolve('/api/v1/admin/activities');
-  final response = await http
-      .get(endpoint, headers: {'authorization': 'Bearer $token'})
-      .timeout(const Duration(seconds: 8));
-  final body = jsonDecode(response.body);
-  if (response.statusCode != 200 ||
-      body is! Map<String, dynamic> ||
-      body['activities'] is! List) {
-    throw AdminRegistrationException(
-      'ACTIVITIES_LOAD_FAILED',
-      statusCode: response.statusCode,
+Future<List<AdminActivity>> getAdminActivities(
+  String token, {
+  IdentityClient? identity,
+}) async {
+  try {
+    final activities = await OperationApi(
+      token: token,
+      identity: identity,
+    ).activities();
+    return List.unmodifiable(
+      activities.map(
+        (activity) => AdminActivity(
+          id: activity.id,
+          author: activity.author,
+          type: activity.type,
+          modification: activity.modification,
+          roomId: activity.hallId,
+          createdAt: activity.createdAt,
+        ),
+      ),
     );
-  }
-  return (body['activities'] as List)
-      .map((value) => AdminActivity.fromJson(value as Map<String, dynamic>))
-      .toList();
-}
-
-Stream<AdminActivity> watchAdminActivities(String token) async* {
-  while (true) {
-    WebSocket? socket;
-    try {
-      final base = getCloudApiBaseUri();
-      final endpoint = base
-          .resolve('/api/v1/realtime')
-          .replace(scheme: base.scheme == 'https' ? 'wss' : 'ws');
-      socket = await WebSocket.connect(
-        endpoint.toString(),
-        headers: {'authorization': 'Bearer $token'},
-      ).timeout(const Duration(seconds: 10));
-      socket.add(jsonEncode({'type': 'subscribe-admin'}));
-      await for (final raw in socket) {
-        if (raw is! String) continue;
-        final value = jsonDecode(raw);
-        if (value is! Map<String, dynamic> ||
-            value['type'] != 'activity.created' ||
-            value['payload'] is! Map) {
-          continue;
-        }
-        final payload = Map<String, dynamic>.from(value['payload'] as Map);
-        final activity = payload['activity'];
-        if (activity is Map) {
-          yield AdminActivity.fromJson(Map<String, dynamic>.from(activity));
-        }
-      }
-    } on Object {
-      await Future<void>.delayed(const Duration(seconds: 2));
-    } finally {
-      await socket?.close();
-    }
+  } on OperationApiException catch (error) {
+    throw AdminRegistrationException(error.code, statusCode: error.statusCode);
   }
 }

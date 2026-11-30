@@ -1,0 +1,13 @@
+name: hall_layout_editor
+description: Editor visual reutilizable de salón sin transporte ni backend.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.12.2
+dependencies:
+  flutter:
+    sdk: flutter
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

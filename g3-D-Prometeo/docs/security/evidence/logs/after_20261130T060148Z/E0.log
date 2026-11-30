@@ -1,0 +1,9 @@
+# E0 — Puertos publicados por postgres y escucha en el host
+$ docker port <postgres>
+(vacío = sin puertos publicados)
+$ docker compose ps --format "{{.Service}} {{.Ports}}" | grep -E "postgres|mongo|rabbitmq"
+mongo 27017/tcp
+postgres 5432/tcp
+rabbitmq 4369/tcp, 5671-5672/tcp, 15691-15692/tcp, 25672/tcp
+$ ss -ltnH "sport = :5432"
+(vacío = nadie escucha 5432 en el host)

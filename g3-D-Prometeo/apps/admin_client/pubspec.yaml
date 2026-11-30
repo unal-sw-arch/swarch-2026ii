@@ -28,6 +28,8 @@ environment:
 # the latest version available on pub.dev. To see which dependencies have newer
 # versions available, run `flutter pub outdated`.
 dependencies:
+  device_auth:
+    path: ../packages/device_auth
   flutter:
     sdk: flutter
 
@@ -40,10 +42,14 @@ dependencies:
   # Version 11 requires Android compileSdk 37. Flutter currently configures
   # this project with the Android Gradle Plugin supported compileSdk 36.
   flutter_secure_storage: ^10.3.1
+  hall_layout_editor:
+    path: ../packages/hall_layout_editor
   restaurante_operational:
     path: ../operational_client
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
 
   # The "flutter_lints" package below contains a set of recommended lints to

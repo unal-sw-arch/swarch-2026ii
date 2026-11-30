@@ -1,201 +1,79 @@
 part of '../admin_api.dart';
 
-Future<RoomLayoutModel> getRoomLayout({
-  required String token,
-  required int roomId,
+/// Salones para menús, empleados e historial: solo id y nombre.
+///
+/// Usa `OperationApi.halls()` y rellena las estadísticas con cero; esas
+/// pantallas no las consumen.
+Future<List<RoomSummary>> getOperationRooms(
+  String token, {
+  IdentityClient? identity,
 }) async {
-  final endpoint = getCloudApiBaseUri().resolve('/api/v1/halls/$roomId/layout');
-  final response = await http
-      .get(endpoint, headers: {'authorization': 'Bearer $token'})
-      .timeout(const Duration(seconds: 8));
-  final body = jsonDecode(response.body);
-  if (response.statusCode != 200 || body is! Map<String, dynamic>) {
-    throw AdminRegistrationException(
-      'LAYOUT_LOAD_FAILED',
-      statusCode: response.statusCode,
+  try {
+    final halls = await OperationApi(token: token, identity: identity).halls();
+    return List.unmodifiable(
+      halls.map(
+        (hall) => RoomSummary(
+          id: hall.id,
+          name: hall.name,
+          tableCount: 0,
+          orderCount: 0,
+          totalSales: 0,
+          averageSale: 0,
+        ),
+      ),
     );
+  } on OperationApiException catch (error) {
+    throw AdminRegistrationException(error.code, statusCode: error.statusCode);
   }
-  return RoomLayoutModel.fromJson(body);
-}
-
-Future<List<RoomSummary>> getRooms(String token) async {
-  final endpoint = getCloudApiBaseUri().resolve('/api/v1/halls');
-  final response = await http
-      .get(endpoint, headers: {'authorization': 'Bearer $token'})
-      .timeout(const Duration(seconds: 8));
-  final body = jsonDecode(response.body);
-  if (response.statusCode != 200 ||
-      body is! Map<String, dynamic> ||
-      body['halls'] is! List) {
-    throw AdminRegistrationException(
-      'ROOMS_LOAD_FAILED',
-      statusCode: response.statusCode,
-    );
-  }
-  return (body['halls'] as List)
-      .map((room) => RoomSummary.fromJson(room as Map<String, dynamic>))
-      .toList();
-}
-
-Future<RoomSummary> createRoom({
-  required String token,
-  required String name,
-}) async {
-  final endpoint = getCloudApiBaseUri().resolve('/api/v1/admin/halls');
-  final response = await http
-      .post(
-        endpoint,
-        headers: _headers(token, mutation: true, json: true),
-        body: jsonEncode({'name': name}),
-      )
-      .timeout(const Duration(seconds: 8));
-  final body = jsonDecode(response.body);
-  if (response.statusCode != 201 ||
-      body is! Map<String, dynamic> ||
-      body['room'] is! Map<String, dynamic>) {
-    final code = body is Map<String, dynamic> && body['error'] is String
-        ? body['error'] as String
-        : 'ROOM_CREATE_FAILED';
-    throw AdminRegistrationException(code, statusCode: response.statusCode);
-  }
-  return RoomSummary.fromJson(body['room'] as Map<String, dynamic>);
 }
 
 Future<AdminOrderHistorySummary> getOrderHistorySummary({
   required String token,
   required int roomId,
+  IdentityClient? identity,
 }) async {
-  final endpoint = getCloudApiBaseUri().resolve(
-    '/api/v1/admin/halls/$roomId/order-history-summary',
-  );
-  final response = await http
-      .get(endpoint, headers: {'authorization': 'Bearer $token'})
-      .timeout(const Duration(seconds: 8));
-  Object? body;
   try {
-    body = jsonDecode(response.body);
-  } on FormatException {
-    body = null;
-  }
-  if (response.statusCode != 200 || body is! Map<String, dynamic>) {
-    throw AdminRegistrationException(
-      'ORDER_HISTORY_LOAD_FAILED',
-      statusCode: response.statusCode,
+    final summary = await OperationApi(
+      token: token,
+      identity: identity,
+    ).historySummary(roomId);
+    return AdminOrderHistorySummary(
+      waiting: summary.waiting,
+      eating: summary.eating,
+      closed: summary.closed,
     );
+  } on OperationApiException catch (error) {
+    throw AdminRegistrationException(error.code, statusCode: error.statusCode);
   }
-  return AdminOrderHistorySummary.fromJson(body);
 }
 
 Future<List<AdminOrderHistoryEntry>> getOrderHistoryEntries({
   required String token,
   required int roomId,
   int limit = 50,
+  IdentityClient? identity,
 }) async {
-  final endpoint = getCloudApiBaseUri().resolve(
-    '/api/v1/admin/halls/$roomId/order-history?limit=$limit',
-  );
-  final response = await http
-      .get(endpoint, headers: {'authorization': 'Bearer $token'})
-      .timeout(const Duration(seconds: 8));
-  Object? body;
   try {
-    body = jsonDecode(response.body);
-  } on FormatException {
-    body = null;
-  }
-  if (response.statusCode != 200 ||
-      body is! Map<String, dynamic> ||
-      body['entries'] is! List) {
-    throw AdminRegistrationException(
-      'ORDER_HISTORY_LOAD_FAILED',
-      statusCode: response.statusCode,
-    );
-  }
-  return (body['entries'] as List)
-      .map(
-        (entry) =>
-            AdminOrderHistoryEntry.fromJson(entry as Map<String, dynamic>),
-      )
-      .toList();
-}
-
-Future<void> deleteRoomOrder({
-  required String token,
-  required int roomId,
-  required int orderId,
-}) async {
-  final endpoint = getCloudApiBaseUri().resolve(
-    '/api/v1/admin/halls/$roomId/orders/$orderId',
-  );
-  final request = http.Request('DELETE', endpoint)
-    ..headers.addAll(_headers(token, mutation: true));
-  final streamed = await request.send().timeout(const Duration(seconds: 15));
-  final response = await http.Response.fromStream(streamed);
-  if (response.statusCode != 200) {
-    Object? body;
-    try {
-      body = jsonDecode(response.body);
-    } on FormatException {
-      body = null;
-    }
-    final code = body is Map<String, dynamic> && body['error'] is String
-        ? body['error'] as String
-        : 'ORDER_HISTORY_DELETE_FAILED';
-    throw AdminRegistrationException(code, statusCode: response.statusCode);
+    final history = await OperationApi(
+      token: token,
+      identity: identity,
+    ).history(roomId, limit: limit, status: 'all');
+    return List.unmodifiable(history.orders.map(_adminOrderHistoryEntry));
+  } on OperationApiException catch (error) {
+    throw AdminRegistrationException(error.code, statusCode: error.statusCode);
   }
 }
 
-Future<int> deleteRoomOrders({
-  required String token,
-  required int roomId,
-  required Set<String> statuses,
-}) async {
-  final endpoint = getCloudApiBaseUri().resolve(
-    '/api/v1/admin/halls/$roomId/orders',
+AdminOrderHistoryEntry _adminOrderHistoryEntry(OperationOrder order) {
+  final label = order.external
+      ? (order.customerName ?? 'Pedido externo')
+      : 'Mesa ${order.tableId ?? order.id}';
+  return AdminOrderHistoryEntry(
+    id: order.id,
+    label: label,
+    status: order.status.name,
+    totalValue: order.total,
+    paymentMethod: order.payments.isEmpty ? null : order.payments.last.method,
+    updatedAt: order.closedAt ?? order.openedAt,
   );
-  final request = http.Request('DELETE', endpoint)
-    ..headers.addAll(_headers(token, mutation: true, json: true))
-    ..body = jsonEncode({'statuses': statuses.toList()});
-  final streamed = await request.send().timeout(const Duration(seconds: 15));
-  final response = await http.Response.fromStream(streamed);
-  Object? body;
-  try {
-    body = jsonDecode(response.body);
-  } on FormatException {
-    body = null;
-  }
-  if (response.statusCode != 200 ||
-      body is! Map<String, dynamic> ||
-      body['deletedCount'] is! num) {
-    final code = body is Map<String, dynamic> && body['error'] is String
-        ? body['error'] as String
-        : 'ORDER_HISTORY_DELETE_FAILED';
-    throw AdminRegistrationException(code, statusCode: response.statusCode);
-  }
-  return (body['deletedCount'] as num).toInt();
-}
-
-Future<RoomLayoutModel> saveRoomLayout({
-  required String token,
-  required int roomId,
-  required RoomLayoutModel layout,
-}) async {
-  final endpoint = getCloudApiBaseUri().resolve(
-    '/api/v1/admin/halls/$roomId/layout',
-  );
-  final response = await http
-      .put(
-        endpoint,
-        headers: _headers(token, mutation: true, json: true),
-        body: jsonEncode(layout.toJson()),
-      )
-      .timeout(const Duration(seconds: 12));
-  final body = jsonDecode(response.body);
-  if (response.statusCode != 200 || body is! Map<String, dynamic>) {
-    final code = body is Map<String, dynamic> && body['error'] is String
-        ? body['error'] as String
-        : 'LAYOUT_SAVE_FAILED';
-    throw AdminRegistrationException(code, statusCode: response.statusCode);
-  }
-  return RoomLayoutModel.fromJson(body);
 }

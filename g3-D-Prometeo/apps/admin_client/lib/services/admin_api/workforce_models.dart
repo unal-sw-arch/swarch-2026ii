@@ -6,22 +6,51 @@ class EmployeeAccount {
     required this.fullName,
     required this.username,
     required this.role,
-    required this.roomIds,
+    this.active = true,
+    this.roomIds = const [],
   });
+
   final int id;
   final String fullName;
   final String username;
   final String role;
+  final bool active;
   final List<int> roomIds;
 
-  factory EmployeeAccount.fromJson(Map<String, dynamic> json) =>
+  EmployeeAccount copyWith({bool? active, List<int>? roomIds}) =>
       EmployeeAccount(
-        id: json['id'] as int,
-        fullName: json['fullName'] as String,
-        username: json['username'] as String,
-        role: json['role'] as String,
-        roomIds: (json['roomIds'] as List? ?? const []).whereType<int>().toList(
-          growable: false,
-        ),
+        id: id,
+        fullName: fullName,
+        username: username,
+        role: role,
+        active: active ?? this.active,
+        roomIds: roomIds ?? this.roomIds,
       );
+
+  factory EmployeeAccount.fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    final fullName = json['fullName'];
+    final username = json['username'];
+    final role = json['role'];
+    final active = json['active'];
+    final roomIds = json['roomIds'];
+    if (id is! int ||
+        fullName is! String ||
+        username is! String ||
+        role is! String ||
+        (active != null && active is! bool) ||
+        (roomIds != null && roomIds is! List)) {
+      throw const AdminRegistrationException('INVALID_RESPONSE');
+    }
+    return EmployeeAccount(
+      id: id,
+      fullName: fullName,
+      username: username,
+      role: role,
+      active: active as bool? ?? true,
+      roomIds: (roomIds as List? ?? const []).whereType<int>().toList(
+        growable: false,
+      ),
+    );
+  }
 }

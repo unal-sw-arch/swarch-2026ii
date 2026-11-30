@@ -1,0 +1,7 @@
+# E1 — Host → 127.0.0.1:5432 (no publicado)
+# comando: timeout 5 bash -c 'exec 3<>/dev/tcp/127.0.0.1/5432'  (x5)
+ATTEMPT 1 rc=1 class=BLOCKED_OTHER t=0.003
+ATTEMPT 2 rc=1 class=BLOCKED_OTHER t=0.002
+ATTEMPT 3 rc=1 class=BLOCKED_OTHER t=0.003
+ATTEMPT 4 rc=1 class=BLOCKED_OTHER t=0.002
+ATTEMPT 5 rc=1 class=BLOCKED_OTHER t=0.002

@@ -1,0 +1,78 @@
+cmake_minimum_required(VERSION 3.24)
+project(prometeo_operation VERSION 0.1.0 LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+find_package(Drogon CONFIG REQUIRED)
+find_package(OpenSSL REQUIRED)
+find_package(PostgreSQL REQUIRED)
+set(JWT_CPP_INCLUDE_DIR "/opt/jwt-cpp/include" CACHE PATH "Pinned jwt-cpp headers")
+
+# rabbitmq-c v0.15.0 release commit, same pin as identity.
+# Static linkage keeps the existing runtime image independent of a new .so.
+include(FetchContent)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(BUILD_STATIC_LIBS ON CACHE BOOL "" FORCE)
+set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+set(BUILD_API_DOCS OFF CACHE BOOL "" FORCE)
+set(ENABLE_SSL_SUPPORT ON CACHE BOOL "" FORCE)
+FetchContent_Declare(rabbitmq_c
+  GIT_REPOSITORY https://github.com/alanxz/rabbitmq-c.git
+  GIT_TAG 84b81cd97a1b5515d3d4b304796680da24c666d8)
+FetchContent_MakeAvailable(rabbitmq_c)
+
+add_library(operation_core features/auth/crypto.cpp features/auth/security.cpp
+  features/halls/domain.cpp features/events/domain.cpp features/permissions/domain.cpp
+  features/orders/domain.cpp features/catalog/domain.cpp
+  features/activities/domain.cpp)
+target_include_directories(operation_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${JWT_CPP_INCLUDE_DIR})
+target_link_libraries(operation_core PUBLIC Drogon::Drogon OpenSSL::Crypto)
+target_compile_options(operation_core PRIVATE -Wall -Wextra -Wpedantic)
+include(CTest)
+if(BUILD_TESTING)
+  add_executable(operation_security_tests tests/security_tests.cpp)
+  target_link_libraries(operation_security_tests PRIVATE operation_core)
+  add_test(NAME operation_security COMMAND operation_security_tests)
+  add_executable(operation_domain_tests tests/domain_tests.cpp)
+  target_link_libraries(operation_domain_tests PRIVATE operation_core)
+  add_test(NAME operation_domain COMMAND operation_domain_tests)
+  add_executable(operation_event_tests tests/event_tests.cpp)
+  target_link_libraries(operation_event_tests PRIVATE operation_core)
+  add_test(NAME operation_event COMMAND operation_event_tests)
+  add_executable(operation_amqp_publisher_tests tests/amqp_publisher_tests.cpp)
+  target_link_libraries(operation_amqp_publisher_tests PRIVATE operation_runtime)
+  add_test(NAME operation_amqp_publisher COMMAND operation_amqp_publisher_tests)
+  add_executable(operation_permissions_tests tests/permissions_tests.cpp)
+  target_link_libraries(operation_permissions_tests PRIVATE operation_runtime)
+  add_test(NAME operation_permissions COMMAND operation_permissions_tests)
+  add_executable(operation_orders_domain_tests tests/orders_domain_tests.cpp)
+  target_link_libraries(operation_orders_domain_tests PRIVATE operation_core)
+  add_test(NAME operation_orders_domain COMMAND operation_orders_domain_tests)
+  add_executable(operation_catalog_consumer_tests tests/catalog_consumer_tests.cpp)
+  target_link_libraries(operation_catalog_consumer_tests PRIVATE operation_runtime)
+  add_test(NAME operation_catalog_consumer COMMAND operation_catalog_consumer_tests)
+  add_executable(operation_orders_http_tests tests/orders_http_tests.cpp)
+  target_link_libraries(operation_orders_http_tests PRIVATE operation_runtime)
+  add_test(NAME operation_orders_http COMMAND operation_orders_http_tests)
+endif()
+add_library(operation_runtime config.cpp worker_pool.cpp features/halls/postgres.cpp
+  features/halls/http_controller.cpp features/events/amqp_publisher.cpp
+  features/orders/postgres.cpp features/catalog/projection.cpp
+  features/catalog/amqp_consumer.cpp
+  features/permissions/postgres_repository.cpp features/permissions/amqp_consumer.cpp)
+target_link_libraries(operation_runtime PUBLIC operation_core PostgreSQL::PostgreSQL
+  rabbitmq-static OpenSSL::SSL)
+target_compile_options(operation_runtime PRIVATE -Wall -Wextra -Wpedantic)
+add_executable(operation main.cpp)
+target_link_libraries(operation PRIVATE operation_runtime)
+install(TARGETS operation RUNTIME DESTINATION bin)
+if(BUILD_TESTING)
+  foreach(test config http postgres worker_pool recovery)
+    add_executable(operation_${test}_tests tests/${test}_tests.cpp)
+    target_link_libraries(operation_${test}_tests PRIVATE operation_runtime)
+    add_test(NAME operation_${test} COMMAND operation_${test}_tests)
+  endforeach()
+  set_tests_properties(operation_postgres PROPERTIES SKIP_RETURN_CODE 77 LABELS integration)
+  set_tests_properties(operation_recovery PROPERTIES SKIP_RETURN_CODE 77 LABELS integration TIMEOUT 30)
+endif()

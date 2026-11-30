@@ -6,14 +6,15 @@
 #
 # La URL del backend se fija en tiempo de compilación con --dart-define, por lo
 # que se pasa como build arg (una imagen = un entorno de API).
+# Contexto requerido: apps/ (incluye el paquete compartido device_auth).
 
 # ---------- Stage 1: build ----------
 FROM debian:bookworm-slim AS build
 
-ARG FLUTTER_VERSION=3.47.7
+ARG FLUTTER_VERSION=3.44.7
 # URL del backend que el NAVEGADOR del usuario debe alcanzar (no la red interna
-# de Docker). Para el stack local contenerizado es el Worker en localhost:8787.
-ARG RESTAURANT_API_URL=http://localhost:8787
+# de Docker). Debe coincidir con PUBLIC_API_ORIGIN del gateway local.
+ARG RESTAURANT_API_URL=https://localhost:8443
 
 ENV DEBIAN_FRONTEND=noninteractive \
     FLUTTER_HOME=/opt/flutter \
@@ -32,8 +33,10 @@ RUN git clone --depth 1 --branch "${FLUTTER_VERSION}" \
     && flutter config --no-analytics \
     && flutter precache --web
 
-WORKDIR /app
-COPY . .
+WORKDIR /workspace
+COPY operational_client ./operational_client
+COPY packages/device_auth ./packages/device_auth
+WORKDIR /workspace/operational_client
 
 RUN flutter pub get \
     && flutter build web --release \
@@ -42,8 +45,8 @@ RUN flutter pub get \
 # ---------- Stage 2: serve ----------
 FROM nginx:1.27-alpine AS serve
 
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=build /app/build/web /usr/share/nginx/html
+COPY operational_client/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /workspace/operational_client/build/web /usr/share/nginx/html
 
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]

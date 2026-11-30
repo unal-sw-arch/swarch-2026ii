@@ -25,7 +25,7 @@ class _ProductDialog extends StatefulWidget {
   });
   final bool spanish;
   final List<CatalogIngredient> ingredients;
-  final List<RoomSummary> secondaryRooms;
+  final List<RoomSummary>? secondaryRooms;
   final CatalogProduct? product;
   final Future<void> Function()? onDeactivate;
   @override
@@ -119,7 +119,13 @@ class _ProductDialogState extends State<_ProductDialog> {
                   ? 'Mostrar desde este menú secundario en:'
                   : 'Expose from this secondary menu in:',
             ),
-            for (final room in widget.secondaryRooms)
+            if (widget.secondaryRooms == null)
+              Text(
+                widget.spanish
+                    ? 'Salones no disponibles. Las asignaciones existentes se conservan.'
+                    : 'Halls unavailable. Existing assignments are preserved.',
+              ),
+            for (final room in widget.secondaryRooms ?? const <RoomSummary>[])
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 value: _halls.contains(room.id),

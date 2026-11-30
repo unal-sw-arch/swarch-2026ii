@@ -1,0 +1,21 @@
+# P3 — HTTPS por gateway https://localhost:8443/api/v1/<servicio>/health (CA del proyecto)
+ATTEMPT 1 class=OK t=0.060 svc=identity
+ATTEMPT 2 class=OK t=0.062 svc=identity
+ATTEMPT 3 class=OK t=0.063 svc=identity
+ATTEMPT 4 class=OK t=0.062 svc=identity
+ATTEMPT 5 class=OK t=0.061 svc=identity
+ATTEMPT 1 class=OK t=0.061 svc=catalog
+ATTEMPT 2 class=OK t=0.062 svc=catalog
+ATTEMPT 3 class=OK t=0.063 svc=catalog
+ATTEMPT 4 class=OK t=0.061 svc=catalog
+ATTEMPT 5 class=OK t=0.062 svc=catalog
+ATTEMPT 1 class=OK t=0.061 svc=operation
+ATTEMPT 2 class=OK t=0.062 svc=operation
+ATTEMPT 3 class=OK t=0.062 svc=operation
+ATTEMPT 4 class=OK t=0.062 svc=operation
+ATTEMPT 5 class=OK t=0.062 svc=operation
+ATTEMPT 1 class=OK t=0.066 svc=reports
+ATTEMPT 2 class=OK t=0.061 svc=reports
+ATTEMPT 3 class=OK t=0.064 svc=reports
+ATTEMPT 4 class=OK t=0.062 svc=reports
+ATTEMPT 5 class=OK t=0.067 svc=reports

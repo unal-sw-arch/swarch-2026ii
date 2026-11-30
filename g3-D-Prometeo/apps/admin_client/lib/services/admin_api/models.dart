@@ -66,6 +66,7 @@ class AdminRevenuePoint {
 class AdminOverviewMetrics {
   const AdminOverviewMetrics({
     required this.salesToday,
+    this.tipToday = 0,
     required this.ordersToday,
     required this.averageTicket,
     required this.points,
@@ -75,6 +76,7 @@ class AdminOverviewMetrics {
   factory AdminOverviewMetrics.fromJson(Map<String, dynamic> json) =>
       AdminOverviewMetrics(
         salesToday: (json['salesToday'] as num).round(),
+        tipToday: (json['tipToday'] as num?)?.round() ?? 0,
         ordersToday: (json['ordersToday'] as num).round(),
         averageTicket: (json['averageTicket'] as num).round(),
         points: (json['points'] as List)
@@ -96,6 +98,10 @@ class AdminOverviewMetrics {
             .toList(),
       );
   final int salesToday;
+
+  /// Propinas del día, separadas de [salesToday].
+  final int tipToday;
+
   final int ordersToday;
   final int averageTicket;
   final List<AdminRevenuePoint> points;
