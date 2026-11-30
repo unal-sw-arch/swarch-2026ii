@@ -1,0 +1,24 @@
+# docker network ls / inspect (después)
+kanasta_data-accounts        internal=true   accounts-db accounts-service 
+kanasta_data-catalog         internal=true   catalog-db catalog-service 
+kanasta_data-notifications   internal=true   notifications-db notifications-service 
+kanasta_data-orders          internal=true   orders-db orders-service 
+kanasta_egress               internal=false  notifications-service 
+kanasta_messaging            internal=true   accounts-service message-broker notifications-service orders-service 
+kanasta_public               internal=false  admin-desktop api-gateway web 
+kanasta_services             internal=true   accounts-service api-gateway catalog-service image-provider notifications-service orders-service 
+
+# docker compose ps (puertos publicados, después)
+accounts-db	
+accounts-service	
+admin-desktop	0.0.0.0:6080->6080/tcp, :::6080->6080/tcp
+api-gateway	0.0.0.0:8000->8000/tcp, :::8000->8000/tcp
+catalog-db	
+catalog-service	
+image-provider	
+message-broker	
+notifications-db	
+notifications-service	8005/tcp
+orders-db	
+orders-service	
+web	0.0.0.0:8080->8080/tcp, :::8080->8080/tcp
