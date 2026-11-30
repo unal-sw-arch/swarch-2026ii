@@ -1,0 +1,15 @@
+{
+  "label": "ANTES (62083a6, sin WAF)",
+  "durationMs": 10002,
+  "legitimate": {
+    "200": 19
+  },
+  "attacker": {
+    "200": 981
+  },
+  "upstreamReceived": {
+    "legitimate": 19,
+    "attacker": 981
+  },
+  "wafAlertsLogged": 0
+}
