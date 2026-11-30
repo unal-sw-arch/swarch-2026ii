@@ -11,7 +11,7 @@ Guía técnica de la integración del patrón **Segmentación de red** (*Network
 | **Equipo** | 3-C |
 | **Proyecto** | Kanasta |
 | **Patrón elegido** | Segmentación de red (opción C) |
-| **Pull Request** | *(pegar aquí la URL del Pull Request)* |
+| **Pull Request** | [https://github.com/unal-sw-arch/swarch-2026ii/pull/32](https://github.com/unal-sw-arch/swarch-2026ii/pull/32) |
 
 | Integrantes |
 |---|
