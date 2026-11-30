@@ -102,7 +102,6 @@ class ComposeTests(unittest.TestCase):
         catalog = self.config["services"]["catalog"]
         env = catalog["environment"]
         identity = self.config["services"]["identity"]["environment"]
-        self.assertEqual(set(catalog["networks"]), {"api", "database", "messaging"})
         for value in ("dbname=prometeo_catalog", "user=prometeo_catalog_service",
                       "sslmode=verify-full", "sslrootcert=/run/tls/ca.crt"):
             self.assertIn(value, env["CATALOG_DATABASE_URL"])
@@ -134,7 +133,6 @@ class ComposeTests(unittest.TestCase):
         operation = self.config["services"]["operation"]
         env = operation["environment"]
         identity = self.config["services"]["identity"]["environment"]
-        self.assertEqual(set(operation["networks"]), {"api", "database", "messaging"})
         for value in ("dbname=prometeo_operation", "user=prometeo_operation_service",
                       "sslmode=verify-full", "sslrootcert=/run/tls/ca.crt"):
             self.assertIn(value, env["OPERATION_DATABASE_URL"])
@@ -180,7 +178,6 @@ class ComposeTests(unittest.TestCase):
         identity = self.config["services"]["identity"]["environment"]
         credentials = dict(line.split("=", 1) for line in
                            (self.output / "rabbitmq/services.env").read_text().splitlines())
-        self.assertEqual(set(realtime["networks"]), {"api", "messaging"})
         self.assertEqual(env["REALTIME_TLS_CERT_FILE"], "/run/tls/realtime.crt")
         self.assertEqual(env["REALTIME_TLS_KEY_FILE"], "/run/tls/realtime.key")
         self.assertEqual(env["REALTIME_JWT_PUBLIC_KEY_FILE"], "/run/secrets/jwt_public.pem")
@@ -220,7 +217,6 @@ class ComposeTests(unittest.TestCase):
         env = identity["environment"]
         credentials = dict(line.split("=", 1) for line in
                            (self.output / "rabbitmq/services.env").read_text().splitlines())
-        self.assertEqual(set(identity["networks"]), {"api", "database", "messaging"})
         for name in ("IDENTITY_RABBITMQ_URL", "IDENTITY_RABBITMQ_USER",
                      "IDENTITY_RABBITMQ_PASSWORD", "IDENTITY_RABBITMQ_TLS_CA"):
             self.assertEqual(env[name], credentials[name])
@@ -314,7 +310,6 @@ class ComposeTests(unittest.TestCase):
         self.assertEqual(mongo["image"], "mongo:8.0")
         self.assertNotIn("ports", mongo)
         self.assertNotIn("expose", mongo)
-        self.assertEqual(set(mongo["networks"]), {"analytics"})
         volume = [mount for mount in mongo["volumes"] if mount["type"] == "volume"]
         self.assertEqual([(mount["source"], mount["target"]) for mount in volume],
                          [("reports_data", "/data/db")])
@@ -339,7 +334,6 @@ class ComposeTests(unittest.TestCase):
         identity = self.config["services"]["identity"]["environment"]
         credentials = dict(line.split("=", 1) for line in
                            (self.output / "rabbitmq/services.env").read_text().splitlines())
-        self.assertEqual(set(reports["networks"]), {"api", "analytics", "messaging"})
         self.assertEqual(env["REPORTS_TLS_CERT_FILE"], "/run/tls/reports.crt")
         self.assertEqual(env["REPORTS_TLS_KEY_FILE"], "/run/tls/reports.key")
         self.assertEqual(env["JWT_PUBLIC_KEY_FILE"], "/run/secrets/jwt_public.pem")
@@ -379,28 +373,28 @@ class ComposeTests(unittest.TestCase):
         self.assertNotIn("15672", rendered)
         self.assertNotIn("rabbitmq_management", rendered)
 
-    def test_rabbitmq_runs_only_on_dedicated_messaging_network(self):
-        rabbitmq = self.config["services"]["rabbitmq"]
-        self.assertEqual(set(rabbitmq["networks"]), {"messaging"})
-        self.assertEqual(set(self.config["networks"]),
-                         {"api", "database", "messaging", "analytics"})
-        self.assertNotIn("default", self.config["networks"])
-        self.assertTrue(self.config["networks"]["messaging"]["internal"])
-        self.assertTrue(self.config["networks"]["database"]["internal"])
+    def test_segmentation_limits_network_membership_to_required_flows(self):
+        internal = {"private_api", "database", "analytics", "messaging", "wss_messaging"}
+        edge = {"https_edge", "wss_edge"}
+        networks = self.config["networks"]
+        self.assertEqual(set(networks), internal | edge)
+        self.assertEqual({name for name, config in networks.items()
+                          if config.get("internal")}, internal)
         expected = {
+            "gateway": {"https_edge", "private_api"},
+            "identity": {"private_api", "database", "messaging"},
+            "catalog": {"private_api", "database", "messaging"},
+            "operation": {"private_api", "database", "messaging"},
+            "reports": {"private_api", "analytics", "messaging"},
             "postgres": {"database"},
-            "identity": {"api", "database", "messaging"},
-            "catalog": {"api", "database", "messaging"},
-            "operation": {"api", "database", "messaging"},
-            "realtime": {"api", "messaging"},
-            "reports": {"api", "analytics", "messaging"},
             "mongo": {"analytics"},
-            "gateway": {"api"},
+            "rabbitmq": {"messaging", "wss_messaging"},
+            "realtime": {"wss_edge", "wss_messaging"},
         }
-        for name, networks in expected.items():
-            self.assertEqual(set(self.config["services"][name]["networks"]), networks)
-        for name in ("postgres", "gateway"):
-            self.assertNotIn("messaging", self.config["services"][name]["networks"])
+        for name, memberships in expected.items():
+            with self.subTest(service=name):
+                self.assertEqual(set(self.config["services"][name]["networks"]),
+                                 memberships)
 
     def test_rabbitmq_uses_dedicated_named_volume(self):
         volume = self.config["volumes"]["rabbitmq_data"]
