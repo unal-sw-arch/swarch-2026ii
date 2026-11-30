@@ -438,61 +438,254 @@ services:
 
 # 7. Verificación y resultados
 
+La evidencia se generó con
+[`scripts/local/collect_security_evidence.sh`](scripts/local/collect_security_evidence.sh)
+en el servidor Linux del laboratorio (`192.168.40.97`, Docker 29.10.1 y
+Compose v5.8.1). Cada prueba se ejecuta **desde el espacio de red del servicio
+que hace de atacante** (contenedor efímero con `--network container:<servicio>`),
+con 5 intentos y un límite de 5 s por intento. Las contraseñas pasan al
+contenedor por variable de entorno y no se imprimen: los logs muestran
+`PGPASSWORD=****`.
+
+| Ubicación | Contenido |
+|---|---|
+| [`docs/security/evidence/logs/baseline_20261130T061617Z/`](docs/security/evidence/logs/baseline_20261130T061617Z/) | Corrida **antes** (versión con el patrón parcial) |
+| [`docs/security/evidence/logs/after_20261130T060148Z/`](docs/security/evidence/logs/after_20261130T060148Z/) | Corrida **después** (segmentación completa) |
+| `docs/security/evidence/screenshots/` | Capturas de la consola del servidor y de la prueba desde otra máquina de la LAN |
+
+Cada carpeta contiene `summary.md` y `summary.tsv` (resultado por prueba),
+`00_entorno.log` (commit, hash del Compose, redes con su marca `internal` y
+puertos publicados), `E0.log` (puertos y escucha en el host) y un `.log` por
+prueba con el comando, los 5 intentos y sus tiempos.
+
 ### 7.1 Línea base (baseline)
 
-Stack arrancado con `scripts/local/start_stack.sh` en operación normal:
-`postgres`, `mongo` y `rabbitmq` sanos (healthchecks en verde), `operation`
-sirviendo HTTPS y consumiendo catálogo por eventos.
+El baseline se tomó con una versión del proyecto que **ya tenía el patrón
+implementado parcialmente**. Por eso no representa el sistema original sin
+controles, sino el punto de partida inmediato de este cambio.
+
+| Dato | Baseline | Después |
+|---|---|---|
+| Commit (`git rev-parse --short HEAD`) | `66002d7` | `df3cf1e` |
+| `sha256` de `docker-compose.yml` | `d98a0aeb…cd560` | `7f8f89ea…c09c049` |
+| Fecha de la corrida (UTC) | 2026-11-30 06:16:17 | 2026-11-30 06:01:48 |
+
+> La corrida *baseline* (06:16 UTC) se ejecutó después de la corrida *después*
+> (06:01 UTC), recreando el stack sobre el commit anterior. Lo que identifica la
+> versión probada en cada caso es el commit y el hash del Compose de su
+> `00_entorno.log`, no la hora.
+
+**Topología observada en el baseline** (`00_entorno.log`):
+
+- `database`, `analytics` y `messaging` ya eran `internal=true`. PostgreSQL,
+  MongoDB y RabbitMQ no publicaban puertos.
+- Existía una única red `api` con `internal=false`, compartida por `gateway`,
+  `identity`, `catalog`, `operation`, `reports` y `realtime`. No existían
+  `https_edge`, `wss_edge`, `private_api` ni `wss_messaging`.
+- Puertos publicados: `gateway` en `0.0.0.0:8443` y `realtime` en
+  `127.0.0.1:9443`.
+
+**Resultado del baseline** (comando:
+`bash scripts/local/collect_security_evidence.sh baseline --lan-host 192.168.40.97`):
+
+| Id | Prueba | Observado (5 intentos) | Máx. t |
+|---|---|---|---|
+| T1 | `catalog` → base `prometeo_operation` con la credencial de `catalog` | 5× `PERM_DENIED` | 0,043 s |
+| T1b | `catalog` → `postgres:5432` (TCP) | 5× `REACHABLE` | 0,008 s |
+| T2 | `catalog` → `mongo:27017` | 5× `DNS_FAIL` | 0,217 s |
+| T3 | `reports` → `postgres:5432` | 5× `DNS_FAIL` | 0,215 s |
+| **T4** | **`catalog` → `realtime:8443` (movimiento lateral)** | **5× `REACHABLE`** | 0,006 s |
+| **T5** | **`catalog` → `1.1.1.1:443` (salida a Internet)** | **5× `REACHABLE`** | 0,160 s |
+| P1 | `operation` → su base: `SELECT 1` | 5× `OK` | 0,049 s |
+| P3 | Cliente → gateway HTTPS → `/health` de las 4 API | 20× `OK` | 0,071 s |
+| E1 | Host → `127.0.0.1:5432` | 5× `BLOCKED_OTHER` | 0,003 s |
+| E2 | Host → `192.168.40.97:5432` | 5× `BLOCKED_OTHER` | 0,003 s |
+
+Lo que muestra esta línea base:
+
+- **Exposición que existía:** un `catalog` comprometido alcanzaba `realtime`
+  (T4) y salía a Internet (T5), porque la red `api` no era interna y reunía a
+  todos los servicios.
+- **Controles que ya existían:** `catalog` no alcanzaba MongoDB (T2), `reports`
+  no resolvía PostgreSQL (T3) y PostgreSQL no estaba publicado (E1, E2).
+- **Frontera `catalog` → `prometeo_operation`:** `catalog` llega al servidor
+  PostgreSQL (T1b) y el motor rechaza el acceso por permisos del rol (T1). Es
+  un control de credenciales, no de red (ver §4 y §7.5).
+
+Una comparación adicional contra la rama base anterior (`ec62ad8`), con la sonda
+`verify_network_segmentation.py`, está en la
+[evidencia de segmentación](docs/security/evidence/network_segmentation.md).
 
 ### 7.2 Entradas de prueba, comportamiento esperado y comandos
 
-> Las medidas provienen de la topología de red del Compose. Donde todavía no se
-> ejecutó el comando en vivo, se marca **No ejecutada** y se indica cómo
-> reproducirla. No se declara aprobada ninguna verificación no corrida.
+| Id | Tipo | Origen → destino | Comportamiento esperado |
+|---|---|---|---|
+| T1 | Denegada | `catalog` → base `prometeo_operation` (credencial de `catalog`) | 5/5 fallan en < 5 s (`permission denied`) |
+| T1b | Informativa | `catalog` → `postgres:5432` (TCP) | Alcanzable: documenta que `catalog` y `operation` comparten `database` |
+| T2 | Denegada | `catalog` → `mongo:27017` | 5/5 fallan en < 5 s (nombre no resuelto) |
+| T3 | Denegada | `reports` → `postgres:5432` | 5/5 fallan en < 5 s (nombre no resuelto) |
+| T4 | Denegada | `catalog` → `realtime:8443` | Baseline alcanzable. Después 5/5 bloqueada |
+| T5 | Denegada | `catalog` → `1.1.1.1:443` | Baseline alcanzable. Después 5/5 bloqueada |
+| P1 | Legítima | `operation` → su base `prometeo_operation`: `SELECT 1` | 5/5 devuelven `1` |
+| P1b | Legítima (control) | `catalog` → su base `prometeo_catalog`: `SELECT 1` | 5/5 devuelven `1` |
+| P2 | Legítima (informativa) | `catalog` → RabbitMQ → `operation` | Consumidor activo y proyección `catalog_products` presente |
+| P3 | Legítima | Cliente → gateway HTTPS → `/api/v1/<servicio>/health` | 20/20 HTTP 200 (4 servicios × 5) |
+| E1, E2 | Exposición | Host → `127.0.0.1:5432` y `192.168.40.97:5432` | 5/5 sin conexión en < 6 s |
+| E3 | Exposición externa | PC `192.168.40.28` → `192.168.40.97:5432` | La conexión TCP falla. Control: `8443` responde |
 
-**a) Prueba denegada — `reports` (no comparte `database`) hacia PostgreSQL.**
-Esperado: fallo de resolución/conexión en < 5 s, 5/5.
+**Requisitos.** Stack levantado con `start_stack.sh` y una imagen local con
+`psql` (`docker pull postgres:17-bookworm` si el script no la encuentra).
 
-```bash
-for i in $(seq 1 5); do
-  timeout 5 docker compose exec -T reports \
-    sh -c 'getent hosts postgres || echo "sin resolver postgres"'
-done
-```
-
-**b) Prueba denegada — cliente externo a PostgreSQL (exposición externa).**
-Esperado: sin respuesta; `5432` no está publicado.
-
-```bash
-# Desde otra máquina de la LAN (o el host), DIRECCION_LAN = IP del servidor
-nc -vz -w 5 DIRECCION_LAN 5432     # debe fallar/time out
-```
-
-**c) Prueba legítima — `operation` sobre su propia base.** Esperado: `SELECT 1`
-responde, 5/5.
+**a) Baseline y después (pruebas T1–T5, P1–P3, E0–E2).** Desde la raíz del
+proyecto, con el stack de cada versión levantado:
 
 ```bash
-for i in $(seq 1 5); do
-  docker compose exec -T postgres \
-    sh -c 'PGPASSWORD="$PROMETEO_OPERATION_DB_PASSWORD" psql \
-      "host=postgres dbname=prometeo_operation user=$PROMETEO_OPERATION_DB_USER \
-       sslmode=verify-full sslrootcert=/run/tls_source/ca.crt" \
-      -tA -c "SELECT 1"'
-done
+# Versión parcial (baseline): commit 66002d7
+git checkout 66002d7
+bash scripts/local/start_stack.sh
+bash scripts/local/collect_security_evidence.sh baseline --lan-host 192.168.40.97
+
+# Versión con la segmentación completa (rama de la entrega)
+git checkout <rama-feature>
+bash scripts/local/start_stack.sh
+bash scripts/local/collect_security_evidence.sh after --lan-host 192.168.40.97
 ```
 
-**d) Prueba legítima — flujo de eventos.** Esperado: `operation` mantiene su
-proyección `catalog_products` tras un cambio de catálogo (recarga por HTTPS si
-hubo hueco; no hay reintento de eventos).
+Opciones útiles: `--attempts N` (por defecto 5), `--egress HOST:PORT` (por
+defecto `1.1.1.1:443`) y `--api-host NOMBRE` (por defecto `localhost`).
+
+**b) Comparación antes/después.**
+
+```bash
+bash scripts/local/collect_security_evidence.sh compare \
+  docs/security/evidence/logs/baseline_20261130T061617Z \
+  docs/security/evidence/logs/after_20261130T060148Z
+```
+
+**c) Qué ejecuta el script en cada prueba.**
+
+- *Bases de datos (T1, P1, P1b):*
+  `psql "host=postgres port=5432 dbname=<base> user=<usuario del servicio> sslmode=verify-full sslrootcert=/ca.crt connect_timeout=5" -tA -c "SELECT 1"`,
+  dentro de un contenedor que comparte la red del servicio origen.
+- *TCP (T1b, T2–T5):* resolución con `getent hosts` y conexión con
+  `timeout 5 bash -c 'exec 3<>/dev/tcp/<host>/<puerto>'`. Clasifica el resultado
+  como `REACHABLE`, `DNS_FAIL`, `TIMEOUT` o `BLOCKED_OTHER`.
+- *Gateway (P3):*
+  `curl --cacert .local/ca/ca.crt https://localhost:8443/api/v1/<servicio>/health`
+  para `identity`, `catalog`, `operation` y `reports`.
+- *Eventos (P2):* `rabbitmqctl list_connections`, `list_queues` y
+  `list_consumers` en el vhost `prometeo-operation-lab`, y
+  `SELECT count(*) FROM catalog_products` como `operation`.
+
+**d) Exposición externa desde otra máquina de la LAN** (E3). El servidor tiene la
+IP `192.168.40.97` y la máquina cliente `192.168.40.28`, ambas en la
+`192.168.40.0/24`:
+
+```powershell
+# Desde la máquina cliente (Windows / PowerShell)
+ipconfig
+ping 192.168.40.97
+Test-NetConnection -ComputerName 192.168.40.97 -Port 5432   # debe fallar
+Test-NetConnection -ComputerName 192.168.40.97 -Port 8443   # control: debe responder
+```
+
+```bash
+# Equivalente desde Linux
+nc -vz -w 5 192.168.40.97 5432   # debe fallar
+```
+
+En el servidor, la IP se confirma con `ip a`.
 
 ### 7.3 Comportamiento observado
 
-- **Topología (estática, verificable ahora):** el Compose confirma que
-  `database`, `messaging` y `analytics` son `internal: true`, que `reports` no
-  pertenece a `database`, y que PostgreSQL/MongoDB/RabbitMQ no publican puertos.
-  Esto sostiene las medidas (a), (b) y la parte de exposición externa.
-- **Pruebas en vivo (a–d):** **No ejecutadas** en esta entrega; se dejan los
-  comandos exactos para reproducirlas con el stack levantado.
+**Resultado de la corrida *después*** (comando:
+`bash scripts/local/collect_security_evidence.sh after --lan-host 192.168.40.97`).
+Las 11 pruebas con resultado esperado coincidieron (`Pruebas con resultado
+distinto al esperado: 0`):
+
+| Id | Prueba | Observado (5 intentos) | Máx. t |
+|---|---|---|---|
+| T1 | `catalog` → base `prometeo_operation` | 5× `PERM_DENIED` | 0,044 s |
+| T1b | `catalog` → `postgres:5432` | 5× `REACHABLE` | 0,006 s |
+| T2 | `catalog` → `mongo:27017` | 5× `DNS_FAIL` | 0,002 s |
+| T3 | `reports` → `postgres:5432` | 5× `DNS_FAIL` | 0,003 s |
+| T4 | `catalog` → `realtime:8443` | 5× `DNS_FAIL` | 0,002 s |
+| T5 | `catalog` → `1.1.1.1:443` | 5× `BLOCKED_OTHER` | 0,002 s |
+| P1 | `operation` → su base: `SELECT 1` | 5× `OK` | 0,045 s |
+| P1b | `catalog` → su base: `SELECT 1` | 5× `OK` | 0,046 s |
+| P3 | Cliente → gateway HTTPS → `/health` de las 4 API | 20× `OK` | 0,067 s |
+| E1 | Host → `127.0.0.1:5432` | 5× `BLOCKED_OTHER` | 0,004 s |
+| E2 | Host → `192.168.40.97:5432` | 5× `BLOCKED_OTHER` | 0,003 s |
+
+La topología de `after_20261130T060148Z/00_entorno.log` confirma que todas las
+redes de servicio son `internal=true` (`private_api`, `database`, `analytics`,
+`messaging`, `wss_messaging`). Solo `https_edge` (gateway) y `wss_edge`
+(realtime) son redes de borde. `catalog` ya no pertenece a una red con salida.
+
+**Comparación antes/después** (salida de `collect_security_evidence.sh compare`):
+
+| Id | Prueba | Antes (baseline) | Después (segmentación) | Cambió |
+|---|---|---|---|---|
+| T1 | `catalog` → base `prometeo_operation` | 5× `PERM_DENIED` | 5× `PERM_DENIED` | no |
+| T1b | `catalog` → `postgres:5432` | 5× `REACHABLE` | 5× `REACHABLE` | no |
+| T2 | `catalog` → `mongo:27017` | 5× `DNS_FAIL` | 5× `DNS_FAIL` | no |
+| T3 | `reports` → `postgres:5432` | 5× `DNS_FAIL` | 5× `DNS_FAIL` | no |
+| **T4** | **`catalog` → `realtime:8443`** | **5× `REACHABLE`** | **5× `DNS_FAIL`** | **sí** |
+| **T5** | **`catalog` → `1.1.1.1:443`** | **5× `REACHABLE`** | **5× `BLOCKED_OTHER`** | **sí** |
+| P1 | `operation` → su base: `SELECT 1` | 5× `OK` | 5× `OK` | no |
+| P1b | `catalog` → su base: `SELECT 1` | 5× `OK` | 5× `OK` | no |
+| P3 | Cliente → gateway → 4 API | 20× `OK` | 20× `OK` | no |
+| E1 | Host → `127.0.0.1:5432` | 5× `BLOCKED_OTHER` | 5× `BLOCKED_OTHER` | no |
+| E2 | Host → `192.168.40.97:5432` | 5× `BLOCKED_OTHER` | 5× `BLOCKED_OTHER` | no |
+
+Los dos cambios son los movimientos de un servicio comprometido que el baseline
+permitía: llegar a `realtime` (T4) y salir a Internet (T5). El resto no cambió:
+los controles de T1–T3 y E1–E2 ya existían en el baseline y siguen funcionando,
+y las rutas legítimas (P1, P1b, P3) **no se degradaron**.
+
+**Cumplimiento de la medida de respuesta (§4):**
+
+| Criterio | Resultado | Evidencia |
+|---|---|---|
+| Denegada: `catalog` → base de `operation`, 5/5 fallan en < 5 s | **Cumple**, con un matiz: 5/5 rechazadas con `permission denied for database "prometeo_operation"` en máx. 0,044 s. El rechazo lo hace PostgreSQL por el rol, **no la red**, porque `catalog` y `operation` comparten `database` | `T1.log`, `T1b.log` |
+| Denegada por red (nombre no resuelto) | **Cumple** para `reports` → PostgreSQL (T3: 5/5, máx. 0,003 s) y `catalog` → MongoDB (T2: 5/5, máx. 0,002 s) | `T2.log`, `T3.log` |
+| Legítima: `operation` ejecuta `SELECT 1` en su base, 5/5 | **Cumple**: 5/5 devuelven `1`, máx. 0,045 s | `P1.log` |
+| Legítima: `operation` sigue recibiendo el catálogo por eventos | **Cumple como estado observado** (ver abajo) | `P2.log` |
+| Legítima: el cliente sigue usando la API por el gateway | **Cumple**: 20/20 HTTP 200 | `P3.log` |
+| Exposición externa: `5432` no accesible desde fuera de Docker | **Cumple**: E1 y E2 5/5 sin conexión, `E0.log` sin puertos publicados ni escucha en `5432`, y la prueba desde otra máquina falla | `E0.log`, `E1.log`, `E2.log`, capturas |
+
+**Eventos RabbitMQ (P2).** En `after_20261130T060148Z/P2.log`, `operation`
+(`prometeo_operation_service`) y `catalog` (`prometeo_catalog_publisher`) tienen
+conexión `running` en el vhost `prometeo-operation-lab`. La cola
+`prometeo.operation.catalog.q` tiene 1 consumidor y 0 mensajes pendientes, y la
+tabla `catalog_products` de `operation` tiene 1 fila. El baseline muestra lo
+mismo. Esta corrida muestra que el camino de eventos está conectado y sin
+acumulación; no publica un cambio de catálogo nuevo. La entrega de un evento
+real quedó comprobada en la
+[integración de pedidos](docs/security/evidence/network_segmentation.md), que
+verificó la proyección de catálogo en `operation` tras un evento de RabbitMQ.
+
+**Exposición externa desde otra máquina de la LAN (E3).** Capturas en
+`docs/security/evidence/screenshots/`:
+
+| Captura | Qué muestra |
+|---|---|
+| ![IP del servidor](docs/security/evidence/screenshots/ip_local.png) | `ip a` en el servidor: `wlo1` con `192.168.40.97/24` |
+| ![IP de la máquina cliente](docs/security/evidence/screenshots/ip_externo.png) | `ipconfig` en la máquina cliente: `192.168.40.28`, máscara `255.255.255.0` (misma LAN) |
+| ![Ping al servidor](docs/security/evidence/screenshots/ping_externo.png) | `ping 192.168.40.97`: 4 enviados, 4 recibidos, 0 % perdidos. El servidor es alcanzable |
+| ![Puerto 5432](docs/security/evidence/screenshots/test_servicio.png) | `Test-NetConnection … -Port 5432`: `TcpTestSucceeded : False` con `PingSucceeded : True` |
+| ![Puerto 8443](docs/security/evidence/screenshots/test_gateway.png) | `Test-NetConnection … -Port 8443`: `TcpTestSucceeded : True`. Control: el gateway sí es accesible |
+
+Con el servidor alcanzable por ping y el gateway abierto, la falla de `5432`
+corresponde a un puerto no publicado y no a una caída de red.
+
+**Capturas de la ejecución del script.**
+
+| Captura | Qué muestra |
+|---|---|
+| ![Baseline](docs/security/evidence/screenshots/logs_base.png) | Salida de `collect_security_evidence.sh baseline --lan-host 192.168.40.97`: T4 y T5 alcanzables, 0 pruebas distintas de lo esperado |
+| ![Después](docs/security/evidence/screenshots/logs_after.png) | Salida de `collect_security_evidence.sh after --lan-host 192.168.40.97`: T4 y T5 bloqueadas, 0 pruebas distintas de lo esperado |
+| ![Comparativa](docs/security/evidence/screenshots/comparativa.png) | Salida de `collect_security_evidence.sh compare …`: T4 y T5 son las dos filas con `Cambió = sí` |
 
 ### 7.4 Verificaciones del código presente
 
@@ -509,11 +702,31 @@ scripts/infra en `scripts/` y `database/postgres/tests`.
 
 ### 7.5 Limitaciones y discusión
 
-- La frontera `catalog → prometeo_operation` **no** es hoy un aislamiento de red
-  puro: ambos comparten la red `database`. Se apoya en permisos de usuario por
-  base. Para convertirla en aislamiento de red hay dos caminos: (1) un clúster
+- **La frontera `catalog` → `prometeo_operation` no es aislamiento de red.**
+  `catalog` y `operation` comparten `database`: T1b muestra que `catalog` alcanza
+  el listener de PostgreSQL y T1 muestra que el acceso se rechaza por permisos
+  del rol. Un `catalog` comprometido que obtuviera la credencial de otro dominio
+  o escalara privilegios en PostgreSQL ya no encontraría una barrera de red.
+  Para convertirla en aislamiento de red hay dos caminos: (1) un clúster
   PostgreSQL por dominio en su propia red interna, o (2) políticas de red más
   finas. Ambos requieren aprobación por el costo en recursos.
+- **El baseline es una versión parcial.** T1, T2, T3, E1 y E2 ya se cumplían
+  antes del cambio, así que esta comparación solo demuestra mejora en T4 y T5.
+  La corrida *baseline* se ejecutó después de la corrida *después*, sobre el
+  commit `66002d7`.
+- **Las sondas simulan al atacante.** Cada prueba usa el espacio de red de
+  `catalog`, `reports` u `operation`, pero no hay un proceso realmente
+  comprometido. Valida la topología, no vulnerabilidades dentro del servicio.
+- **E1 y E2 se ejecutan en el propio servidor.** Prueban que `5432` no está
+  publicado ni escucha en el host. La prueba desde otra máquina (E3) se hizo en
+  un solo intento con `Test-NetConnection`, que no distingue conexión rechazada
+  de paquete descartado ni mide el tiempo. No se probó un firewall del host.
+- **P2 es informativa.** Muestra consumidores y cola sin pendientes, no un evento
+  nuevo en esa corrida.
+- **Alcance de la evidencia.** Una sola corrida por versión, 5 intentos por
+  prueba, sobre un laboratorio con Docker en Linux. Discovery (UDP `5354`) y
+  el tráfico WSS no forman parte de estas pruebas. El resultado no equivale a
+  protección frente a todo ataque.
 - `reports → MongoDB` usa `mongodb://` sin TLS dentro de la red interna; es una
   diferencia conocida frente al diagrama.
 - La publicación de eventos es *best-effort*: sin outbox ni reintento.

@@ -1,0 +1,9 @@
+# T4 — catalog → realtime:8443 (movimiento lateral)
+# fecha: 2026-11-30T06:16:25Z  modo: baseline
+# origen: namespace de red del servicio 'catalog'  destino: realtime:8443
+# comando: docker run --rm -i --network container:<catalog> --entrypoint bash <imagen postgres del proyecto> -s  (HOST=realtime PORT=8443; getent + /dev/tcp, timeout 5 s)
+ATTEMPT 1 rc=0 class=REACHABLE t=0.006
+ATTEMPT 2 rc=0 class=REACHABLE t=0.006
+ATTEMPT 3 rc=0 class=REACHABLE t=0.006
+ATTEMPT 4 rc=0 class=REACHABLE t=0.005
+ATTEMPT 5 rc=0 class=REACHABLE t=0.006
