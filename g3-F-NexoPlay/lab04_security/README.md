@@ -1,7 +1,7 @@
 # Laboratorio 4 — Seguridad: Web Application Firewall en el API Gateway de NexoPlay
 
 **Curso:** Arquitectura de Software · 2026-II · Universidad Nacional de Colombia
-**Pull Request:** `PR_URL_PENDIENTE`
+**Pull Request:** https://github.com/unal-sw-arch/swarch-2026ii/pull/30
 
 ---
 
