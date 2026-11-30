@@ -132,7 +132,7 @@ services:
       rabbitmq:
         condition: service_healthy
     networks:
-      - api
+      - private_api
       - database
       - messaging
 
@@ -178,7 +178,7 @@ services:
       rabbitmq:
         condition: service_healthy
     networks:
-      - api
+      - private_api
       - database
       - messaging
 
@@ -231,7 +231,7 @@ services:
       rabbitmq:
         condition: service_healthy
     networks:
-      - api
+      - private_api
       - database
       - messaging
 
@@ -279,7 +279,7 @@ services:
       rabbitmq:
         condition: service_healthy
     networks:
-      - api
+      - private_api
       - analytics
       - messaging
 
@@ -334,8 +334,8 @@ services:
       rabbitmq:
         condition: service_healthy
     networks:
-      - api
-      - messaging
+      - wss_edge
+      - wss_messaging
 
   gateway:
     build:
@@ -368,7 +368,8 @@ services:
       reports:
         condition: service_started
     networks:
-      - api
+      - https_edge
+      - private_api
 
   # Descubrimiento LAN por UDP broadcast. Comparte la red del host para
   # anunciar la IP de la interfaz correcta en cualquier red, sin DNS ni IP fija.
@@ -439,6 +440,7 @@ services:
       start_period: 60s
     networks:
       - messaging
+      - wss_messaging
 
 volumes:
   identity_cluster_data:
@@ -446,10 +448,17 @@ volumes:
   reports_data:
 
 networks:
-  api:
+  # Cada entrada publicada tiene su propia red de borde.
+  https_edge:
+  wss_edge:
+  private_api:
+    internal: true
   database:
     internal: true
   messaging:
+    internal: true
+  # RabbitMQ es el único punto común entre WSS y la mensajería de las API.
+  wss_messaging:
     internal: true
   analytics:
     internal: true

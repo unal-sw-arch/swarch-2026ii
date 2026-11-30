@@ -88,25 +88,26 @@ servicios es **asíncrona por RabbitMQ**, no por llamadas directas.
 
 ### 2.4 Zonas de red (segmentación Docker)
 
-El `docker-compose.yml` define cuatro redes; tres son **`internal: true`**, lo
-que las aísla del host y de la LAN:
+El [Docker Compose](docker-compose.yml) define dos redes de borde y cinco
+redes privadas con `internal: true`.
 
 | Red | `internal` | Miembros | Propósito |
 |---|---|---|---|
-| `api` | no | gateway, identity, catalog, operation, reports, realtime | Tráfico HTTPS gateway↔servicios |
-| `database` | **sí** | postgres, identity, catalog, operation | Acceso a PostgreSQL |
-| `messaging` | **sí** | rabbitmq, identity, catalog, operation, reports, realtime | Bus de eventos |
-| `analytics` | **sí** | mongo, reports | Proyecciones de reportes |
+| `https_edge` | no | gateway | Entrada HTTPS de la API |
+| `wss_edge` | no | realtime | Entrada WSS directa |
+| `private_api` | sí | gateway, identity, catalog, operation, reports | HTTPS interno hacia las cuatro API |
+| `database` | sí | postgres, identity, catalog, operation | Acceso a PostgreSQL |
+| `analytics` | sí | mongo, reports | Proyecciones de reportes |
+| `messaging` | sí | rabbitmq, identity, catalog, operation, reports | Mensajería de las API |
+| `wss_messaging` | sí | rabbitmq, realtime | Mensajería de Realtime |
 
-Consecuencias de seguridad de esta topología:
+Realtime comparte `wss_messaging` únicamente con RabbitMQ. Las API usan
+`messaging` para conectarse al mismo broker. Los siete servicios internos
+carecen de puertos publicados. Identidad, Catálogo y Operación comparten
+el servidor PostgreSQL en `database`. Cada rol tiene permisos para su base.
 
-- Un servicio solo alcanza una base si **comparte la red** de esa base. `reports`
-  no está en `database`, así que **no puede** abrir PostgreSQL; `mongo` solo es
-  alcanzable desde `reports` (red `analytics`).
-- Las redes de datos y mensajería son internas: **ningún puerto de PostgreSQL,
-  MongoDB o RabbitMQ se publica al host**. No son accesibles desde otra máquina
-  de la LAN.
-- Solo el gateway (`8443`) y `realtime` (`9443`) publican puertos al host.
+[Vista de despliegue](docs/security/network_segmentation.md) y
+[evidencia del laboratorio](docs/security/evidence/network_segmentation.md).
 
 ### 2.5 Cambios introducidos frente a la arquitectura anterior
 
@@ -123,31 +124,24 @@ Consecuencias de seguridad de esta topología:
 - **Gateway NGINX** como único punto de entrada HTTPS en lugar del router del
   Worker.
 
-### 2.6 Otras tácticas de seguridad incorporadas en esta entrega
+### 2.6 Controles de seguridad complementarios
 
-El patrón elegido para el escenario de calidad es **Network Segmentation**
-(táctica *limitar el acceso*). Además, esta entrega incorpora otras tácticas del
-documento guía del laboratorio, que antes no estaban en el proyecto:
+**Network Segmentation** realiza la táctica de limitar el acceso en este
+entregable. El despliegue también usa estos controles:
 
-- **Secure Channel (cifrar datos / resistir ataques).** Todo el transporte va
-  cifrado: HTTPS/TLS clientes↔gateway y gateway↔servicios, WSS para tiempo real,
-  PostgreSQL con `sslmode=verify-full` contra la CA de desarrollo y RabbitMQ por
-  AMQP 0-9-1 sobre TLS. (Diferencia conocida: `reports`→MongoDB aún usa
-  `mongodb://` sin TLS dentro de la red interna.)
-- **Reverse Proxy (limitar el acceso / resistir ataques).** El gateway NGINX es
-  el único punto de entrada publicado: enruta a cada servicio dueño del
-  comportamiento, sin reglas de negocio, de modo que los backends no quedan
-  expuestos directamente a la red no confiable.
-- **Autenticación con prueba de posesión (JWT + DPoP).** Los tokens duran 12
-  horas y van ligados a la clave de la instalación; copiar solo el token no
-  permite reutilizarlo en otro dispositivo.
-- **Secretos fuera del repositorio y mínimo privilegio.** El material TLS/JWT y
-  las credenciales se generan en `.local/` (archivos `0600`) y se montan de solo
-  lectura; cada servicio recibe un usuario de base distinto por dominio. Los
-  contenedores corren como usuario no root (`no-new-privileges`, `read_only`
-  donde aplica).
-
-El patrón **WAF** del documento guía no se implementa en esta entrega.
+- **Canales cifrados.** HTTPS protege el tramo cliente–Gateway y el tramo
+  Gateway–API. Realtime usa WSS, PostgreSQL usa TLS con `sslmode=verify-full`
+  y RabbitMQ usa AMQP sobre TLS. Reports accede a MongoDB mediante
+  `mongodb://` dentro de `analytics`. Discovery usa UDP broadcast.
+- **Reverse proxy.** NGINX es la entrada HTTPS de las cuatro API REST y
+  verifica los certificados de sus servicios internos. Realtime expone
+  su propia entrada WSS.
+- **JWT con DPoP.** Los tokens duran 12 horas y están ligados a la clave de
+  instalación. La prueba de posesión es necesaria para usarlos.
+- **Gestión de secretos y permisos.** El material privado de desarrollo se
+  genera en `.local/` con permisos restringidos. Los archivos de claves
+  que requieren los servicios se montan en solo lectura. PostgreSQL usa
+  credenciales por dominio y RabbitMQ aplica permisos por cuenta.
 
 ---
 
@@ -248,35 +242,57 @@ Todos los comandos siguientes se ejecutan desde `g3-D-Prometeo/`.
 
 ### 5.3 Preparar secretos y arrancar el stack
 
-El script `prepare_dev.py` genera el material TLS, las claves JWT y las
-credenciales en `.local/`; `start_stack.sh` espera a PostgreSQL/RabbitMQ, aplica
-migraciones, ejecuta la provisión AMQP idempotente y levanta todos los
-servicios. Sustituye `DIRECCION_LAN` por la IP o nombre del servidor.
+`start_stack.sh --prepare` ejecuta `prepare_dev.py` para generar certificados,
+claves JWT y credenciales en `.local/`. Luego espera a PostgreSQL y RabbitMQ,
+aplica las migraciones pendientes, provisiona AMQP y arranca el despliegue
+completo con el perfil `realtime`.
+
+Para un laboratorio en el mismo equipo:
 
 ```bash
-# Primera vez: prepara .local y arranca TODO el stack
-scripts/local/start_stack.sh --prepare \
-  --host prometeo --host DIRECCION_LAN --enable-development-fixtures
-
-# Siguientes veces (--no-build reutiliza las imágenes ya construidas)
-scripts/local/start_stack.sh
+bash scripts/local/start_stack.sh --prepare --host localhost
 ```
 
-El stack levanta: PostgreSQL, MongoDB, RabbitMQ, los servicios `identity`,
-`catalog`, `operation`, `reports`, `realtime`, el gateway NGINX y el
-descubrimiento LAN.
+Para clientes en la LAN, sustituye `DIRECCION_LAN` por la IP o el nombre de
+red del servidor. El primer `--host` establece el origen de HTTPS y WSS.
+
+```bash
+bash scripts/local/start_stack.sh --prepare --host prometeo --host DIRECCION_LAN
+```
+
+Agrega `--enable-development-fixtures` al preparar un laboratorio nuevo si
+necesitas los usuarios de prueba de la sección 5.6. Tras cambiar a la rama
+con la implementación, vuelve a arrancar con los secretos y volúmenes
+existentes. Compose crea `private_api` y vuelve a conectar los contenedores
+a la nueva topología.
+
+```bash
+bash scripts/local/start_stack.sh
+docker compose --env-file .local/dev.env --profile realtime ps
+```
+
+`--no-build` permite reutilizar imágenes ya construidas. La
+[guía de segmentación](docs/security/network_segmentation.md) reúne el
+procedimiento de verificación en un laboratorio.
 
 ### 5.4 Puertos publicados
 
-| Puerto host | Servicio | Protocolo |
+| Puerto del host | Servicio de Compose | Implementación |
 |---|---|---|
-| `8443` | `api_gateway` (NGINX) | HTTPS (REST) |
-| `9443` | `realtime` | WSS |
-| `5354/udp` | `discovery` | UDP broadcast (red del host) |
+| `8443/tcp` | `gateway` (NGINX) | HTTPS de la API, publicado hacia el puerto `443` del contenedor |
+| `9443/tcp` | `realtime` | WSS directo con el perfil `realtime`, publicado hacia el puerto `8443` del contenedor |
+| `5354/udp` | `discovery` | Difusión UDP mediante `network_mode: host` |
 
-PostgreSQL, MongoDB y RabbitMQ **no publican puertos**: viven en redes Docker
-internas. Si hay firewall en la LAN, debe permitir `5354/udp`, `8443/tcp` y
-`9443/tcp`.
+Gateway publica en las interfaces del host con la configuración predeterminada.
+El bind de Realtime se configura en `REALTIME_HTTPS_BIND`: la preparación
+usa `127.0.0.1` si el primer `--host` es loopback y `0.0.0.0` para una
+dirección o nombre de LAN. Discovery escucha directamente en la red del
+host. Los cuatro servicios REST, PostgreSQL, MongoDB y RabbitMQ carecen de
+mapeos de puertos.
+
+Para verificar desde un solo equipo, restringe el acceso desde la LAN mediante
+el firewall del laboratorio. El tráfico requerido para el despliegue en la LAN
+usa HTTPS y WSS desde los clientes y difusión UDP para el descubrimiento.
 
 ### 5.5 Lanzar un cliente Flutter
 
@@ -319,58 +335,66 @@ copiar solo el token no permite reutilizarlo en otro dispositivo.
 
 # 6. Relevant code/configuration:
 
+Los extractos corresponden al [Docker Compose de Prometeo](docker-compose.yml).
 
-### 6.1 Redes internas — `docker-compose.yml`
-
-La segmentación que sostiene el escenario de seguridad se declara al final del
-Compose:
+### 6.1 Declaración de segmentos
 
 ```yaml
 networks:
-  api:
+  # Cada entrada publicada tiene su propia red de borde.
+  https_edge:
+  wss_edge:
+  private_api:
+    internal: true
   database:
     internal: true
   messaging:
+    internal: true
+  # RabbitMQ es el único punto común entre WSS y la mensajería de las API.
+  wss_messaging:
     internal: true
   analytics:
     internal: true
 ```
 
-`internal: true` impide que esas redes tengan gateway hacia el host/LAN. Como
-PostgreSQL, MongoDB y RabbitMQ solo están en redes internas y no declaran
-`ports:`, quedan inalcanzables desde fuera de Docker.
-
-### 6.2 Pertenencia de red por servicio — `docker-compose.yml`
-
-`reports` nunca entra en la red `database`, por lo que no puede abrir
-PostgreSQL:
+### 6.2 Pertenencia de red por servicio
 
 ```yaml
-  reports:
-    # ...
+services:
+  gateway:
     networks:
-      - api
+      - https_edge
+      - private_api
+
+  realtime:
+    networks:
+      - wss_edge
+      - wss_messaging
+
+  rabbitmq:
+    networks:
+      - messaging
+      - wss_messaging
+
+  reports:
+    networks:
+      - private_api
       - analytics
       - messaging
-```
 
-Mientras que `operation` sí comparte `database` para su propia base:
-
-```yaml
   operation:
-    # ...
     networks:
-      - api
+      - private_api
       - database
       - messaging
 ```
 
-### 6.3 Conexión por dominio con TLS verificado — `docker-compose.yml`
-
-Cada servicio recibe su propia base, con usuario propio y verificación TLS
-completa contra la CA de desarrollo:
+### 6.3 Conexión por dominio con TLS verificado
 
 ```yaml
+services:
+  operation:
+    environment:
       OPERATION_DATABASE_URL: >-
         host=postgres port=5432 dbname=prometeo_operation
         user=${PROMETEO_OPERATION_DB_USER:?Falta usuario operación}
@@ -378,18 +402,29 @@ completa contra la CA de desarrollo:
         sslmode=verify-full sslrootcert=/run/tls/ca.crt connect_timeout=5
 ```
 
-### 6.4 Único punto de entrada publicado — `docker-compose.yml`
+`operation` autentica la conexión con su usuario y verifica la identidad de
+PostgreSQL mediante la CA. `catalog` también alcanza el listener `postgres:5432`
+por la red compartida `database`. Una denegación de acceso de ese usuario a
+`prometeo_operation` corresponde a la política de PostgreSQL.
+La sonda comprueba la frontera de red desde Reports hacia PostgreSQL.
+[Ver evidencia](docs/security/evidence/network_segmentation.md).
 
-Solo el gateway expone un puerto al host; es la única ruta HTTPS de los
-clientes:
+### 6.4 Entradas HTTPS, WSS y descubrimiento
 
 ```yaml
+services:
   gateway:
-    build:
-      context: ./api_gateway
-      target: runtime
     ports:
       - "${PUBLIC_HTTPS_PORT:-8443}:443"
+
+  realtime:
+    profiles:
+      - realtime
+    ports:
+      - "${REALTIME_HTTPS_BIND:-127.0.0.1}:${REALTIME_HTTPS_PORT:-9443}:8443"
+
+  discovery:
+    network_mode: host
 ```
 
 ---
