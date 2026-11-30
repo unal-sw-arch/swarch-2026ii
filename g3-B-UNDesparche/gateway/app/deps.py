@@ -6,6 +6,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import ValidationError
 
+from . import config
 from .cache import get_cached_user, save_user_in_cache
 from .clients import create_user_in_users, get_user_by_firebase_uid
 from .firebase import (
@@ -81,6 +82,8 @@ async def _authenticate(id_token: str) -> CurrentUser:
     5. Rechaza con 403 a las cuentas bloqueadas (is_active=False) y devuelve al usuario.
     """
     if id_token.startswith("demo_user_") or id_token.startswith("mock_"):
+        if not config.ALLOW_DEMO_AUTH:
+            raise _unauthorized("Demo authentication tokens are disabled.")
         if id_token.startswith("demo_user_"):
             email = id_token.replace("demo_user_", "").strip().lower()
         else:

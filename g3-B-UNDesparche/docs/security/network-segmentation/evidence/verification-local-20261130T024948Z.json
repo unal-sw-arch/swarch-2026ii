@@ -1,0 +1,3586 @@
+{
+  "metadata": {
+    "timestamp_utc": "2026-11-30T02:47:12.601871+00:00",
+    "mode": "local",
+    "target_host": "127.0.0.1",
+    "source_host": "DESKTOP-25V4FD3",
+    "source_label": "local-host (DESKTOP-25V4FD3)",
+    "attempts_per_target": 3,
+    "timeout_seconds": 5.0,
+    "topology": {
+      "project": "g3-b-undesparche",
+      "services": {
+        "frontend": {
+          "container": "frontend_web",
+          "state": "running",
+          "health": "healthy",
+          "published_ports": [
+            5172
+          ],
+          "networks": {
+            "public": "172.22.0.2"
+          }
+        },
+        "notifications_service": {
+          "container": "notifications_service",
+          "state": "running",
+          "health": "healthy",
+          "published_ports": [],
+          "networks": {
+            "egress_notifications": "172.27.0.2",
+            "messaging": "172.21.0.4"
+          }
+        },
+        "rabbitmq": {
+          "container": "rabbitmq",
+          "state": "running",
+          "health": "healthy",
+          "published_ports": [],
+          "networks": {
+            "messaging": "172.21.0.3"
+          }
+        },
+        "db": {
+          "container": "undesparche_db",
+          "state": "running",
+          "health": "healthy",
+          "published_ports": [],
+          "networks": {
+            "data": "172.24.0.2"
+          }
+        },
+        "events": {
+          "container": "undesparche_events_service",
+          "state": "running",
+          "health": "healthy",
+          "published_ports": [],
+          "networks": {
+            "backend": "172.23.0.4",
+            "data": "172.24.0.5",
+            "egress_events": "172.26.0.2",
+            "messaging": "172.21.0.2"
+          }
+        },
+        "gateway": {
+          "container": "undesparche_gateway",
+          "state": "running",
+          "health": "healthy",
+          "published_ports": [
+            8000
+          ],
+          "networks": {
+            "backend": "172.23.0.2",
+            "public": "172.22.0.3"
+          }
+        },
+        "inventory": {
+          "container": "undesparche_inventory_service",
+          "state": "running",
+          "health": "healthy",
+          "published_ports": [],
+          "networks": {
+            "backend": "172.23.0.5",
+            "data": "172.24.0.3",
+            "egress_inventory": "172.25.0.2",
+            "messaging": "172.21.0.5"
+          }
+        },
+        "users": {
+          "container": "undesparche_users_service",
+          "state": "running",
+          "health": "healthy",
+          "published_ports": [],
+          "networks": {
+            "backend": "172.23.0.3",
+            "data": "172.24.0.4"
+          }
+        }
+      },
+      "networks": {
+        "public": {
+          "full_name": "g3-b-undesparche_public",
+          "internal": false,
+          "driver": "bridge",
+          "containers": {
+            "undesparche_gateway": "172.22.0.3",
+            "frontend_web": "172.22.0.2"
+          }
+        },
+        "backend": {
+          "full_name": "g3-b-undesparche_backend",
+          "internal": true,
+          "driver": "bridge",
+          "containers": {
+            "undesparche_gateway": "172.23.0.2",
+            "undesparche_inventory_service": "172.23.0.5",
+            "undesparche_users_service": "172.23.0.3",
+            "undesparche_events_service": "172.23.0.4"
+          }
+        },
+        "data": {
+          "full_name": "g3-b-undesparche_data",
+          "internal": true,
+          "driver": "bridge",
+          "containers": {
+            "undesparche_db": "172.24.0.2",
+            "undesparche_inventory_service": "172.24.0.3",
+            "undesparche_users_service": "172.24.0.4",
+            "undesparche_events_service": "172.24.0.5"
+          }
+        },
+        "messaging": {
+          "full_name": "g3-b-undesparche_messaging",
+          "internal": true,
+          "driver": "bridge",
+          "containers": {
+            "rabbitmq": "172.21.0.3",
+            "undesparche_inventory_service": "172.21.0.5",
+            "notifications_service": "172.21.0.4",
+            "undesparche_events_service": "172.21.0.2"
+          }
+        },
+        "egress_events": {
+          "full_name": "g3-b-undesparche_egress_events",
+          "internal": false,
+          "driver": "bridge",
+          "containers": {
+            "undesparche_events_service": "172.26.0.2"
+          }
+        },
+        "egress_inventory": {
+          "full_name": "g3-b-undesparche_egress_inventory",
+          "internal": false,
+          "driver": "bridge",
+          "containers": {
+            "undesparche_inventory_service": "172.25.0.2"
+          }
+        },
+        "egress_notifications": {
+          "full_name": "g3-b-undesparche_egress_notifications",
+          "internal": false,
+          "driver": "bridge",
+          "containers": {
+            "notifications_service": "172.27.0.2"
+          }
+        }
+      }
+    },
+    "topology_after_recreate": {
+      "project": "g3-b-undesparche",
+      "services": {
+        "frontend": {
+          "container": "frontend_web",
+          "state": "running",
+          "health": "healthy",
+          "published_ports": [
+            5172
+          ],
+          "networks": {
+            "public": "172.22.0.3"
+          }
+        },
+        "notifications_service": {
+          "container": "notifications_service",
+          "state": "running",
+          "health": "healthy",
+          "published_ports": [],
+          "networks": {
+            "egress_notifications": "172.27.0.2",
+            "messaging": "172.21.0.5"
+          }
+        },
+        "rabbitmq": {
+          "container": "rabbitmq",
+          "state": "running",
+          "health": "healthy",
+          "published_ports": [],
+          "networks": {
+            "messaging": "172.21.0.2"
+          }
+        },
+        "db": {
+          "container": "undesparche_db",
+          "state": "running",
+          "health": "healthy",
+          "published_ports": [],
+          "networks": {
+            "data": "172.24.0.2"
+          }
+        },
+        "events": {
+          "container": "undesparche_events_service",
+          "state": "running",
+          "health": "healthy",
+          "published_ports": [],
+          "networks": {
+            "backend": "172.23.0.3",
+            "data": "172.24.0.4",
+            "egress_events": "172.26.0.2",
+            "messaging": "172.21.0.4"
+          }
+        },
+        "gateway": {
+          "container": "undesparche_gateway",
+          "state": "running",
+          "health": "healthy",
+          "published_ports": [
+            8000
+          ],
+          "networks": {
+            "backend": "172.23.0.5",
+            "public": "172.22.0.2"
+          }
+        },
+        "inventory": {
+          "container": "undesparche_inventory_service",
+          "state": "running",
+          "health": "healthy",
+          "published_ports": [],
+          "networks": {
+            "backend": "172.23.0.2",
+            "data": "172.24.0.3",
+            "egress_inventory": "172.25.0.2",
+            "messaging": "172.21.0.3"
+          }
+        },
+        "users": {
+          "container": "undesparche_users_service",
+          "state": "running",
+          "health": "healthy",
+          "published_ports": [],
+          "networks": {
+            "backend": "172.23.0.4",
+            "data": "172.24.0.5"
+          }
+        }
+      },
+      "networks": {
+        "public": {
+          "full_name": "g3-b-undesparche_public",
+          "internal": false,
+          "driver": "bridge",
+          "containers": {
+            "frontend_web": "172.22.0.3",
+            "undesparche_gateway": "172.22.0.2"
+          }
+        },
+        "backend": {
+          "full_name": "g3-b-undesparche_backend",
+          "internal": true,
+          "driver": "bridge",
+          "containers": {
+            "undesparche_events_service": "172.23.0.3",
+            "undesparche_users_service": "172.23.0.4",
+            "undesparche_inventory_service": "172.23.0.2",
+            "undesparche_gateway": "172.23.0.5"
+          }
+        },
+        "data": {
+          "full_name": "g3-b-undesparche_data",
+          "internal": true,
+          "driver": "bridge",
+          "containers": {
+            "undesparche_events_service": "172.24.0.4",
+            "undesparche_users_service": "172.24.0.5",
+            "undesparche_db": "172.24.0.2",
+            "undesparche_inventory_service": "172.24.0.3"
+          }
+        },
+        "messaging": {
+          "full_name": "g3-b-undesparche_messaging",
+          "internal": true,
+          "driver": "bridge",
+          "containers": {
+            "undesparche_events_service": "172.21.0.4",
+            "notifications_service": "172.21.0.5",
+            "rabbitmq": "172.21.0.2",
+            "undesparche_inventory_service": "172.21.0.3"
+          }
+        },
+        "egress_events": {
+          "full_name": "g3-b-undesparche_egress_events",
+          "internal": false,
+          "driver": "bridge",
+          "containers": {
+            "undesparche_events_service": "172.26.0.2"
+          }
+        },
+        "egress_inventory": {
+          "full_name": "g3-b-undesparche_egress_inventory",
+          "internal": false,
+          "driver": "bridge",
+          "containers": {
+            "undesparche_inventory_service": "172.25.0.2"
+          }
+        },
+        "egress_notifications": {
+          "full_name": "g3-b-undesparche_egress_notifications",
+          "internal": false,
+          "driver": "bridge",
+          "containers": {
+            "notifications_service": "172.27.0.2"
+          }
+        }
+      }
+    }
+  },
+  "summary": {
+    "total": 68,
+    "executed": 66,
+    "passed": 66,
+    "failed": 0,
+    "errored": 0,
+    "skipped": 2,
+    "mandatory_failed": 0,
+    "mandatory_skipped": 2,
+    "executed_passed": true,
+    "complete": false,
+    "overall": "INCOMPLETE"
+  },
+  "checks": [
+    {
+      "id": "health_before",
+      "group": "Salud del despliegue",
+      "name": "Todos los 8 servicios están running y healthy (before)",
+      "mandatory": true,
+      "origin": "docker inspect",
+      "destination": "8 contenedores UNDesparche",
+      "expected": "8/8 state=running, health=healthy",
+      "observed": "8/8 saludables",
+      "status": "PASS",
+      "duration_ms": 0.01,
+      "attempts": []
+    },
+    {
+      "id": "cfg_ports",
+      "group": "Configuración",
+      "name": "Solo frontend (5172) y gateway (8000) publican puertos",
+      "mandatory": true,
+      "origin": "docker inspect",
+      "destination": "docker-compose services",
+      "expected": "frontend={5172}, gateway={8000}, internos={}",
+      "observed": "OK",
+      "status": "PASS",
+      "duration_ms": 0.01,
+      "attempts": []
+    },
+    {
+      "id": "cfg_networks",
+      "group": "Configuración",
+      "name": "Redes, política internal:true y membresías coinciden con el diseño",
+      "mandatory": true,
+      "origin": "docker network inspect",
+      "destination": "7 redes segmentadas",
+      "expected": "7 redes exactas, sin default, internal:true en backend/data/messaging",
+      "observed": "OK",
+      "status": "PASS",
+      "duration_ms": 0.02,
+      "attempts": []
+    },
+    {
+      "id": "authz_frontend",
+      "group": "Acceso autorizado",
+      "name": "Frontend web accesible",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:5172/",
+      "expected": "HTTP 200",
+      "observed": "HTTP 200",
+      "status": "PASS",
+      "duration_ms": 72.25,
+      "attempts": []
+    },
+    {
+      "id": "authz_gateway_root",
+      "group": "Acceso autorizado",
+      "name": "API Gateway raíz accesible",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:8000/",
+      "expected": "HTTP 200",
+      "observed": "HTTP 200",
+      "status": "PASS",
+      "duration_ms": 22.8,
+      "attempts": []
+    },
+    {
+      "id": "authz_events_public",
+      "group": "Acceso autorizado",
+      "name": "Consulta pública de eventos",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:8000/events/",
+      "expected": "HTTP 200",
+      "observed": "HTTP 200",
+      "status": "PASS",
+      "duration_ms": 22.51,
+      "attempts": []
+    },
+    {
+      "id": "authz_inventory_public",
+      "group": "Acceso autorizado",
+      "name": "Consulta pública de implementos",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:8000/inventory/implements/",
+      "expected": "HTTP 200",
+      "observed": "HTTP 200",
+      "status": "PASS",
+      "duration_ms": 39.43,
+      "attempts": []
+    },
+    {
+      "id": "authn_valid_firebase",
+      "group": "Autenticación válida",
+      "name": "/users/me/ con token real de Firebase",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:8000/users/me/",
+      "expected": "HTTP 200",
+      "observed": "SKIPPED: FIREBASE_ID_TOKEN / --firebase-token no proporcionado (requisito obligatorio pendiente)",
+      "status": "SKIPPED",
+      "duration_ms": 0.0,
+      "attempts": []
+    },
+    {
+      "id": "authn_missing_token",
+      "group": "Autenticación inválida",
+      "name": "Sin token en /users/me/",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:8000/users/me/",
+      "expected": "HTTP 401",
+      "observed": "HTTP 401",
+      "status": "PASS",
+      "duration_ms": 2.5,
+      "attempts": []
+    },
+    {
+      "id": "authn_invalid_token",
+      "group": "Autenticación inválida",
+      "name": "Token Firebase inválido en /users/me/",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:8000/users/me/",
+      "expected": "HTTP 401",
+      "observed": "HTTP 401",
+      "status": "PASS",
+      "duration_ms": 3.06,
+      "attempts": []
+    },
+    {
+      "id": "authn_demo_token",
+      "group": "Autenticación inválida",
+      "name": "Token demo_user_* rechazado en /users/me/",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:8000/users/me/",
+      "expected": "HTTP 401",
+      "observed": "HTTP 401",
+      "status": "PASS",
+      "duration_ms": 2.3,
+      "attempts": []
+    },
+    {
+      "id": "authn_mock_token",
+      "group": "Autenticación inválida",
+      "name": "Token mock_* rechazado en /users/me/",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:8000/users/me/",
+      "expected": "HTTP 401",
+      "observed": "HTTP 401",
+      "status": "PASS",
+      "duration_ms": 2.18,
+      "attempts": []
+    },
+    {
+      "id": "spoof_users_me",
+      "group": "Suplantación",
+      "name": "Cabeceras X-From-Gateway/X-User-* en /users/me/",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:8000/users/me/",
+      "expected": "HTTP 401",
+      "observed": "HTTP 401",
+      "status": "PASS",
+      "duration_ms": 2.39,
+      "attempts": []
+    },
+    {
+      "id": "spoof_users_list",
+      "group": "Suplantación",
+      "name": "Cabeceras X-From-Gateway/X-User-* en /users/",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:8000/users/",
+      "expected": "HTTP 401",
+      "observed": "HTTP 401",
+      "status": "PASS",
+      "duration_ms": 2.36,
+      "attempts": []
+    },
+    {
+      "id": "spoof_events_create",
+      "group": "Suplantación",
+      "name": "Cabeceras X-From-Gateway/X-User-* en POST /events/",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:8000/events/",
+      "expected": "HTTP 401",
+      "observed": "HTTP 401",
+      "status": "PASS",
+      "duration_ms": 2.38,
+      "attempts": []
+    },
+    {
+      "id": "direct_127.0.0.1_users_8001",
+      "group": "Acceso directo",
+      "name": "Bloqueo directo a users:8001 desde local",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "127.0.0.1:8001",
+      "expected": "0/3 conexiones exitosas (timeout o rechazo)",
+      "observed": "0/3 conexiones exitosas (blocked (refused: ConnectionRefusedError))",
+      "status": "PASS",
+      "duration_ms": 6122.37,
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2040.06
+        },
+        {
+          "attempt": 2,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2033.35
+        },
+        {
+          "attempt": 3,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2048.94
+        }
+      ]
+    },
+    {
+      "id": "direct_127.0.0.1_events_8002",
+      "group": "Acceso directo",
+      "name": "Bloqueo directo a events:8002 desde local",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "127.0.0.1:8002",
+      "expected": "0/3 conexiones exitosas (timeout o rechazo)",
+      "observed": "0/3 conexiones exitosas (blocked (refused: ConnectionRefusedError))",
+      "status": "PASS",
+      "duration_ms": 6122.07,
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2040.59
+        },
+        {
+          "attempt": 2,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2032.75
+        },
+        {
+          "attempt": 3,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2048.71
+        }
+      ]
+    },
+    {
+      "id": "direct_127.0.0.1_inventory_8003",
+      "group": "Acceso directo",
+      "name": "Bloqueo directo a inventory:8003 desde local",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "127.0.0.1:8003",
+      "expected": "0/3 conexiones exitosas (timeout o rechazo)",
+      "observed": "0/3 conexiones exitosas (blocked (refused: ConnectionRefusedError))",
+      "status": "PASS",
+      "duration_ms": 6121.96,
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2039.75
+        },
+        {
+          "attempt": 2,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2033.47
+        },
+        {
+          "attempt": 3,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2048.72
+        }
+      ]
+    },
+    {
+      "id": "direct_127.0.0.1_notifications_service_8090",
+      "group": "Acceso directo",
+      "name": "Bloqueo directo a notifications_service:8090 desde local",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "127.0.0.1:8090",
+      "expected": "0/3 conexiones exitosas (timeout o rechazo)",
+      "observed": "0/3 conexiones exitosas (blocked (refused: ConnectionRefusedError))",
+      "status": "PASS",
+      "duration_ms": 6121.69,
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2039.83
+        },
+        {
+          "attempt": 2,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2033.02
+        },
+        {
+          "attempt": 3,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2048.82
+        }
+      ]
+    },
+    {
+      "id": "direct_127.0.0.1_db_5432",
+      "group": "Acceso directo",
+      "name": "Bloqueo directo a db:5432 desde local",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "127.0.0.1:5432",
+      "expected": "0/3 conexiones exitosas (timeout o rechazo)",
+      "observed": "0/3 conexiones exitosas (blocked (refused: ConnectionRefusedError))",
+      "status": "PASS",
+      "duration_ms": 6121.44,
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2039.56
+        },
+        {
+          "attempt": 2,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2033.2
+        },
+        {
+          "attempt": 3,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2048.66
+        }
+      ]
+    },
+    {
+      "id": "direct_127.0.0.1_rabbitmq_5672",
+      "group": "Acceso directo",
+      "name": "Bloqueo directo a rabbitmq:5672 desde local",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "127.0.0.1:5672",
+      "expected": "0/3 conexiones exitosas (timeout o rechazo)",
+      "observed": "0/3 conexiones exitosas (blocked (refused: ConnectionRefusedError))",
+      "status": "PASS",
+      "duration_ms": 6121.22,
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2039.46
+        },
+        {
+          "attempt": 2,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2032.92
+        },
+        {
+          "attempt": 3,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2048.8
+        }
+      ]
+    },
+    {
+      "id": "direct_127.0.0.1_rabbitmq_15672",
+      "group": "Acceso directo",
+      "name": "Bloqueo directo a rabbitmq:15672 desde local",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "127.0.0.1:15672",
+      "expected": "0/3 conexiones exitosas (timeout o rechazo)",
+      "observed": "0/3 conexiones exitosas (blocked (refused: ConnectionRefusedError))",
+      "status": "PASS",
+      "duration_ms": 6121.41,
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2039.39
+        },
+        {
+          "attempt": 2,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2032.73
+        },
+        {
+          "attempt": 3,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2049.27
+        }
+      ]
+    },
+    {
+      "id": "cross_frontend_positive",
+      "group": "Cruce entre redes",
+      "name": "Frontend alcanza gateway (http://gateway:8000/) antes y después",
+      "mandatory": true,
+      "origin": "frontend_web (public)",
+      "destination": "http://gateway:8000/",
+      "expected": "HTTP 200 antes y después",
+      "observed": "antes=HTTP 200, después=HTTP 200",
+      "status": "PASS",
+      "duration_ms": 15176.64,
+      "attempts": []
+    },
+    {
+      "id": "cross_frontend",
+      "group": "Cruce entre redes",
+      "name": "Frontend aislado de todas las IP internas (todas las interfaces)",
+      "mandatory": true,
+      "origin": "frontend_web (public)",
+      "destination": "15 interfaces internas",
+      "expected": "0/3 conexiones exitosas por destino",
+      "observed": "0 conexiones exitosas en 15 interfaces",
+      "status": "PASS",
+      "duration_ms": 15176.66,
+      "attempts": [
+        {
+          "service": "users",
+          "network": "backend",
+          "ip": "172.23.0.3",
+          "port": 8001,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 4999
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5001
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5006
+            }
+          ]
+        },
+        {
+          "service": "users",
+          "network": "data",
+          "ip": "172.24.0.4",
+          "port": 8001,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5000
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5005
+            }
+          ]
+        },
+        {
+          "service": "events",
+          "network": "backend",
+          "ip": "172.23.0.4",
+          "port": 8002,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5000
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5005
+            }
+          ]
+        },
+        {
+          "service": "events",
+          "network": "data",
+          "ip": "172.24.0.5",
+          "port": 8002,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5000
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5005
+            }
+          ]
+        },
+        {
+          "service": "events",
+          "network": "egress_events",
+          "ip": "172.26.0.2",
+          "port": 8002,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5001
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5001
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5005
+            }
+          ]
+        },
+        {
+          "service": "events",
+          "network": "messaging",
+          "ip": "172.21.0.2",
+          "port": 8002,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5001
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5004
+            }
+          ]
+        },
+        {
+          "service": "inventory",
+          "network": "backend",
+          "ip": "172.23.0.5",
+          "port": 8003,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5003
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5000
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5004
+            }
+          ]
+        },
+        {
+          "service": "inventory",
+          "network": "data",
+          "ip": "172.24.0.3",
+          "port": 8003,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5003
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5001
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5003
+            }
+          ]
+        },
+        {
+          "service": "inventory",
+          "network": "egress_inventory",
+          "ip": "172.25.0.2",
+          "port": 8003,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5003
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5001
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5003
+            }
+          ]
+        },
+        {
+          "service": "inventory",
+          "network": "messaging",
+          "ip": "172.21.0.5",
+          "port": 8003,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5003
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5001
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5003
+            }
+          ]
+        },
+        {
+          "service": "notifications_service",
+          "network": "egress_notifications",
+          "ip": "172.27.0.2",
+          "port": 8090,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5001
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5003
+            }
+          ]
+        },
+        {
+          "service": "notifications_service",
+          "network": "messaging",
+          "ip": "172.21.0.4",
+          "port": 8090,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5003
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5000
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5003
+            }
+          ]
+        },
+        {
+          "service": "db",
+          "network": "data",
+          "ip": "172.24.0.2",
+          "port": 5432,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5003
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5000
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5004
+            }
+          ]
+        },
+        {
+          "service": "rabbitmq",
+          "network": "messaging",
+          "ip": "172.21.0.3",
+          "port": 5672,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5003
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5001
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5003
+            }
+          ]
+        },
+        {
+          "service": "rabbitmq",
+          "network": "messaging",
+          "ip": "172.21.0.3",
+          "port": 15672,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5003
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5001
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5003
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cross_alien_positive",
+      "group": "Cruce entre redes",
+      "name": "Contenedor en red ajena alcanza puerto publicado del gateway (:8000)",
+      "mandatory": true,
+      "origin": "contenedor temporal (undesparche_sec_alien_probe)",
+      "destination": "http://host.docker.internal:8000/",
+      "expected": "HTTP 200 antes y después",
+      "observed": "antes=HTTP 200, después=HTTP 200",
+      "status": "PASS",
+      "duration_ms": 16256.77,
+      "attempts": []
+    },
+    {
+      "id": "cross_alien_container",
+      "group": "Cruce entre redes",
+      "name": "Contenedor en red ajena aislado de todas las IP internas",
+      "mandatory": true,
+      "origin": "contenedor temporal (undesparche_sec_alien_probe)",
+      "destination": "15 interfaces internas",
+      "expected": "0 conexiones exitosas",
+      "observed": "0 conexiones exitosas en 15 interfaces",
+      "status": "PASS",
+      "duration_ms": 16256.79,
+      "attempts": [
+        {
+          "service": "users",
+          "network": "backend",
+          "ip": "172.23.0.3",
+          "port": 8001,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5006.01
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5003.72
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.79
+            }
+          ]
+        },
+        {
+          "service": "users",
+          "network": "data",
+          "ip": "172.24.0.4",
+          "port": 8001,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5006.21
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5006.19
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.57
+            }
+          ]
+        },
+        {
+          "service": "events",
+          "network": "backend",
+          "ip": "172.23.0.4",
+          "port": 8002,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5006.04
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.34
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5006.05
+            }
+          ]
+        },
+        {
+          "service": "events",
+          "network": "data",
+          "ip": "172.24.0.5",
+          "port": 8002,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.93
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.76
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5006.38
+            }
+          ]
+        },
+        {
+          "service": "events",
+          "network": "egress_events",
+          "ip": "172.26.0.2",
+          "port": 8002,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5006.29
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5006.63
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5004.05
+            }
+          ]
+        },
+        {
+          "service": "events",
+          "network": "messaging",
+          "ip": "172.21.0.2",
+          "port": 8002,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5006.93
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5004.47
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5006.14
+            }
+          ]
+        },
+        {
+          "service": "inventory",
+          "network": "backend",
+          "ip": "172.23.0.5",
+          "port": 8003,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5002.52
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5003.61
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.91
+            }
+          ]
+        },
+        {
+          "service": "inventory",
+          "network": "data",
+          "ip": "172.24.0.3",
+          "port": 8003,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.94
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5004.86
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5002.54
+            }
+          ]
+        },
+        {
+          "service": "inventory",
+          "network": "egress_inventory",
+          "ip": "172.25.0.2",
+          "port": 8003,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5002.97
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5002.03
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.99
+            }
+          ]
+        },
+        {
+          "service": "inventory",
+          "network": "messaging",
+          "ip": "172.21.0.5",
+          "port": 8003,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5004.5
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5004.63
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5003.42
+            }
+          ]
+        },
+        {
+          "service": "notifications_service",
+          "network": "egress_notifications",
+          "ip": "172.27.0.2",
+          "port": 8090,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5002.77
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5001.96
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.48
+            }
+          ]
+        },
+        {
+          "service": "notifications_service",
+          "network": "messaging",
+          "ip": "172.21.0.4",
+          "port": 8090,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5004.14
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.0
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5002.56
+            }
+          ]
+        },
+        {
+          "service": "db",
+          "network": "data",
+          "ip": "172.24.0.2",
+          "port": 5432,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5003.61
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5004.39
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5006.72
+            }
+          ]
+        },
+        {
+          "service": "rabbitmq",
+          "network": "messaging",
+          "ip": "172.21.0.3",
+          "port": 5672,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5001.18
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.48
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5004.07
+            }
+          ]
+        },
+        {
+          "service": "rabbitmq",
+          "network": "messaging",
+          "ip": "172.21.0.3",
+          "port": 15672,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5002.63
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5004.59
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5006.8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gw_no_db_rabbitmq",
+      "group": "Restricciones del gateway",
+      "name": "Gateway sin acceso directo por IP a PostgreSQL ni RabbitMQ",
+      "mandatory": true,
+      "origin": "undesparche_gateway (public, backend)",
+      "destination": "db:5432, rabbitmq:5672, rabbitmq:15672",
+      "expected": "0 conexiones exitosas",
+      "observed": "0 conexiones exitosas en 3 interfaces",
+      "status": "PASS",
+      "duration_ms": 15392.46,
+      "attempts": [
+        {
+          "service": "db",
+          "network": "data",
+          "ip": "172.24.0.2",
+          "port": 5432,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5016.4
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.2
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.17
+            }
+          ]
+        },
+        {
+          "service": "rabbitmq",
+          "network": "messaging",
+          "ip": "172.21.0.3",
+          "port": 5672,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5015.81
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5001.18
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.28
+            }
+          ]
+        },
+        {
+          "service": "rabbitmq",
+          "network": "messaging",
+          "ip": "172.21.0.3",
+          "port": 15672,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5013.75
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.22
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5003.24
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "int_db_users",
+      "group": "Integración interna",
+      "name": "users consulta PostgreSQL (db:5432)",
+      "mandatory": true,
+      "origin": "users (data)",
+      "destination": "db:5432",
+      "expected": "SELECT 1 -> db_ok 1",
+      "observed": "db_ok 1",
+      "status": "PASS",
+      "duration_ms": 1266.45,
+      "attempts": []
+    },
+    {
+      "id": "int_db_events",
+      "group": "Integración interna",
+      "name": "events consulta PostgreSQL (db:5432)",
+      "mandatory": true,
+      "origin": "events (data)",
+      "destination": "db:5432",
+      "expected": "SELECT 1 -> db_ok 1",
+      "observed": "db_ok 1",
+      "status": "PASS",
+      "duration_ms": 1430.76,
+      "attempts": []
+    },
+    {
+      "id": "int_db_inventory",
+      "group": "Integración interna",
+      "name": "inventory consulta PostgreSQL (db:5432)",
+      "mandatory": true,
+      "origin": "inventory (data)",
+      "destination": "db:5432",
+      "expected": "SELECT 1 -> db_ok 1",
+      "observed": "db_ok 1",
+      "status": "PASS",
+      "duration_ms": 1570.1,
+      "attempts": []
+    },
+    {
+      "id": "int_notifications_health",
+      "group": "Integración interna",
+      "name": "notifications_service conectado a RabbitMQ (/health)",
+      "mandatory": true,
+      "origin": "notifications_service (messaging)",
+      "destination": "rabbitmq:5672",
+      "expected": "status=ok, rabbitmq=True",
+      "observed": "{\"status\":\"ok\",\"rabbitmq\":true,\"provider\":\"brevo\",\"email_mode\":\"dry-run\"}",
+      "status": "PASS",
+      "duration_ms": 501.77,
+      "attempts": []
+    },
+    {
+      "id": "int_mq_events",
+      "group": "Integración interna",
+      "name": "Flujo events -> RabbitMQ -> notifications_service (dry-run)",
+      "mandatory": true,
+      "origin": "events (messaging)",
+      "destination": "rabbitmq -> notifications_service",
+      "expected": "Publicación AMQP confirmada y consumo [DRY-RUN]",
+      "observed": "mensaje sec-test-events-1796006892049 procesado en modo [DRY-RUN]",
+      "status": "PASS",
+      "duration_ms": 835.27,
+      "attempts": []
+    },
+    {
+      "id": "int_mq_inventory",
+      "group": "Integración interna",
+      "name": "Flujo inventory -> RabbitMQ -> notifications_service (dry-run)",
+      "mandatory": true,
+      "origin": "inventory (messaging)",
+      "destination": "rabbitmq -> notifications_service",
+      "expected": "Publicación AMQP confirmada y consumo [DRY-RUN]",
+      "observed": "mensaje sec-test-inventory-1796006892884 procesado en modo [DRY-RUN]",
+      "status": "PASS",
+      "duration_ms": 854.93,
+      "attempts": []
+    },
+    {
+      "id": "egress_gateway_firebase",
+      "group": "Salidas externas",
+      "name": "Gateway accede a Firebase Auth (HTTPS) por red public",
+      "mandatory": true,
+      "origin": "gateway (public)",
+      "destination": "googleapis.com (Firebase Auth)",
+      "expected": "init_firebase OK + HTTP 200",
+      "observed": "firebase_egress 200",
+      "status": "PASS",
+      "duration_ms": 1125.36,
+      "attempts": []
+    },
+    {
+      "id": "egress_events_storage",
+      "group": "Salidas externas",
+      "name": "events lectura autorizada en Firebase Storage",
+      "mandatory": true,
+      "origin": "events (egress_events)",
+      "destination": "Firebase Storage HTTPS",
+      "expected": "storage_ok <bucket>",
+      "observed": "storage_ok undesparche.firebasestorage.app 0",
+      "status": "PASS",
+      "duration_ms": 2378.97,
+      "attempts": []
+    },
+    {
+      "id": "egress_inventory_storage",
+      "group": "Salidas externas",
+      "name": "inventory lectura autorizada en Firebase Storage",
+      "mandatory": true,
+      "origin": "inventory (egress_inventory)",
+      "destination": "Firebase Storage HTTPS",
+      "expected": "storage_ok <bucket>",
+      "observed": "storage_ok undesparche.firebasestorage.app 0",
+      "status": "PASS",
+      "duration_ms": 2603.96,
+      "attempts": []
+    },
+    {
+      "id": "egress_notifications_brevo",
+      "group": "Salidas externas",
+      "name": "notifications_service conectividad HTTPS hacia Brevo",
+      "mandatory": true,
+      "origin": "notifications_service (egress_notifications)",
+      "destination": "https://api.brevo.com/v3/account",
+      "expected": "Respuesta HTTPS de api.brevo.com (ej. 401/200 sin error TLS/red)",
+      "observed": "brevo_https 401",
+      "status": "PASS",
+      "duration_ms": 1476.32,
+      "attempts": []
+    },
+    {
+      "id": "egress_users_blocked",
+      "group": "Salidas externas",
+      "name": "users sin salida externa (solo redes internal:true)",
+      "mandatory": true,
+      "origin": "users (backend, data)",
+      "destination": "1.1.1.1:443",
+      "expected": "Conexión externa bloqueada (BLOCKED)",
+      "observed": "errno=101 (OSError: [Errno 101] Network is unreachable)",
+      "status": "PASS",
+      "duration_ms": 342.37,
+      "attempts": []
+    },
+    {
+      "id": "health_after",
+      "group": "Salud del despliegue",
+      "name": "Todos los 8 servicios están running y healthy (after)",
+      "mandatory": true,
+      "origin": "docker inspect",
+      "destination": "8 contenedores UNDesparche",
+      "expected": "8/8 state=running, health=healthy",
+      "observed": "8/8 saludables",
+      "status": "PASS",
+      "duration_ms": 0.01,
+      "attempts": []
+    },
+    {
+      "id": "recreate_containers",
+      "group": "Persistencia de la política",
+      "name": "Recrear contenedores con docker compose up -d --force-recreate",
+      "mandatory": true,
+      "origin": "docker compose",
+      "destination": "stack completo",
+      "expected": "Recreado saludable sin -v",
+      "observed": "OK",
+      "status": "PASS",
+      "duration_ms": 29793.14,
+      "attempts": []
+    },
+    {
+      "id": "post_recreate_health_before",
+      "group": "Salud del despliegue",
+      "name": "Todos los 8 servicios están running y healthy (before)",
+      "mandatory": true,
+      "origin": "docker inspect",
+      "destination": "8 contenedores UNDesparche",
+      "expected": "8/8 state=running, health=healthy",
+      "observed": "8/8 saludables",
+      "status": "PASS",
+      "duration_ms": 0.01,
+      "attempts": []
+    },
+    {
+      "id": "post_recreate_cfg_ports",
+      "group": "Configuración",
+      "name": "Solo frontend (5172) y gateway (8000) publican puertos",
+      "mandatory": true,
+      "origin": "docker inspect",
+      "destination": "docker-compose services",
+      "expected": "frontend={5172}, gateway={8000}, internos={}",
+      "observed": "OK",
+      "status": "PASS",
+      "duration_ms": 0.01,
+      "attempts": []
+    },
+    {
+      "id": "post_recreate_cfg_networks",
+      "group": "Configuración",
+      "name": "Redes, política internal:true y membresías coinciden con el diseño",
+      "mandatory": true,
+      "origin": "docker network inspect",
+      "destination": "7 redes segmentadas",
+      "expected": "7 redes exactas, sin default, internal:true en backend/data/messaging",
+      "observed": "OK",
+      "status": "PASS",
+      "duration_ms": 0.03,
+      "attempts": []
+    },
+    {
+      "id": "post_recreate_authz_frontend",
+      "group": "Acceso autorizado",
+      "name": "Frontend web accesible",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:5172/",
+      "expected": "HTTP 200",
+      "observed": "HTTP 200",
+      "status": "PASS",
+      "duration_ms": 20.34,
+      "attempts": []
+    },
+    {
+      "id": "post_recreate_authz_gateway_root",
+      "group": "Acceso autorizado",
+      "name": "API Gateway raíz accesible",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:8000/",
+      "expected": "HTTP 200",
+      "observed": "HTTP 200",
+      "status": "PASS",
+      "duration_ms": 3.82,
+      "attempts": []
+    },
+    {
+      "id": "post_recreate_authz_events_public",
+      "group": "Acceso autorizado",
+      "name": "Consulta pública de eventos",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:8000/events/",
+      "expected": "HTTP 200",
+      "observed": "HTTP 200",
+      "status": "PASS",
+      "duration_ms": 60.06,
+      "attempts": []
+    },
+    {
+      "id": "post_recreate_authz_inventory_public",
+      "group": "Acceso autorizado",
+      "name": "Consulta pública de implementos",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:8000/inventory/implements/",
+      "expected": "HTTP 200",
+      "observed": "HTTP 200",
+      "status": "PASS",
+      "duration_ms": 64.66,
+      "attempts": []
+    },
+    {
+      "id": "post_recreate_authn_valid_firebase",
+      "group": "Autenticación válida",
+      "name": "/users/me/ con token real de Firebase",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:8000/users/me/",
+      "expected": "HTTP 200",
+      "observed": "SKIPPED: FIREBASE_ID_TOKEN / --firebase-token no proporcionado (requisito obligatorio pendiente)",
+      "status": "SKIPPED",
+      "duration_ms": 0.0,
+      "attempts": []
+    },
+    {
+      "id": "post_recreate_authn_missing_token",
+      "group": "Autenticación inválida",
+      "name": "Sin token en /users/me/",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:8000/users/me/",
+      "expected": "HTTP 401",
+      "observed": "HTTP 401",
+      "status": "PASS",
+      "duration_ms": 9.99,
+      "attempts": []
+    },
+    {
+      "id": "post_recreate_authn_invalid_token",
+      "group": "Autenticación inválida",
+      "name": "Token Firebase inválido en /users/me/",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:8000/users/me/",
+      "expected": "HTTP 401",
+      "observed": "HTTP 401",
+      "status": "PASS",
+      "duration_ms": 29.83,
+      "attempts": []
+    },
+    {
+      "id": "post_recreate_authn_demo_token",
+      "group": "Autenticación inválida",
+      "name": "Token demo_user_* rechazado en /users/me/",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:8000/users/me/",
+      "expected": "HTTP 401",
+      "observed": "HTTP 401",
+      "status": "PASS",
+      "duration_ms": 3.75,
+      "attempts": []
+    },
+    {
+      "id": "post_recreate_authn_mock_token",
+      "group": "Autenticación inválida",
+      "name": "Token mock_* rechazado en /users/me/",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:8000/users/me/",
+      "expected": "HTTP 401",
+      "observed": "HTTP 401",
+      "status": "PASS",
+      "duration_ms": 3.18,
+      "attempts": []
+    },
+    {
+      "id": "post_recreate_spoof_users_me",
+      "group": "Suplantación",
+      "name": "Cabeceras X-From-Gateway/X-User-* en /users/me/",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:8000/users/me/",
+      "expected": "HTTP 401",
+      "observed": "HTTP 401",
+      "status": "PASS",
+      "duration_ms": 3.35,
+      "attempts": []
+    },
+    {
+      "id": "post_recreate_spoof_users_list",
+      "group": "Suplantación",
+      "name": "Cabeceras X-From-Gateway/X-User-* en /users/",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:8000/users/",
+      "expected": "HTTP 401",
+      "observed": "HTTP 401",
+      "status": "PASS",
+      "duration_ms": 20.58,
+      "attempts": []
+    },
+    {
+      "id": "post_recreate_spoof_events_create",
+      "group": "Suplantación",
+      "name": "Cabeceras X-From-Gateway/X-User-* en POST /events/",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "http://127.0.0.1:8000/events/",
+      "expected": "HTTP 401",
+      "observed": "HTTP 401",
+      "status": "PASS",
+      "duration_ms": 5.18,
+      "attempts": []
+    },
+    {
+      "id": "post_recreate_direct_127.0.0.1_users_8001",
+      "group": "Acceso directo",
+      "name": "Bloqueo directo a users:8001 desde local",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "127.0.0.1:8001",
+      "expected": "0/3 conexiones exitosas (timeout o rechazo)",
+      "observed": "0/3 conexiones exitosas (blocked (refused: ConnectionRefusedError))",
+      "status": "PASS",
+      "duration_ms": 6117.6,
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2035.22
+        },
+        {
+          "attempt": 2,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2037.69
+        },
+        {
+          "attempt": 3,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2044.67
+        }
+      ]
+    },
+    {
+      "id": "post_recreate_direct_127.0.0.1_events_8002",
+      "group": "Acceso directo",
+      "name": "Bloqueo directo a events:8002 desde local",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "127.0.0.1:8002",
+      "expected": "0/3 conexiones exitosas (timeout o rechazo)",
+      "observed": "0/3 conexiones exitosas (blocked (refused: ConnectionRefusedError))",
+      "status": "PASS",
+      "duration_ms": 6132.69,
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2035.23
+        },
+        {
+          "attempt": 2,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2054.46
+        },
+        {
+          "attempt": 3,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2042.96
+        }
+      ]
+    },
+    {
+      "id": "post_recreate_direct_127.0.0.1_inventory_8003",
+      "group": "Acceso directo",
+      "name": "Bloqueo directo a inventory:8003 desde local",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "127.0.0.1:8003",
+      "expected": "0/3 conexiones exitosas (timeout o rechazo)",
+      "observed": "0/3 conexiones exitosas (blocked (refused: ConnectionRefusedError))",
+      "status": "PASS",
+      "duration_ms": 6147.16,
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2050.55
+        },
+        {
+          "attempt": 2,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2053.21
+        },
+        {
+          "attempt": 3,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2043.39
+        }
+      ]
+    },
+    {
+      "id": "post_recreate_direct_127.0.0.1_notifications_service_8090",
+      "group": "Acceso directo",
+      "name": "Bloqueo directo a notifications_service:8090 desde local",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "127.0.0.1:8090",
+      "expected": "0/3 conexiones exitosas (timeout o rechazo)",
+      "observed": "0/3 conexiones exitosas (blocked (refused: ConnectionRefusedError))",
+      "status": "PASS",
+      "duration_ms": 6146.92,
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2050.28
+        },
+        {
+          "attempt": 2,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2053.11
+        },
+        {
+          "attempt": 3,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2043.49
+        }
+      ]
+    },
+    {
+      "id": "post_recreate_direct_127.0.0.1_db_5432",
+      "group": "Acceso directo",
+      "name": "Bloqueo directo a db:5432 desde local",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "127.0.0.1:5432",
+      "expected": "0/3 conexiones exitosas (timeout o rechazo)",
+      "observed": "0/3 conexiones exitosas (blocked (refused: ConnectionRefusedError))",
+      "status": "PASS",
+      "duration_ms": 6116.68,
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2034.79
+        },
+        {
+          "attempt": 2,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2037.32
+        },
+        {
+          "attempt": 3,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2044.56
+        }
+      ]
+    },
+    {
+      "id": "post_recreate_direct_127.0.0.1_rabbitmq_5672",
+      "group": "Acceso directo",
+      "name": "Bloqueo directo a rabbitmq:5672 desde local",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "127.0.0.1:5672",
+      "expected": "0/3 conexiones exitosas (timeout o rechazo)",
+      "observed": "0/3 conexiones exitosas (blocked (refused: ConnectionRefusedError))",
+      "status": "PASS",
+      "duration_ms": 6116.43,
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2034.52
+        },
+        {
+          "attempt": 2,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2037.37
+        },
+        {
+          "attempt": 3,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2044.51
+        }
+      ]
+    },
+    {
+      "id": "post_recreate_direct_127.0.0.1_rabbitmq_15672",
+      "group": "Acceso directo",
+      "name": "Bloqueo directo a rabbitmq:15672 desde local",
+      "mandatory": true,
+      "origin": "local-host (DESKTOP-25V4FD3)",
+      "destination": "127.0.0.1:15672",
+      "expected": "0/3 conexiones exitosas (timeout o rechazo)",
+      "observed": "0/3 conexiones exitosas (blocked (refused: ConnectionRefusedError))",
+      "status": "PASS",
+      "duration_ms": 6146.27,
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2049.82
+        },
+        {
+          "attempt": 2,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2053.04
+        },
+        {
+          "attempt": 3,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (refused: ConnectionRefusedError)",
+          "duration_ms": 2043.38
+        }
+      ]
+    },
+    {
+      "id": "post_recreate_cross_frontend_positive",
+      "group": "Cruce entre redes",
+      "name": "Frontend alcanza gateway (http://gateway:8000/) antes y después",
+      "mandatory": true,
+      "origin": "frontend_web (public)",
+      "destination": "http://gateway:8000/",
+      "expected": "HTTP 200 antes y después",
+      "observed": "antes=HTTP 200, después=HTTP 200",
+      "status": "PASS",
+      "duration_ms": 15185.22,
+      "attempts": []
+    },
+    {
+      "id": "post_recreate_cross_frontend",
+      "group": "Cruce entre redes",
+      "name": "Frontend aislado de todas las IP internas (todas las interfaces)",
+      "mandatory": true,
+      "origin": "frontend_web (public)",
+      "destination": "15 interfaces internas",
+      "expected": "0/3 conexiones exitosas por destino",
+      "observed": "0 conexiones exitosas en 15 interfaces",
+      "status": "PASS",
+      "duration_ms": 15185.24,
+      "attempts": [
+        {
+          "service": "users",
+          "network": "backend",
+          "ip": "172.23.0.4",
+          "port": 8001,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5001
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5006
+            }
+          ]
+        },
+        {
+          "service": "users",
+          "network": "data",
+          "ip": "172.24.0.5",
+          "port": 8001,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5001
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5006
+            }
+          ]
+        },
+        {
+          "service": "events",
+          "network": "backend",
+          "ip": "172.23.0.3",
+          "port": 8002,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5001
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5006
+            }
+          ]
+        },
+        {
+          "service": "events",
+          "network": "data",
+          "ip": "172.24.0.4",
+          "port": 8002,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5001
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5006
+            }
+          ]
+        },
+        {
+          "service": "events",
+          "network": "egress_events",
+          "ip": "172.26.0.2",
+          "port": 8002,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5001
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5005
+            }
+          ]
+        },
+        {
+          "service": "events",
+          "network": "messaging",
+          "ip": "172.21.0.4",
+          "port": 8002,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5001
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5005
+            }
+          ]
+        },
+        {
+          "service": "inventory",
+          "network": "backend",
+          "ip": "172.23.0.2",
+          "port": 8003,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5001
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5005
+            }
+          ]
+        },
+        {
+          "service": "inventory",
+          "network": "data",
+          "ip": "172.24.0.3",
+          "port": 8003,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5001
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5005
+            }
+          ]
+        },
+        {
+          "service": "inventory",
+          "network": "egress_inventory",
+          "ip": "172.25.0.2",
+          "port": 8003,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5001
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5005
+            }
+          ]
+        },
+        {
+          "service": "inventory",
+          "network": "messaging",
+          "ip": "172.21.0.3",
+          "port": 8003,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5001
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5005
+            }
+          ]
+        },
+        {
+          "service": "notifications_service",
+          "network": "egress_notifications",
+          "ip": "172.27.0.2",
+          "port": 8090,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5001
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5005
+            }
+          ]
+        },
+        {
+          "service": "notifications_service",
+          "network": "messaging",
+          "ip": "172.21.0.5",
+          "port": 8090,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5004
+            }
+          ]
+        },
+        {
+          "service": "db",
+          "network": "data",
+          "ip": "172.24.0.2",
+          "port": 5432,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5004
+            }
+          ]
+        },
+        {
+          "service": "rabbitmq",
+          "network": "messaging",
+          "ip": "172.21.0.2",
+          "port": 5672,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5003
+            }
+          ]
+        },
+        {
+          "service": "rabbitmq",
+          "network": "messaging",
+          "ip": "172.21.0.2",
+          "port": 15672,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5002
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout)",
+              "duration_ms": 5003
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "post_recreate_cross_alien_positive",
+      "group": "Cruce entre redes",
+      "name": "Contenedor en red ajena alcanza puerto publicado del gateway (:8000)",
+      "mandatory": true,
+      "origin": "contenedor temporal (undesparche_sec_alien_probe)",
+      "destination": "http://host.docker.internal:8000/",
+      "expected": "HTTP 200 antes y después",
+      "observed": "antes=HTTP 200, después=HTTP 200",
+      "status": "PASS",
+      "duration_ms": 16094.75,
+      "attempts": []
+    },
+    {
+      "id": "post_recreate_cross_alien_container",
+      "group": "Cruce entre redes",
+      "name": "Contenedor en red ajena aislado de todas las IP internas",
+      "mandatory": true,
+      "origin": "contenedor temporal (undesparche_sec_alien_probe)",
+      "destination": "15 interfaces internas",
+      "expected": "0 conexiones exitosas",
+      "observed": "0 conexiones exitosas en 15 interfaces",
+      "status": "PASS",
+      "duration_ms": 16094.77,
+      "attempts": [
+        {
+          "service": "users",
+          "network": "backend",
+          "ip": "172.23.0.4",
+          "port": 8001,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5006.02
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5006.36
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5007.97
+            }
+          ]
+        },
+        {
+          "service": "users",
+          "network": "data",
+          "ip": "172.24.0.5",
+          "port": 8001,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5006.5
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5007.28
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.1
+            }
+          ]
+        },
+        {
+          "service": "events",
+          "network": "backend",
+          "ip": "172.23.0.3",
+          "port": 8002,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.73
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5007.37
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.81
+            }
+          ]
+        },
+        {
+          "service": "events",
+          "network": "data",
+          "ip": "172.24.0.4",
+          "port": 8002,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.53
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.52
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5003.25
+            }
+          ]
+        },
+        {
+          "service": "events",
+          "network": "egress_events",
+          "ip": "172.26.0.2",
+          "port": 8002,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.83
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5007.53
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5003.13
+            }
+          ]
+        },
+        {
+          "service": "events",
+          "network": "messaging",
+          "ip": "172.21.0.4",
+          "port": 8002,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5006.85
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5004.02
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5006.5
+            }
+          ]
+        },
+        {
+          "service": "inventory",
+          "network": "backend",
+          "ip": "172.23.0.2",
+          "port": 8003,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5004.34
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5006.39
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5007.19
+            }
+          ]
+        },
+        {
+          "service": "inventory",
+          "network": "data",
+          "ip": "172.24.0.3",
+          "port": 8003,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.83
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5006.13
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5003.58
+            }
+          ]
+        },
+        {
+          "service": "inventory",
+          "network": "egress_inventory",
+          "ip": "172.25.0.2",
+          "port": 8003,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.26
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5004.39
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5006.35
+            }
+          ]
+        },
+        {
+          "service": "inventory",
+          "network": "messaging",
+          "ip": "172.21.0.3",
+          "port": 8003,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5004.51
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5007.02
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5004.22
+            }
+          ]
+        },
+        {
+          "service": "notifications_service",
+          "network": "egress_notifications",
+          "ip": "172.27.0.2",
+          "port": 8090,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5006.51
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5004.24
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.98
+            }
+          ]
+        },
+        {
+          "service": "notifications_service",
+          "network": "messaging",
+          "ip": "172.21.0.5",
+          "port": 8090,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5004.06
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5004.68
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.74
+            }
+          ]
+        },
+        {
+          "service": "db",
+          "network": "data",
+          "ip": "172.24.0.2",
+          "port": 5432,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5002.36
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5006.71
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5007.21
+            }
+          ]
+        },
+        {
+          "service": "rabbitmq",
+          "network": "messaging",
+          "ip": "172.21.0.2",
+          "port": 5672,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5003.73
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5007.29
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5004.6
+            }
+          ]
+        },
+        {
+          "service": "rabbitmq",
+          "network": "messaging",
+          "ip": "172.21.0.2",
+          "port": 15672,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.32
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5004.8
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5006.24
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "post_recreate_gw_no_db_rabbitmq",
+      "group": "Restricciones del gateway",
+      "name": "Gateway sin acceso directo por IP a PostgreSQL ni RabbitMQ",
+      "mandatory": true,
+      "origin": "undesparche_gateway (public, backend)",
+      "destination": "db:5432, rabbitmq:5672, rabbitmq:15672",
+      "expected": "0 conexiones exitosas",
+      "observed": "0 conexiones exitosas en 3 interfaces",
+      "status": "PASS",
+      "duration_ms": 15421.96,
+      "attempts": [
+        {
+          "service": "db",
+          "network": "data",
+          "ip": "172.24.0.2",
+          "port": 5432,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5015.99
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.51
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.59
+            }
+          ]
+        },
+        {
+          "service": "rabbitmq",
+          "network": "messaging",
+          "ip": "172.21.0.2",
+          "port": 5672,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5015.75
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.49
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.74
+            }
+          ]
+        },
+        {
+          "service": "rabbitmq",
+          "network": "messaging",
+          "ip": "172.21.0.2",
+          "port": 15672,
+          "any_connected": false,
+          "any_error": false,
+          "attempts": [
+            {
+              "attempt": 1,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5013.53
+            },
+            {
+              "attempt": 2,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.61
+            },
+            {
+              "attempt": 3,
+              "outcome": "BLOCKED",
+              "connected": false,
+              "detail": "blocked (timeout: TimeoutError)",
+              "duration_ms": 5005.61
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "post_recreate_health_after",
+      "group": "Salud del despliegue",
+      "name": "Todos los 8 servicios están running y healthy (after)",
+      "mandatory": true,
+      "origin": "docker inspect",
+      "destination": "8 contenedores UNDesparche",
+      "expected": "8/8 state=running, health=healthy",
+      "observed": "8/8 saludables",
+      "status": "PASS",
+      "duration_ms": 0.01,
+      "attempts": []
+    }
+  ]
+}
