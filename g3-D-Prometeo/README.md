@@ -49,7 +49,7 @@ servicios es **asíncrona por RabbitMQ**, no por llamadas directas.
 
 ### Description of architectural elements and relations
 
-#### Elementos principales
+#### 2.2 Elementos principales
 
 | Componente | Tecnología | Responsabilidad | Persistencia |
 |---|---|---|---|
@@ -66,27 +66,34 @@ servicios es **asíncrona por RabbitMQ**, no por llamadas directas.
 | MongoDB | mongo 8 | Proyecciones de lectura para reportes | — |
 | RabbitMQ | rabbitmq 4 | Bus de eventos AMQP 0-9-1 sobre TLS entre servicios | — |
 
-#### Relaciones
+`discovery` no aparece en el diagrama C&C: es un servicio auxiliar de
+despliegue para que los clientes encuentren el servidor en la LAN.
 
-- **Clientes ↔ gateway:** HTTPS/TLS (REST) hacia `api_gateway:443` (publicado en
-  `8443` del host). Los clientes **solo** hablan con el gateway y con `realtime`.
+#### 2.3 Relaciones
+
+- **Clientes ↔ gateway:** HTTPS/TLS (REST) hacia `api_gateway:443` (publicado
+  en `8443` del host). Es la única entrada a las API REST.
 - **Clientes ↔ realtime:** WSS directo (por defecto `wss://…:9443`), con
   handshake DPoP y suscripciones por salón.
+- **Clientes → discovery:** UDP broadcast en `5354` para encontrar el servidor
+  sin DNS ni IP fija; la respuesta indica la IP y los puertos HTTPS y WSS.
 - **Gateway → servicios:** HTTPS/TLS interno a `identity`, `catalog`,
-  `operation` y `reports`.
-- **Servicios ↔ PostgreSQL:** cada servicio abre su propia base con
-  `sslmode=verify-full` contra la CA de desarrollo. **No** accede a la base de
-  otro dominio.
-- **Servicios ↔ RabbitMQ:** AMQP 0-9-1 sobre TLS. `catalog` publica eventos de
-  producto; `operation` los consume y mantiene su proyección local; `reports`
-  consume `order.closed`; `realtime` consume eventos de operación y valida
-  sesiones/permisos por petición-respuesta sobre el broker.
-- **reports → MongoDB:** conexión interna `mongodb://` (sin TLS hoy, red Docker
-  interna).
-- **discovery → LAN:** UDP broadcast en `5354` para que los clientes encuentren
-  al servidor sin DNS ni IP fija.
+  `operation` y `reports`, con verificación de CA y nombre del servicio.
+- **identity, catalog y operation ↔ PostgreSQL:** cada uno abre solo su base,
+  con su propio usuario y `sslmode=verify-full` contra la CA de desarrollo.
+  Ninguno accede a la base de otro dominio.
+- **reports → MongoDB:** conexión interna `mongodb://` con usuario de
+  aplicación, sin TLS hoy (red Docker interna `analytics`).
+- **Servicios ↔ RabbitMQ (AMQP 0-9-1 sobre TLS):**
+  - *Eventos:* `catalog` publica `product.upserted` y `operation` lo consume
+    para mantener su proyección local del catálogo. `operation` publica
+    eventos de layout y de pedidos; `realtime` los reenvía a los clientes
+    suscritos y `reports` consume `order.closed`. `identity` publica
+    revocaciones de sesión que consume `realtime`.
+  - *Petición/respuesta:* `realtime` consulta a `identity` el estado de la
+    sesión y a `operation` los permisos por salón.
 
-### 2.4 Zonas de red (segmentación Docker)
+#### 2.4 Zonas de red (segmentación Docker)
 
 El [Docker Compose](docker-compose.yml) define dos redes de borde y cinco
 redes privadas con `internal: true`.
@@ -109,7 +116,7 @@ el servidor PostgreSQL en `database`. Cada rol tiene permisos para su base.
 [Vista de despliegue](docs/security/network_segmentation.md) y
 [evidencia del laboratorio](docs/security/evidence/network_segmentation.md).
 
-### 2.5 Cambios introducidos frente a la arquitectura anterior
+#### 2.5 Cambios introducidos frente a la arquitectura anterior
 
 - **Backend serverless → servicios locales.** Se retiró el Worker Cloudflare,
   D1 y el Durable Object. En su lugar hay seis servicios C++/Drogon por dominio.
@@ -124,7 +131,7 @@ el servidor PostgreSQL en `database`. Cada rol tiene permisos para su base.
 - **Gateway NGINX** como único punto de entrada HTTPS en lugar del router del
   Worker.
 
-### 2.6 Controles de seguridad complementarios
+#### 2.6 Controles de seguridad complementarios
 
 **Network Segmentation** realiza la táctica de limitar el acceso en este
 entregable. El despliegue también usa estos controles:
