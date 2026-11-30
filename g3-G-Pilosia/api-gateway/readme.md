@@ -213,5 +213,3 @@ The test validates desired behavior under excess traffic and the positive behavi
 2. In architectures based on another stack, use the reverse proxy's native mechanism (for example, Nginx `limit_req`) and assign a different value to expensive endpoints while retaining `429` and `Retry-After` observability.
 3. Before production deployment, add TLS with a valid certificate, authentication, authorization, and rules based on identity rather than relying only on IP.
 4. Export accepted and rejected request counters to Prometheus or an equivalent tool to alert on abuse trends.
-
-## Changes
