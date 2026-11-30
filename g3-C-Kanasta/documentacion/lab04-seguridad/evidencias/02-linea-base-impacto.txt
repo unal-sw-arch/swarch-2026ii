@@ -1,0 +1,9 @@
+$ docker run --rm --network kanasta_backend -e PGPASSWORD=kanasta postgres:16-alpine psql -h accounts-db -U kanasta -d accounts -c "SELECT u.email, u.role, left(s.token, 8) AS token FROM sessions s JOIN users u ON u.id = s.user_id"
+      email       | role  |  token   
+------------------+-------+----------
+ admin@tienda.com | ADMIN | 3f4a64ed
+(1 row)
+
+
+$ curl -s -u guest:guest -o /dev/null -w "%{http_code}" http://localhost:15672/api/overview
+200
