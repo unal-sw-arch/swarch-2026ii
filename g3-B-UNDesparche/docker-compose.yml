@@ -8,6 +8,8 @@ services:
     depends_on:
       gateway:
         condition: service_healthy
+    networks:
+      - public
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5172/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
@@ -27,8 +29,10 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./init-sql:/docker-entrypoint-initdb.d:ro
-    ports:
-      - "5432:5432"
+    expose:
+      - "5432"
+    networks:
+      - data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U undesparche -d undesparche_users"]
       interval: 5s
@@ -51,8 +55,11 @@ services:
       DB_PASSWORD: undesparche_pass
       DB_HOST: db
       DB_PORT: "5432"
-    ports:
-      - "8001:8001"
+    expose:
+      - "8001"
+    networks:
+      - backend
+      - data
     volumes:
       - ./users_service:/app
     healthcheck:
@@ -78,8 +85,16 @@ services:
       DB_PASSWORD: undesparche_pass
       DB_HOST: db
       DB_PORT: "5432"
-    ports:
-      - "8002:8002"
+      RABBITMQ_URL: amqp://undesparche:undesparche@rabbitmq:5672/%2F
+      NOTIFICATIONS_ENABLED: ${NOTIFICATIONS_ENABLED:-true}
+      FIREBASE_STORAGE_BUCKET: ${FIREBASE_STORAGE_BUCKET:-undesparche.firebasestorage.app}
+    expose:
+      - "8002"
+    networks:
+      - backend
+      - data
+      - messaging
+      - egress_events
     volumes:
       - ./events_service:/app
       - ./events_service/firebase_credentials.json:/app/firebase_credentials.json:ro
@@ -108,8 +123,16 @@ services:
       DB_PASSWORD: undesparche_pass
       DB_HOST: db
       DB_PORT: "5432"
-    ports:
-      - "8003:8003"
+      RABBITMQ_URL: amqp://undesparche:undesparche@rabbitmq:5672/%2F
+      NOTIFICATIONS_ENABLED: ${NOTIFICATIONS_ENABLED:-true}
+      FIREBASE_STORAGE_BUCKET: ${FIREBASE_STORAGE_BUCKET:-undesparche.firebasestorage.app}
+    expose:
+      - "8003"
+    networks:
+      - backend
+      - data
+      - messaging
+      - egress_inventory
     volumes:
       - ./inventory_service:/app
       - ./inventory_service/firebase_credentials.json:/app/firebase_credentials.json:ro
@@ -140,8 +163,12 @@ services:
       USERS_SERVICE_URL: http://users:8001
       EVENTS_SERVICE_URL: http://events:8002
       INVENTORY_SERVICE_URL: http://inventory:8003
+      ALLOW_DEMO_AUTH: ${ALLOW_DEMO_AUTH:-false}
     ports:
       - "8000:8000"
+    networks:
+      - public
+      - backend
     volumes:
       - ./gateway/app:/app/app
       - ./gateway/firebase_credentials.json:/app/firebase_credentials.json:ro
@@ -156,9 +183,11 @@ services:
   rabbitmq:
     image: rabbitmq:3-management
     container_name: rabbitmq
-    ports:
-      - "5672:5672"     # AMQP
-      - "15672:15672"   # Consola web: http://localhost:15672
+    expose:
+      - "5672"
+      - "15672"
+    networks:
+      - messaging
     environment:
       RABBITMQ_DEFAULT_USER: undesparche
       RABBITMQ_DEFAULT_PASS: undesparche
@@ -174,8 +203,11 @@ services:
   notifications_service:
     build: ./notifications_service
     container_name: notifications_service
-    ports:
-      - "8090:8090"     # solo /health y /types
+    expose:
+      - "8090"
+    networks:
+      - messaging
+      - egress_notifications
     env_file:
       - path: ./notifications_service/.env
         required: false
@@ -191,6 +223,25 @@ services:
       retries: 6
       start_period: 30s
     restart: unless-stopped
+
+networks:
+  public:
+    driver: bridge
+  backend:
+    driver: bridge
+    internal: true
+  data:
+    driver: bridge
+    internal: true
+  messaging:
+    driver: bridge
+    internal: true
+  egress_events:
+    driver: bridge
+  egress_inventory:
+    driver: bridge
+  egress_notifications:
+    driver: bridge
 
 volumes:
   postgres_data:

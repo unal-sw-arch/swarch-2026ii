@@ -1,0 +1,31 @@
+==============================================================================
+UNDesparche — Verificación de Segmentación de Red
+==============================================================================
+Fecha (UTC)   : 2026-11-30T02:41:43.040514+00:00
+Modo          : remote
+Origen        : segundo-equipo-lan
+Host objetivo : 192.168.0.7
+Intentos/Tout : 3 intentos / 5.0s timeout
+Resultado     : PASS (Ejecutadas=PASS | Validación=COMPLETA)
+Conteos       : PASS=19, FAIL=0, ERROR=0, SKIPPED=0, MANDATORY_FAIL=0, MANDATORY_SKIPPED=0
+------------------------------------------------------------------------------
+[PASS   ] [Acceso autorizado] Frontend web accesible | segundo-equipo-lan -> http://192.168.0.7:5172/ | esperado=HTTP 200 | observado=HTTP 200 (52.05 ms)
+[PASS   ] [Acceso autorizado] API Gateway raíz accesible | segundo-equipo-lan -> http://192.168.0.7:8000/ | esperado=HTTP 200 | observado=HTTP 200 (6.06 ms)
+[PASS   ] [Acceso autorizado] Consulta pública de eventos | segundo-equipo-lan -> http://192.168.0.7:8000/events/ | esperado=HTTP 200 | observado=HTTP 200 (46.62 ms)
+[PASS   ] [Acceso autorizado] Consulta pública de implementos | segundo-equipo-lan -> http://192.168.0.7:8000/inventory/implements/ | esperado=HTTP 200 | observado=HTTP 200 (103.45 ms)
+[PASS   ] [Autenticación válida] /users/me/ con token real de Firebase | segundo-equipo-lan -> http://192.168.0.7:8000/users/me/ | esperado=HTTP 200 | observado=HTTP 200 (108.67 ms)
+[PASS   ] [Autenticación inválida] Sin token en /users/me/ | segundo-equipo-lan -> http://192.168.0.7:8000/users/me/ | esperado=HTTP 401 | observado=HTTP 401 (5.79 ms)
+[PASS   ] [Autenticación inválida] Token Firebase inválido en /users/me/ | segundo-equipo-lan -> http://192.168.0.7:8000/users/me/ | esperado=HTTP 401 | observado=HTTP 401 (94.04 ms)
+[PASS   ] [Autenticación inválida] Token demo_user_* rechazado en /users/me/ | segundo-equipo-lan -> http://192.168.0.7:8000/users/me/ | esperado=HTTP 401 | observado=HTTP 401 (98.54 ms)
+[PASS   ] [Autenticación inválida] Token mock_* rechazado en /users/me/ | segundo-equipo-lan -> http://192.168.0.7:8000/users/me/ | esperado=HTTP 401 | observado=HTTP 401 (7.14 ms)
+[PASS   ] [Suplantación] Cabeceras X-From-Gateway/X-User-* en /users/me/ | segundo-equipo-lan -> http://192.168.0.7:8000/users/me/ | esperado=HTTP 401 | observado=HTTP 401 (5.92 ms)
+[PASS   ] [Suplantación] Cabeceras X-From-Gateway/X-User-* en /users/ | segundo-equipo-lan -> http://192.168.0.7:8000/users/ | esperado=HTTP 401 | observado=HTTP 401 (10.76 ms)
+[PASS   ] [Suplantación] Cabeceras X-From-Gateway/X-User-* en POST /events/ | segundo-equipo-lan -> http://192.168.0.7:8000/events/ | esperado=HTTP 401 | observado=HTTP 401 (10.69 ms)
+[PASS   ] [Acceso directo] Bloqueo directo a users:8001 desde remote | segundo-equipo-lan -> 192.168.0.7:8001 | esperado=0/3 conexiones exitosas (timeout o rechazo) | observado=0/3 conexiones exitosas (blocked (timeout: TimeoutError)) (15014.49 ms)
+[PASS   ] [Acceso directo] Bloqueo directo a events:8002 desde remote | segundo-equipo-lan -> 192.168.0.7:8002 | esperado=0/3 conexiones exitosas (timeout o rechazo) | observado=0/3 conexiones exitosas (blocked (timeout: TimeoutError)) (15013.19 ms)
+[PASS   ] [Acceso directo] Bloqueo directo a inventory:8003 desde remote | segundo-equipo-lan -> 192.168.0.7:8003 | esperado=0/3 conexiones exitosas (timeout o rechazo) | observado=0/3 conexiones exitosas (blocked (timeout: TimeoutError)) (15016.89 ms)
+[PASS   ] [Acceso directo] Bloqueo directo a notifications_service:8090 desde remote | segundo-equipo-lan -> 192.168.0.7:8090 | esperado=0/3 conexiones exitosas (timeout o rechazo) | observado=0/3 conexiones exitosas (blocked (timeout: TimeoutError)) (15015.86 ms)
+[PASS   ] [Acceso directo] Bloqueo directo a db:5432 desde remote | segundo-equipo-lan -> 192.168.0.7:5432 | esperado=0/3 conexiones exitosas (timeout o rechazo) | observado=0/3 conexiones exitosas (blocked (timeout: TimeoutError)) (15015.59 ms)
+[PASS   ] [Acceso directo] Bloqueo directo a rabbitmq:5672 desde remote | segundo-equipo-lan -> 192.168.0.7:5672 | esperado=0/3 conexiones exitosas (timeout o rechazo) | observado=0/3 conexiones exitosas (blocked (timeout: TimeoutError)) (15015.49 ms)
+[PASS   ] [Acceso directo] Bloqueo directo a rabbitmq:15672 desde remote | segundo-equipo-lan -> 192.168.0.7:15672 | esperado=0/3 conexiones exitosas (timeout o rechazo) | observado=0/3 conexiones exitosas (blocked (timeout: TimeoutError)) (15010.83 ms)
+==============================================================================
