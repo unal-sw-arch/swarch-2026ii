@@ -15,8 +15,8 @@
 
 ### Logo:
 
-![img](image-1.png)
-![img](image-2.png)
+![img](Imagenes/image-1.png)
+![img](Imagenes/image-2.png)
 
 ### Description:
 
@@ -29,10 +29,10 @@ El estudiante entra a la aplicación web, inicia sesión y entra a la página de
 ## Architecture
 
 ### C&C
-![img](C&C2.drawio.png)
+![img](Imagenes/C&C2.drawio.png)
 
 ### Deployment Structure 
-![img](Deployment_Structure.png)
+![img](Imagenes/new_deployment.drawio.png)
 
 Debido a la ausencia de datos reales sobre la futura carga transacciónal de la aplicación, hay información critica faltante para un entorno de producción, entre las cuales estan:
 
@@ -49,10 +49,10 @@ Falta definir la cuota en GB requerida para los volúmenes de las bases de datos
 Falta realizar pruebas de estrés para ajustar los recursos de Docker.
 
 ### Layered Structure 
-![img](Layered_Structure.png)
+![img](Imagenes/Layered_Structure.png)
 
 ### Decomposition Structure 
-![img](Decomposition_Structure.png)
+![img](Imagenes/Decomposition_Structure.png)
 
 ### Description of architectural styles used
 
@@ -150,7 +150,20 @@ Este conector define una comunicación síncrona en donde el componente emisor d
 
 NOTA: Cada uno de los componentes estará en su propio contenedor.
 
+## Security architectural pattern: Network segmentation
+
+Dentro de este patrón arquitectónico de seguridad, la parte afectada estructuralmente en el sistema es la comunicación entre los componentes, es decir, en tiempo de ejecución los flujos funcionan de igual manera, por lo tanto el diagrama de C&C se mantiene igual, mientras que el diagrama de despliegue cambia radicalmente, ahora todos los componentes no están en una única red, ahora tanto las BD como los componentes lógicos (servicios) del sistema se encuentran en dos redes privadas:
+
+![img](Imagenes/new_deployment.drawio.png)
+
+Este diagrama es como conceptualmente se comporta el sistema, aunque realmente funcione dentro de los contenedores de docker de la siguiente manera:
+
+![img](Imagenes/deploymentreal.drawio.png)
+
+Es decir, los elementos están en redes simultáneas para poder comunicarse dentro de los stacks de contenedores, la red de almacenamiento se comunica con la red lógica a través de los servicios únicamente, mientras que el elemento lógico de cola de tareas para las estadísticas se encuentra inconexo pues únicamente tiene el rol de comunicar los servicios de pedidos y estadísticas, por tanto no tiene necesidad de comunicarse ni con componentes de la red pública, ni de la red de almacenamiento.
+
+Lo que buscamos con la implementación de la segmentación de red es limitar el acceso y la exposición de la capa de almacenamiento de datos, se espera que al implementar el patrón no haya lugar a posibles modificaciones o accesos remotos a las bases de datos gracias al aislamiento de éstas, y que únicamente los componentes internos se comuniquen entre sí, sin interacciones externas que puedan llegar a vulnerar la integridad y confidencialidad de los datos allí alojados. 
 
 ## How to run
 
-Ejecutar el archivo iniciar.
+Ejecutar el archivo iniciar.bat.
