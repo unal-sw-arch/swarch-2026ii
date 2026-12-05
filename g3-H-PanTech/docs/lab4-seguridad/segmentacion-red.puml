@@ -1,0 +1,60 @@
+@startuml
+!pragma layout smetana
+!theme plain
+top to bottom direction
+skinparam shadowing false
+skinparam defaultFontSize 12
+skinparam nodesep 24
+skinparam ranksep 40
+skinparam ArrowFontSize 10
+skinparam titleFontSize 17
+skinparam titleFontStyle bold
+skinparam linetype polyline
+skinparam node {
+  FontStyle bold
+}
+skinparam component {
+  FontStyle bold
+}
+
+title Segmentación de red - Panadería Express (Laboratorio 4)
+
+node "Cliente web / KDS-POS\n(zona no confiable)" as Untrusted #FFF9C4;line:F9A825
+
+node "Host Docker" as Host #FAFAFA;line:757575 {
+  node "edge-net (pública)\npresentación y borde" as Edge #E3F2FD;line:1565C0 {
+    component "web-ssr\nNext.js :3000" as Web <<Docker>> #BBDEFB;line:1565C0
+    component "api-gateway\nGo :8080" as GW <<Docker>> #E1BEE7;line:6A1B9A
+  }
+
+  node "app-net (privada)\nidentity-service :8002\norder-service :8000\nkitchen-service :8001\nreporting-service :8003\nworker (Python + Celery)" as App #E8F5E9;line:2E7D32
+
+  node "Zonas privadas de datos y mensajería" as Private #FAFAFA;line:757575 {
+    node "data-net (privada)\npostgres :5432\nmongodb :27017\nrustfs :9000 / :9001" as Data #FFF3E0;line:E65100
+    node "cache-net (interna)\nredis :6379" as Cache #FCE4EC;line:AD1457
+    node "mq-net (privada)\nrabbitmq :5672 / :15672" as MQ #FFF8E1;line:F9A825
+  }
+}
+
+' Accesos permitidos
+Untrusted -[#00897B]down-> Web : HTTP :3000
+Untrusted -[#00897B]down-> GW : HTTP :8080\nKDS/POS
+Web -[#1565C0]right-> GW : HTTP interno
+GW -[#1565C0]down-> App : HTTP a servicios
+App -[#E65100]down-> Data : SQL / MongoDB / S3
+App -[#AD1457]down-> Cache : Redis
+App -[#6A1B9A]down-> MQ : AMQP
+
+' Frontera denegada: la presentación no alcanza las zonas privadas
+Web -[#C62828,dashed]down-> Private : DENEGADO\n(web-ssr -> datos)
+
+legend right
+  <color:#00897B>■</color> Acceso externo permitido
+  <color:#1565C0>■</color> HTTP interno permitido
+  <color:#E65100>■</color> SQL / MongoDB / S3
+  <color:#AD1457>■</color> Redis
+  <color:#6A1B9A>■</color> AMQP
+  <color:#C62828>■</color> Intento denegado / frontera
+endlegend
+
+@enduml
