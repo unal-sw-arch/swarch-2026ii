@@ -22,6 +22,8 @@ La vista de despliegue actualizada está en:
 
 ![Segmentación de red de Panadería Express](segmentacion-red.png)
 
+El diagrama muestra los flujos permitidos y denegados a nivel de zona; la tabla siguiente detalla qué contenedores pertenecen a cada red y la matriz completa servicio↔red está en [`evidencia/compose-networks.txt`](evidencia/compose-networks.txt).
+
 ### Zonas y contenedores
 
 | Red | Tipo | Contenedores | Propósito |
