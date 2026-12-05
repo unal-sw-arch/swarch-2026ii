@@ -83,7 +83,8 @@ La vista de despliegue actualizada está en:
 | `kitchen-service/tests/smoke/run-smoke.ps1` | Ya no fija `NETWORK_NAME`. |
 | `kitchen-service/tests/load/run-load.ps1` | Ya no fija `NETWORK_NAME`. |
 | `scripts/lab4/verify-segmentation.ps1` | Script reproducible de verificación para los modos `baseline` y `segmented`. |
-| `docs/lab4-seguridad/` | Diagrama, guía y evidencias de este laboratorio. |
+| `scripts/lab4/build-evidence-pdf.ps1` | Genera el PDF de evidencia desde los logs reales usando Edge o Chrome en modo headless. |
+| `docs/lab4-seguridad/` | Diagrama, guía, PDF y evidencias de este laboratorio. |
 
 ### Levantar el stack segmentado
 
@@ -247,7 +248,12 @@ docker exec panaderia-p2-web-ssr node -e "const net=require('net');const s=net.c
 
 # Ruta legítima de borde
 docker exec panaderia-p2-web-ssr wget -qO- http://api-gateway:8080/health
+
+# Regenerar el PDF de evidencia (requiere Edge o Chrome)
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\lab4\build-evidence-pdf.ps1
 ```
+
+El paquete listo para Google Classroom está en [`evidencia/lab4-segmentacion-red.pdf`](evidencia/lab4-segmentacion-red.pdf). Incluye el diagrama, la matriz de redes, el baseline, la corrida segmentada y los comandos de reproducción.
 
 ### 7.5 Limitaciones observadas
 
