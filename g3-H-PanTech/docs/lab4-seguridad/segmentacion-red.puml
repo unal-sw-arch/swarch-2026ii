@@ -1,0 +1,103 @@
+@startuml
+!pragma layout smetana
+!theme plain
+top to bottom direction
+skinparam shadowing false
+skinparam defaultFontSize 12
+skinparam nodesep 18
+skinparam ranksep 34
+skinparam ArrowFontSize 10
+skinparam titleFontSize 17
+skinparam titleFontStyle bold
+skinparam node {
+  FontStyle bold
+}
+skinparam database {
+  FontStyle bold
+}
+skinparam queue {
+  FontStyle bold
+}
+skinparam component {
+  FontStyle bold
+}
+
+title Segmentación de red - Panadería Express (Laboratorio 4)
+
+node "Cliente web / KDS-POS\n(zona no confiable)" as Untrusted #FFF9C4;line:F9A825
+
+node "Host Docker" as Host #FAFAFA;line:757575 {
+  node "edge-net (pública)\nsolo presentación y borde" as Edge #E3F2FD;line:1565C0 {
+    component "web-ssr\nNext.js :3000" as Web <<Docker>> #BBDEFB;line:1565C0
+    component "api-gateway\nGo :8080" as GW <<Docker>> #E1BEE7;line:6A1B9A
+  }
+
+  node "app-net (privada)\nlógica de negocio" as App #E8F5E9;line:2E7D32 {
+    component "identity-service\nKotlin :8002" as Identity <<Docker>> #C8E6C9;line:2E7D32
+    component "order-service\nPython :8000" as Order <<Docker>> #C8E6C9;line:2E7D32
+    component "kitchen-service\nGo :8001" as Kitchen <<Docker>> #C8E6C9;line:2E7D32
+    component "reporting-service\nC# :8003" as Reporting <<Docker>> #C8E6C9;line:2E7D32
+    component "worker\nPython + Celery" as Worker <<Docker>> #B2DFDB;line:00695C
+  }
+
+  node "cache-net (interna)" as Cache #FCE4EC;line:AD1457 {
+    database "redis\n:6379" as Redis <<Docker>> #F8BBD0;line:AD1457
+  }
+
+  node "mq-net (privada)" as MQZone #FFF8E1;line:F9A825 {
+    queue "rabbitmq\n:5672 / :15672" as MQ <<Docker>> #FFF9C4;line:F9A825
+  }
+
+  node "data-net (privada)" as Data #FFF3E0;line:E65100 {
+    database "postgres\n:5432" as PG <<Docker>> #FFE0B2;line:E65100
+    database "mongodb\n:27017" as Mongo <<Docker>> #FFCDD2;line:C62828
+    database "rustfs\n:9000 / :9001" as RustFS <<Docker>> #D7CCC8;line:4E342E
+  }
+}
+
+' Accesos permitidos
+Untrusted -[#00897B]down-> Web : HTTP :3000
+Untrusted -[#00897B]down-> GW : HTTP :8080\nKDS/POS
+Web -[#1565C0]down-> GW : HTTP permitido
+GW -[#1565C0]down-> Identity : HTTP permitido
+GW -[#1565C0]down-> Order : HTTP permitido
+GW -[#1565C0]down-> Kitchen : HTTP permitido
+GW -[#1565C0]down-> Reporting : HTTP permitido
+GW -[#AD1457]right-> Redis : rate limiting
+
+Identity -[#E65100]down-> PG : SQL
+Identity -[#AD1457]right-> Redis : refresh tokens
+Order -[#E65100]down-> PG : SQL
+Order -[#C62828]down-> Mongo : MongoDB
+Order -[#AD1457]right-> Redis : idempotencia
+Order -[#6A1B9A]right-> MQ : AMQP
+Kitchen -[#E65100]down-> PG : SQL
+Kitchen -[#AD1457]right-> Redis : cola
+Kitchen -[#6A1B9A]right-> MQ : AMQP
+MQ -[#00695C]down-> Worker : AMQP
+Worker -[#C62828]down-> Mongo : MongoDB
+Worker -[#4E342E]down-> RustFS : S3
+Reporting -[#E65100]down-> PG : SQL
+Reporting -[#C62828]down-> Mongo : MongoDB
+Reporting -[#4E342E]down-> RustFS : S3
+
+' Intentos denegados por la segmentación
+Web -[#C62828,dashed]..> PG : DENEGADO
+Web -[#C62828,dashed]..> Mongo : DENEGADO
+Web -[#C62828,dashed]..> Redis : DENEGADO
+Web -[#C62828,dashed]..> MQ : DENEGADO
+Web -[#C62828,dashed]..> RustFS : DENEGADO
+GW -[#C62828,dashed]..> PG : DENEGADO
+
+legend right
+  <color:#00897B>■</color> Acceso externo permitido
+  <color:#1565C0>■</color> HTTP interno permitido
+  <color:#E65100>■</color> SQL / TCP
+  <color:#C62828>■</color> MongoDB / intento denegado
+  <color:#AD1457>■</color> Redis
+  <color:#6A1B9A>■</color> AMQP
+  <color:#4E342E>■</color> S3
+  <color:#C62828>■</color> Frontera de confianza
+endlegend
+
+@enduml
