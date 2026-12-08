@@ -1,5 +1,5 @@
 services:
-  # ------------------------------------------------------------ Bases de datos
+  # ------------------------------------------------------------ Bases de datos (Solo red_almacenamiento)
   db-usuarios:
     image: postgres:15-alpine
     container_name: bd_usuarios
@@ -7,10 +7,10 @@ services:
       POSTGRES_USER: user_buffit
       POSTGRES_PASSWORD: password_buffit
       POSTGRES_DB: bd_usuarios
-    ports:
-      - "5432:5432"
     volumes:
       - postgres_users_data:/var/lib/postgresql/data
+    networks:
+      - red_almacenamiento
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U user_buffit -d bd_usuarios"]
       interval: 5s
@@ -24,10 +24,10 @@ services:
       POSTGRES_USER: user_buffit
       POSTGRES_PASSWORD: password_buffit
       POSTGRES_DB: bd_pedidos
-    ports:
-      - "5433:5432"  # Se expone en el puerto local 5433 para evitar colisión de puertos
     volumes:
       - postgres_orders_data:/var/lib/postgresql/data
+    networks:
+      - red_almacenamiento
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U user_buffit -d bd_pedidos"]
       interval: 5s
@@ -41,10 +41,10 @@ services:
       MONGO_INITDB_ROOT_USERNAME: mongo_buffit
       MONGO_INITDB_ROOT_PASSWORD: password_buffit
       MONGO_INITDB_DATABASE: bd_inventario
-    ports:
-      - "27018:27017"
     volumes:
       - mongo_inventory_data:/data/db
+    networks:
+      - red_almacenamiento
     healthcheck:
       test: ["CMD-SHELL", "mongosh --quiet -u mongo_buffit -p password_buffit --authenticationDatabase admin --eval 'db.runCommand({ping:1}).ok' | grep -q 1"]
       interval: 5s
@@ -59,28 +59,30 @@ services:
       POSTGRES_USER: user_buffit
       POSTGRES_PASSWORD: password_buffit
       POSTGRES_DB: bd_estadisticas
-    ports:
-      - "5434:5432"
     volumes:
       - postgres_stats_data:/var/lib/postgresql/data
+    networks:
+      - red_almacenamiento
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U user_buffit -d bd_estadisticas"]
       interval: 5s
       timeout: 5s
       retries: 12
 
-  # ------------------------------------------------------------ Broker de mensajes
+  # ------------------------------------------------------------ Broker de mensajes (Solo red_logica)
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
     container_name: rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: buffit
       RABBITMQ_DEFAULT_PASS: password_buffit
-    ports:
-      - "5672:5672"     # AMQP (los servicios)
-      - "15672:15672"   # Panel web: http://localhost:15672  (buffit / password_buffit)
+    # Si en desarrollo quieres abrir el panel web en tu navegador, descomenta solo el 15672:
+    # ports:
+    #   - "15672:15672"
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq/mnesia
+    networks:
+      - red_logica
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
@@ -88,15 +90,16 @@ services:
       retries: 12
       start_period: 20s
 
-  # ------------------------------------------------------------ Servicios
+  # ------------------------------------------------------------ Servicios (Puente: red_logica + red_almacenamiento)
   gestor-usuarios:
     build: ./apps/gestor-usuarios
     container_name: gestor_usuarios
     environment:
       PORT: "8002"
       DATABASE_URL: postgresql+psycopg2://user_buffit:password_buffit@db-usuarios:5432/bd_usuarios
-    ports:
-      - "8002:8002"
+    networks:
+      - red_logica
+      - red_almacenamiento
     depends_on:
       db-usuarios:
         condition: service_healthy
@@ -113,8 +116,9 @@ services:
       JWT_SECRET_KEY: clave_secreta_super_segura_buffit
       JWT_ALGORITHM: HS256
       RABBITMQ_URL: amqp://buffit:password_buffit@rabbitmq:5672/
-    ports:
-      - "8004:8004"
+    networks:
+      - red_logica
+      - red_almacenamiento
     depends_on:
       db-pedidos:
         condition: service_healthy
@@ -135,9 +139,9 @@ services:
       JWT_SECRET_KEY: clave_secreta_super_segura_buffit
       JWT_ALGORITHM: HS256
       ENFORCE_ROLES: "true"
-    ports:
-      - "8003:8003"
-      - "50051:50051"
+    networks:
+      - red_logica
+      - red_almacenamiento
     depends_on:
       db-inventario:
         condition: service_healthy
@@ -153,8 +157,9 @@ services:
       REFERENCE_PRICE: "16500"
       JWT_SECRET_KEY: clave_secreta_super_segura_buffit
       JWT_ALGORITHM: HS256
-    ports:
-      - "8005:8005"
+    networks:
+      - red_logica
+      - red_almacenamiento
     depends_on:
       db-estadisticas:
         condition: service_healthy
@@ -162,6 +167,7 @@ services:
         condition: service_healthy
     restart: on-failure
 
+  # ------------------------------------------------------------ Capa Pública (Frontera)
   api-gateway:
     build: ./apps/api-gateway
     container_name: api_gateway
@@ -172,8 +178,15 @@ services:
       ORDERS_SERVICE_URL: http://gestor-pedidos:8004
       INVENTORY_SERVICE_URL: http://gestor-inventario:8003
       STATS_SERVICE_URL: http://gestor-estadisticas:8005
+      THROTTLING_ENABLED: ${THROTTLING_ENABLED:-true}
+      ORDER_USER_COOLDOWN_SEC: ${ORDER_USER_COOLDOWN_SEC:-1.0}
+      ORDER_GLOBAL_RATE_PER_SEC: ${ORDER_GLOBAL_RATE_PER_SEC:-20.0}
+      ORDER_GLOBAL_BURST: ${ORDER_GLOBAL_BURST:-35}
     ports:
       - "8000:8000"
+    networks:
+      - red_publica
+      - red_logica
     depends_on:
       - gestor-usuarios
       - gestor-pedidos
@@ -185,12 +198,23 @@ services:
     build: ./apps/portal
     container_name: portal
     environment:
-      # Lo usa el navegador (localhost-no el nombre del contenedor)
       VITE_API_GATEWAY_URL: http://localhost:8000
     ports:
       - "3000:3000"
+    networks:
+      - red_publica
     depends_on:
       - api-gateway
+
+networks:
+  red_publica:
+    driver: bridge
+  red_logica:
+    driver: bridge
+    internal: true
+  red_almacenamiento:
+    driver: bridge
+    internal: true
 
 volumes:
   postgres_users_data:

@@ -1,0 +1,9 @@
+{
+  "orders_confirmed_pg": 32,
+  "sold_by_product": {
+    "Arroz blanco": 32,
+    "Carne desmechada": 32
+  },
+  "discrepancies": [],
+  "consistent": true
+}

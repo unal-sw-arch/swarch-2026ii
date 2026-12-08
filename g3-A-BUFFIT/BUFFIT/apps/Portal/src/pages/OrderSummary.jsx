@@ -1,8 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { createOrder } from '../services/api';
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export default function OrderSummary() {
+  const isMountedRef = useRef(true);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -11,6 +14,16 @@ export default function OrderSummary() {
   const [submitting, setSubmitting] = useState(false);
   const [completedOrder, setCompletedOrder] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
+
+    useEffect(() => {
+    // Reafirma true al montar
+    isMountedRef.current = true;
+
+    return () => {
+      // Limpieza al desmontar el componente
+      isMountedRef.current = false;
+    };
+  }, []);
 
   if (!draftOrder && !completedOrder) {
     return (
@@ -24,29 +37,48 @@ export default function OrderSummary() {
   }
 
   const handleConfirmarPedido = async () => {
-    try {
-      setSubmitting(true);
-      setErrorMsg('');
+    const MAX_RETRIES = 3;
+    setSubmitting(true);
+    setErrorMsg('');
 
-      // Construcción garantizada del objeto exacto que pide Flask en @orders_bp.route("/crearOrden")
-      const payload = {
-        user_id: String(draftOrder.user_id || "1"),
-        user_type: String(draftOrder.user_type || "ESTUDIANTE").toUpperCase(),
-        dining_hall: String(draftOrder.dining_hall),
-        pickup_time_slot: String(draftOrder.pickup_time_slot),
-        items: draftOrder.items || []
+    // Construcción garantizada del objeto exacto que pide Flask en @orders_bp.route("/crearOrden")
+    const payload = {
+      user_id: String(draftOrder.user_id || "1"),
+      user_type: String(draftOrder.user_type || "ESTUDIANTE").toUpperCase(),
+      dining_hall: String(draftOrder.dining_hall),
+      pickup_time_slot: String(draftOrder.pickup_time_slot),
+      items: draftOrder.items || []
       };
 
-      console.log("Enviando Payload a Gestor de Pedidos:", payload);
+    try {
+      for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+        try {
+          const createdOrder = await createOrder(payload);
+          if (!isMountedRef.current) return;
+          setCompletedOrder(createdOrder);
+          return;
+        } catch (err) {
+          if (!isMountedRef.current) return;
+          const status = err.response?.status;
+          const data = err.response?.data || {};
+          if (status === 429 && data.reason === 'global_capacity' && attempt < MAX_RETRIES) {
+            const baseSec = Number(data.retry_after || 2);
+            const jitterMs = Math.floor(Math.random() * 800) + 200; // +0.2s a +1.0s
+            const waitMs = baseSec * 1000 + jitterMs;
 
-      const createdOrder = await createOrder(payload);
-      setCompletedOrder(createdOrder);
-
-    } catch (err) {
-      console.error("Error al procesar la orden:", err);
+            setErrorMsg(
+              `${data.error || 'Sistema con alta demanda. '} Reintentando automáticamente (${attempt + 1}/${MAX_RETRIES})...`
+            );
+            await sleep(waitMs);
+            if (!isMountedRef.current) return;
+            continue;
+          }
       setErrorMsg(err.response?.data?.error || 'No se pudo registrar el pedido en el sistema.');
-    } finally {
-      setSubmitting(false);
+      return;
+        }
+      }   
+    }finally{
+      if (isMountedRef.current){setSubmitting(false);}
     }
   };
 
