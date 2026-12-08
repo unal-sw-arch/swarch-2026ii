@@ -178,6 +178,10 @@ services:
       ORDERS_SERVICE_URL: http://gestor-pedidos:8004
       INVENTORY_SERVICE_URL: http://gestor-inventario:8003
       STATS_SERVICE_URL: http://gestor-estadisticas:8005
+      THROTTLING_ENABLED: ${THROTTLING_ENABLED:-true}
+      ORDER_USER_COOLDOWN_SEC: ${ORDER_USER_COOLDOWN_SEC:-1.0}
+      ORDER_GLOBAL_RATE_PER_SEC: ${ORDER_GLOBAL_RATE_PER_SEC:-20.0}
+      ORDER_GLOBAL_BURST: ${ORDER_GLOBAL_BURST:-35}
     ports:
       - "8000:8000"
     networks:

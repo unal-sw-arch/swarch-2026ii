@@ -66,7 +66,7 @@ Este elemento es un componente de cómputo pues aloja el frontend en forma de p�
 
 * __API GATEWAY:__
 
-El orquestdor o API gateway de este proyecto es un elemento de orquestación y componente de cómputo, su principal función es redireccionar las peticiones del usuario una vez este se haya autenticado, gestionar los tokens de autenticación también y en general todos los roles tienen que pasar en su flujo de uso de la aplicación por este componente. Tecnología: FastAPI.
+El orquestdor o API gateway de este proyecto es un elemento de orquestación y componente de cómputo, su principal función es redireccionar las peticiones del usuario una vez este se haya autenticado, gestionar los tokens de autenticación también, y aplicar la logica de throttling (detallada posteriormente) y en general todos los roles tienen que pasar en su flujo de uso de la aplicación por este componente Tecnología: FastAPI. 
 
 * __Gestor de usuarios:__
 
@@ -106,7 +106,7 @@ La base de datos de estadísticas es un componente de almacenamiento, es relacio
 
 * __Conector Portal - API gateway:__
 
-Este conector define una comunicación síncrona en donde el componente emisor de peticiones es el portal y el receptor es el orquestador o API gateway, con la logica de autenticación interna, esta comunicación es necesaria puesto que todo usuario que quiera acceder a los servicios de gestión tiene que encontrarse autenticado para evitar vulnerabilidades, la comunicación es de tipo http.
+Este conector define una comunicación bidireccional, en donde el portal se comunica con el orquestador o API gateway con la logica de autenticación interna y el throttling, y el API Gateway puede responder con un *retry_after* entrando en un bucle de reintento acotado, esta comunicación es necesaria puesto que todo usuario que quiera acceder a los servicios de gestión tiene que encontrarse autenticado para evitar vulnerabilidades, asi como asegurar que los demas componentes tienen la capacidad de respuesta, la comunicación es de tipo http.
 
 * __Conector API gateway - Gestor de Usuarios:__
 
@@ -163,6 +163,15 @@ Este diagrama es como conceptualmente se comporta el sistema, aunque realmente f
 Es decir, los elementos están en redes simultáneas para poder comunicarse dentro de los stacks de contenedores, la red de almacenamiento se comunica con la red lógica a través de los servicios únicamente, mientras que el elemento lógico de cola de tareas para las estadísticas se encuentra inconexo pues únicamente tiene el rol de comunicar los servicios de pedidos y estadísticas, por tanto no tiene necesidad de comunicarse ni con componentes de la red pública, ni de la red de almacenamiento.
 
 Lo que buscamos con la implementación de la segmentación de red es limitar el acceso y la exposición de la capa de almacenamiento de datos, se espera que al implementar el patrón no haya lugar a posibles modificaciones o accesos remotos a las bases de datos gracias al aislamiento de éstas, y que únicamente los componentes internos se comuniquen entre sí, sin interacciones externas que puedan llegar a vulnerar la integridad y confidencialidad de los datos allí alojados. 
+
+## Performance architectural pattern: Throttling
+
+Se utiliza una arquitectura de **Throttling** en el **API Gateway** para realizar un control a la demanda a la que se verá sometida el sistema, permitiendo una cantidad limitada de flujo a las zonas internas del sistema para así evitar un colapso en casos de extrema demanda.
+
+Además no se van a dejar de lado esas peticiones “excluidas”, implementando reintentos automáticos a las mismas tras esperar los segundos indicados (con límite máximo de intentos) así cumpliendo con el servicio para todos los usuarios a pesar de la alta demanda.
+
+*Los cambios de esta arquitectura en los diagramas ya se aplican en las imagenes* 
+
 
 ## How to run
 
