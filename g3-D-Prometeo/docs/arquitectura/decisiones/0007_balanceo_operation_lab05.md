@@ -2,8 +2,8 @@
 
 ## Estado y autoridad
 
-**Implementada en la rama `lab05-performance-and-scalability` y verificada con
-el stack completo; pendientes las mediciones JMeter.** Aprobada por el equipo para el Laboratorio 5
+**Implementada en la rama `lab05-performance-and-scalability` y medida antes y
+después el 2026-12-09.** Aprobada por el equipo para el Laboratorio 5
 (patrón Load Balancer, escenario de calidad 1). La guía del laboratorio está en
 [`laboratory_05/README.md`](../../../laboratory_05/README.md).
 
@@ -77,9 +77,13 @@ No cambian rutas, contratos HTTP, eventos ni esquema de base de datos.
   tráfico hacia ella, y al arrancarla vuelve al pool sin reiniciar el gateway.
   `OPERATION_REPLICAS=1` envía todo a una IP. Detalle en
   [`laboratory_05/README.md`](../../../laboratory_05/README.md#54-verificación-funcional).
-- No verificado: entrega WSS con varias réplicas y cliente Flutter real. La
-  comprobación WSS está automatizada en
-  `laboratory_05/environment/smoke_realtime.py` (un mesero escucha el salón por
-  WSS mientras otro crea y cobra pedidos por el gateway) y se ejecuta en el
-  servidor de mediciones junto con la prueba en dispositivos; el procedimiento
-  está en [`laboratory_05/environment/README.md`](../../../laboratory_05/environment/README.md).
+- Medición comparada (2026-12-09, 1 frente a 3 réplicas): la rodilla pasa de
+  antes de 50 usuarios a entre 50 y 200. Con una réplica, 50 usuarios dan 91,6 %
+  de respuestas 503 y 33,7 peticiones exitosas por segundo; con tres, 0,00 % de
+  errores y 73,7 peticiones por segundo. El límite se desplaza de la CPU de
+  `operation` a PostgreSQL y a la CPU del host. Tabla y gráficos en la
+  [sección 8](../../../laboratory_05/README.md#8-results).
+- Entrega WSS con varias réplicas: `laboratory_05/environment/smoke_realtime.py`
+  completó 30/30 pedidos con `order.created`, `order.item_added` y
+  `order.closed`, con reparto 29/32/29 entre las tres réplicas. No verificado:
+  el cliente Flutter real en tablets contra el stack de mediciones.

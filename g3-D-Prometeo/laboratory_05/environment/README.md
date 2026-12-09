@@ -372,9 +372,17 @@ como usuario no root: `seed`, `smoke-wss`, `snapshot backup`/`restore
 `postgres` del proyecto Compose (con el bootstrap y las migraciones reales del
 proyecto), `monitor`, `collect`, `check-jmeter`, `check-readme` y `test`; y,
 también dentro del contenedor, `prepare_dev.py`, `docker compose config` (3
-réplicas y binds con rutas del host) y `start-stack --dry-run`. No se pudo
-ejecutar `start-stack` con el stack real porque ese entorno no tenía acceso al
-registro de imágenes: eso ocurre en el servidor (pasos 3 a 11).
+réplicas y binds con rutas del host) y `start-stack --dry-run`. En el entorno
+donde se preparó este documento no se pudo ejecutar `start-stack` con el stack
+completo porque no había acceso al registro de imágenes.
+
+**Corrida completa del 2026-12-09.** En la máquina de medición sí se ejecutó el
+stack real: `start-stack` con 1 réplica en `df3cf1e` y con 3 réplicas en
+`fb39e58`, `seed` (4 salones, 20 meseros y 5 productos), `snapshot backup` y
+`restore --databases all` con comparación de filas, `monitor` durante las ocho
+corridas, `collect` para la tabla 7.3, `smoke-wss` 30/30 con reparto 29/32/29,
+`check-readme` sin problemas y el balanceador con 30/30 ciclos. Los resultados
+están en la [sección 8](../../laboratory_05/README.md#8-results).
 
 ## Límites
 

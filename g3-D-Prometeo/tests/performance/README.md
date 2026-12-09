@@ -335,14 +335,16 @@ bloqueantes. Comprobó además, con motor/colector CSV reales y transporte falso
 25 VUs, el esquema de siete columnas y la aceptación conjunta de JTL y readiness,
 conservando dos fallos intencionales; esa evidencia sintética no es rendimiento.
 
-Pendiente: repetir el smoke y las negativas TLS contra el entorno autorizado de
-P3 con sus 20 cuentas y datos, preparar/cargar la línea base, ejecutar los
-niveles de carga con monitoreo y CPU del generador, y la comparación
-antes/después. No se modificaron Flutter, contratos, infraestructura, índice Git
-ni ramas durante P2; no hay commits. La verificación global independiente ejecutó
+Pendiente: el cliente Flutter real en tablets contra el stack de mediciones. El
+smoke, las negativas TLS, la línea base, los cuatro niveles de carga con
+monitoreo y CPU del generador, y la comparación antes/después ya se ejecutaron
+en el entorno de medición; sus resultados están en
+[`laboratory_05/README.md`](../../laboratory_05/README.md#8-results) y en
+[`results/p4/`](results/p4/). La verificación global independiente ejecutó
 análisis sin incidencias en ambos clientes: administrativo, 292 pruebas aprobadas
 y 3 omitidas; operativo, 210 aprobadas y 1 omitida. Estos resultados no acreditan
-el flujo HTTP de JMeter.
+por sí solos el flujo HTTP de JMeter; la evidencia de la medición es la de la
+sección 8 del laboratorio.
 
 Registro de trabajo: primero se escribió el test de estructura y falló por plan
 ausente; después se implementaron plan/helpers y se corrigieron contra pruebas
