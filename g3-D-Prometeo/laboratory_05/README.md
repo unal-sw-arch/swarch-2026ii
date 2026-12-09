@@ -30,6 +30,16 @@ el cliente administrativo.
 
 **Patrón seleccionado:** Load Balancer sobre el servicio `operation`.
 
+**Reparto del trabajo:**
+
+| Rol | Integrante | Responsabilidad |
+| :--- | :--- | :--- |
+| P1 | David Alejandro Herrera Novoa | Implementación del patrón (Compose, NGINX, pruebas del gateway, decisión 0007) |
+| P2 | Daniel Aguilar Castro | Plan JMeter con firma DPoP |
+| P3 | Omar Chaparro Flechas | Servidor de pruebas, datos y monitoreo |
+| P4 | Cristian Camilo Castillo Meneses | Ejecución de las pruebas, tabla, gráficos y análisis de la rodilla |
+| P5 | Baruj Vladimir Ramirez Escalante | Diagrama, integración de este README, PDF y Pull Request |
+
 ---
 
 # 2. Architectural view
@@ -241,6 +251,12 @@ socket de Docker. La copia del repositorio debe estar en un volumen Docker: el
 `provision_*` falla justo después de que RabbitMQ aparece `healthy`, basta con
 repetir `start_stack.sh`; el broker todavía estaba cargando sus definiciones.
 
+El paso a paso del servidor de mediciones (stack, datos de carga, respaldo,
+monitoreo, prueba WSS y máquina de JMeter) está en
+[`environment/README.md`](environment/README.md). `environment/lab05-docker.sh`
+envuelve `start_stack.sh` y los scripts de P3 dentro de un contenedor de
+herramientas, para que en el servidor solo hagan falta Docker y git.
+
 ## 5.4 Verificación funcional
 
 Hecha el 8 de diciembre de 2026 en Docker Desktop (8 CPU, 9 GB para la VM), con
@@ -261,8 +277,9 @@ el stack completo y los usuarios de desarrollo.
 | Plan JMeter P2: smoke temporal aislado, 1 réplica | 20 logins secuenciales y 60 s con 1 usuario: 343 ciclos completos (201/200/200), 1029 peticiones, 0 errores, p95 66 ms. En base: 343 pedidos cerrados, 1029 líneas y 343 pagos. Evidencia sanitizada en [`tests/performance/results/`](../tests/performance/results/) |
 | Plan JMeter P2: negativas TLS reales en loopback | Acepta CA confiada con SAN de IP; rechaza CA ajena y hostname incorrecto como `CLIENT_TLS_ERROR` sin alcanzar el handler |
 
-Falta verificar la entrega de eventos por WSS a las tablets con varias réplicas
-(el script no abre WSS), el cliente Flutter real contra este stack y la misma
+Falta ejecutar en el servidor real la comprobación de eventos por WSS a las
+tablets con varias réplicas, que `environment/smoke_realtime.py` ya automatiza,
+junto con el cliente Flutter real en dispositivos contra este stack y la misma
 prueba de humo en el servidor Linux donde se va a medir.
 
 ---
@@ -401,6 +418,11 @@ sustituyen las negativas TLS ni el smoke contra el entorno autorizado de P3.
 | Red | [cable o Wi-Fi; JMeter debe estar en otra máquina de la LAN] |
 | Datos | 4 salones, 20 meseros asignados y 5 productos activos |
 
+Las filas de la tabla se obtienen con
+`lab05 collect --json results/environment/server-before.json` (y
+`server-after.json` en la fase *después*), según
+[`environment/README.md`](environment/README.md).
+
 Si JMeter corre en el mismo servidor, hay que declararlo como limitación y
 reservarle núcleos limitando la CPU de los contenedores con `cpus:` en Compose.
 
@@ -424,6 +446,11 @@ reservarle núcleos limitando la CPU de los contenedores con `cpus:` en Compose.
   alcanzada; la duración configurada no demuestra por sí sola concurrencia real.
 - Se corren en el mismo orden antes y después.
 - Repeticiones: [número de corridas por nivel]. La guía recomienda 3.
+
+El CSV de P3 (`.local/lab05/waiters.csv`, con encabezado
+`username,password,user_id,hall_id,product_id_1…product_id_5`) se acepta tal
+cual en `run_jmeter.py`: el ejecutor usa `hall_id` y los tres primeros productos,
+y exige 20 meseros distintos. El CSV canónico de P2 sigue siendo válido.
 
 Preflight por nivel, desde `g3-D-Prometeo/`, sin tráfico ni creación de salidas.
 Requiere el CSV y truststore privados preparados por P3; la contraseña del
@@ -465,6 +492,10 @@ con transporte falso tampoco cuentan como smoke ni medición.
   [perfil primario seguro](../tests/performance/safe_results.properties)
   se aplica mediante el ejecutor de P2; desactivar solo las cabeceras no basta.
 
+[`environment/monitor.py`](environment/monitor.py) produce `host.csv`,
+`containers.csv`, `postgres.csv` y `meta.json` por corrida; en la máquina de
+JMeter se usa `monitor --host-only` para registrar la CPU del generador.
+
 ---
 
 # 8. Results
@@ -472,6 +503,10 @@ con transporte falso tampoco cuentan como smoke ni medición.
 **Estado de la medición.** P2 publicó el plan de JMeter y una muestra de humo
 de un usuario. Las corridas comparables del entorno de la sección 7 siguen
 pendientes. La muestra verifica el formato de los archivos de evidencia.
+
+La tabla y los gráficos de esta sección se generan con
+[`tests/performance/analyze.py`](../tests/performance/analyze.py) a partir de su
+manifiesto `corridas.csv` (sección 8.1).
 
 ## 8.1 Generar tabla y gráficos
 
