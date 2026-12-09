@@ -805,49 +805,79 @@ Las dependencias definidas en la descomposición se interpretan en la estructura
 
 #### Descripción de subsistemas y módulos
 
-Se clasificó el sistema en 3 grandes categorías:
+La vista de descomposición organiza el sistema **UNDesparche** en **4 dominios funcionales** (responsabilidades de negocio) y **1 agrupación de módulos transversales** (clientes y enrutamiento de entrada), reflejando la estructura modular implementada en el código fuente:
 
-**Categoría Front-End & Gateway (Lo que “ve” el usuario final):**
-- **Presentation Subsystem:** Encapsular la capa de presentación del sistema, ofreciendo las interfaces gráficas mediante las cuales los usuarios interactúan con la plataforma.
-- **Web Client App Module:** Módulo frontend web con una arquitectura de Server-Side Rendering (SSR).
-- **Mobile Client App Module:** Módulo cliente nativo/móvil para garantizar el acceso multiplataforma desde móviles.
-- **API & Gateway Subsystem:** Actúa como el punto de entrada unificado para todos los clientes del sistema.
-- **API Routing & Auth Middleware Module:** Orquesta el tráfico entrante de la aplicación.
+##### 1. «Funcionalidad» Gestión de Eventos y Campus
+Agrupa los módulos encargados de administrar las actividades universitarias y su ubicación geográfica dentro de la ciudad universitaria.
+* **Mapa Interactivo del Campus:** Subsistema encargado de la representación geoespacial de los eventos y puntos de interés del campus.
+  * *Módulos:* `CampusMap` (frontend web) y `campus_map_screen` (aplicación móvil).
+* **Ciclo de Vida y Suscripción de Eventos:** Subsistema que gestiona la creación, actualización, publicación y suscripción/desuscripción (incluyendo invitados) de eventos.
+  * *Módulos:* `events_service` (lógica de dominio y tareas en segundo plano en Django) y `eventos web-móvil` (vistas y gestión de estado en los clientes).
 
-**Categoría Core Business Logic (Lo que hace el negocio: Reglas esenciales, entidades universitarias y lógica del dominio):**
-- **User Management Subsystem:** Subsistema responsable del dominio de usuarios de la universidad, administrando credenciales, roles y estados de acceso a la plataforma.
-- **User Profile & Status Engine Module:** Encargado del apartado de usuarios y su vinculación a la base de datos.
-- **Inventory Subsystem:** Subsistema encargado de la gestión física de implementos recreativos/deportivos y control de préstamos y reservas.
-- **Equipment Inventory Engine Module:** Módulo de inventarios conectado a la base relacional InventoryDB y al Firebase Storage.
-- **Reservation Logic Module:** Módulo de lógica temporal y reglas de negocio para préstamos.
-- **Event Management Subsystem:** Administra el ciclo de vida de los eventos del campus, así como su representación geográfica.
-- **Event Lifecycle Engine Module:** Módulo principal de gestión de eventos.
-- **Campus Map Integration Module:** Módulo de visualización geoespacial.
+#####  2. «Funcionalidad» Inventario y Reservas
+Agrupa los módulos responsables de administrar los implementos deportivos/recreativos y controlar su ciclo de préstamo.
+* **Catálogo e Inventario de Equipos:** Subsistema encargado del registro, actualización, consulta, categorización y almacenamiento multimedia de los implementos disponibles.
+  * *Módulos:* `inventory_service` (backend Django conectado a PostgreSQL y Firebase Storage) e `impl. móvil` (catálogo y filtros en Flutter).
+* **Lógica y Temporizador de Reservas:** Subsistema que controla la solicitud de préstamos, validaciones de disponibilidad, aceptación de términos y conteo del tiempo activo de reserva.
+  * *Módulos:* `inventory_service` (reglas de negocio de reservas) e `impl. móvil` (temporizador, alertas y gestión de reserva activa).
 
-**Categoría Support & Integration Services (Procesos asíncronos e integraciones externas):**
-- **Asynchronous & Notification Subsystem:** Subsistema encargado del procesamiento en segundo plano y desacoplado para el envío masivo de notificaciones y alertas por correo.
-- **Message Queue Adapter Module:** Módulo adaptador de mensajería asíncrona.
-- **Background Notification Engine Module:** Servicio en segundo plano para la cola de notificaciones.
+#####  3. «Funcionalidad» Notificaciones y Mensajería
+Agrupa los módulos encargados de la comunicación desacoplada y el despacho de alertas por correo electrónico ante cambios de estado en eventos o reservas.
+* **Motor de Notificaciones y Plantillas:** Subsistema dedicado al procesamiento de tareas de notificación, selección de plantillas, renderizado de contenido y envío efectivo de correos.
+  * *Módulos:* `notifications_service: mailer/render`.
+* **Publicador y Consumidor Asíncrono:** Subsistema que desacopla la emisión de eventos de negocio de su procesamiento mediante una cola de mensajería (broker).
+  * *Módulos:* `notifications_publisher` (adaptadores de publicación en los servicios de eventos e inventario) y `consumer` (consumidor de mensajes en el servicio de notificaciones).
+
+#####  4. «Funcionalidad» Usuarios, Acceso y Roles
+Agrupa los módulos responsables de la identidad, control de acceso institucional y administración de perfiles de usuario.
+* **Autenticación Firebase y Roles:** Subsistema encargado de validar el acceso exclusivo mediante correo institucional (`@unal.edu.co`), verificar tokens JWT y restringir vistas o acciones según el rol del usuario.
+  * *Módulos:* `AuthContext`, `RoleGuard` y `Firebase`.
+* **Gestión de Perfiles e Historial:** Subsistema que administra la consulta y edición de información de los usuarios, sus roles administrativos y su historial de préstamos/actividad.
+  * *Módulos:* `users` (enrutamiento y lógica de gestión de usuarios) y `profile_screen` (interfaz de perfil e historial en móvil).
+
+#####  5. «Módulos Transversales» Interfaz de Cliente y Enrutamiento API
+Agrupa los módulos de presentación multiplataforma y el punto único de entrada hacia los servicios de dominio.
+* **Cliente Web SPA:** Subsistema de interfaz web construido bajo una arquitectura **SPA (Single Page Application)** con renderizado del lado del cliente (**CSR**), eliminando el uso de SSR.
+  * *Módulos:* `React + Vite - CSR`.
+* **Cliente Móvil Nativo:** Subsistema de interfaz móvil multiplataforma estructurado bajo arquitectura limpia y gestión reactiva de estado.
+  * *Módulos:* `(Flutter - BLoC)`.
+* **Enrutador API Gateway:** Subsistema que actúa como fachada única de entrada para los clientes, realizando enrutamiento inverso (proxy), validación de autenticación y almacenamiento en caché de respuestas frecuentes (**sin realizar balanceo de carga**).
+  * *Módulos:* `FastAPI Proxy y Caché`.
+
+---
 
 #### Responsabilidades de los módulos
 
-- **Presentation Subsystem:**
-  - **Web Client App Module:** Renderizar las vistas principales del catálogo de implementos, mapa de eventos e interfaz de reservas. Gestionar el estado de la sesión activa en el navegador y autenticación.
-  - **Mobile Client App Module:** Proveer la interfaz nativa/móvil e integrar la SDK del cliente para la autenticación en dispositivos móviles.
-- **API & Gateway Subsystem:**
-  - **API Routing & Auth Middleware Module:** Recibir y balancear el tráfico proveniente de los clientes web y validar tokens de autenticación e identidad.
-- **User Management Subsystem:**
-  - **User Profile & Status Engine Module:** Validar el registro e inicio de sesión exclusivo de usuarios con correo institucional, administrar la asignación y revocación de roles, y persistir y consultar la información de perfiles en la base de datos.
-- **Inventory Subsystem:**
-  - **Equipment Inventory Engine Module:** Permitir el registro, actualización, consulta y eliminación de implementos, subir y vincular las imágenes correspondientes y filtrar los implementos por categoría.
-  - **Reservation Logic Module:** Procesar la reserva de un implemento disponible, activar temporizador y validar que a un usuario no se le asigne un elemento reservado o prestado.
-- **Event Management Subsystem:**
-  - **Event Lifecycle Engine Module:** Permitir la creación, modificación y cancelación de los eventos; gestionar el estado de publicación.
-  - **Campus Map Integration Module:** Estructurar y procesar las coordenadas geográficas de los eventos dentro del campus.
-- **Asynchronous & Notification Subsystem:**
-  - **Message Queue Adapter Module:** Recibir de forma asíncrona (vía AMQP) las publicaciones de eventos generados y almacenarlas en cola para garantizar el orden y entrega duradera de las tareas de notificación pendientes.
+* **Gestión de Eventos y Campus:**
+  * *Mapa Interactivo del Campus (`CampusMap` / `campus_map_screen`):* Estructurar, renderizar y filtrar las coordenadas geográficas de los eventos dentro del campus universitario.
+  * *Ciclo de Vida y Suscripción de Eventos (`events_service` / `eventos web-móvil`):* Permitir la creación, modificación, cancelación y consulta de eventos; gestionar suscripciones de usuarios e invitados y disparar avisos ante cambios de estado.
+* **Inventario y Reservas:**
+  * *Catálogo e Inventario de Equipos (`inventory_service` / `impl. móvil`):* Permitir el registro, actualización, consulta y baja de implementos, vincular sus imágenes en Firebase Storage y filtrarlos por categoría o disponibilidad.
+  * *Lógica y Temporizador de Reservas (`inventory_service` / `impl. móvil`):* Procesar la solicitud de préstamo de un implemento disponible, activar el temporizador de vigencia y validar que un usuario no reserve implementos ya ocupados o exceda límites activos.
+* **Notificaciones y Mensajería:**
+  * *Motor de Notificaciones y Plantillas (`notifications_service: mailer/render`):* Seleccionar la plantilla correspondiente al tipo de evento o reserva, renderizar el cuerpo del mensaje y ejecutar el envío SMTP/correo electrónico al destinatario.
+  * *Publicador y Consumidor Asíncrono (`notifications_publisher` / `consumer`):* Publicar mensajes de dominio hacia el *broker* de mensajería y consumirlos de forma asíncrona y ordenada para garantizar la entrega de notificaciones sin bloquear las peticiones principales.
+* **Usuarios, Acceso y Roles:**
+  * *Autenticación Firebase y Roles (`AuthContext` / `RoleGuard` / `Firebase`):* Validar el inicio de sesión mediante Firebase Authentication, verificar la pertenencia al dominio institucional y proteger rutas y operaciones según permisos administrativos o de estudiante.
+  * *Gestión de Perfiles e Historial (`users` / `profile_screen`):* Persistir y consultar los datos del perfil de usuario, gestionar la asignación de roles desde el panel administrativo y mostrar el historial de préstamos realizados.
+* **Interfaz de Cliente y Enrutamiento API:**
+  * *Cliente Web SPA (`React + Vite - CSR`):* Renderizar en el navegador las vistas del catálogo de implementos, mapa de eventos, panel administrativo e interfaz de reservas, manteniendo el estado de sesión activo.
+  * *Cliente Móvil Nativo (`Flutter - BLoC`):* Proveer la experiencia móvil nativa para explorar eventos, visualizar el mapa del campus, gestionar reservas activas y consultar el perfil.
+  * *Enrutador API Gateway (`FastAPI Proxy y Caché`):* Recibir las peticiones HTTP de los clientes web y móvil, validar los tokens de identidad de Firebase, gestionar la caché de lectura y redirigir el tráfico hacia los servicios internos correspondientes (`events_service`, `inventory_service` y `users`).
 
+---
 
+#### Dependencias entre módulos (`depends-on`)
+
+Para mantener la trazabilidad estructural de la arquitectura, se detallan las relaciones de dependencia entre los módulos del sistema:
+
+| Módulo Origen | Depende de (`depends-on`) | Descripción de la Dependencia |
+| :--- | :--- | :--- |
+| **Cliente Web SPA** y **Cliente Móvil Nativo** | **Enrutador API Gateway** y **Autenticación Firebase** | Consumen la API REST unificada del Gateway adjuntando el token JWT obtenido desde el SDK de Firebase. |
+| **Enrutador API Gateway** | **Ciclo de Vida de Eventos**, **Catálogo de Inventario**, **Gestión de Perfiles** y **Firebase** | Verifica la validez del token con Firebase y reenvía (proxy) las peticiones hacia los microservicios de dominio correspondientes. |
+| **Ciclo de Vida de Eventos** (`events_service`) | **Publicador Asíncrono** (`notifications_publisher`) | Invoca el adaptador de publicación para encolar notificaciones cuando se crean, modifican o suscriben usuarios a eventos. |
+| **Lógica de Reservas** (`inventory_service`) | **Publicador Asíncrono** (`notifications_publisher`) | Invoca el adaptador de publicación para encolar alertas al confirmar, recordar o finalizar una reserva de equipo. |
+| **Motor de Notificaciones** (`mailer/render`) | **Consumidor Asíncrono** (`consumer`) | Recibe los eventos deserializados desde la cola de mensajería para ejecutar el renderizado y envío de correos. |
 ---
 
 # Guía de Despliegue y Ejecución
