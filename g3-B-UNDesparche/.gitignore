@@ -35,4 +35,4 @@ firebase_credentials.json
 
 # JMeter HTML dashboards are reproducible from the versioned JTL files.
 docs/performance/evidence/*-html/
-
+docs/performance/generate_pdf.py

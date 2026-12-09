@@ -70,7 +70,7 @@ def draw_concurrency(summary):
     data = [r for r in summary if r["profile"] == "concurrency-sweep"]
     if not data:
         return
-    colors = {"baseline": "#b42318", "active": "#176b45"}
+    colors = {"baseline": "#B42318", "active": "#176B45"}
     labels = {"baseline": "Base", "active": "Activa"}
     fig, ax = plt.subplots(figsize=(8.4, 4.8), constrained_layout=True)
     for variant in ("baseline", "active"):
@@ -115,7 +115,7 @@ def draw_concurrency(summary):
         low = [max(0, v - number(r["p95_429_ms_min"])) for v, r in zip(y, rejects)]
         high = [max(0, number(r["p95_429_ms_max"]) - v) for v, r in zip(y, rejects)]
         ax.errorbar([number(r["post_threads"]) for r in rejects], y, yerr=[low, high],
-                    marker="o", capsize=3, linewidth=2, color="#5b50a1")
+                    marker="o", capsize=3, linewidth=2, color="#5B50A1")
         ax.set(title="p95 de rechazos esperados", xlabel="Hilos POST activos", ylabel="Latencia p95 de HTTP 429 (ms)")
         ax.grid(True, alpha=.25)
         fig.savefig(EVIDENCE / "p95-429-by-threads.png", dpi=180)
@@ -158,7 +158,7 @@ def draw_target_rate():
         writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
         writer.writeheader(); writer.writerows(rows)
     fig, ax = plt.subplots(figsize=(9, 4.8), constrained_layout=True)
-    colors = {"baseline": "#b42318", "active": "#176b45"}
+    colors = {"baseline": "#B42318", "active": "#176B45"}
     labels = {"baseline": "Base", "active": "Activa"}
     for variant in ("baseline", "active"):
         group = sorted((r for r in rows if r["variant"] == variant), key=lambda r: r["second"])
@@ -174,7 +174,7 @@ def draw_target_rate():
             ax.errorbar(x, y, yerr=[low, high], marker=marker, linestyle=style,
                         label=f"{label} - {labels[variant].lower()}", color=colors[variant],
                         capsize=2, linewidth=1.4, alpha=.9 if label == "Intentos" else .68)
-    ax.axhspan(29, 31, color="#94a3b8", alpha=.15, label="Tolerancia operativa 29-31 POST/s")
+    ax.axhspan(29, 31, color="#777777", alpha=.16, label="Tolerancia operativa 29-31 POST/s")
     ax.set(title="Ráfaga de tasa objetivo: mediana por segundo", xlabel="Segundo de ventana estable", ylabel="POST por segundo")
     ax.set_xticks(range(1, 31, 2)); ax.grid(True, alpha=.25); ax.legend(ncol=2, fontsize=8)
     fig.savefig(EVIDENCE / "target-rate-per-second.png", dpi=180)

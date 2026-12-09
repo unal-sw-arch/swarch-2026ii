@@ -18,6 +18,8 @@ Departamento de Ingeniería de Sistemas e Industrial\
 
 ## Índice
 
+-   [Lab 5: Throttling y evaluación de rendimiento](docs/performance/README.md)
+
 -   [Contexto](#contexto)
 -   [Alcance del proyecto](#alcance-del-proyecto)
 -   [Funcionalidades principales del
@@ -45,6 +47,7 @@ Departamento de Ingeniería de Sistemas e Industrial\
     -   [Interoperabilidad](#interoperabilidad)
     -   [Calidad](#calidad)
     -   [Concurrencia](#concurrencia)
+    -   [Tácticas y patrones aplicados por atributo de calidad](#tácticas-y-patrones-aplicados-por-atributo-de-calidad)
 -   [Arquitectura del sistema](#arquitectura-del-sistema)
     -   [Estructura de Componentes y Conectores (C&C)](#estructura-de-componentes-y-conectores-c-c)
     -   [Diagrama C&C](#diagrama-c-c)
@@ -503,6 +506,14 @@ implemento no pueda ser reservado por más de un usuario simultáneamente.
 las 24 horas del día durante el periodo académico establecido por el
 Consejo Universitario.
 
+### Tácticas y patrones aplicados por atributo de calidad
+
+Los laboratorios 4 y 5 incorporan tácticas concretas para seguridad y rendimiento. La tabla distingue esas implementaciones de los atributos que no recibieron una táctica o patrón nuevo en esos laboratorios; los requerimientos originales siguen siendo objetivos del sistema, no evidencia de que ya se hayan satisfecho.
+
+| Atributo de calidad | Táctica aplicada | Patrón / mecanismo | Laboratorio y alcance |
+|---|---|---|---|
+| Seguridad | Limitar el acceso y reducir la conectividad lateral entre componentes. | **Network Segmentation** mediante siete redes Docker: `public`, `backend`, `data`, `messaging`, `egress_events`, `egress_inventory` y `egress_notifications`. Solo `frontend` y `gateway` publican puertos en el host; los servicios internos usan redes segmentadas y rutas de egreso dedicadas. | **Lab 4 — Seguridad.** Aísla las zonas de entrada, backend, datos y mensajería. Es segmentación de red, no autenticación criptográfica entre servicios. |
+| Rendimiento | Controlar la tasa de trabajo que alcanza los servicios aguas abajo y rechazar el exceso en el punto de entrada. | **Throttling** en Gateway, con ventana móvil de un segundo y límite configurable de 15 POST de suscripción por proceso; el exceso recibe `429` y `Retry-After`. | **Lab 5 — Rendimiento y escalabilidad.** Protege Events, EventsDB y RabbitMQ ante ráfagas; las mediciones comparativas y sus límites están en la [guía del laboratorio](docs/performance/README.md). |
 ---
 
 # Arquitectura del sistema
@@ -515,13 +526,14 @@ El diagrama muestra dos clientes, un gateway, tres servicios de dominio, sus bas
 
 ![C&C diagram](images/diagrama_c&c.png)
 
+
 ### Descripción de componentes
 
 | Componente | Responsabilidad |
 |---|---|
 | **ReactWebPage** | Interfaz web desarrollada en React. Se comunica con el Gateway, Firebase Authentication y Google Maps. |
 | **FlutterMobileApp** | Aplicación móvil desarrollada en Flutter. Utiliza las mismas integraciones que el cliente web. |
-| **APIGateway** | API desarrollada con FastAPI. Valida los ID Tokens de Firebase y encamina las solicitudes a los servicios de dominio. Añade a las solicitudes internas el contexto del usuario mediante encabezados. No contiene lógica de negocio ni sustituye la autorización de cada servicio. Mantiene en memoria una caché de datos de usuario con TTL de 60 segundos; la validación del token se realiza en cada solicitud protegida. |
+| **APIGateway** | API desarrollada con FastAPI. Valida los ID Tokens de Firebase y encamina las solicitudes a los servicios de dominio. Añade a las solicitudes internas el contexto del usuario mediante encabezados. No contiene lógica de negocio ni sustituye la autorización de cada servicio. Mantiene en memoria una caché de datos de usuario con TTL de 60 segundos y limita a 15 por segundo las solicitudes de suscripción a eventos; la validación del token se realiza en cada solicitud protegida. |
 | **Users** | Servicio desarrollado con Django REST Framework. Gestiona usuarios, roles y estados. Comprueba la identidad recibida del Gateway consultando su propia base de datos. |
 | **Events** | Servicio desarrollado con Django REST Framework. Gestiona eventos y suscripciones. Persiste los datos en `EventsDB` y utiliza Firebase Storage para las imágenes. Aplica los permisos de las operaciones sobre eventos. |
 | **Inventory** | Servicio desarrollado con Django REST Framework. Gestiona implementos, disponibilidad, reservas y préstamos. Persiste los datos en `Inventory DB` y utiliza Firebase Storage para las imágenes. Aplica las reglas de autorización del inventario. |
@@ -561,6 +573,8 @@ Cada conexión del diagrama enlaza los puertos indicados en la tabla. Los mecani
 En las solicitudes protegidas, los clientes envían el ID Token en `Authorization: Bearer <token>`. El Gateway lo valida y transmite la identidad del usuario a los servicios mediante los encabezados `X-From-Gateway`, `X-User-Id`, `X-User-Email`, `X-User-Role`, `X-User-Faculty` y `X-User-Status`. El token de Firebase no se reenvía. Las solicitudes públicas pueden llegar sin contexto de usuario.
 
 El Gateway encamina las solicitudes HTTP, pero cada servicio aplica sus propios permisos. `Users` reconstruye el usuario consultando `UsersDB`; `Events` e `Inventory` utilizan el contexto recibido para evaluar sus reglas de acceso.
+
+Para `POST /events/{id}/subscribe/`, el Gateway controla la admisión antes de reenviar: acepta hasta 15 solicitudes en cualquier segundo móvil para todos los eventos y devuelve `429` con `Retry-After` al exceso. Las solicitudes rechazadas no llegan a `EventsDB` ni a `NotificationsQueue`. El flujo y las vistas arquitectónicas actualizadas se detallan en [Throttling de suscripciones](docs/performance/subscription-throttling.md).
 
 Las tareas periódicas previstas en `Events` e `Inventory` revisarán, aproximadamente cada 30 segundos, condiciones temporales o cambios de estado que puedan generar notificaciones. Cuando corresponda, publicarán un mensaje en RabbitMQ. `Notifications` consume los mensajes de forma continua y llama a la API de Brevo para solicitar el envío del correo.
 
@@ -606,13 +620,16 @@ Las tareas periódicas previstas en `Events` e `Inventory` revisarán, aproximad
 
 ### Diagrama de Despliegue
 
-![Diagrama de Despliegue](images/diagrama_despliegue.png)
+![Vista de despliegue con segmentación de red del Laboratorio 4](images/diagrama_despliegue_seguridad.svg)
+
 
 ### Descripción de elementos y relaciones
 
-La vista asigna cada componente de la vista C&C al elemento del entorno donde se ejecuta, mediante la relación `deployed_in`. El diagrama representa el entorno local, que es el que se usa en este prototipo.
+La vista asigna cada componente de la vista C&C al elemento del entorno donde se ejecuta, mediante la relación `deployed_in`. El diagrama muestra el despliegue local segmentado y las conexiones controladas hacia los servicios SaaS.
 
-En la infraestructura **Local (MyPC)** cada componente corre en su propio nodo, un contenedor Docker. Frontend, gateway, users, events, inventory y notifications son nodos de cómputo. RabbitMQ es un nodo de comunicación. El nodo de datos es db, un PostgreSQL 15 que guarda las tres bases de datos y las conserva en el volumen `postgres_data`. En la infraestructura **Client**, la app móvil corre en un teléfono Android como APK. En **Cloud** están los nodos externos: Firebase Auth, Firebase Storage, Google Maps y Brevo.
+En **Local (MyPC)** los servicios corren como contenedores Docker. Siete redes separan el tráfico: `public` conecta frontend y Gateway; `backend` enlaza Gateway con los servicios de dominio; `data` limita las conexiones a PostgreSQL; `messaging` conecta productores y consumidores con RabbitMQ; y tres redes puente dedicadas habilitan el egreso de Events, Inventory y Notifications a sus integraciones externas. Solo frontend (`5172`) y Gateway (`8000`) publican puertos en el host. La base de datos, los servicios internos y el broker no exponen puertos directamente al host. En **Client**, la app móvil corre como APK en un teléfono Android; en **Cloud** están Firebase Auth, Firebase Storage, Google Maps y Brevo.
+
+La segmentación limita la conectividad entre zonas, pero no autentica criptográficamente las llamadas internas. El Gateway sigue siendo el punto de entrada desde `public`; los servicios solo se comunican por las redes que necesitan. El diagrama refleja la topología del laboratorio de seguridad y debe cotejarse con el Compose de esa entrega antes de desplegarla.
 
 El teléfono llega al equipo por HTTP, usando la IP del PC en la red local y los puertos 5172 (frontend) y 8000 (gateway). Dentro del equipo los contenedores se comunican por nombre de servicio en la red interna que crea Docker Compose. Las llamadas hacia Cloud salen del equipo por HTTPS.
 
@@ -622,7 +639,7 @@ Todos los nodos locales dependen de un mismo equipo, así que si este falla el s
 
 El despliegue está **orientado a contenedores**. Cada componente tiene su propia imagen y su propio contenedor, y `docker-compose.yml` los levanta juntos en un solo host. Así cada servicio se puede construir, reiniciar o reemplazar sin tocar a los demás.
 
-Los nodos se organizan por zonas según quién puede alcanzarlos. Frontend y gateway están en la **DMZ** porque reciben el tráfico de los clientes, y el gateway es la única entrada a la API. Los servicios y el broker están en la zona **Internal**. La base de datos está en **Restrict**. Hoy esta separación es lógica, porque Compose publica los puertos de todos los contenedores.
+Los nodos se organizan por zonas según quién puede alcanzarlos. Frontend y Gateway están en la **DMZ**; el Gateway comunica esa zona con el backend. Los servicios de dominio y RabbitMQ están en **Internal**, mientras PostgreSQL queda en **Restrict**. Las redes `internal: true` impiden el egreso directo desde las zonas de datos y mensajería; las redes puente dedicadas habilitan solo las salidas requeridas por las integraciones externas. La figura distingue estos límites de conectividad y los puertos publicados en el host.
 
 ### Infraestructura y comunicaciones
 
@@ -635,14 +652,15 @@ El modelo de despliegue es **híbrido**. Los componentes propios corren en la in
 
 ![Diagrama de capas](images/diagrama_capas.png)
 
+
 La vista organiza el sistema en **cuatro capas lógicas** y reparte los módulos de la descomposición por funcionalidad entre ellas. Un módulo funcional puede tener una parte de cliente en la capa 1 y una parte de servicio en la capa 3; por eso una misma funcionalidad aparece en más de una capa.
 
 | Capa | Categoría de origen | Subsistemas | Componentes del C&C |
 |---|---|---|---|
-| **1. Presentation Layer** | Front-End & Gateway | Clientes web y móvil | `ReactWebPage`, `FlutterMobileApp` |
-| **2. API & Gateway Layer** | Front-End & Gateway | API & Gateway Subsystem | `APIGateway` |
-| **3. Core Business Logic Layer** | Core Business Logic | Usuarios y Roles, Eventos, Inventario y Reservas | `Users`, `Events`, `Inventory` |
-| **4. Support & Integration Layer** | Support & Integration Services | Notificaciones y Mensajería | `NotificationsQueue` (interacción), `Notifications` |
+| **Presentation Layer** | Front-End & Gateway | Presentation Subsystem | `ReactWebPage`, `FlutterMobileApp` |
+| **API & Gateway Layer** | Front-End & Gateway | API & Gateway Subsystem | `APIGateway` |
+| **Core Business Logic Layer** | Core Business Logic | User Management, Inventory y Event Management | `Users`, `Inventory`, `Events` |
+| **Support & Integration Layer** | Support & Integration Services | Asynchronous & Notification Subsystem | `NotificationsQueue` (interacción), `Notifications` |
 
 ### Descripción de las capas
 
@@ -664,7 +682,7 @@ Su lógica verifica que el correo pertenezca al dominio `@unal.edu.co` y esté v
 
 Mantiene en memoria una caché de datos de usuario con TTL de 60 segundos. Si la información no está vigente, consulta a Users; si el usuario no existe, solicita su creación.
 
-No contiene lógica de negocio ni reemplaza la autorización de cada servicio. Se limita a validar la identidad, enrutar y transmitir el contexto.
+No contiene lógica de negocio ni reemplaza la autorización propia de cada servicio. Se limita al enrutamiento, la validación de identidad y la transmisión del contexto del usuario.
 
 #### Capa 3: Core Business Logic Layer
 
@@ -693,15 +711,16 @@ PostgreSQL, RabbitMQ, Firebase Storage, `FirebaseAuth`, `GoogleMapsAPI` y Brevo 
 
 | Capa | Subsistema | Módulo | Responsabilidad | Componente C&C | Estructura interna |
 |---|---|---|---|---|---|
-| 1. Presentation | Cliente Web SPA | Cliente web | Renderizar el catálogo, el mapa, los eventos y las reservas; gestionar la sesión en el navegador. | `ReactWebPage` | `CampusMap`, vistas de eventos, catálogo y reservas, `AuthContext`, `RoleGuard` |
-| 1. Presentation | Cliente Móvil Nativo | Cliente móvil | Interfaz nativa con las mismas funcionalidades y el SDK de autenticación. | `FlutterMobileApp` | `campus_map_screen`, vistas de eventos, catálogo y reservas, `profile_screen` |
-| 2. API & Gateway | Enrutador API Gateway | Enrutador API Gateway | Validar el token, verificar el dominio institucional, enrutar peticiones, mantener la caché de usuarios y propagar el contexto. | `APIGateway` | Interfaz (`routers`), lógica (`deps`, caché), adaptadores (`clients`, `firebase`) |
-| 3. Core Business Logic | Usuarios y Roles | Gestión de Perfiles e Historial | Administrar usuarios, roles y estados. | `Users` | Interfaz (`UserViewSet`, `GatewayAuthentication`), lógica (`permissions`, reglas de `views` y `serializers`), datos (`User` en `UsersDB`) |
-| 3. Core Business Logic | Eventos | Ciclo de Vida y Suscripción de Eventos | Crear, modificar, publicar, suscribir y dar de baja eventos. | `Events` | Interfaz (`EventViewSet`, `unsubscribe_via_token`), lógica (`permissions`, `EventSerializer`, `tokens`), datos (`Event`, `Subscription` en `EventsDB`) |
-| 3. Core Business Logic | Inventario y Reservas | Catálogo e Inventario de Equipos | Registrar, consultar y gestionar implementos y su disponibilidad. | `Inventory` | Interfaz (`ImplementViewSet`), lógica (`permissions`, `ImplementSerializer`), datos (`Implement` en `Inventory DB`) |
-| 3. Core Business Logic | Inventario y Reservas | Lógica y Temporizador de Reservas | Procesar reservas y préstamos, aplicar el límite por usuario y liberar reservas vencidas. | `Inventory` | Interfaz (`ReserveViewSet`, `BorrowingViewSet`), lógica (`ReserveSerializer`, `tasks`), datos (`Reserve`, `Borrowing` en `Inventory DB`) |
-| 4. Support & Integration | Notificaciones y Mensajería | Motor de Notificaciones y Plantillas | Seleccionar la plantilla, renderizar el correo y enviarlo por Brevo (SMTP de respaldo). | `Notifications` | Catálogo de tipos (`catalog`), plantillas (`rendering`, `templates`), envío (`mailer`) |
-| 4. Support & Integration | Notificaciones y Mensajería | Publicador y Consumidor Asíncrono | Publicar mensajes desde los servicios de dominio y consumirlos desde la cola, con reintentos y cola de mensajes muertos. | `NotificationsQueue` | Publicador (`notifications_publisher` en Events e Inventory), consumidor (`consumer`) |
+| Presentation Layer | Front-End & Gateway | Presentation Subsystem | Web Client App (React) | Renderizar el catálogo de implementos, el mapa de eventos y la interfaz de reservas. Gestionar el estado de la sesión en el navegador. | `ReactWebPage` |
+| Presentation Layer | Front-End & Gateway | Presentation Subsystem | Mobile Client App | Proporcionar la interfaz móvil e integrar el SDK de autenticación en dispositivos móviles. | `FlutterMobileApp` |
+| API & Gateway Layer | Front-End & Gateway | API & Gateway Subsystem | API Routing & Auth Middleware | Recibir y encaminar el tráfico de los clientes, validar los tokens de Firebase, construir el contexto del usuario y mantener la caché de usuarios con TTL de 60 segundos. No contiene lógica de negocio. | `APIGateway` |
+| Core Business Logic Layer | Core Business Logic | User Management Subsystem | User Profile & Status Engine | Validar usuarios con correo institucional, administrar perfiles, roles y estados, y persistir la información en `UsersDB`. También comprueba la identidad recibida consultando su propia base de datos. | `Users` |
+| Core Business Logic Layer | Core Business Logic | Inventory Subsystem | Equipment Inventory Engine | Registrar, actualizar, consultar y eliminar implementos; filtrarlos por categoría; controlar su disponibilidad y vincular sus imágenes en Firebase Storage. Persiste en `Inventory DB`. | `Inventory` |
+| Core Business Logic Layer | Core Business Logic | Inventory Subsystem | Reservation Logic | Procesar reservas y préstamos, aplicar el límite de un implemento por miembro, activar el plazo de confirmación de diez minutos y cancelar reservas vencidas restableciendo la disponibilidad. | `Inventory` |
+| Core Business Logic Layer | Core Business Logic | Event Management Subsystem | Event Lifecycle Engine | Crear, modificar y cancelar eventos; gestionar suscripciones y estados de publicación; aplicar los permisos correspondientes y persistir la información en `EventsDB`. | `Events` |
+| Core Business Logic Layer | Core Business Logic | Event Management Subsystem | Campus Map Integration Module | Estructurar y procesar las coordenadas geográficas y los datos descriptivos de los eventos dentro del campus. | `Events` |
+| Support & Integration Layer | Support & Integration Services | Asynchronous & Notification Subsystem | Message Queue Adapter | Recibir las publicaciones asíncronas de eventos e inventario mediante AMQP y almacenarlas en la cola para garantizar su entrega al consumidor. | Interacción con `NotificationsQueue` |
+| Support & Integration Layer | Support & Integration Services | Asynchronous & Notification Subsystem | Background Notification Engine | Consumir los mensajes de la cola, construir los correos y solicitar su envío mediante Brevo. | `Notifications` |
 
 **Aclaraciones sobre la organización**
 
@@ -791,50 +810,33 @@ Ningún módulo puede consultar la base de datos de otro servicio.
 
 #### Diagrama de descomposición
 
-![Descomposition diagram](images/diagrama_descomposition.png)
+![Diagrama de descomposición con Subscription Rate Limiter](images/diagrama_descomposition_throttling.svg)
 
 #### Descripción de subsistemas y módulos
 
-La vista de descomposición organiza el sistema **UNDesparche** en **4 dominios funcionales** (responsabilidades de negocio) y **1 agrupación de módulos transversales** (clientes y enrutamiento de entrada), reflejando la estructura modular implementada en el código fuente:
+Se clasificó el sistema en 3 grandes categorías:
 
-##### 1. «Funcionalidad» Gestión de Eventos y Campus
-Agrupa los módulos encargados de administrar las actividades universitarias y su ubicación geográfica dentro de la ciudad universitaria.
-* **Mapa Interactivo del Campus:** Subsistema encargado de la representación geoespacial de los eventos y puntos de interés del campus.
-  * *Módulos:* `CampusMap` (frontend web) y `campus_map_screen` (aplicación móvil).
-* **Ciclo de Vida y Suscripción de Eventos:** Subsistema que gestiona la creación, actualización, publicación y suscripción/desuscripción (incluyendo invitados) de eventos.
-  * *Módulos:* `events_service` (lógica de dominio y tareas en segundo plano en Django) y `eventos web-móvil` (vistas y gestión de estado en los clientes).
+**Categoría Front-End & Gateway (Lo que “ve” el usuario final):**
+- **Presentation Subsystem:** Encapsular la capa de presentación del sistema, ofreciendo las interfaces gráficas mediante las cuales los usuarios interactúan con la plataforma.
+- **Web Client App Module:** Módulo frontend web con una arquitectura de Server-Side Rendering (SSR).
+- **Mobile Client App Module:** Módulo cliente nativo/móvil para garantizar el acceso multiplataforma desde móviles.
+- **API & Gateway Subsystem:** Actúa como el punto de entrada unificado para todos los clientes del sistema.
+- **API Routing & Auth Middleware Module:** Orquesta el tráfico entrante de la aplicación.
 
-#####  2. «Funcionalidad» Inventario y Reservas
-Agrupa los módulos responsables de administrar los implementos deportivos/recreativos y controlar su ciclo de préstamo.
-* **Catálogo e Inventario de Equipos:** Subsistema encargado del registro, actualización, consulta, categorización y almacenamiento multimedia de los implementos disponibles.
-  * *Módulos:* `inventory_service` (backend Django conectado a PostgreSQL y Firebase Storage) e `impl. móvil` (catálogo y filtros en Flutter).
-* **Lógica y Temporizador de Reservas:** Subsistema que controla la solicitud de préstamos, validaciones de disponibilidad, aceptación de términos y conteo del tiempo activo de reserva.
-  * *Módulos:* `inventory_service` (reglas de negocio de reservas) e `impl. móvil` (temporizador, alertas y gestión de reserva activa).
+**Categoría Core Business Logic (Lo que hace el negocio: Reglas esenciales, entidades universitarias y lógica del dominio):**
+- **User Management Subsystem:** Subsistema responsable del dominio de usuarios de la universidad, administrando credenciales, roles y estados de acceso a la plataforma.
+- **User Profile & Status Engine Module:** Encargado del apartado de usuarios y su vinculación a la base de datos.
+- **Inventory Subsystem:** Subsistema encargado de la gestión física de implementos recreativos/deportivos y control de préstamos y reservas.
+- **Equipment Inventory Engine Module:** Módulo de inventarios conectado a la base relacional InventoryDB y al Firebase Storage.
+- **Reservation Logic Module:** Módulo de lógica temporal y reglas de negocio para préstamos.
+- **Event Management Subsystem:** Administra el ciclo de vida de los eventos del campus, así como su representación geográfica.
+- **Event Lifecycle Engine Module:** Módulo principal de gestión de eventos.
+- **Campus Map Integration Module:** Módulo de visualización geoespacial.
 
-#####  3. «Funcionalidad» Notificaciones y Mensajería
-Agrupa los módulos encargados de la comunicación desacoplada y el despacho de alertas por correo electrónico ante cambios de estado en eventos o reservas.
-* **Motor de Notificaciones y Plantillas:** Subsistema dedicado al procesamiento de tareas de notificación, selección de plantillas, renderizado de contenido y envío efectivo de correos.
-  * *Módulos:* `notifications_service: mailer/render`.
-* **Publicador y Consumidor Asíncrono:** Subsistema que desacopla la emisión de eventos de negocio de su procesamiento mediante una cola de mensajería (broker).
-  * *Módulos:* `notifications_publisher` (adaptadores de publicación en los servicios de eventos e inventario) y `consumer` (consumidor de mensajes en el servicio de notificaciones).
-
-#####  4. «Funcionalidad» Usuarios, Acceso y Roles
-Agrupa los módulos responsables de la identidad, control de acceso institucional y administración de perfiles de usuario.
-* **Autenticación Firebase y Roles:** Subsistema encargado de validar el acceso exclusivo mediante correo institucional (`@unal.edu.co`), verificar tokens JWT y restringir vistas o acciones según el rol del usuario.
-  * *Módulos:* `AuthContext`, `RoleGuard` y `Firebase`.
-* **Gestión de Perfiles e Historial:** Subsistema que administra la consulta y edición de información de los usuarios, sus roles administrativos y su historial de préstamos/actividad.
-  * *Módulos:* `users` (enrutamiento y lógica de gestión de usuarios) y `profile_screen` (interfaz de perfil e historial en móvil).
-
-#####  5. «Módulos Transversales» Interfaz de Cliente y Enrutamiento API
-Agrupa los módulos de presentación multiplataforma y el punto único de entrada hacia los servicios de dominio.
-* **Cliente Web SPA:** Subsistema de interfaz web construido bajo una arquitectura **SPA (Single Page Application)** con renderizado del lado del cliente (**CSR**), eliminando el uso de SSR.
-  * *Módulos:* `React + Vite - CSR`.
-* **Cliente Móvil Nativo:** Subsistema de interfaz móvil multiplataforma estructurado bajo arquitectura limpia y gestión reactiva de estado.
-  * *Módulos:* `(Flutter - BLoC)`.
-* **Enrutador API Gateway:** Subsistema que actúa como fachada única de entrada para los clientes, realizando enrutamiento inverso (proxy), validación de autenticación y almacenamiento en caché de respuestas frecuentes (**sin realizar balanceo de carga**).
-  * *Módulos:* `FastAPI Proxy y Caché`.
-
----
+**Categoría Support & Integration Services (Procesos asíncronos e integraciones externas):**
+- **Asynchronous & Notification Subsystem:** Subsistema encargado del procesamiento en segundo plano y desacoplado para el envío masivo de notificaciones y alertas por correo.
+- **Message Queue Adapter Module:** Módulo adaptador de mensajería asíncrona.
+- **Background Notification Engine Module:** Servicio en segundo plano para la cola de notificaciones.
 
 #### Responsabilidades de los módulos
 
