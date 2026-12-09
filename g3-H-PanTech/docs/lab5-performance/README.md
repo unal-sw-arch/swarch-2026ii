@@ -88,7 +88,7 @@ Componentes y conectores nuevos:
 
 | Elemento | Definición |
 |---|---|
-| **Fuente** | Clientes virtuales JMeter en una máquina separada (Máquina B), con cuentas de cliente del sistema |
+| **Fuente** | Clientes virtuales JMeter en la misma máquina del stack (generador y servidor comparten CPU; limitación declarada), con cuentas de cliente del sistema |
 | **Estímulo** | Ráfaga sostenida de peticiones del flujo real a 1, 50, 200 y 500 usuarios concurrentes, con rampa gradual |
 | **Artefacto** | `api-gateway:8080` → `POST /auth/login`, `GET /menu`, `POST /orders`, `GET /orders/{id}/status` |
 | **Entorno** | Stack completo en Docker Compose (Máquina A); tráfico normal en los niveles bajos y sobrecarga en los altos; sin otros procesos de usuario |
