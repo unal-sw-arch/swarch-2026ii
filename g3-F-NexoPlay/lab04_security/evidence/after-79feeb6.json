@@ -1,0 +1,16 @@
+{
+  "label": "DESPUÉS (79feeb6, con WAF)",
+  "durationMs": 10001,
+  "legitimate": {
+    "200": 19
+  },
+  "attacker": {
+    "200": 30,
+    "429": 951
+  },
+  "upstreamReceived": {
+    "legitimate": 19,
+    "attacker": 30
+  },
+  "wafAlertsLogged": 1
+}

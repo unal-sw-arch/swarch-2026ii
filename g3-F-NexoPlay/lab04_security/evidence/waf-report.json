@@ -1,0 +1,318 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-30T04:04:10.776Z",
+  "profile": {
+    "target": "http://127.0.0.1:40291/api/recommendations",
+    "durationPerPhaseMs": 10000,
+    "legitimateRps": 2,
+    "attackRps": 100,
+    "legitimateAddress": "127.0.0.1",
+    "attackAddress": "127.0.0.2",
+    "latencyBudgetMs": 1000,
+    "timeoutMs": 3000
+  },
+  "rateLimit": {
+    "windowMs": 10000,
+    "maxRequests": 30,
+    "blockMs": 10000,
+    "maxClients": 10000
+  },
+  "resourceThresholds": {
+    "sampleMs": 1000,
+    "cpuCores": 1,
+    "cpuWarningPercent": 75,
+    "cpuCriticalPercent": 95,
+    "memoryBudgetBytes": 536870912,
+    "memoryWarningPercent": 75,
+    "memoryCriticalPercent": 90
+  },
+  "baseline": {
+    "name": "baseline",
+    "startedAt": "2026-11-30T04:03:50.773Z",
+    "finishedAt": "2026-11-30T04:04:00.773Z",
+    "legitimate": {
+      "sent": 20,
+      "successful": 20,
+      "successRate": 1,
+      "statuses": {
+        "200": 20
+      },
+      "invalidBodies": 0,
+      "retryAfterValid": 0,
+      "networkErrors": {},
+      "meanLatencyMs": 9.520026050000078,
+      "p95LatencyMs": 10.728643000000375,
+      "maxLatencyMs": 18.557119
+    },
+    "attacker": {
+      "sent": 0,
+      "successful": 0,
+      "successRate": 0,
+      "statuses": {},
+      "invalidBodies": 0,
+      "retryAfterValid": 0,
+      "networkErrors": {},
+      "meanLatencyMs": 0,
+      "p95LatencyMs": 0,
+      "maxLatencyMs": 0
+    },
+    "detections": 0,
+    "blockedByGateway": 0,
+    "maxAdmittedAttackRequests": 60,
+    "lastDetectionAt": null,
+    "capacityRejected": 0,
+    "resources": {
+      "samples": 9,
+      "criticalSamples": 0,
+      "lastCriticalAt": null,
+      "cumulativePeakCpuPercent": 1.5483121704561988,
+      "cumulativePeakRssBytes": 84881408
+    }
+  },
+  "attack": {
+    "name": "attack",
+    "startedAt": "2026-11-30T04:04:00.774Z",
+    "finishedAt": "2026-11-30T04:04:10.775Z",
+    "legitimate": {
+      "sent": 20,
+      "successful": 20,
+      "successRate": 1,
+      "statuses": {
+        "200": 20
+      },
+      "invalidBodies": 0,
+      "retryAfterValid": 0,
+      "networkErrors": {},
+      "meanLatencyMs": 7.700120650000099,
+      "p95LatencyMs": 9.351655999998911,
+      "maxLatencyMs": 9.425725999999486
+    },
+    "attacker": {
+      "sent": 1000,
+      "successful": 30,
+      "successRate": 0.03,
+      "statuses": {
+        "200": 30,
+        "429": 970
+      },
+      "invalidBodies": 0,
+      "retryAfterValid": 970,
+      "networkErrors": {},
+      "meanLatencyMs": 1.2027301650000155,
+      "p95LatencyMs": 2.6882949999999255,
+      "maxLatencyMs": 9.81092499999977
+    },
+    "detections": 1,
+    "blockedByGateway": 970,
+    "maxAdmittedAttackRequests": 90,
+    "lastDetectionAt": "2026-11-30T04:04:01.075Z",
+    "capacityRejected": 0,
+    "resources": {
+      "samples": 10,
+      "criticalSamples": 0,
+      "lastCriticalAt": null,
+      "cumulativePeakCpuPercent": 12.438520419853372,
+      "cumulativePeakRssBytes": 94154752
+    }
+  },
+  "checks": {
+    "baselineSuccessAtLeast95Percent": true,
+    "legitimateSuccessDuringAttackAtLeast95Percent": true,
+    "excessTrafficRejected": true,
+    "admissionBoundRespected": true,
+    "clientBlocksMatchGateway": true,
+    "validRetryAfterOnEveryBlock": true,
+    "detectionRecorded": true,
+    "resourceSamplesCollected": true,
+    "resourcesBelowCriticalThresholds": true,
+    "clientTableNotExhausted": true,
+    "blockedTrafficNeverReachedUpstream": true,
+    "detectionLogCollected": true
+  },
+  "passed": true,
+  "scope": "real-gateway-with-controlled-catalog-fixture",
+  "resourceScope": "Gateway Node.js process; load generator excluded; downstream resources are not measured",
+  "runtime": {
+    "node": "v22.23.5",
+    "platform": "linux",
+    "architecture": "x64"
+  },
+  "upstream": {
+    "legitimate": 40,
+    "attacker": 30,
+    "other": 0
+  },
+  "resourceSamples": [
+    {
+      "event": "WAF_RESOURCE_SAMPLE",
+      "timestamp": "2026-11-30T04:03:51.773Z",
+      "intervalMs": 1001.606801,
+      "cpuPercent": 1.5483121704561988,
+      "rssBytes": 82391040,
+      "memoryPercent": 15.346527099609375,
+      "severity": "normal"
+    },
+    {
+      "event": "WAF_RESOURCE_SAMPLE",
+      "timestamp": "2026-11-30T04:03:52.773Z",
+      "intervalMs": 1000.163746,
+      "cpuPercent": 0.5549091358486414,
+      "rssBytes": 82784256,
+      "memoryPercent": 15.419769287109375,
+      "severity": "normal"
+    },
+    {
+      "event": "WAF_RESOURCE_SAMPLE",
+      "timestamp": "2026-11-30T04:03:53.773Z",
+      "intervalMs": 1000.0625920000002,
+      "cpuPercent": 0.7008561320129849,
+      "rssBytes": 83046400,
+      "memoryPercent": 15.468597412109375,
+      "severity": "normal"
+    },
+    {
+      "event": "WAF_RESOURCE_SAMPLE",
+      "timestamp": "2026-11-30T04:03:54.774Z",
+      "intervalMs": 1001.2103999999995,
+      "cpuPercent": 0.549734601238661,
+      "rssBytes": 83308544,
+      "memoryPercent": 15.517425537109375,
+      "severity": "normal"
+    },
+    {
+      "event": "WAF_RESOURCE_SAMPLE",
+      "timestamp": "2026-11-30T04:03:55.774Z",
+      "intervalMs": 1000.4503260000001,
+      "cpuPercent": 0.6324152069894972,
+      "rssBytes": 83701760,
+      "memoryPercent": 15.590667724609375,
+      "severity": "normal"
+    },
+    {
+      "event": "WAF_RESOURCE_SAMPLE",
+      "timestamp": "2026-11-30T04:03:56.775Z",
+      "intervalMs": 1000.8747250000006,
+      "cpuPercent": 0.7040841200181167,
+      "rssBytes": 84881408,
+      "memoryPercent": 15.810394287109375,
+      "severity": "normal"
+    },
+    {
+      "event": "WAF_RESOURCE_SAMPLE",
+      "timestamp": "2026-11-30T04:03:57.776Z",
+      "intervalMs": 1000.3056689999994,
+      "cpuPercent": 0.4800532625992749,
+      "rssBytes": 84881408,
+      "memoryPercent": 15.810394287109375,
+      "severity": "normal"
+    },
+    {
+      "event": "WAF_RESOURCE_SAMPLE",
+      "timestamp": "2026-11-30T04:03:58.776Z",
+      "intervalMs": 1000.0495099999998,
+      "cpuPercent": 0.5359734639537997,
+      "rssBytes": 84881408,
+      "memoryPercent": 15.810394287109375,
+      "severity": "normal"
+    },
+    {
+      "event": "WAF_RESOURCE_SAMPLE",
+      "timestamp": "2026-11-30T04:03:59.775Z",
+      "intervalMs": 999.1773499999999,
+      "cpuPercent": 0.4265509020996122,
+      "rssBytes": 84881408,
+      "memoryPercent": 15.810394287109375,
+      "severity": "normal"
+    },
+    {
+      "event": "WAF_RESOURCE_SAMPLE",
+      "timestamp": "2026-11-30T04:04:00.775Z",
+      "intervalMs": 1000.0624660000012,
+      "cpuPercent": 0.7062558830200104,
+      "rssBytes": 85143552,
+      "memoryPercent": 15.859222412109375,
+      "severity": "normal"
+    },
+    {
+      "event": "WAF_RESOURCE_SAMPLE",
+      "timestamp": "2026-11-30T04:04:01.775Z",
+      "intervalMs": 1000.1068619999987,
+      "cpuPercent": 10.385590175062726,
+      "rssBytes": 85458944,
+      "memoryPercent": 15.91796875,
+      "severity": "normal"
+    },
+    {
+      "event": "WAF_RESOURCE_SAMPLE",
+      "timestamp": "2026-11-30T04:04:02.775Z",
+      "intervalMs": 999.8757550000009,
+      "cpuPercent": 8.713182569368323,
+      "rssBytes": 85983232,
+      "memoryPercent": 16.015625,
+      "severity": "normal"
+    },
+    {
+      "event": "WAF_RESOURCE_SAMPLE",
+      "timestamp": "2026-11-30T04:04:03.775Z",
+      "intervalMs": 1000.5710029999991,
+      "cpuPercent": 9.119792571082543,
+      "rssBytes": 85983232,
+      "memoryPercent": 16.015625,
+      "severity": "normal"
+    },
+    {
+      "event": "WAF_RESOURCE_SAMPLE",
+      "timestamp": "2026-11-30T04:04:04.775Z",
+      "intervalMs": 999.4229990000003,
+      "cpuPercent": 6.716575470763204,
+      "rssBytes": 86507520,
+      "memoryPercent": 16.11328125,
+      "severity": "normal"
+    },
+    {
+      "event": "WAF_RESOURCE_SAMPLE",
+      "timestamp": "2026-11-30T04:04:05.775Z",
+      "intervalMs": 1000.252034000001,
+      "cpuPercent": 7.251572357212514,
+      "rssBytes": 87556096,
+      "memoryPercent": 16.30859375,
+      "severity": "normal"
+    },
+    {
+      "event": "WAF_RESOURCE_SAMPLE",
+      "timestamp": "2026-11-30T04:04:06.775Z",
+      "intervalMs": 999.8858139999993,
+      "cpuPercent": 7.2375264241922785,
+      "rssBytes": 88473600,
+      "memoryPercent": 16.4794921875,
+      "severity": "normal"
+    },
+    {
+      "event": "WAF_RESOURCE_SAMPLE",
+      "timestamp": "2026-11-30T04:04:07.775Z",
+      "intervalMs": 1000.1269909999992,
+      "cpuPercent": 12.438520419853372,
+      "rssBytes": 89829376,
+      "memoryPercent": 16.732025146484375,
+      "severity": "normal"
+    },
+    {
+      "event": "WAF_RESOURCE_SAMPLE",
+      "timestamp": "2026-11-30T04:04:08.776Z",
+      "intervalMs": 1000.6801190000006,
+      "cpuPercent": 6.859734564187936,
+      "rssBytes": 92188672,
+      "memoryPercent": 17.171478271484375,
+      "severity": "normal"
+    },
+    {
+      "event": "WAF_RESOURCE_SAMPLE",
+      "timestamp": "2026-11-30T04:04:09.776Z",
+      "intervalMs": 1000.3526060000004,
+      "cpuPercent": 8.853178316206632,
+      "rssBytes": 94154752,
+      "memoryPercent": 17.537689208984375,
+      "severity": "normal"
+    }
+  ]
+}

@@ -58,7 +58,8 @@ x-processing-service: &processing-service
   restart: unless-stopped
   environment: *processing-environment
   networks:
-    - internal
+    - internal-app-zone
+    - restricted-data-zone
   init: true
 
 x-embeddings-delivery-environment: &embeddings-delivery-environment
@@ -76,14 +77,11 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-metadataba_db}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    ports:
-      - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
     volumes:
       - metadataba_data:/var/lib/postgresql/data
       - ./docker/initdb:/docker-entrypoint-initdb.d:ro
     networks:
-      - internal
-      - host-access
+      - restricted-data-zone
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 10s
@@ -99,14 +97,10 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
     command: server /data --console-address ":9001"
-    ports:
-      - "127.0.0.1:${MINIO_API_HOST_PORT:-9000}:9000"
-      - "127.0.0.1:${MINIO_CONSOLE_HOST_PORT:-9001}:9001"
     volumes:
       - videos_data:/data
     networks:
-      - internal
-      - host-access
+      - restricted-data-zone
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
       interval: 30s
@@ -125,8 +119,8 @@ services:
     ports:
       - "127.0.0.1:${STREAMING_PORT:-8082}:8082"
     networks:
-      - internal
-      - host-access
+      - public-zone
+      - restricted-data-zone
     depends_on:
       metadataba-db:
         condition: service_healthy
@@ -146,12 +140,10 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
-    ports:
-      - "6379:6379"
     volumes:
       - redis_data:/data
     networks:
-      - internal
+      - restricted-data-zone
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -169,14 +161,10 @@ services:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-video_worker}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-local_video_password}
       RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-/}
-    ports:
-      - "127.0.0.1:${RABBITMQ_HOST_PORT:-5672}:5672"
-      - "127.0.0.1:${RABBITMQ_MANAGEMENT_HOST_PORT:-15672}:15672"
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     networks:
-      - internal
-      - host-access
+      - internal-app-zone
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
       interval: 10s
@@ -193,11 +181,9 @@ services:
       context: .
       dockerfile: processing_service/Dockerfile
     image: mvp1-processing-service:local
-    ports:
-      - "127.0.0.1:${PROCESSING_API_HOST_PORT:-8086}:8086"
     networks:
-      - internal
-      - host-access
+      - internal-app-zone
+      - restricted-data-zone
     depends_on:
       metadataba-db:
         condition: service_healthy
@@ -232,7 +218,8 @@ services:
       processing-service:
         condition: service_healthy
     networks:
-      - internal
+      - internal-app-zone
+      - restricted-data-zone
     stop_grace_period: 75s
 
   encoder-worker:
@@ -266,14 +253,11 @@ services:
       POSTGRES_USER: ${USERS_DB_USER}
       POSTGRES_PASSWORD: ${USERS_DB_PASSWORD}
       POSTGRES_DB: users
-    ports:
-      - "127.0.0.1:${USERS_DB_HOST_PORT:-5434}:5432"
     volumes:
       - users_data:/var/lib/postgresql/data
       - ./auth_service/users_db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     networks:
-      - internal
-      - host-access
+      - restricted-data-zone
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
@@ -291,8 +275,8 @@ services:
       DATABASE_URL: postgres://${USERS_DB_USER}:${USERS_DB_PASSWORD}@users-db:5432/users
       JWT_SECRET: ${JWT_SECRET}
     networks:
-      - internal
-      - host-access
+      - internal-app-zone
+      - restricted-data-zone
     depends_on:
       users-db:
         condition: service_healthy
@@ -301,6 +285,8 @@ services:
     build:
       context: ./api_gateway
     restart: unless-stopped
+    cpus: ${WAF_CPU_CORES:-1}
+    mem_limit: ${WAF_MEMORY_BUDGET_MB:-512}m
     ports:
       - "${API_GATEWAY_HOST_PORT:-6767}:6767"
     environment:
@@ -310,9 +296,25 @@ services:
       RECOMMENDATION_URL: http://recommendation-service:${RECOMMENDATION_PORT:-8088}
       INTERACTIONS_URL: http://interactions-service:8087
       FRONTEND_ORIGIN: http://localhost:${FRONTEND_HOST_PORT:-8080}
+      RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-10000}
+      RATE_LIMIT_MAX_REQUESTS: ${RATE_LIMIT_MAX_REQUESTS:-30}
+      RATE_LIMIT_BLOCK_MS: ${RATE_LIMIT_BLOCK_MS:-10000}
+      RATE_LIMIT_MAX_CLIENTS: ${RATE_LIMIT_MAX_CLIENTS:-10000}
+      WAF_SAMPLE_INTERVAL_MS: ${WAF_SAMPLE_INTERVAL_MS:-1000}
+      RECO_THROTTLE_ENABLED: ${RECO_THROTTLE_ENABLED:-true}
+      RECO_THROTTLE_RPS: ${RECO_THROTTLE_RPS:-300}
+      RECO_THROTTLE_BURST: ${RECO_THROTTLE_BURST:-50}
+      RECO_THROTTLE_MAX_IN_FLIGHT: ${RECO_THROTTLE_MAX_IN_FLIGHT:-64}
+      RECO_THROTTLE_RETRY_AFTER_S: ${RECO_THROTTLE_RETRY_AFTER_S:-2}
+      WAF_CPU_CORES: ${WAF_CPU_CORES:-1}
+      WAF_CPU_WARNING_PERCENT: ${WAF_CPU_WARNING_PERCENT:-75}
+      WAF_CPU_CRITICAL_PERCENT: ${WAF_CPU_CRITICAL_PERCENT:-95}
+      WAF_MEMORY_BUDGET_MB: ${WAF_MEMORY_BUDGET_MB:-512}
+      WAF_MEMORY_WARNING_PERCENT: ${WAF_MEMORY_WARNING_PERCENT:-75}
+      WAF_MEMORY_CRITICAL_PERCENT: ${WAF_MEMORY_CRITICAL_PERCENT:-90}
     networks:
-      - internal
-      - host-access
+      - public-zone
+      - internal-app-zone
     depends_on:
       - auth-service
       - processing-service
@@ -329,7 +331,7 @@ services:
     ports:
       - "${FRONTEND_HOST_PORT:-8080}:80"
     networks:
-      - host-access
+      - public-zone
     depends_on:
       - api-gateway
 
@@ -338,6 +340,8 @@ services:
       context: ./recommendation_service
     container_name: recommendation-service
     restart: unless-stopped
+    # Fixed CPU budget: the throttle limit was calibrated against it.
+    cpus: ${RECOMMENDATION_CPU_CORES:-1}
     init: true
     environment:
       <<: *recommendation-environment
@@ -347,7 +351,8 @@ services:
       - metadataba-db
       - qdrant
     networks:
-      - internal
+      - internal-app-zone
+      - restricted-data-zone
 
   embeddings-service:
     build:
@@ -376,7 +381,8 @@ services:
       qdrant:
         condition: service_started
     networks:
-      - internal
+      - internal-app-zone
+      - restricted-data-zone
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=5)"]
       interval: 15s
@@ -388,13 +394,10 @@ services:
     image: qdrant/qdrant:latest
     container_name: qdrant
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:${QDRANT_HOST_PORT:-6333}:6333"
     volumes:
       - qdrant_data:/qdrant/storage
     networks:
-      - internal
-      - host-access
+      - restricted-data-zone
 
   interactions-db:
     image: mongo:7
@@ -402,13 +405,10 @@ services:
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${INTERACTIONS_DB_USER:-interactions_user}
       MONGO_INITDB_ROOT_PASSWORD: ${INTERACTIONS_DB_PASSWORD:-local_interactions_password}
-    ports:
-      - "127.0.0.1:${INTERACTIONS_DB_HOST_PORT:-27017}:27017"
     volumes:
       - interactions_data:/data/db
     networks:
-      - internal
-      - host-access
+      - restricted-data-zone
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 }).ok"]
       interval: 10s
@@ -426,11 +426,9 @@ services:
     environment:
       <<: *interactions-environment
       JWT_SECRET: ${JWT_SECRET}
-    ports:
-      - "127.0.0.1:${INTERACTIONS_API_HOST_PORT:-8087}:8087"
     networks:
-      - internal
-      - host-access
+      - internal-app-zone
+      - restricted-data-zone
     depends_on:
       interactions-db:
         condition: service_healthy
@@ -467,7 +465,8 @@ services:
     expose:
       - "8092"
     networks:
-      - internal
+      - internal-app-zone
+      - restricted-data-zone
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8092/health', timeout=5)"]
       interval: 15s
@@ -500,10 +499,14 @@ volumes:
     name: interactions_data
 
 networks:
-  internal:
-    name: metadataba_internal
+  public-zone:
+    name: metadataba_public_zone
+    driver: bridge
+  internal-app-zone:
+    name: metadataba_internal_app_zone
     internal: true
     driver: bridge
-  host-access:
-    name: metadataba_host_access
+  restricted-data-zone:
+    name: metadataba_restricted_data_zone
+    internal: true
     driver: bridge

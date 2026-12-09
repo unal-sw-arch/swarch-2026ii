@@ -1,0 +1,23 @@
+WARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release
+WARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release
+WARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release
+WARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release
+Dec 07, 2026 3:05:52 PM java.util.prefs.FileSystemPreferences$1 run
+INFO: Created user preferences directory.
+Creating summariser <summary>
+Created the tree successfully using lab05_throttling/jmeter/recommendations.jmx
+Starting standalone test @ 2026 Dec 7 15:05:52 UTC (1796655952297)
+Waiting for possible Shutdown/StopTestNow/HeapDump/ThreadDump message on port 4445
+summary +     58 in 00:00:08 =    7.6/s Avg:    19 Min:     4 Max:    88 Err:     0 (0.00%) Active: 13 Started: 13 Finished: 0
+summary +   1108 in 00:00:30 =   36.9/s Avg:    28 Min:     4 Max:    54 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+summary =   1166 in 00:00:38 =   31.0/s Avg:    27 Min:     4 Max:    88 Err:     0 (0.00%)
+summary +   1500 in 00:00:30 =   50.0/s Avg:    30 Min:    10 Max:    56 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+summary =   2666 in 00:01:08 =   39.4/s Avg:    29 Min:     4 Max:    88 Err:     0 (0.00%)
+summary +   1500 in 00:00:30 =   50.0/s Avg:    30 Min:    10 Max:    56 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+summary =   4166 in 00:01:38 =   42.7/s Avg:    29 Min:     4 Max:    88 Err:     0 (0.00%)
+summary +   1500 in 00:00:30 =   50.0/s Avg:    31 Min:     8 Max:    88 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+summary =   5666 in 00:02:08 =   44.4/s Avg:    30 Min:     4 Max:    88 Err:     0 (0.00%)
+summary +   1126 in 00:00:22 =   50.2/s Avg:    33 Min:    10 Max:    98 Err:     0 (0.00%) Active: 0 Started: 50 Finished: 50
+summary =   6792 in 00:02:30 =   45.3/s Avg:    30 Min:     4 Max:    98 Err:     0 (0.00%)
+Tidying up ...    @ 2026 Dec 7 15:08:22 UTC (1796656102478)
+... end of run

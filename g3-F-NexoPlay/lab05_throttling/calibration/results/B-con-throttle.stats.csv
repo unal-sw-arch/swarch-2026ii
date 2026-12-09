@@ -1,0 +1,540 @@
+ts,name,cpu,mem,pids
+1796619958,microservices-arquisoft-mvp1-api-gateway-1,17.83%,70.27MiB / 512MiB,11
+1796619958,recommendation-service,64.70%,74.68MiB / 3.825GiB,23
+1796619958,qdrant,19.21%,263.9MiB / 3.825GiB,79
+1796619958,metadataba-db,5.62%,39.93MiB / 3.825GiB,22
+1796619958,microservices-arquisoft-mvp1-streaming-service-1,0.83%,45.33MiB / 3.825GiB,22
+1796619958,pg_connections,17,,
+1796619961,microservices-arquisoft-mvp1-api-gateway-1,7.45%,76.38MiB / 512MiB,11
+1796619961,recommendation-service,37.67%,75.07MiB / 3.825GiB,23
+1796619961,qdrant,13.74%,265MiB / 3.825GiB,79
+1796619961,metadataba-db,3.05%,39.19MiB / 3.825GiB,22
+1796619961,microservices-arquisoft-mvp1-streaming-service-1,0.68%,45.1MiB / 3.825GiB,22
+1796619961,pg_connections,17,,
+1796619963,microservices-arquisoft-mvp1-api-gateway-1,9.03%,79.57MiB / 512MiB,11
+1796619963,recommendation-service,42.17%,74.42MiB / 3.825GiB,23
+1796619963,qdrant,14.41%,266MiB / 3.825GiB,79
+1796619963,metadataba-db,3.15%,39.62MiB / 3.825GiB,22
+1796619963,microservices-arquisoft-mvp1-streaming-service-1,0.75%,45.1MiB / 3.825GiB,22
+1796619963,pg_connections,17,,
+1796619965,microservices-arquisoft-mvp1-api-gateway-1,5.58%,80.48MiB / 512MiB,11
+1796619965,recommendation-service,38.14%,76.25MiB / 3.825GiB,23
+1796619965,qdrant,13.52%,266.2MiB / 3.825GiB,79
+1796619965,metadataba-db,3.05%,38.9MiB / 3.825GiB,22
+1796619965,microservices-arquisoft-mvp1-streaming-service-1,0.52%,45.49MiB / 3.825GiB,22
+1796619965,pg_connections,17,,
+1796619967,microservices-arquisoft-mvp1-api-gateway-1,8.79%,82.14MiB / 512MiB,11
+1796619967,recommendation-service,38.87%,75.8MiB / 3.825GiB,23
+1796619967,qdrant,16.99%,268MiB / 3.825GiB,79
+1796619967,metadataba-db,3.69%,39.73MiB / 3.825GiB,22
+1796619967,microservices-arquisoft-mvp1-streaming-service-1,7.09%,45.32MiB / 3.825GiB,22
+1796619967,pg_connections,17,,
+1796619969,microservices-arquisoft-mvp1-api-gateway-1,5.68%,81.76MiB / 512MiB,11
+1796619969,recommendation-service,36.79%,74.89MiB / 3.825GiB,23
+1796619969,qdrant,14.20%,263.1MiB / 3.825GiB,72
+1796619969,metadataba-db,4.62%,39.82MiB / 3.825GiB,22
+1796619969,microservices-arquisoft-mvp1-streaming-service-1,0.43%,45.39MiB / 3.825GiB,22
+1796619969,pg_connections,17,,
+1796619971,microservices-arquisoft-mvp1-api-gateway-1,6.86%,82.51MiB / 512MiB,11
+1796619971,recommendation-service,47.14%,76.47MiB / 3.825GiB,23
+1796619971,qdrant,17.27%,264.1MiB / 3.825GiB,73
+1796619971,metadataba-db,3.46%,39.68MiB / 3.825GiB,22
+1796619971,microservices-arquisoft-mvp1-streaming-service-1,0.50%,45.4MiB / 3.825GiB,22
+1796619971,pg_connections,17,,
+1796619973,microservices-arquisoft-mvp1-api-gateway-1,5.37%,82.07MiB / 512MiB,11
+1796619973,recommendation-service,37.79%,75.95MiB / 3.825GiB,23
+1796619973,qdrant,14.30%,264MiB / 3.825GiB,73
+1796619973,metadataba-db,3.11%,39.32MiB / 3.825GiB,22
+1796619973,microservices-arquisoft-mvp1-streaming-service-1,0.58%,45.7MiB / 3.825GiB,22
+1796619973,pg_connections,17,,
+1796619975,microservices-arquisoft-mvp1-api-gateway-1,4.67%,82.7MiB / 512MiB,11
+1796619975,recommendation-service,36.86%,73.88MiB / 3.825GiB,23
+1796619975,qdrant,13.43%,264.3MiB / 3.825GiB,73
+1796619975,metadataba-db,3.01%,39.45MiB / 3.825GiB,22
+1796619975,microservices-arquisoft-mvp1-streaming-service-1,0.50%,45.08MiB / 3.825GiB,22
+1796619975,pg_connections,17,,
+1796619977,microservices-arquisoft-mvp1-api-gateway-1,6.66%,82.4MiB / 512MiB,11
+1796619977,recommendation-service,45.27%,76.34MiB / 3.825GiB,23
+1796619977,qdrant,16.94%,264.3MiB / 3.825GiB,73
+1796619977,metadataba-db,3.85%,39.46MiB / 3.825GiB,22
+1796619977,microservices-arquisoft-mvp1-streaming-service-1,0.58%,45.49MiB / 3.825GiB,22
+1796619977,pg_connections,17,,
+1796619979,microservices-arquisoft-mvp1-api-gateway-1,5.97%,83.23MiB / 512MiB,11
+1796619979,recommendation-service,37.54%,76.39MiB / 3.825GiB,23
+1796619979,qdrant,14.62%,264.9MiB / 3.825GiB,73
+1796619979,metadataba-db,4.67%,38.9MiB / 3.825GiB,22
+1796619979,microservices-arquisoft-mvp1-streaming-service-1,0.56%,44.88MiB / 3.825GiB,22
+1796619979,pg_connections,17,,
+1796619981,microservices-arquisoft-mvp1-api-gateway-1,6.09%,82.82MiB / 512MiB,11
+1796619981,recommendation-service,40.21%,77.21MiB / 3.825GiB,23
+1796619981,qdrant,16.58%,264.8MiB / 3.825GiB,65
+1796619981,metadataba-db,3.34%,39.49MiB / 3.825GiB,22
+1796619981,microservices-arquisoft-mvp1-streaming-service-1,10.25%,59.29MiB / 3.825GiB,24
+1796619981,pg_connections,17,,
+1796619983,microservices-arquisoft-mvp1-api-gateway-1,4.95%,82.54MiB / 512MiB,11
+1796619983,recommendation-service,37.19%,76.92MiB / 3.825GiB,23
+1796619983,qdrant,14.35%,264.8MiB / 3.825GiB,66
+1796619983,metadataba-db,3.05%,40.21MiB / 3.825GiB,22
+1796619983,microservices-arquisoft-mvp1-streaming-service-1,0.97%,45.64MiB / 3.825GiB,22
+1796619983,pg_connections,17,,
+1796619985,microservices-arquisoft-mvp1-api-gateway-1,4.48%,82.43MiB / 512MiB,11
+1796619985,recommendation-service,36.76%,75.42MiB / 3.825GiB,23
+1796619985,qdrant,13.57%,265.4MiB / 3.825GiB,66
+1796619985,metadataba-db,3.03%,40.05MiB / 3.825GiB,22
+1796619985,microservices-arquisoft-mvp1-streaming-service-1,0.40%,44.93MiB / 3.825GiB,22
+1796619985,pg_connections,17,,
+1796619987,microservices-arquisoft-mvp1-api-gateway-1,7.30%,83.33MiB / 512MiB,11
+1796619987,recommendation-service,50.04%,77.05MiB / 3.825GiB,23
+1796619987,qdrant,18.29%,266MiB / 3.825GiB,66
+1796619987,metadataba-db,4.38%,39.35MiB / 3.825GiB,22
+1796619987,microservices-arquisoft-mvp1-streaming-service-1,1.24%,45.57MiB / 3.825GiB,22
+1796619987,pg_connections,17,,
+1796619989,microservices-arquisoft-mvp1-api-gateway-1,29.95%,85.32MiB / 512MiB,11
+1796619989,recommendation-service,99.18%,95.93MiB / 3.825GiB,23
+1796619989,qdrant,60.21%,278.7MiB / 3.825GiB,88
+1796619989,metadataba-db,13.81%,39.89MiB / 3.825GiB,22
+1796619989,microservices-arquisoft-mvp1-streaming-service-1,1.18%,45.11MiB / 3.825GiB,22
+1796619989,pg_connections,17,,
+1796619991,microservices-arquisoft-mvp1-api-gateway-1,15.75%,85.89MiB / 512MiB,11
+1796619991,recommendation-service,83.45%,98.74MiB / 3.825GiB,23
+1796619991,qdrant,45.75%,282MiB / 3.825GiB,91
+1796619991,metadataba-db,8.59%,39.66MiB / 3.825GiB,22
+1796619991,microservices-arquisoft-mvp1-streaming-service-1,0.50%,45.34MiB / 3.825GiB,22
+1796619991,pg_connections,17,,
+1796619993,microservices-arquisoft-mvp1-api-gateway-1,18.46%,85.14MiB / 512MiB,11
+1796619993,recommendation-service,72.01%,100MiB / 3.825GiB,23
+1796619993,qdrant,39.39%,284.3MiB / 3.825GiB,91
+1796619993,metadataba-db,7.65%,39.68MiB / 3.825GiB,22
+1796619993,microservices-arquisoft-mvp1-streaming-service-1,0.64%,45.36MiB / 3.825GiB,22
+1796619993,pg_connections,17,,
+1796619995,microservices-arquisoft-mvp1-api-gateway-1,14.42%,85.52MiB / 512MiB,11
+1796619995,recommendation-service,72.42%,99.8MiB / 3.825GiB,23
+1796619995,qdrant,37.81%,285.9MiB / 3.825GiB,91
+1796619995,metadataba-db,7.43%,39.12MiB / 3.825GiB,22
+1796619995,microservices-arquisoft-mvp1-streaming-service-1,0.40%,44.88MiB / 3.825GiB,22
+1796619995,pg_connections,17,,
+1796619997,microservices-arquisoft-mvp1-api-gateway-1,18.93%,85.6MiB / 512MiB,11
+1796619997,recommendation-service,86.84%,100.1MiB / 3.825GiB,23
+1796619997,qdrant,48.02%,288.9MiB / 3.825GiB,91
+1796619997,metadataba-db,8.71%,40.05MiB / 3.825GiB,22
+1796619997,microservices-arquisoft-mvp1-streaming-service-1,0.50%,45.14MiB / 3.825GiB,22
+1796619997,pg_connections,17,,
+1796619999,microservices-arquisoft-mvp1-api-gateway-1,15.52%,86.07MiB / 512MiB,11
+1796619999,recommendation-service,77.08%,95.69MiB / 3.825GiB,23
+1796619999,qdrant,41.68%,287.9MiB / 3.825GiB,92
+1796619999,metadataba-db,9.88%,39.42MiB / 3.825GiB,22
+1796619999,microservices-arquisoft-mvp1-streaming-service-1,0.43%,44.92MiB / 3.825GiB,22
+1796619999,pg_connections,17,,
+1796620001,microservices-arquisoft-mvp1-api-gateway-1,16.15%,86.62MiB / 512MiB,11
+1796620001,recommendation-service,78.17%,97.23MiB / 3.825GiB,23
+1796620001,qdrant,42.64%,288.4MiB / 3.825GiB,92
+1796620001,metadataba-db,7.61%,39.53MiB / 3.825GiB,22
+1796620001,microservices-arquisoft-mvp1-streaming-service-1,0.36%,45.41MiB / 3.825GiB,22
+1796620001,pg_connections,17,,
+1796620003,microservices-arquisoft-mvp1-api-gateway-1,16.55%,86.07MiB / 512MiB,11
+1796620003,recommendation-service,81.31%,96.57MiB / 3.825GiB,23
+1796620003,qdrant,45.58%,291.9MiB / 3.825GiB,100
+1796620003,metadataba-db,8.13%,39.69MiB / 3.825GiB,22
+1796620003,microservices-arquisoft-mvp1-streaming-service-1,0.58%,45.82MiB / 3.825GiB,22
+1796620003,pg_connections,17,,
+1796620005,microservices-arquisoft-mvp1-api-gateway-1,15.18%,86.11MiB / 512MiB,11
+1796620005,recommendation-service,73.61%,97.19MiB / 3.825GiB,23
+1796620005,qdrant,38.36%,293.2MiB / 3.825GiB,100
+1796620005,metadataba-db,7.47%,39.62MiB / 3.825GiB,22
+1796620005,microservices-arquisoft-mvp1-streaming-service-1,0.62%,45.33MiB / 3.825GiB,22
+1796620005,pg_connections,17,,
+1796620007,microservices-arquisoft-mvp1-api-gateway-1,12.20%,86.06MiB / 512MiB,11
+1796620007,recommendation-service,74.05%,97.83MiB / 3.825GiB,23
+1796620007,qdrant,38.12%,290.9MiB / 3.825GiB,100
+1796620007,metadataba-db,7.38%,39.79MiB / 3.825GiB,22
+1796620007,microservices-arquisoft-mvp1-streaming-service-1,0.53%,45.59MiB / 3.825GiB,22
+1796620007,pg_connections,17,,
+1796620009,microservices-arquisoft-mvp1-api-gateway-1,16.15%,86.38MiB / 512MiB,11
+1796620009,recommendation-service,82.66%,97.05MiB / 3.825GiB,23
+1796620009,qdrant,49.53%,294.7MiB / 3.825GiB,101
+1796620009,metadataba-db,9.16%,39.2MiB / 3.825GiB,22
+1796620009,microservices-arquisoft-mvp1-streaming-service-1,0.47%,45.61MiB / 3.825GiB,22
+1796620009,pg_connections,17,,
+1796620011,microservices-arquisoft-mvp1-api-gateway-1,13.44%,86.73MiB / 512MiB,11
+1796620011,recommendation-service,79.99%,97.72MiB / 3.825GiB,23
+1796620011,qdrant,40.01%,294.7MiB / 3.825GiB,101
+1796620011,metadataba-db,7.69%,39.15MiB / 3.825GiB,22
+1796620011,microservices-arquisoft-mvp1-streaming-service-1,8.47%,44.96MiB / 3.825GiB,22
+1796620011,pg_connections,17,,
+1796620013,microservices-arquisoft-mvp1-api-gateway-1,21.32%,86.82MiB / 512MiB,11
+1796620013,recommendation-service,84.95%,98.47MiB / 3.825GiB,23
+1796620013,qdrant,45.04%,295.6MiB / 3.825GiB,101
+1796620013,metadataba-db,8.57%,39.21MiB / 3.825GiB,22
+1796620013,microservices-arquisoft-mvp1-streaming-service-1,0.36%,46.09MiB / 3.825GiB,22
+1796620013,pg_connections,17,,
+1796620015,microservices-arquisoft-mvp1-api-gateway-1,12.46%,86.93MiB / 512MiB,11
+1796620015,recommendation-service,72.36%,98.27MiB / 3.825GiB,23
+1796620015,qdrant,37.55%,296.3MiB / 3.825GiB,101
+1796620015,metadataba-db,7.39%,39.36MiB / 3.825GiB,22
+1796620015,microservices-arquisoft-mvp1-streaming-service-1,0.40%,44.95MiB / 3.825GiB,22
+1796620015,pg_connections,17,,
+1796620017,microservices-arquisoft-mvp1-api-gateway-1,15.70%,86.71MiB / 512MiB,11
+1796620017,recommendation-service,73.82%,98.65MiB / 3.825GiB,23
+1796620017,qdrant,40.27%,292.4MiB / 3.825GiB,101
+1796620017,metadataba-db,7.88%,39.31MiB / 3.825GiB,22
+1796620017,microservices-arquisoft-mvp1-streaming-service-1,0.64%,45.58MiB / 3.825GiB,22
+1796620017,pg_connections,17,,
+1796620019,microservices-arquisoft-mvp1-api-gateway-1,16.82%,86.14MiB / 512MiB,11
+1796620019,recommendation-service,86.13%,98.52MiB / 3.825GiB,23
+1796620019,qdrant,51.92%,296MiB / 3.825GiB,101
+1796620019,metadataba-db,9.65%,39.55MiB / 3.825GiB,22
+1796620019,microservices-arquisoft-mvp1-streaming-service-1,0.62%,45.34MiB / 3.825GiB,22
+1796620019,pg_connections,17,,
+1796620021,microservices-arquisoft-mvp1-api-gateway-1,14.95%,86.53MiB / 512MiB,11
+1796620021,recommendation-service,75.49%,99.12MiB / 3.825GiB,23
+1796620021,qdrant,39.28%,296.7MiB / 3.825GiB,101
+1796620021,metadataba-db,7.44%,39.62MiB / 3.825GiB,22
+1796620021,microservices-arquisoft-mvp1-streaming-service-1,1.06%,45.71MiB / 3.825GiB,22
+1796620021,pg_connections,17,,
+1796620023,microservices-arquisoft-mvp1-api-gateway-1,18.27%,86.68MiB / 512MiB,11
+1796620023,recommendation-service,97.16%,100.9MiB / 3.825GiB,23
+1796620023,qdrant,57.72%,298.1MiB / 3.825GiB,101
+1796620023,metadataba-db,9.65%,39.95MiB / 3.825GiB,22
+1796620023,microservices-arquisoft-mvp1-streaming-service-1,0.81%,45.36MiB / 3.825GiB,22
+1796620023,pg_connections,17,,
+1796620025,microservices-arquisoft-mvp1-api-gateway-1,14.15%,86.51MiB / 512MiB,11
+1796620025,recommendation-service,78.58%,99.89MiB / 3.825GiB,23
+1796620025,qdrant,38.62%,299MiB / 3.825GiB,101
+1796620025,metadataba-db,7.43%,39.71MiB / 3.825GiB,22
+1796620025,microservices-arquisoft-mvp1-streaming-service-1,0.58%,46.14MiB / 3.825GiB,22
+1796620025,pg_connections,17,,
+1796620027,microservices-arquisoft-mvp1-api-gateway-1,14.58%,86.96MiB / 512MiB,11
+1796620027,recommendation-service,89.74%,96.51MiB / 3.825GiB,23
+1796620027,qdrant,47.06%,297.1MiB / 3.825GiB,101
+1796620027,metadataba-db,8.26%,39.8MiB / 3.825GiB,22
+1796620027,microservices-arquisoft-mvp1-streaming-service-1,0.48%,45.41MiB / 3.825GiB,22
+1796620027,pg_connections,17,,
+1796620029,microservices-arquisoft-mvp1-api-gateway-1,22.71%,87.28MiB / 512MiB,11
+1796620029,recommendation-service,94.09%,95.98MiB / 3.825GiB,23
+1796620029,qdrant,59.36%,299.1MiB / 3.825GiB,101
+1796620029,metadataba-db,10.83%,39.79MiB / 3.825GiB,22
+1796620029,microservices-arquisoft-mvp1-streaming-service-1,0.55%,45.41MiB / 3.825GiB,22
+1796620029,pg_connections,17,,
+1796620031,microservices-arquisoft-mvp1-api-gateway-1,22.71%,86.79MiB / 512MiB,11
+1796620031,recommendation-service,98.56%,99.2MiB / 3.825GiB,23
+1796620031,qdrant,50.13%,299MiB / 3.825GiB,101
+1796620031,metadataba-db,8.67%,39.14MiB / 3.825GiB,22
+1796620031,microservices-arquisoft-mvp1-streaming-service-1,1.35%,45.64MiB / 3.825GiB,22
+1796620031,pg_connections,17,,
+1796620033,microservices-arquisoft-mvp1-api-gateway-1,18.40%,87.07MiB / 512MiB,11
+1796620033,recommendation-service,90.75%,98.62MiB / 3.825GiB,23
+1796620033,qdrant,51.40%,301.4MiB / 3.825GiB,103
+1796620033,metadataba-db,10.05%,39.68MiB / 3.825GiB,22
+1796620033,microservices-arquisoft-mvp1-streaming-service-1,0.61%,45.89MiB / 3.825GiB,22
+1796620033,pg_connections,17,,
+1796620035,microservices-arquisoft-mvp1-api-gateway-1,12.02%,87.23MiB / 512MiB,11
+1796620035,recommendation-service,73.75%,99.12MiB / 3.825GiB,23
+1796620035,qdrant,38.19%,302.2MiB / 3.825GiB,103
+1796620035,metadataba-db,7.20%,39.38MiB / 3.825GiB,22
+1796620035,microservices-arquisoft-mvp1-streaming-service-1,0.54%,45.83MiB / 3.825GiB,22
+1796620035,pg_connections,17,,
+1796620037,microservices-arquisoft-mvp1-api-gateway-1,14.76%,86.3MiB / 512MiB,11
+1796620037,recommendation-service,86.71%,100.7MiB / 3.825GiB,23
+1796620037,qdrant,42.02%,300.4MiB / 3.825GiB,103
+1796620037,metadataba-db,7.50%,39.85MiB / 3.825GiB,22
+1796620037,microservices-arquisoft-mvp1-streaming-service-1,0.49%,45.15MiB / 3.825GiB,22
+1796620037,pg_connections,17,,
+1796620040,microservices-arquisoft-mvp1-api-gateway-1,20.66%,86.57MiB / 512MiB,11
+1796620040,recommendation-service,92.17%,101.1MiB / 3.825GiB,23
+1796620040,qdrant,55.61%,301.6MiB / 3.825GiB,103
+1796620040,metadataba-db,9.59%,39.77MiB / 3.825GiB,22
+1796620040,microservices-arquisoft-mvp1-streaming-service-1,0.72%,44.66MiB / 3.825GiB,22
+1796620040,pg_connections,17,,
+1796620042,microservices-arquisoft-mvp1-api-gateway-1,16.06%,86.42MiB / 512MiB,11
+1796620042,recommendation-service,75.96%,99.15MiB / 3.825GiB,23
+1796620042,qdrant,42.05%,299.9MiB / 3.825GiB,103
+1796620042,metadataba-db,8.46%,39.54MiB / 3.825GiB,22
+1796620042,microservices-arquisoft-mvp1-streaming-service-1,8.46%,45.34MiB / 3.825GiB,22
+1796620042,pg_connections,17,,
+1796620044,microservices-arquisoft-mvp1-api-gateway-1,15.71%,86.79MiB / 512MiB,11
+1796620044,recommendation-service,75.33%,99.6MiB / 3.825GiB,23
+1796620044,qdrant,42.15%,301.2MiB / 3.825GiB,103
+1796620044,metadataba-db,7.92%,39.27MiB / 3.825GiB,22
+1796620044,microservices-arquisoft-mvp1-streaming-service-1,0.48%,45.88MiB / 3.825GiB,22
+1796620044,pg_connections,17,,
+1796620046,microservices-arquisoft-mvp1-api-gateway-1,15.90%,86.54MiB / 512MiB,11
+1796620046,recommendation-service,85.11%,95.71MiB / 3.825GiB,23
+1796620046,qdrant,40.09%,301.8MiB / 3.825GiB,103
+1796620046,metadataba-db,7.65%,39.21MiB / 3.825GiB,22
+1796620046,microservices-arquisoft-mvp1-streaming-service-1,0.40%,45.45MiB / 3.825GiB,22
+1796620046,pg_connections,17,,
+1796620048,microservices-arquisoft-mvp1-api-gateway-1,14.86%,87.33MiB / 512MiB,11
+1796620048,recommendation-service,86.82%,95.81MiB / 3.825GiB,23
+1796620048,qdrant,42.01%,300MiB / 3.825GiB,103
+1796620048,metadataba-db,7.27%,39.59MiB / 3.825GiB,22
+1796620048,microservices-arquisoft-mvp1-streaming-service-1,0.50%,45.2MiB / 3.825GiB,22
+1796620048,pg_connections,17,,
+1796620050,microservices-arquisoft-mvp1-api-gateway-1,16.23%,86.47MiB / 512MiB,11
+1796620050,recommendation-service,81.46%,97.49MiB / 3.825GiB,23
+1796620050,qdrant,43.85%,301.1MiB / 3.825GiB,103
+1796620050,metadataba-db,8.29%,39.98MiB / 3.825GiB,22
+1796620050,microservices-arquisoft-mvp1-streaming-service-1,0.81%,45.16MiB / 3.825GiB,22
+1796620050,pg_connections,17,,
+1796620052,microservices-arquisoft-mvp1-api-gateway-1,16.80%,86.78MiB / 512MiB,11
+1796620052,recommendation-service,80.08%,97.61MiB / 3.825GiB,23
+1796620052,qdrant,43.48%,300.2MiB / 3.825GiB,103
+1796620052,metadataba-db,8.18%,39.6MiB / 3.825GiB,22
+1796620052,microservices-arquisoft-mvp1-streaming-service-1,0.61%,46.11MiB / 3.825GiB,22
+1796620052,pg_connections,17,,
+1796620054,microservices-arquisoft-mvp1-api-gateway-1,16.05%,86.7MiB / 512MiB,11
+1796620054,recommendation-service,88.74%,98.11MiB / 3.825GiB,23
+1796620054,qdrant,42.59%,300.6MiB / 3.825GiB,103
+1796620054,metadataba-db,8.15%,39.43MiB / 3.825GiB,22
+1796620054,microservices-arquisoft-mvp1-streaming-service-1,0.55%,46.05MiB / 3.825GiB,22
+1796620054,pg_connections,17,,
+1796620056,microservices-arquisoft-mvp1-api-gateway-1,11.88%,86.46MiB / 512MiB,11
+1796620056,recommendation-service,73.99%,99.34MiB / 3.825GiB,23
+1796620056,qdrant,37.78%,300.5MiB / 3.825GiB,103
+1796620056,metadataba-db,7.24%,39.61MiB / 3.825GiB,22
+1796620056,microservices-arquisoft-mvp1-streaming-service-1,0.51%,45.37MiB / 3.825GiB,22
+1796620056,pg_connections,17,,
+1796620058,microservices-arquisoft-mvp1-api-gateway-1,18.49%,86.68MiB / 512MiB,11
+1796620058,recommendation-service,84.70%,99.39MiB / 3.825GiB,23
+1796620058,qdrant,49.83%,300.3MiB / 3.825GiB,103
+1796620058,metadataba-db,8.75%,39.35MiB / 3.825GiB,22
+1796620058,microservices-arquisoft-mvp1-streaming-service-1,0.58%,45.15MiB / 3.825GiB,22
+1796620058,pg_connections,17,,
+1796620060,microservices-arquisoft-mvp1-api-gateway-1,12.07%,86.66MiB / 512MiB,11
+1796620060,recommendation-service,71.73%,100.1MiB / 3.825GiB,23
+1796620060,qdrant,38.94%,301.7MiB / 3.825GiB,103
+1796620060,metadataba-db,7.32%,39.44MiB / 3.825GiB,22
+1796620060,microservices-arquisoft-mvp1-streaming-service-1,0.45%,45.16MiB / 3.825GiB,22
+1796620060,pg_connections,17,,
+1796620062,microservices-arquisoft-mvp1-api-gateway-1,17.84%,86.82MiB / 512MiB,11
+1796620062,recommendation-service,84.17%,100.4MiB / 3.825GiB,23
+1796620062,qdrant,46.54%,302.3MiB / 3.825GiB,103
+1796620062,metadataba-db,8.70%,39.56MiB / 3.825GiB,22
+1796620062,microservices-arquisoft-mvp1-streaming-service-1,0.49%,45.19MiB / 3.825GiB,22
+1796620062,pg_connections,17,,
+1796620064,microservices-arquisoft-mvp1-api-gateway-1,13.86%,86.43MiB / 512MiB,11
+1796620064,recommendation-service,82.37%,96.5MiB / 3.825GiB,23
+1796620064,qdrant,42.02%,302.2MiB / 3.825GiB,103
+1796620064,metadataba-db,7.80%,39.62MiB / 3.825GiB,22
+1796620064,microservices-arquisoft-mvp1-streaming-service-1,0.57%,46.18MiB / 3.825GiB,22
+1796620064,pg_connections,17,,
+1796620066,microservices-arquisoft-mvp1-api-gateway-1,14.51%,86.68MiB / 512MiB,11
+1796620066,recommendation-service,76.64%,96.9MiB / 3.825GiB,23
+1796620066,qdrant,38.96%,302.8MiB / 3.825GiB,103
+1796620066,metadataba-db,7.93%,39.33MiB / 3.825GiB,22
+1796620066,microservices-arquisoft-mvp1-streaming-service-1,0.41%,45.91MiB / 3.825GiB,22
+1796620066,pg_connections,17,,
+1796620068,microservices-arquisoft-mvp1-api-gateway-1,12.41%,86.93MiB / 512MiB,11
+1796620068,recommendation-service,74.45%,97.63MiB / 3.825GiB,23
+1796620068,qdrant,38.88%,300.2MiB / 3.825GiB,103
+1796620068,metadataba-db,7.30%,39.54MiB / 3.825GiB,22
+1796620068,microservices-arquisoft-mvp1-streaming-service-1,0.53%,45.38MiB / 3.825GiB,22
+1796620068,pg_connections,17,,
+1796620070,microservices-arquisoft-mvp1-api-gateway-1,13.44%,87MiB / 512MiB,11
+1796620070,recommendation-service,69.27%,98.42MiB / 3.825GiB,23
+1796620070,qdrant,37.55%,301MiB / 3.825GiB,103
+1796620070,metadataba-db,7.23%,39.61MiB / 3.825GiB,22
+1796620070,microservices-arquisoft-mvp1-streaming-service-1,0.45%,45.37MiB / 3.825GiB,22
+1796620070,pg_connections,17,,
+1796620072,microservices-arquisoft-mvp1-api-gateway-1,14.87%,86.57MiB / 512MiB,11
+1796620072,recommendation-service,86.83%,98.59MiB / 3.825GiB,23
+1796620072,qdrant,46.64%,301.8MiB / 3.825GiB,103
+1796620072,metadataba-db,8.65%,39.27MiB / 3.825GiB,22
+1796620072,microservices-arquisoft-mvp1-streaming-service-1,8.66%,44.92MiB / 3.825GiB,22
+1796620072,pg_connections,17,,
+1796620074,microservices-arquisoft-mvp1-api-gateway-1,16.57%,86.9MiB / 512MiB,11
+1796620074,recommendation-service,78.19%,98.13MiB / 3.825GiB,23
+1796620074,qdrant,43.03%,303.1MiB / 3.825GiB,103
+1796620074,metadataba-db,8.08%,39.51MiB / 3.825GiB,22
+1796620074,microservices-arquisoft-mvp1-streaming-service-1,0.58%,45.64MiB / 3.825GiB,22
+1796620074,pg_connections,17,,
+1796620076,microservices-arquisoft-mvp1-api-gateway-1,12.30%,86.79MiB / 512MiB,11
+1796620076,recommendation-service,74.50%,99.09MiB / 3.825GiB,23
+1796620076,qdrant,38.43%,303MiB / 3.825GiB,103
+1796620076,metadataba-db,7.47%,39.41MiB / 3.825GiB,22
+1796620076,microservices-arquisoft-mvp1-streaming-service-1,0.45%,45.65MiB / 3.825GiB,22
+1796620076,pg_connections,17,,
+1796620078,microservices-arquisoft-mvp1-api-gateway-1,6.29%,86.75MiB / 512MiB,11
+1796620078,recommendation-service,38.90%,97.8MiB / 3.825GiB,23
+1796620078,qdrant,20.67%,301.7MiB / 3.825GiB,103
+1796620078,metadataba-db,4.08%,39.93MiB / 3.825GiB,22
+1796620078,microservices-arquisoft-mvp1-streaming-service-1,0.59%,45.37MiB / 3.825GiB,22
+1796620078,pg_connections,17,,
+1796620080,microservices-arquisoft-mvp1-api-gateway-1,4.70%,86.76MiB / 512MiB,11
+1796620080,recommendation-service,36.94%,96.44MiB / 3.825GiB,23
+1796620080,qdrant,13.71%,301.8MiB / 3.825GiB,103
+1796620080,metadataba-db,3.00%,39.63MiB / 3.825GiB,22
+1796620080,microservices-arquisoft-mvp1-streaming-service-1,0.43%,45.18MiB / 3.825GiB,22
+1796620080,pg_connections,17,,
+1796620082,microservices-arquisoft-mvp1-api-gateway-1,5.44%,86.89MiB / 512MiB,11
+1796620082,recommendation-service,42.43%,99.4MiB / 3.825GiB,23
+1796620082,qdrant,16.66%,298.9MiB / 3.825GiB,103
+1796620082,metadataba-db,4.23%,39.77MiB / 3.825GiB,22
+1796620082,microservices-arquisoft-mvp1-streaming-service-1,0.69%,45.45MiB / 3.825GiB,22
+1796620082,pg_connections,17,,
+1796620084,microservices-arquisoft-mvp1-api-gateway-1,4.40%,86.54MiB / 512MiB,11
+1796620084,recommendation-service,34.01%,94.7MiB / 3.825GiB,23
+1796620084,qdrant,14.25%,298.9MiB / 3.825GiB,103
+1796620084,metadataba-db,3.07%,39.59MiB / 3.825GiB,22
+1796620084,microservices-arquisoft-mvp1-streaming-service-1,0.42%,45.68MiB / 3.825GiB,22
+1796620084,pg_connections,17,,
+1796620086,microservices-arquisoft-mvp1-api-gateway-1,4.49%,86.75MiB / 512MiB,11
+1796620086,recommendation-service,35.41%,97.95MiB / 3.825GiB,23
+1796620086,qdrant,14.48%,299.4MiB / 3.825GiB,103
+1796620086,metadataba-db,3.11%,39.57MiB / 3.825GiB,22
+1796620086,microservices-arquisoft-mvp1-streaming-service-1,0.65%,45.84MiB / 3.825GiB,22
+1796620086,pg_connections,17,,
+1796620088,microservices-arquisoft-mvp1-api-gateway-1,5.08%,86.6MiB / 512MiB,11
+1796620088,recommendation-service,35.26%,96.72MiB / 3.825GiB,23
+1796620088,qdrant,15.86%,294.1MiB / 3.825GiB,93
+1796620088,metadataba-db,3.29%,39.4MiB / 3.825GiB,22
+1796620088,microservices-arquisoft-mvp1-streaming-service-1,0.57%,45.82MiB / 3.825GiB,22
+1796620088,pg_connections,17,,
+1796620090,microservices-arquisoft-mvp1-api-gateway-1,6.60%,86.17MiB / 512MiB,11
+1796620090,recommendation-service,35.39%,98.87MiB / 3.825GiB,23
+1796620090,qdrant,14.16%,294.3MiB / 3.825GiB,93
+1796620090,metadataba-db,2.95%,39.29MiB / 3.825GiB,22
+1796620090,microservices-arquisoft-mvp1-streaming-service-1,0.65%,45.84MiB / 3.825GiB,22
+1796620090,pg_connections,17,,
+1796620092,microservices-arquisoft-mvp1-api-gateway-1,7.98%,86.5MiB / 512MiB,11
+1796620092,recommendation-service,48.13%,97.41MiB / 3.825GiB,23
+1796620092,qdrant,23.49%,294.2MiB / 3.825GiB,93
+1796620092,metadataba-db,4.26%,39.5MiB / 3.825GiB,22
+1796620092,microservices-arquisoft-mvp1-streaming-service-1,1.36%,45.65MiB / 3.825GiB,22
+1796620092,pg_connections,17,,
+1796620094,microservices-arquisoft-mvp1-api-gateway-1,4.38%,86.33MiB / 512MiB,11
+1796620094,recommendation-service,32.98%,98.95MiB / 3.825GiB,23
+1796620094,qdrant,14.23%,294.5MiB / 3.825GiB,93
+1796620094,metadataba-db,3.07%,39.59MiB / 3.825GiB,22
+1796620094,microservices-arquisoft-mvp1-streaming-service-1,0.60%,45.41MiB / 3.825GiB,22
+1796620094,pg_connections,17,,
+1796620096,microservices-arquisoft-mvp1-api-gateway-1,7.67%,86.33MiB / 512MiB,11
+1796620096,recommendation-service,36.29%,98.05MiB / 3.825GiB,23
+1796620096,qdrant,14.12%,294.6MiB / 3.825GiB,87
+1796620096,metadataba-db,2.94%,39.71MiB / 3.825GiB,22
+1796620096,microservices-arquisoft-mvp1-streaming-service-1,0.41%,45.68MiB / 3.825GiB,22
+1796620096,pg_connections,17,,
+1796620098,microservices-arquisoft-mvp1-api-gateway-1,4.52%,86.42MiB / 512MiB,11
+1796620098,recommendation-service,38.31%,96.14MiB / 3.825GiB,23
+1796620098,qdrant,14.40%,292.6MiB / 3.825GiB,87
+1796620098,metadataba-db,2.93%,39.42MiB / 3.825GiB,22
+1796620098,microservices-arquisoft-mvp1-streaming-service-1,5.44%,45.65MiB / 3.825GiB,22
+1796620098,pg_connections,17,,
+1796620100,microservices-arquisoft-mvp1-api-gateway-1,4.08%,86.55MiB / 512MiB,11
+1796620100,recommendation-service,29.62%,98.09MiB / 3.825GiB,23
+1796620100,qdrant,14.29%,293.6MiB / 3.825GiB,87
+1796620100,metadataba-db,2.89%,39.3MiB / 3.825GiB,22
+1796620100,microservices-arquisoft-mvp1-streaming-service-1,0.43%,45.71MiB / 3.825GiB,22
+1796620100,pg_connections,17,,
+1796620102,microservices-arquisoft-mvp1-api-gateway-1,8.58%,86.09MiB / 512MiB,11
+1796620102,recommendation-service,41.44%,95.69MiB / 3.825GiB,23
+1796620102,qdrant,18.51%,292.2MiB / 3.825GiB,77
+1796620102,metadataba-db,4.15%,39.91MiB / 3.825GiB,22
+1796620102,microservices-arquisoft-mvp1-streaming-service-1,13.25%,45.88MiB / 3.825GiB,22
+1796620102,pg_connections,17,,
+1796620104,microservices-arquisoft-mvp1-api-gateway-1,4.39%,85.96MiB / 512MiB,11
+1796620104,recommendation-service,41.24%,98.81MiB / 3.825GiB,23
+1796620104,qdrant,14.25%,292MiB / 3.825GiB,77
+1796620104,metadataba-db,3.02%,39.48MiB / 3.825GiB,22
+1796620104,microservices-arquisoft-mvp1-streaming-service-1,1.95%,45.77MiB / 3.825GiB,22
+1796620104,pg_connections,17,,
+1796620106,microservices-arquisoft-mvp1-api-gateway-1,6.05%,86.95MiB / 512MiB,11
+1796620106,recommendation-service,38.15%,96.07MiB / 3.825GiB,23
+1796620106,qdrant,17.57%,293MiB / 3.825GiB,79
+1796620106,metadataba-db,3.22%,39.86MiB / 3.825GiB,22
+1796620106,microservices-arquisoft-mvp1-streaming-service-1,0.68%,46.11MiB / 3.825GiB,22
+1796620106,pg_connections,17,,
+1796620108,microservices-arquisoft-mvp1-api-gateway-1,5.61%,86.48MiB / 512MiB,11
+1796620108,recommendation-service,43.27%,99.46MiB / 3.825GiB,23
+1796620108,qdrant,16.92%,290.8MiB / 3.825GiB,80
+1796620108,metadataba-db,4.01%,28.83MiB / 3.825GiB,16
+1796620108,microservices-arquisoft-mvp1-streaming-service-1,3.99%,49.22MiB / 3.825GiB,22
+1796620108,pg_connections,11,,
+1796620110,microservices-arquisoft-mvp1-api-gateway-1,4.29%,86.72MiB / 512MiB,11
+1796620110,recommendation-service,35.38%,98.27MiB / 3.825GiB,23
+1796620110,qdrant,13.86%,290.7MiB / 3.825GiB,80
+1796620110,metadataba-db,3.00%,28.14MiB / 3.825GiB,16
+1796620110,microservices-arquisoft-mvp1-streaming-service-1,0.41%,45.93MiB / 3.825GiB,22
+1796620110,pg_connections,11,,
+1796620112,microservices-arquisoft-mvp1-api-gateway-1,5.08%,86.65MiB / 512MiB,11
+1796620112,recommendation-service,36.09%,96.08MiB / 3.825GiB,23
+1796620112,qdrant,15.35%,289.9MiB / 3.825GiB,80
+1796620112,metadataba-db,3.23%,28.62MiB / 3.825GiB,16
+1796620112,microservices-arquisoft-mvp1-streaming-service-1,0.62%,45.82MiB / 3.825GiB,22
+1796620112,pg_connections,11,,
+1796620114,microservices-arquisoft-mvp1-api-gateway-1,4.82%,86.27MiB / 512MiB,11
+1796620114,recommendation-service,37.34%,96.24MiB / 3.825GiB,23
+1796620114,qdrant,14.13%,291MiB / 3.825GiB,82
+1796620114,metadataba-db,2.96%,28.76MiB / 3.825GiB,16
+1796620114,microservices-arquisoft-mvp1-streaming-service-1,0.37%,45.45MiB / 3.825GiB,22
+1796620114,pg_connections,11,,
+1796620116,microservices-arquisoft-mvp1-api-gateway-1,4.26%,86.61MiB / 512MiB,11
+1796620116,recommendation-service,32.90%,98.85MiB / 3.825GiB,23
+1796620116,qdrant,13.90%,291.1MiB / 3.825GiB,82
+1796620116,metadataba-db,2.96%,28.99MiB / 3.825GiB,16
+1796620116,microservices-arquisoft-mvp1-streaming-service-1,0.39%,46.23MiB / 3.825GiB,22
+1796620116,pg_connections,11,,
+1796620118,microservices-arquisoft-mvp1-api-gateway-1,8.59%,86.77MiB / 512MiB,11
+1796620118,recommendation-service,42.15%,98.21MiB / 3.825GiB,23
+1796620118,qdrant,17.91%,289.4MiB / 3.825GiB,79
+1796620118,metadataba-db,3.45%,28.82MiB / 3.825GiB,16
+1796620118,microservices-arquisoft-mvp1-streaming-service-1,0.74%,45.71MiB / 3.825GiB,22
+1796620118,pg_connections,11,,
+1796620120,microservices-arquisoft-mvp1-api-gateway-1,4.31%,86.77MiB / 512MiB,11
+1796620120,recommendation-service,36.33%,96.3MiB / 3.825GiB,23
+1796620120,qdrant,13.83%,289.6MiB / 3.825GiB,79
+1796620120,metadataba-db,2.97%,28.11MiB / 3.825GiB,16
+1796620120,microservices-arquisoft-mvp1-streaming-service-1,0.42%,46.22MiB / 3.825GiB,22
+1796620120,pg_connections,11,,
+1796620122,microservices-arquisoft-mvp1-api-gateway-1,4.59%,86.31MiB / 512MiB,11
+1796620122,recommendation-service,34.40%,99.32MiB / 3.825GiB,23
+1796620122,qdrant,14.53%,289.4MiB / 3.825GiB,81
+1796620122,metadataba-db,3.41%,28.81MiB / 3.825GiB,16
+1796620122,microservices-arquisoft-mvp1-streaming-service-1,0.77%,45.82MiB / 3.825GiB,22
+1796620122,pg_connections,11,,
+1796620124,microservices-arquisoft-mvp1-api-gateway-1,11.63%,86.16MiB / 512MiB,11
+1796620124,recommendation-service,46.39%,97.8MiB / 3.825GiB,23
+1796620124,qdrant,20.18%,290.9MiB / 3.825GiB,82
+1796620124,metadataba-db,3.67%,30.04MiB / 3.825GiB,17
+1796620124,microservices-arquisoft-mvp1-streaming-service-1,0.62%,46.38MiB / 3.825GiB,22
+1796620124,pg_connections,12,,
+1796620126,microservices-arquisoft-mvp1-api-gateway-1,4.22%,86.64MiB / 512MiB,11
+1796620126,recommendation-service,34.33%,97.09MiB / 3.825GiB,23
+1796620126,qdrant,13.98%,291.5MiB / 3.825GiB,82
+1796620126,metadataba-db,2.90%,30.54MiB / 3.825GiB,17
+1796620126,microservices-arquisoft-mvp1-streaming-service-1,0.53%,46.38MiB / 3.825GiB,22
+1796620126,pg_connections,12,,
+1796620128,microservices-arquisoft-mvp1-api-gateway-1,4.83%,86.09MiB / 512MiB,11
+1796620128,recommendation-service,33.99%,98.2MiB / 3.825GiB,23
+1796620128,qdrant,14.78%,290.3MiB / 3.825GiB,82
+1796620128,metadataba-db,3.10%,30.25MiB / 3.825GiB,17
+1796620128,microservices-arquisoft-mvp1-streaming-service-1,0.84%,46.32MiB / 3.825GiB,22
+1796620128,pg_connections,12,,
+1796620130,microservices-arquisoft-mvp1-api-gateway-1,7.09%,86.41MiB / 512MiB,11
+1796620130,recommendation-service,31.19%,96.74MiB / 3.825GiB,23
+1796620130,qdrant,14.21%,290.4MiB / 3.825GiB,82
+1796620130,metadataba-db,2.87%,30.48MiB / 3.825GiB,17
+1796620130,microservices-arquisoft-mvp1-streaming-service-1,0.51%,45.73MiB / 3.825GiB,22
+1796620130,pg_connections,12,,
+1796620132,microservices-arquisoft-mvp1-api-gateway-1,3.90%,86.34MiB / 512MiB,11
+1796620132,recommendation-service,32.15%,95.73MiB / 3.825GiB,23
+1796620132,qdrant,13.98%,289.6MiB / 3.825GiB,83
+1796620132,metadataba-db,2.94%,30.18MiB / 3.825GiB,17
+1796620132,microservices-arquisoft-mvp1-streaming-service-1,8.68%,45.64MiB / 3.825GiB,22
+1796620132,pg_connections,12,,
+1796620134,microservices-arquisoft-mvp1-api-gateway-1,4.92%,86.25MiB / 512MiB,11
+1796620134,recommendation-service,33.98%,98.49MiB / 3.825GiB,23
+1796620134,qdrant,14.84%,289.7MiB / 3.825GiB,82
+1796620134,metadataba-db,3.15%,30.44MiB / 3.825GiB,17
+1796620134,microservices-arquisoft-mvp1-streaming-service-1,0.53%,45.95MiB / 3.825GiB,22
+1796620134,pg_connections,12,,
+1796620136,microservices-arquisoft-mvp1-api-gateway-1,5.53%,86.85MiB / 512MiB,11
+1796620136,recommendation-service,35.85%,97.02MiB / 3.825GiB,23
+1796620136,qdrant,15.71%,290.4MiB / 3.825GiB,76
+1796620136,metadataba-db,3.07%,30.17MiB / 3.825GiB,17
+1796620136,microservices-arquisoft-mvp1-streaming-service-1,2.32%,45.69MiB / 3.825GiB,22
+1796620136,pg_connections,12,,
+1796620138,microservices-arquisoft-mvp1-api-gateway-1,0.14%,85.86MiB / 512MiB,11
+1796620138,recommendation-service,0.46%,94MiB / 3.825GiB,23
+1796620138,qdrant,0.17%,285.6MiB / 3.825GiB,76
+1796620138,metadataba-db,1.61%,33.36MiB / 3.825GiB,23
+1796620138,microservices-arquisoft-mvp1-streaming-service-1,0.09%,44.93MiB / 3.825GiB,22
