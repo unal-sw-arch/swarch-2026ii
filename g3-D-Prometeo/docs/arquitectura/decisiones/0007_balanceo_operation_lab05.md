@@ -77,4 +77,9 @@ No cambian rutas, contratos HTTP, eventos ni esquema de base de datos.
   tráfico hacia ella, y al arrancarla vuelve al pool sin reiniciar el gateway.
   `OPERATION_REPLICAS=1` envía todo a una IP. Detalle en
   [`laboratory_05/README.md`](../../../laboratory_05/README.md#54-verificación-funcional).
-- No verificado: entrega WSS con varias réplicas y cliente Flutter real.
+- No verificado: entrega WSS con varias réplicas y cliente Flutter real. La
+  comprobación WSS está automatizada en
+  `laboratory_05/environment/smoke_realtime.py` (un mesero escucha el salón por
+  WSS mientras otro crea y cobra pedidos por el gateway) y se ejecuta en el
+  servidor de mediciones junto con la prueba en dispositivos; el procedimiento
+  está en [`laboratory_05/environment/README.md`](../../../laboratory_05/environment/README.md).

@@ -603,3 +603,20 @@ sidebar y el canvas solo manipula. El integration test operativo usa
 `/tmp/opencode/ui-operational/`. Límites: el canvas guarda objeto a objeto; un
 fallo intermedio deja cambios parciales y se repara recargando; no hay undo
 global, renombrado ni geometría de grupo.
+
+## Lab 5: entorno, datos y monitoreo (P3)
+
+Herramientas de [`laboratory_05/environment/`](../../laboratory_05/environment/README.md)
+para el servidor de mediciones: carga de datos por la API, respaldo y
+restauración de las bases, monitoreo cada 5 s, prueba WSS con varias réplicas,
+comprobación de la máquina de JMeter y revisión del README. `lab05-docker.sh`
+las ejecuta, junto con `start_stack.sh`, en un contenedor de herramientas: en
+el servidor solo se necesitan Docker y git.
+
+| Verificación | Resultado |
+|---|---|
+| `python3 -B -m unittest discover -s laboratory_05/environment/tests` | **21/21** como usuario no root, en el host y dentro del contenedor (`lab05-docker.sh test`) |
+| Recorrido con `lab05-docker.sh` y Docker real, usuario no root | `seed` (dos veces, sin duplicar), `smoke-wss`, `snapshot backup` y `restore --databases all`, `monitor`, `collect`, `check-jmeter` y `check-readme` correctos contra un stack falso HTTPS/WSS y un contenedor PostgreSQL 16 etiquetado como servicio `postgres` del proyecto, inicializado con `database/postgres/initialize.py` |
+| `db_snapshot.py` | filas, ACL de la base y permisos del rol de servicio iguales tras restaurar sobre datos modificados |
+| Stack dentro del contenedor | `prepare_dev.py`, `docker compose config` (3 réplicas, binds con rutas del host) y `start-stack --dry-run` correctos. La imagen de herramientas se probó con un equivalente local, porque ese entorno no tenía acceso al registro de imágenes |
+| Stack real de Docker Compose y `docker build` de la imagen `docker:29-cli` | **No ejecutado**: se hace en el servidor de mediciones siguiendo el paso a paso; resultados en la sección 5.4 de `laboratory_05/README.md` |
