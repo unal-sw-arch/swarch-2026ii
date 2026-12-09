@@ -1,0 +1,26 @@
+Réplicas y sus IP:
+  catalog-service-1: 192.168.176.3 192.168.160.5 
+  catalog-service-2: 192.168.176.4 192.168.160.3 
+  catalog-service-3: 192.168.176.2 192.168.160.4 
+
+1) Con las tres réplicas activas
+  Respuestas 200: 30 de 30
+  Réplica que atendió (IP:puerto, cantidad):
+    192.168.176.2:8001  10
+    192.168.176.3:8001  10
+    192.168.176.4:8001  10
+
+2) Se detiene catalog-service-2 (falla simulada)
+  Respuestas 200: 30 de 30
+  Réplica que atendió (IP:puerto, cantidad):
+    192.168.176.2:8001  14
+    192.168.176.3:8001  13
+    192.168.176.4:8001,192.168.176.2:8001  1
+    192.168.176.4:8001,192.168.176.3:8001  2
+
+3) Se vuelve a iniciar catalog-service-2
+  Respuestas 200: 30 de 30
+  Réplica que atendió (IP:puerto, cantidad):
+    192.168.176.2:8001  10
+    192.168.176.3:8001  10
+    192.168.176.4:8001  10

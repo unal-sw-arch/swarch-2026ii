@@ -1,0 +1,13 @@
+kanasta-accounts-db-1	0.00%	33.9MiB / 15.37GiB
+kanasta-accounts-service-1	0.11%	170.7MiB / 15.37GiB
+kanasta-admin-desktop-1	0.12%	87.83MiB / 15.37GiB
+kanasta-api-gateway-1	10.54%	11.15MiB / 15.37GiB
+kanasta-catalog-db-1	14.19%	44.62MiB / 15.37GiB
+kanasta-catalog-service-1	71.04%	39.43MiB / 15.37GiB
+kanasta-image-provider-1	0.00%	28.91MiB / 15.37GiB
+kanasta-message-broker-1	0.12%	139.9MiB / 15.37GiB
+kanasta-notifications-db-1	0.36%	78.61MiB / 15.37GiB
+kanasta-notifications-service-1	0.01%	6.941MiB / 15.37GiB
+kanasta-orders-db-1	0.37%	76.24MiB / 15.37GiB
+kanasta-orders-service-1	0.00%	42.86MiB / 15.37GiB
+kanasta-web-1	0.00%	29.26MiB / 15.37GiB

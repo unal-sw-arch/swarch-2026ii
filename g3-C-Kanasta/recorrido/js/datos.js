@@ -7,9 +7,9 @@ const VIEWS = {
   descomposicion: "Descomposición",
 };
 
-const ALL_COMPONENTS = ["browser", "web", "admin", "gateway", "catalog", "orders", "accounts", "notifications",
+const ALL_COMPONENTS = ["browser", "web", "admin", "gateway", "cataloglb", "catalog", "catalog2", "catalog3", "orders", "accounts", "notifications",
   "images", "broker", "resend", "catalogdb", "accountsdb", "ordersdb", "notificationsdb"];
-const LOGIC = ["catalog", "orders", "accounts", "notifications", "images"];
+const LOGIC = ["cataloglb", "catalog", "catalog2", "catalog3", "orders", "accounts", "notifications", "images"];
 const DATA = ["catalogdb", "accountsdb", "ordersdb", "notificationsdb"];
 
 // Short description shown when an element of a diagram is clicked
@@ -20,7 +20,10 @@ const ELEMENTS = {
   web: ["Kanasta Web", "Front-end web SSR (Node.js, Express y EJS). Pide los datos al API Gateway, arma el HTML en el servidor y lo envía al navegador."],
   admin: ["Kanasta Admin", "Aplicación de escritorio en Python con PyQt5. Pedidos, productos, categorías, clientes, datos de la tienda, correo y cuenta propia."],
   gateway: ["API Gateway", "Escrito en Go. Única puerta de entrada: valida la sesión con el Accounts Service, revisa permisos y envía cada petición a su servicio."],
-  catalog: ["Catalog Service", "Python (FastAPI). Productos por unidad, kg o litro; inventario, categorías, opiniones y datos de la tienda."],
+  cataloglb: ["Catalog Load Balancer", "Nginx. Reparte las peticiones del catálogo entre las 3 réplicas del Catalog Service (least_conn) y deja de usar una réplica que falla."],
+  catalog: ["Catalog Service (réplica 1)", "Python (FastAPI). Productos por unidad, kg o litro; inventario, categorías, opiniones y datos de la tienda."],
+  catalog2: ["Catalog Service (réplica 2)", "Copia idéntica y sin estado del Catalog Service."],
+  catalog3: ["Catalog Service (réplica 3)", "Copia idéntica y sin estado del Catalog Service."],
   orders: ["Orders Service", "JavaScript (Node.js) con GraphQL. Carritos y pedidos; reserva inventario y publica el evento del recibo."],
   accounts: ["Accounts Service", "Java (Spring Boot). Cuentas, contraseñas con BCrypt, sesiones y roles. Publica eventos de cuenta creada y cambio de contraseña."],
   notifications: ["Notifications Service", "Go. Lee la cola del broker y envía los correos con Resend. Guarda la configuración del correo y el historial."],
@@ -64,18 +67,19 @@ const STEPS = [
     num: "RNF-01",
     title: "Arquitectura distribuida",
     view: "despliegue",
-    nodes: ["web", "admin", "gateway", "catalog", "orders", "accounts", "notifications", "images", "broker", ...DATA],
+    nodes: ["web", "admin", "gateway", "cataloglb", "catalog", "catalog2", "catalog3", "orders", "accounts", "notifications", "images", "broker", ...DATA],
     html: `
       <p class="kicker">RNF-01</p>
       <h1>Arquitectura distribuida</h1>
       <p class="requirement">El sistema debe seguir una arquitectura distribuida.</p>
-      <p>Kanasta está formado por <b>13 componentes que corren en 13 procesos separados</b> (13 contenedores) y que solo
+      <p>Kanasta está formado por <b>14 componentes que corren en 16 procesos separados</b> (16 contenedores; el Catalog Service tiene 3 réplicas) y que solo
          se hablan <b>por la red</b>: HTTP entre front-ends, gateway y servicios; AMQP con el broker; y el protocolo de cada
          base de datos.</p>
       <table>
         <tr><th>Red de Docker</th><th>Quién está</th></tr>
         <tr><td><code>public</code></td><td>Kanasta Web, Kanasta Admin, API Gateway</td></tr>
-        <tr><td><code>services</code></td><td>API Gateway y los 5 servicios</td></tr>
+        <tr><td><code>services</code></td><td>API Gateway, Catalog Load Balancer y los otros 4 servicios</td></tr>
+        <tr><td><code>catalog-pool</code></td><td>Catalog Load Balancer y las 3 réplicas del Catalog Service</td></tr>
         <tr><td><code>messaging</code></td><td>Message Broker, Orders, Accounts y Notifications</td></tr>
         <tr><td><code>data-*</code> (4)</td><td>Cada base de datos con su servicio dueño</td></tr>
         <tr><td><code>egress</code></td><td>Notifications Service (salida a Resend)</td></tr>
@@ -110,7 +114,7 @@ const STEPS = [
     num: "RNF-03",
     title: "Front-end web con SSR",
     view: "cc",
-    nodes: ["browser", "web", "gateway", "catalog"],
+    nodes: ["browser", "web", "gateway", "cataloglb", "catalog", "catalog2", "catalog3"],
     html: `
       <p class="kicker">RNF-03</p>
       <h1>El front-end web usa Server-Side Rendering</h1>
@@ -166,7 +170,7 @@ const STEPS = [
     num: "RNF-05",
     title: "Comunicación y orquestación",
     view: "cc",
-    nodes: ["web", "admin", "gateway", "accounts", "catalog", "orders", "notifications", "images", "broker"],
+    nodes: ["web", "admin", "gateway", "accounts", "cataloglb", "catalog", "catalog2", "catalog3", "orders", "notifications", "images", "broker"],
     html: `
       <p class="kicker">RNF-05</p>
       <h1>Un componente que comunica y orquesta</h1>
@@ -195,7 +199,7 @@ const STEPS = [
     num: "RNF-06",
     title: "Cuatro componentes de datos",
     view: "cc",
-    nodes: [...DATA, "catalog", "accounts", "orders", "notifications"],
+    nodes: [...DATA, "catalog", "catalog2", "catalog3", "accounts", "orders", "notifications"],
     html: `
       <p class="kicker">RNF-06</p>
       <h1>Cuatro bases de datos: relacionales y NoSQL</h1>
@@ -289,13 +293,13 @@ function publish(event) {
     num: "RNF-10",
     title: "Despliegue en contenedores",
     view: "despliegue",
-    nodes: ["web", "admin", "gateway", "catalog", "orders", "accounts", "notifications", "images", "broker", ...DATA],
+    nodes: ["web", "admin", "gateway", "cataloglb", "catalog", "catalog2", "catalog3", "orders", "accounts", "notifications", "images", "broker", ...DATA],
     html: `
       <p class="kicker">RNF-10</p>
       <h1>Todo corre en contenedores</h1>
       <p class="requirement">El despliegue del sistema debe estar orientado a contenedores.</p>
       <p>Cada componente tiene su <code>Dockerfile</code> (o usa una imagen oficial) y un solo archivo,
-         <code>codigo/docker-compose.yml</code>, declara los 13 contenedores, las 8 redes y los 5 volúmenes.</p>
+         <code>codigo/docker-compose.yml</code>, declara los 16 contenedores, las 9 redes y los 5 volúmenes.</p>
       <pre><code>cd codigo
 docker compose up --build</code></pre>
       <table>
@@ -338,7 +342,7 @@ docker compose up --build</code></pre>
       <h1>Todos los requisitos se cumplen</h1>
       <table class="checklist">
         <tr><th>Requisito</th><th>En Kanasta</th><th></th></tr>
-        <tr><td>Arquitectura distribuida</td><td>13 contenedores comunicados por red</td><td>✔</td></tr>
+        <tr><td>Arquitectura distribuida</td><td>16 contenedores comunicados por red</td><td>✔</td></tr>
         <tr><td>2 presentaciones (una web)</td><td>Kanasta Web + Kanasta Admin</td><td>✔</td></tr>
         <tr><td>Web con SSR</td><td>Node.js + EJS arma el HTML en el servidor</td><td>✔</td></tr>
         <tr><td>4 componentes de lógica</td><td>Catalog, Orders, Accounts, Notifications, Image Provider</td><td>✔</td></tr>
@@ -358,7 +362,7 @@ docker compose up --build</code></pre>
 const CONNECTOR_TYPES = ["HTTP", "REST", "GraphQL", "AMQP", "REST (HTTPS)", "Database Connection"];
 
 const LANGUAGES = {
-  Python: ["catalog", "admin"],
+  Python: ["catalog", "catalog2", "catalog3", "admin"],
   JavaScript: ["web", "orders", "images"],
   Java: ["accounts"],
   Go: ["gateway", "notifications"],

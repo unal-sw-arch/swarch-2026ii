@@ -48,14 +48,17 @@ check() {
 echo "== Caminos permitidos =="
 check permitido web                   api-gateway           8000
 check permitido admin-desktop         api-gateway           8000
-check permitido api-gateway           catalog-service       8001
+check permitido api-gateway           catalog-lb            8001
 check permitido api-gateway           orders-service        8002
 check permitido api-gateway           image-provider        8003
 check permitido api-gateway           accounts-service      8004
 check permitido api-gateway           notifications-service 8005
-check permitido orders-service        catalog-service       8001
-check permitido notifications-service catalog-service       8001
-check permitido catalog-service       catalog-db            5432
+check permitido orders-service        catalog-lb            8001
+check permitido notifications-service catalog-lb            8001
+check permitido catalog-lb            catalog-service-1     8001
+check permitido catalog-lb            catalog-service-3     8001
+check permitido catalog-service-1     catalog-db            5432
+check permitido catalog-service-2     catalog-db            5432
 check permitido accounts-service      accounts-db           5432
 check permitido orders-service        orders-db             27017
 check permitido notifications-service notifications-db      27017
@@ -67,7 +70,9 @@ check permitido notifications-service api.resend.com        443
 echo
 echo "== Caminos que deben estar bloqueados =="
 check bloqueado web                   catalog-db            5432
-check bloqueado web                   catalog-service       8001
+check bloqueado web                   catalog-lb            8001
+check bloqueado api-gateway           catalog-service-1     8001
+check bloqueado orders-service        catalog-service-2     8001
 check bloqueado api-gateway           catalog-db            5432
 check bloqueado api-gateway           accounts-db           5432
 check bloqueado api-gateway           orders-db             27017
@@ -75,12 +80,13 @@ check bloqueado api-gateway           notifications-db      27017
 check bloqueado api-gateway           message-broker        5672
 check bloqueado image-provider        accounts-db           5432
 check bloqueado image-provider        message-broker        5672
-check bloqueado catalog-service       accounts-db           5432
-check bloqueado catalog-service       orders-db             27017
+check bloqueado catalog-service-1     accounts-db           5432
+check bloqueado catalog-service-2     orders-db             27017
 check bloqueado orders-service        accounts-db           5432
 check bloqueado accounts-service      catalog-db            5432
 check bloqueado notifications-service accounts-db           5432
-check bloqueado catalog-service       api.resend.com        443
+check bloqueado catalog-service-3     api.resend.com        443
+check bloqueado catalog-lb            catalog-db            5432
 check bloqueado accounts-service      api.resend.com        443
 check bloqueado host                  "localhost"           15672
 
