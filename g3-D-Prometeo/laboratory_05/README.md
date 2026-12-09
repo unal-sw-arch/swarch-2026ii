@@ -159,6 +159,11 @@ La decisión completa, con sus consecuencias, está en
   500 ms o menos. Se calcula solo con peticiones exitosas.
 - Un error es cualquier respuesta distinta de la esperada en cada paso (201, 200
   y 200) o una petición sin respuesta. Los errores se reportan aparte, por tipo.
+- La cohorte estable incluye las peticiones que **comienzan** en los 120 segundos
+  de la ventana; se conserva su resultado aunque terminen durante el drenaje.
+  No se excluyen por tardar más ni por fallar después del límite. La tasa de
+  éxitos de esa cohorte usa el denominador fijo de 120 segundos y debe distinguirse
+  de un conteo de respuestas completadas estrictamente dentro de la ventana.
 - Son metas de diseño. Se confirman o se descartan con los datos de la sección 8.
 
 ---
@@ -264,6 +269,8 @@ el stack completo y los usuarios de desarrollo.
 | RabbitMQ | Las colas `prometeo.operation.catalog.q` y `prometeo.operation.permissions.request.q` tienen 3 consumidores, y el producto nuevo llega a la proyección |
 | Clientes Flutter | Admin: `flutter analyze` sin problemas, 292 pruebas pasan y 3 se omiten. Operativo: sin problemas, 185 pruebas pasan. `hall_layout_editor`: 76 pruebas pasan |
 | `scripts/local/test_compose.py` | 31 de 33. Las 2 que fallan revisan que un script tenga permisos `0755`; en la copia de prueba quedó con `0775`. No es un fallo del cambio |
+| Plan JMeter P2: smoke temporal aislado, 1 réplica | 20 logins secuenciales y 60 s con 1 usuario: 343 ciclos completos (201/200/200), 1029 peticiones, 0 errores, p95 66 ms. En base: 343 pedidos cerrados, 1029 líneas y 343 pagos. Evidencia sanitizada en [`tests/performance/results/`](../tests/performance/results/) |
+| Plan JMeter P2: negativas TLS reales en loopback | Acepta CA confiada con SAN de IP; rechaza CA ajena y hostname incorrecto como `CLIENT_TLS_ERROR` sin alcanzar el handler |
 
 Falta verificar la entrega de eventos por WSS a las tablets con varias réplicas
 (el script no abre WSS), el cliente Flutter real contra este stack y la misma
@@ -369,6 +376,11 @@ Se usan pedidos externos (de mostrador o para llevar) porque no ocupan mesa.
 Cada vuelta crea un pedido nuevo. Con pedidos de mesa, una mesa ocupada
 devolvería el pedido ya abierto en lugar de crear otro, y eso no es una escritura.
 
+Si falla creación, extracción del identificador o lote, se registra el fallo
+y se omiten los pasos restantes de ese ciclo. No se reutiliza el identificador
+anterior ni se reintentan automáticamente los POST. Los pedidos parciales pueden
+quedar abiertos; el plan no compensa, borra ni prepara datos.
+
 ## 7.2 Autenticación
 
 - Un `setUp Thread Group` inicia sesión con 20 meseros, uno por uno. El login usa
@@ -380,7 +392,15 @@ devolvería el pedido ya abierto en lugar de crear otro, y eso no es una escritu
   PreProcessor con Groovy, usando ES256 con `SHA256withECDSAinP1363Format`, y su
   `htu` debe usar la URL de `PUBLIC_API_ORIGIN`.
 - Las credenciales van en un CSV fuera del repositorio. En el repositorio solo
-  queda una plantilla sin contraseñas.
+  queda una [plantilla sin cuentas ni contraseñas](../tests/performance/credentials.template.csv).
+
+La implementación y los comandos seguros están en
+[`tests/performance/README.md`](../tests/performance/README.md).
+Las claves privadas y sesiones se mantienen en memoria; cada petición genera su
+propia firma, incluso cuando varios usuarios comparten una sesión. El transporte
+usa un contexto TLS privado y comprobación HTTPS del nombre del servidor, no el
+sampler HTTP permisivo por defecto. La configuración y las pruebas offline no
+sustituyen las negativas TLS ni el smoke contra el entorno autorizado de P3.
 
 ## 7.3 Entorno
 
@@ -397,21 +417,50 @@ reservarle núcleos limitando la CPU de los contenedores con `cpus:` en Compose.
 
 ## 7.4 Plan y niveles de carga
 
-- Plan: `tests/performance/order_flow.jmx`, con los parámetros `-Jusers`,
-  `-Jrampup` y `-Jduration`.
+- Plan: [`tests/performance/order_flow.jmx`](../tests/performance/order_flow.jmx),
+  con los parámetros `-Jusers`, `-Jrampup`, `-Jduration` y `-Jwarmup`.
+  Ejecutarlo mediante `run_jmeter.py`, que aplica el perfil seguro y valida las
+  entradas; no usar el `.jmx` aislado con listeners o propiedades desconocidos.
 - Niveles: 1, 10, 25, 50, 100, 200 y 500 usuarios. Son los de la guía (1, 50,
   200, 500) más intermedios para ubicar la rodilla en un intervalo estrecho.
-- Cada nivel: 30 s de calentamiento, 30 s de subida y 2 minutos estables. Solo
-  cuentan los 2 minutos estables.
+- Cada nivel: 30 s de calentamiento con **1 usuario**, 30 s de subida hasta la
+  carga elegida y 2 minutos estables. `duration=180` es el total **nominal**.
+  El login queda fuera; se termina el ciclo de calentamiento antes de iniciar la
+  subida y se drenan los ciclos finales sin cortar peticiones. Por ello el
+  proceso puede durar más de 180 s, pero nunca se recortan los 120 s estables.
+- La ventana empieza 30 s después del arranque **real** de la fase de carga,
+  registrado en los metadatos privados. P4 selecciona solo `load.*` cuyo inicio
+  cumple `stable_start_ms <= timeStamp < end_ms`, conservando los resultados
+  tardíos tras el drenaje. Debe verificar la integridad de evidencia y la carga
+  alcanzada; la duración configurada no demuestra por sí sola concurrencia real.
 - Se corren en el mismo orden antes y después.
 - Repeticiones: [número de corridas por nivel]. La guía recomienda 3.
 
-Comando por nivel:
+Preflight por nivel, desde `g3-D-Prometeo/`, sin tráfico ni creación de salidas.
+Requiere el CSV y truststore privados preparados por P3; la contraseña del
+truststore se proporciona mediante `PROMETEO_PERF_TRUSTSTORE_PASSWORD`, nunca
+como argumento:
 
 ```bash
-jmeter -n -t tests/performance/order_flow.jmx -Jusers=50 -Jrampup=30 -Jduration=180 \
-  -l results/before-50.jtl -e -o results/report-before-50
+python3 -B tests/performance/run_jmeter.py \
+  --jmeter /ruta/apache-jmeter-5.6.3/bin/jmeter --java-home /ruta/jdk \
+  --mode load \
+  -Jorigin=https://host-autorizado:8443 \
+  -Jusers=50 -Jwarmup=30 -Jrampup=30 -Jduration=180 \
+  --credentials-csv /ruta/privada/meseros.csv \
+  --truststore /ruta/privada/truststore.p12 \
+  --jtl /ruta/privada/resultados/before-50.jtl \
+  --phase-metadata /ruta/privada/resultados/before-50-phases.csv
 ```
+
+Solo agregar `--execute` con autorización para esa corrida y el baseline
+protegido. El smoke de P2 usa `users=1,warmup=0,rampup=0,duration=60`;
+se omite `--mode load` (o se usa `--mode smoke`) y también requiere los 20 logins
+previos. La muestra real y sanitizada de un smoke temporal ya está en
+[`tests/performance/results/sample-smoke.jtl`](../tests/performance/results/sample-smoke.jtl),
+con sus fases en el CSV vecino. Proviene de un entorno aislado de una réplica,
+no de P3, y no acredita capacidad ni sirve como línea base. Las pruebas offline
+con transporte falso tampoco cuentan como smoke ni medición.
 
 ## 7.5 Control del estado y monitoreo
 
@@ -422,7 +471,10 @@ jmeter -n -t tests/performance/order_flow.jmx -Jusers=50 -Jrampup=30 -Jduration=
 - Se registra la CPU de la máquina de JMeter. Una corrida en la que JMeter supere
   70 % de CPU no es válida.
 - Los `.jtl` no guardan cabeceras (`jmeter.save.saveservice.requestHeaders=false`
-  y `responseHeaders=false`), para no dejar tokens en los resultados.
+  y `responseHeaders=false`), cuerpos, datos del sampler ni variables sensibles,
+  para no dejar contraseñas o tokens en los resultados. El
+  [perfil primario seguro](../tests/performance/safe_results.properties)
+  se aplica mediante el ejecutor de P2; desactivar solo las cabeceras no basta.
 
 ---
 
