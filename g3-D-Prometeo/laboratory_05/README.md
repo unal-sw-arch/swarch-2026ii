@@ -469,81 +469,99 @@ con transporte falso tampoco cuentan como smoke ni medición.
 
 # 8. Results
 
-> **A cargo de P4.** Todos los valores salen de los `.jtl` medidos.
+**Estado de la medición.** P2 publicó el plan de JMeter y una muestra de humo
+de un usuario. Las corridas comparables del entorno de la sección 7 siguen
+pendientes. La muestra verifica el formato de los archivos de evidencia.
 
-| Fase | Usuarios activos | Subida / ventana estable | Latencia promedio (ms) | p95 (ms) | Throughput (req/s) | Errores (%) |
-| :--- | ---: | :--- | ---: | ---: | ---: | ---: |
-| Antes | 1 | 30 s / 2 min | | | | |
-| Antes | 10 | 30 s / 2 min | | | | |
-| Antes | 25 | 30 s / 2 min | | | | |
-| Antes | 50 | 30 s / 2 min | | | | |
-| Antes | 100 | 30 s / 2 min | | | | |
-| Antes | 200 | 30 s / 2 min | | | | |
-| Antes | 500 | 30 s / 2 min | | | | |
-| Después | 1 | 30 s / 2 min | | | | |
-| Después | 10 | 30 s / 2 min | | | | |
-| Después | 25 | 30 s / 2 min | | | | |
-| Después | 50 | 30 s / 2 min | | | | |
-| Después | 100 | 30 s / 2 min | | | | |
-| Después | 200 | 30 s / 2 min | | | | |
-| Después | 500 | 30 s / 2 min | | | | |
+## 8.1 Generar tabla y gráficos
 
-**Gráficos requeridos**, con las series antes y después en la misma escala:
+Desde `g3-D-Prometeo`, ejecuta el analizador con Python 3.9 o posterior. El
+archivo `corridas.csv` usa este encabezado y lleva una fila por repetición.
+Las rutas relativas se resuelven desde el directorio del CSV.
 
-- p95 contra usuarios activos.
-- Throughput contra usuarios activos.
-- Porcentaje de errores contra usuarios activos.
+```csv
+phase,users,jtl,phase_metadata,peak_generator_cpu_pct
+```
 
-**Errores.** Se reportan por tipo: 503 `DATABASE_UNAVAILABLE` (cola llena),
-rechazos de conexión, timeouts y otros códigos. La latencia promedio y el p95
-usan solo peticiones exitosas, porque un 503 responde rápido y bajaría la
-latencia justo cuando el sistema está saturado.
+- `phase` es `before` para `df3cf1e` y `after` para el commit con tres réplicas.
+- `users` es el nivel de concurrencia programado. Indica las dos salidas de
+  `run_jmeter.py` en `jtl` y `phase_metadata`.
+- `peak_generator_cpu_pct` es la CPU pico de la máquina generadora durante la
+  corrida, en escala de 0 a 100. Se excluyen las corridas que superen 70 %.
 
-**Rodilla de la curva.** El criterio se fijó antes de medir: es el primer nivel en
-el que el throughput sube menos de 10 % respecto al anterior mientras el p95
-sube más de 50 %, o en el que los errores pasan de 1 %. Se reporta como un
-intervalo, por ejemplo "entre 25 y 50 usuarios". Si los niveles medidos no
-encierran una rodilla, se dice así y se agregan niveles intermedios.
+El analizador valida el formato, la participación de los usuarios y la ventana
+estable con el mismo validador que usa el ejecutor de P2. Admite corridas de
+180 s nominales, con 30 s de calentamiento, 30 s de subida y 120 s estables.
+La muestra de humo de 60 s queda fuera de la tabla comparativa.
+
+```bash
+python3 tests/performance/analyze.py results/corridas.csv --output results/p4
+```
+
+El analizador escribe `resultados.csv`, `errores.csv`, `resumen.md` y tres
+gráficos SVG (`p95.svg`, `throughput.svg`, `errores.svg`). El resumen incluye
+las cargas sin evidencia válida, las corridas excluidas, los intervalos de
+rodilla y el cumplimiento del escenario de 500 usuarios.
+
+## 8.2 Cálculo e interpretación
+
+Se cuentan las peticiones de creación, lote y cobro que empiezan dentro de la
+ventana estable. Son exitosas si JMeter marca `success=true` y su código es
+201, 200 o 200, respectivamente. El promedio y el p95 por rango más cercano
+usan las muestras exitosas de las repeticiones válidas acumuladas. El
+throughput divide el total de éxitos por los segundos acumulados en ventana
+estable. La tasa de error divide los fallos por todas las peticiones medidas.
+
+Los HTTP 503 se reportan por código. Tanto la cola llena de `operation` como
+un fallo de PostgreSQL pueden producir `503 DATABASE_UNAVAILABLE`. La causa
+se debe investigar con los registros de operación, gateway y PostgreSQL. El
+desglose conserva las categorías seguras de P2, entre ellas los errores de
+conexión, TLS y timeout.
+
+La rodilla es el primer nivel donde el throughput crece menos de 10 % y el p95
+sube más de 50 % frente al nivel inmediatamente anterior, o donde los errores
+superan 1 %. Se informa el intervalo entre las dos cargas. Si faltan niveles
+o el criterio se cumple en la primera carga, se indica que el intervalo queda
+por verificar. Cuando se requiera acotarlo, añade niveles intermedios y
+repítelos en las dos fases.
 
 ---
 
 # 9. Discussion
 
-> **A cargo de P4.**
+El balanceo distribuyó las peticiones de la prueba de humo entre las tres
+réplicas (sección 5.4). Quedan por medir la diferencia de latencia, throughput
+y errores bajo carga, la posición de la rodilla y el cumplimiento de las metas
+a 500 usuarios.
 
-- Qué mejoró y qué empeoró con 3 réplicas, y en qué niveles.
-- Dónde quedó la rodilla antes y después, y qué recurso se saturó en cada caso
-  según el monitoreo: CPU de `operation`, CPU de `postgres`, CPU total del host
-  o conexiones a PostgreSQL.
-- Qué parte es observación (lo que dicen los datos) y qué parte es inferencia (la
-  explicación propuesta).
-- Limitaciones del experimento: número de corridas, si JMeter compartió máquina
-  con el servidor, pocas sesiones para muchos usuarios virtuales y el uso de
-  pedidos externos en lugar de pedidos de mesa.
+Para interpretar la rodilla, compara los registros de CPU de `operation`,
+PostgreSQL y el host, y las conexiones a PostgreSQL en la misma ventana que
+cada `.jtl`. Reporta la distribución de peticiones como observación del log
+del gateway. Sustenta cualquier inferencia de saturación con el recurso que
+alcanzó su límite y la coincidencia temporal con el deterioro de las métricas.
 
-Antes de medir, esperamos que con 1 réplica aparezcan respuestas 503 cuando se
-llene la cola de 32 tareas, y rechazos de conexión cerca de 256 conexiones. Si
-la CPU de `operation` es el límite, las réplicas deberían mover la rodilla hacia
-más usuarios. Si el límite es PostgreSQL o la CPU del host, la moverán poco. Esta
-expectativa debe compararse con lo medido, no reemplazarlo.
+Registra las repeticiones válidas por carga, las diferencias entre las
+máquinas de prueba y el uso de 20 sesiones para hasta 500 usuarios virtuales.
+El flujo usa pedidos externos. La distribución de bloqueos y el rendimiento
+de pedidos de mesa requieren una medición específica.
 
 ---
 
 # 10. Recommendations
 
-> **A cargo de P4.** Se confirman o se descartan con los datos de la sección 8.
+Estas recomendaciones quedan sujetas a lo que muestren las corridas:
 
-Recomendaciones candidatas:
-
-1. **Pool de conexiones a PostgreSQL en `operation`.** Hoy cada consulta abre una
-   conexión TLS nueva, y cada petición abre al menos dos. Reutilizar conexiones
-   reduciría la latencia y la carga de PostgreSQL, y aplica a cualquier servicio
-   que abra una conexión por consulta.
-2. **`keepalive` entre NGINX y las réplicas.** Evita un handshake TLS por petición
-   en el tramo gateway–servicio. Debe medirse por separado del balanceo.
-3. **Medir la escalabilidad con un solo salón.** Como las escrituras se serializan
-   por la fila `hall`, agregar réplicas no ayuda a un salón muy concurrido. Una
-   corrida con todos los usuarios en un salón mostraría ese límite.
+1. **Evaluar un pool de conexiones a PostgreSQL** si el deterioro coincide con
+   presión en la base o alta rotación de conexiones. Repite la misma carga con
+   un pool acotado y compara p95, throughput y conexiones pico entre todas las
+   réplicas.
+2. **Medir `keepalive` entre NGINX y `operation`** si los registros y una
+   medición del tramo gateway-servicio muestran un costo alto de las
+   conexiones TLS. Evalúalo como cambio independiente, con la misma cantidad
+   de réplicas, y verifica la política de reintento de los POST.
+3. **Medir carga concentrada en un solo salón** y comparar con los cuatro
+   salones. Registra esperas por bloqueo de filas para estimar el efecto de
+   serializar escrituras del mismo salón.
 
 ---
 
