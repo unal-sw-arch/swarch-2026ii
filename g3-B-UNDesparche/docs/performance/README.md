@@ -8,9 +8,9 @@ Guía técnica y registro de evidencia para la entrega de rendimiento y escalabi
 - **Integrantes:** Deibyd Santiago Barragán Gaitán, Jacobo Alzate Corredor, Víctor Camilo Cañón Castellanos y David Santiago Velásquez Gómez.
 - **Curso:** Arquitectura de Software, Universidad Nacional de Colombia, 2026-II.
 - **Patrón:** Throttling; limitar solicitudes de suscripción.
-- **Rama:** `codex/lab-05-subscription-throttling`.
+- **Rama:** `g3-B/lab05-subscription-throttling`.
 - **Informe Classroom:** [undesparche-lab-05-throttling.pdf](../../output/pdf/undesparche-lab-05-throttling.pdf)
-- **PR del Lab 5:** pendiente de creación/publicación. No se dispone de una URL real; sustituir este campo y regenerar el PDF al crear el PR. No reutilizar el PR del Lab 4.
+- **PR del Lab 5:** [#38](https://github.com/unal-sw-arch/swarch-2026ii/pull/38).
 
 ## 2. Arquitectura
 
@@ -163,5 +163,5 @@ La línea base es reconstruida en el mismo código y Compose con `SUBSCRIPTION_T
 
 ### Criterios de publicación
 
-La guía, el resumen común y las figuras ya contienen las mediciones válidas y las omisiones. La URL del PR del Lab 5 se insertará después de que el equipo lo publique; hasta entonces el PDF es una copia de revisión, no la copia para Classroom. Mantener tablas, cifras y curvas alineadas con [`sweep-summary-common.csv`](evidence/sweep-summary-common.csv) al regenerar el PDF.
+La guía, el resumen común y las figuras contienen las mediciones válidas y las omisiones. El informe PDF enlaza el [PR del Lab 5](https://github.com/unal-sw-arch/swarch-2026ii/pull/38). Mantener tablas, cifras y curvas alineadas con [`sweep-summary-common.csv`](evidence/sweep-summary-common.csv) al regenerar el PDF.
 
