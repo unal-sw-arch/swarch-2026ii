@@ -18,6 +18,8 @@ Departamento de Ingeniería de Sistemas e Industrial\
 
 ## Índice
 
+-   [Lab 5: Throttling y evaluación de rendimiento](docs/performance/README.md)
+
 -   [Contexto](#contexto)
 -   [Alcance del proyecto](#alcance-del-proyecto)
 -   [Funcionalidades principales del
@@ -515,13 +517,15 @@ El diagrama muestra dos clientes, un gateway, tres servicios de dominio, sus bas
 
 ![C&C diagram](images/diagrama_c&c.png)
 
+![Detalle C&C del throttling de suscripciones](images/diagrama_cnc_throttling.svg)
+
 ### Descripción de componentes
 
 | Componente | Responsabilidad |
 |---|---|
 | **ReactWebPage** | Interfaz web desarrollada en React. Se comunica con el Gateway, Firebase Authentication y Google Maps. |
 | **FlutterMobileApp** | Aplicación móvil desarrollada en Flutter. Utiliza las mismas integraciones que el cliente web. |
-| **APIGateway** | API desarrollada con FastAPI. Valida los ID Tokens de Firebase y encamina las solicitudes a los servicios de dominio. Añade a las solicitudes internas el contexto del usuario mediante encabezados. No contiene lógica de negocio ni sustituye la autorización de cada servicio. Mantiene en memoria una caché de datos de usuario con TTL de 60 segundos; la validación del token se realiza en cada solicitud protegida. |
+| **APIGateway** | API desarrollada con FastAPI. Valida los ID Tokens de Firebase y encamina las solicitudes a los servicios de dominio. Añade a las solicitudes internas el contexto del usuario mediante encabezados. No contiene lógica de negocio ni sustituye la autorización de cada servicio. Mantiene en memoria una caché de datos de usuario con TTL de 60 segundos y limita a 15 por segundo las solicitudes de suscripción a eventos; la validación del token se realiza en cada solicitud protegida. |
 | **Users** | Servicio desarrollado con Django REST Framework. Gestiona usuarios, roles y estados. Comprueba la identidad recibida del Gateway consultando su propia base de datos. |
 | **Events** | Servicio desarrollado con Django REST Framework. Gestiona eventos y suscripciones. Persiste los datos en `EventsDB` y utiliza Firebase Storage para las imágenes. Aplica los permisos de las operaciones sobre eventos. |
 | **Inventory** | Servicio desarrollado con Django REST Framework. Gestiona implementos, disponibilidad, reservas y préstamos. Persiste los datos en `Inventory DB` y utiliza Firebase Storage para las imágenes. Aplica las reglas de autorización del inventario. |
@@ -561,6 +565,8 @@ Cada conexión del diagrama enlaza los puertos indicados en la tabla. Los mecani
 En las solicitudes protegidas, los clientes envían el ID Token en `Authorization: Bearer <token>`. El Gateway lo valida y transmite la identidad del usuario a los servicios mediante los encabezados `X-From-Gateway`, `X-User-Id`, `X-User-Email`, `X-User-Role`, `X-User-Faculty` y `X-User-Status`. El token de Firebase no se reenvía. Las solicitudes públicas pueden llegar sin contexto de usuario.
 
 El Gateway encamina las solicitudes HTTP, pero cada servicio aplica sus propios permisos. `Users` reconstruye el usuario consultando `UsersDB`; `Events` e `Inventory` utilizan el contexto recibido para evaluar sus reglas de acceso.
+
+Para `POST /events/{id}/subscribe/`, el Gateway controla la admisión antes de reenviar: acepta hasta 15 solicitudes en cualquier segundo móvil para todos los eventos y devuelve `429` con `Retry-After` al exceso. Las solicitudes rechazadas no llegan a `EventsDB` ni a `NotificationsQueue`. El flujo y las vistas arquitectónicas actualizadas se detallan en [Throttling de suscripciones](docs/performance/subscription-throttling.md).
 
 Las tareas periódicas previstas en `Events` e `Inventory` revisarán, aproximadamente cada 30 segundos, condiciones temporales o cambios de estado que puedan generar notificaciones. Cuando corresponda, publicarán un mensaje en RabbitMQ. `Notifications` consume los mensajes de forma continua y llama a la API de Brevo para solicitar el envío del correo.
 
@@ -608,11 +614,15 @@ Las tareas periódicas previstas en `Events` e `Inventory` revisarán, aproximad
 
 ![Diagrama de Despliegue](images/diagrama_despliegue.png)
 
+![Detalle de despliegue del limitador en el Gateway](images/diagrama_despliegue_throttling.svg)
+
 ### Descripción de elementos y relaciones
 
 La vista asigna cada componente de la vista C&C al elemento del entorno donde se ejecuta, mediante la relación `deployed_in`. El diagrama representa el entorno local, que es el que se usa en este prototipo.
 
 En la infraestructura **Local (MyPC)** cada componente corre en su propio nodo, un contenedor Docker. Frontend, gateway, users, events, inventory y notifications son nodos de cómputo. RabbitMQ es un nodo de comunicación. El nodo de datos es db, un PostgreSQL 15 que guarda las tres bases de datos y las conserva en el volumen `postgres_data`. En la infraestructura **Client**, la app móvil corre en un teléfono Android como APK. En **Cloud** están los nodos externos: Firebase Auth, Firebase Storage, Google Maps y Brevo.
+
+El limitador de suscripciones reside en la memoria del contenedor `gateway`; no añade un contenedor ni una conexión de red. Su contador se reinicia al reiniciar el proceso. El diagrama de detalle del despliegue se encuentra en [Throttling de suscripciones](docs/performance/subscription-throttling.md#vista-de-despliegue).
 
 El teléfono llega al equipo por HTTP, usando la IP del PC en la red local y los puertos 5172 (frontend) y 8000 (gateway). Dentro del equipo los contenedores se comunican por nombre de servicio en la red interna que crea Docker Compose. Las llamadas hacia Cloud salen del equipo por HTTPS.
 
@@ -635,12 +645,14 @@ El modelo de despliegue es **híbrido**. Los componentes propios corren en la in
 
 ![Diagrama de capas](images/diagrama_capas.png)
 
+![Detalle de capas del throttling de suscripciones](images/diagrama_capas_throttling.svg)
+
 La organización parte de las tres categorías definidas en la descomposición. La categoría **Front-End & Gateway** se separa en dos capas, porque la interacción con el usuario y la entrada al backend tienen responsabilidades y niveles de abstracción diferentes. Las otras dos categorías corresponden cada una a una capa.
 
 | Capa | Categoría de origen | Subsistemas | Componentes del C&C |
 |---|---|---|---|
 | **Presentation Layer** | Front-End & Gateway | Presentation Subsystem | `ReactWebPage`, `FlutterMobileApp` |
-| **API & Gateway Layer** | Front-End & Gateway | API & Gateway Subsystem | `APIGateway` |
+| **API & Gateway Layer** | Front-End & Gateway | API & Gateway Subsystem, incluido Subscription Rate Limiter | `APIGateway` |
 | **Core Business Logic Layer** | Core Business Logic | User Management, Inventory y Event Management | `Users`, `Inventory`, `Events` |
 | **Support & Integration Layer** | Support & Integration Services | Asynchronous & Notification Subsystem | `NotificationsQueue` (interacción), `Notifications` |
 
@@ -662,7 +674,7 @@ Para construir el contexto interno del usuario, añade los encabezados `X-From-G
 
 Mantiene en memoria una caché de datos de usuario con TTL de 60 segundos. Si la información no está vigente, consulta al módulo de usuarios; si el usuario no existe, solicita su creación.
 
-No contiene lógica de negocio ni reemplaza la autorización propia de cada servicio. Se limita al enrutamiento, la validación de identidad y la transmisión del contexto del usuario.
+No contiene lógica de negocio ni reemplaza la autorización propia de cada servicio. Además del enrutamiento, la validación de identidad y la transmisión del contexto del usuario, aplica el control de admisión a las suscripciones. El detalle de esta capa está en [Throttling de suscripciones](docs/performance/subscription-throttling.md#vista-de-capas).
 
 #### Capa 3: Core Business Logic Layer
 
@@ -695,6 +707,7 @@ Las bases de datos PostgreSQL, la cola RabbitMQ, Firebase Storage, `FirebaseAuth
 | Presentation Layer | Front-End & Gateway | Presentation Subsystem | Web Client App (React) | Renderizar el catálogo de implementos, el mapa de eventos y la interfaz de reservas. Gestionar el estado de la sesión en el navegador. | `ReactWebPage` |
 | Presentation Layer | Front-End & Gateway | Presentation Subsystem | Mobile Client App | Proporcionar la interfaz móvil e integrar el SDK de autenticación en dispositivos móviles. | `FlutterMobileApp` |
 | API & Gateway Layer | Front-End & Gateway | API & Gateway Subsystem | API Routing & Auth Middleware | Recibir y encaminar el tráfico de los clientes, validar los tokens de Firebase, construir el contexto del usuario y mantener la caché de usuarios con TTL de 60 segundos. No contiene lógica de negocio. | `APIGateway` |
+| API & Gateway Layer | Front-End & Gateway | API & Gateway Subsystem | Subscription Rate Limiter | Admitir hasta 15 solicitudes de suscripción por segundo y devolver 429 al exceso antes de reenviar a Events. | `APIGateway` |
 | Core Business Logic Layer | Core Business Logic | User Management Subsystem | User Profile & Status Engine | Validar usuarios con correo institucional, administrar perfiles, roles y estados, y persistir la información en `UsersDB`. También comprueba la identidad recibida consultando su propia base de datos. | `Users` |
 | Core Business Logic Layer | Core Business Logic | Inventory Subsystem | Equipment Inventory Engine | Registrar, actualizar, consultar y eliminar implementos; filtrarlos por categoría; controlar su disponibilidad y vincular sus imágenes en Firebase Storage. Persiste en `Inventory DB`. | `Inventory` |
 | Core Business Logic Layer | Core Business Logic | Inventory Subsystem | Reservation Logic | Procesar reservas y préstamos, aplicar el límite de un implemento por miembro, activar el plazo de confirmación de diez minutos y cancelar reservas vencidas restableciendo la disponibilidad. | `Inventory` |
@@ -801,7 +814,7 @@ Las dependencias definidas en la descomposición se interpretan en la estructura
 
 #### Diagrama de descomposición
 
-![Descomposition diagram](images/diagrama_descomposition.png)
+![Diagrama de descomposición con Subscription Rate Limiter](images/diagrama_descomposition_throttling.svg)
 
 #### Descripción de subsistemas y módulos
 
@@ -813,6 +826,7 @@ Se clasificó el sistema en 3 grandes categorías:
 - **Mobile Client App Module:** Módulo cliente nativo/móvil para garantizar el acceso multiplataforma desde móviles.
 - **API & Gateway Subsystem:** Actúa como el punto de entrada unificado para todos los clientes del sistema.
 - **API Routing & Auth Middleware Module:** Orquesta el tráfico entrante de la aplicación.
+- **Subscription Rate Limiter Module:** Controla en el Gateway la tasa global de solicitudes de suscripción sin modificar las reglas de Events. Ver [diagrama de descomposición de detalle](docs/performance/subscription-throttling.md#vista-de-descomposición).
 
 **Categoría Core Business Logic (Lo que hace el negocio: Reglas esenciales, entidades universitarias y lógica del dominio):**
 - **User Management Subsystem:** Subsistema responsable del dominio de usuarios de la universidad, administrando credenciales, roles y estados de acceso a la plataforma.

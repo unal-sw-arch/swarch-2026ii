@@ -1,0 +1,14 @@
+timeStamp,elapsed,label,responseCode,responseMessage,threadName,dataType,success,failureMessage,bytes,sentBytes,grpThreads,allThreads,URL,Latency,IdleTime,Connect
+1796683471386,80,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,2,http://gateway:8000/events/,76,0,38
+1796683472515,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,2,http://gateway:8000/events/,18,0,0
+1796683472366,60,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,256,1,2,http://gateway:8000/events/1/subscribe/,60,0,4
+1796683473650,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,2,http://gateway:8000/events/,17,0,0
+1796683473709,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,256,1,2,http://gateway:8000/events/1/subscribe/,24,0,0
+1796683474619,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,2,http://gateway:8000/events/,18,0,0
+1796683474685,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,256,1,2,http://gateway:8000/events/1/subscribe/,26,0,0
+1796683475588,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,2,http://gateway:8000/events/,18,0,0
+1796683475663,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,256,1,2,http://gateway:8000/events/1/subscribe/,22,0,0
+1796683476556,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,2,http://gateway:8000/events/,18,0,0
+1796683476638,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,256,1,2,http://gateway:8000/events/1/subscribe/,24,0,0
+1796683477525,19,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,2,http://gateway:8000/events/,19,0,0
+1796683477614,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,256,1,1,http://gateway:8000/events/1/subscribe/,26,0,0

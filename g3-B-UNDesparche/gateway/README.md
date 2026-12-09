@@ -260,6 +260,26 @@ Si el usuario está autenticado, se usa su `firebase_uid` y correo del token.
 }
 ```
 
+**Control de carga:** el único proceso del Gateway admite como máximo 15 solicitudes
+`POST /events/{event_id}/subscribe/` en cualquier ventana móvil de un segundo,
+sumando todos los eventos y usuarios. El exceso se rechaza antes de llamar a
+Events, sin escribir en EventsDB ni publicar una notificación. El límite se
+configura con `SUBSCRIPTION_RATE_LIMIT` (entero positivo; valor inicial `15`).
+El contador vive en memoria y se reinicia al reiniciar el Gateway; para
+ejecutar varios procesos o réplicas se necesitaría un contador compartido.
+
+**Respuesta por exceso (429):** incluye `Retry-After: 1` y un cuerpo JSON como:
+
+```json
+{
+  "detail": "Hay muchas solicitudes de suscripción. Inténtalo de nuevo en unos segundos.",
+  "retry_after_seconds": 1
+}
+```
+
+El cliente debe mostrar el tiempo de espera y dejar que la persona reintente
+manualmente. El límite no afecta consultas de eventos ni desuscripciones.
+
 #### `POST /events/{event_id}/unsubscribe/`
 Cancela la suscripción. **Autenticación opcional.**
 
@@ -464,6 +484,7 @@ EVENTS_SERVICE_URL=http://localhost:8002
 INVENTORY_SERVICE_URL=http://localhost:8003
 USER_CACHE_TTL_SECONDS=60
 HTTP_TIMEOUT_SECONDS=30
+SUBSCRIPTION_RATE_LIMIT=15
 CORS_ORIGINS=http://localhost:3000
 ```
 
