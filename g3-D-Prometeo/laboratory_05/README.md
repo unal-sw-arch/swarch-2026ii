@@ -2,10 +2,11 @@
 
 ![Prometeo](../diagrams/Prometeo_banner.png)
 
-> **Estado del documento.** Las secciones 1 a 6 describen el patrón ya
+> **Estado del documento.** Las secciones 1 a 6 describen el patrón
 > implementado y verificado en la rama `lab05-performance-and-scalability`. Las
-> secciones 7 a 10 se completan con las mediciones JMeter del equipo. Ningún
-> número de esas secciones puede escribirse antes de medirlo en nuestro entorno.
+> secciones 7 a 10 documentan el método acordado y las mediciones ejecutadas en
+> el entorno de la sección 7; todos los valores de la sección 8 provienen de los
+> `.jtl` de esa corrida.
 
 ---
 
