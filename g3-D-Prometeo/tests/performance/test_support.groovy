@@ -132,6 +132,25 @@ try {
     Files.delete(fixture)
 }
 
+// El CSV que genera P3 (environment/seed_load_data.py) se acepta tal cual.
+Path p3Fixture = Files.createTempFile(directory, 'offline_p3_csv_', '.tmp')
+try {
+    String p3Header = 'username,password,user_id,hall_id,' +
+        'product_id_1,product_id_2,product_id_3,product_id_4,product_id_5\n'
+    def p3Rows = (0..<20).collect {
+        "lab5_mesero${String.format('%02d', it + 1)},offline-password-only,10,1,2,3,4,5,6"
+    }
+    Files.writeString(p3Fixture, p3Header + p3Rows.join('\n') + '\n')
+    def p3Credentials = support.credentials(p3Fixture)
+    assert p3Credentials.size() == 20
+    assert p3Credentials[0].hall == 1L
+    assert p3Credentials[0].products == [2L, 3L, 4L]
+    Files.writeString(p3Fixture, p3Header + p3Rows.take(19).join('\n') + '\n')
+    rejects { support.credentials(p3Fixture) }
+} finally {
+    Files.delete(p3Fixture)
+}
+
 Path phaseFixture = Files.createTempFile(directory, 'offline_phase_', '.tmp')
 try {
     def state = [config: [warmup: 30, rampup: 30, duration: 180, phases: phaseFixture],

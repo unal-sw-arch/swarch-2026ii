@@ -220,22 +220,32 @@ class PerfSupport {
             throw new IllegalArgumentException('CSV_TOO_LARGE')
         }
         List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8)
-        def header = ['username', 'password', 'hall_id',
-                      'product_1_id', 'product_2_id', 'product_3_id']
-        if (lines.size() != 21 || csvLine(lines[0]) != header) {
+        // Dos encabezados aceptados: el canónico de P2 y el que genera P3.
+        def layouts = [
+            (['username', 'password', 'hall_id', 'product_1_id',
+              'product_2_id', 'product_3_id']): [2, [3, 4, 5]],
+            (['username', 'password', 'user_id', 'hall_id', 'product_id_1',
+              'product_id_2', 'product_id_3', 'product_id_4', 'product_id_5']):
+                [3, [4, 5, 6]],
+        ]
+        def header = lines ? csvLine(lines[0]) : []
+        def layout = layouts[header]
+        if (lines.size() != 21 || layout == null) {
             throw new IllegalArgumentException('CSV_EXPECTS_HEADER_AND_20_ROWS')
         }
+        int hallIndex = layout[0]
+        def productIndexes = layout[1]
         def rows = lines.drop(1).collect { line ->
             def cells = csvLine(line)
-            if (cells.size() != 6 || cells[0].size() < 3 || cells[0].size() > 80 ||
+            if (cells.size() != header.size() || cells[0].size() < 3 || cells[0].size() > 80 ||
                 cells[0] != cells[0].trim().toLowerCase(Locale.ROOT) ||
                 cells[1].size() < 12 || cells[1].size() > 4096 ||
                 cells.any { value -> value.any { ch -> Character.isISOControl((char) ch) } }) {
                 throw new IllegalArgumentException('INVALID_CSV_ROW')
             }
-            def products = cells[3..5].collect { positiveId(it) }
+            def products = productIndexes.collect { positiveId(cells[it]) }
             [username: cells[0], password: cells[1],
-             hall: positiveId(cells[2]), products: Collections.unmodifiableList(products)]
+             hall: positiveId(cells[hallIndex]), products: Collections.unmodifiableList(products)]
         }
         if (rows.collect { it.username }.toSet().size() != 20) {
             throw new IllegalArgumentException('CSV_EXPECTS_20_DISTINCT_WAITERS')

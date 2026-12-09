@@ -18,6 +18,14 @@ DIRECTORY = Path(__file__).resolve().parent
 REPOSITORY = DIRECTORY.parents[2]
 HEADER = ["username", "password", "hall_id", "product_1_id",
           "product_2_id", "product_3_id"]
+# Formato de ``laboratory_05/environment/seed_load_data.py`` (P3). Se acepta tal
+# cual, sin obligar a reescribir el CSV privado que P3 entrega a P2.
+P3_HEADER = ["username", "password", "user_id", "hall_id"] + [
+    f"product_id_{index}" for index in range(1, 6)]
+CSV_LAYOUTS = {
+    tuple(HEADER): (2, (3, 4, 5)),
+    tuple(P3_HEADER): (3, (4, 5, 6)),
+}
 REQUEST_DEADLINE_SECONDS = 15
 
 
@@ -63,18 +71,21 @@ def validate_csv(path):
     if len(lines) != 21:
         raise PreflightError("CSV_EXPECTS_HEADER_AND_20_ROWS")
     rows = list(csv.reader(lines, strict=True))
-    if rows[0] != HEADER:
+    layout = CSV_LAYOUTS.get(tuple(rows[0]))
+    if layout is None:
         raise PreflightError("CSV_HEADER_MISMATCH")
+    hall_index, product_indexes = layout
     usernames = set()
     for row in rows[1:]:
-        if len(row) != 6 or any(ord(char) < 32 or ord(char) == 127
-                                for cell in row for char in cell):
+        if len(row) != len(rows[0]) or any(ord(char) < 32 or ord(char) == 127
+                                           for cell in row for char in cell):
             raise PreflightError("CSV_INVALID_ROW")
-        username, password, *identifiers = row
+        username, password = row[0], row[1]
         if not 3 <= len(username) <= 80 or username != username.strip().lower():
             raise PreflightError("CSV_INVALID_USERNAME")
         if not 12 <= len(password) <= 4096:
             raise PreflightError("CSV_INVALID_PASSWORD_LENGTH")
+        identifiers = [row[hall_index], *(row[index] for index in product_indexes)]
         if any(not re.fullmatch(r"[1-9][0-9]{0,18}", item) or
                int(item) > 2**63 - 1 for item in identifiers):
             raise PreflightError("CSV_INVALID_POSITIVE_ID")

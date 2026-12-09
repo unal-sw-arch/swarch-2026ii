@@ -43,6 +43,12 @@ Referencias leídas: `scripts/tests/dpop_client.py` y
 2. Copiar la plantilla **fuera del repositorio**, en directorio privado `0700`,
    y completar exactamente 20 filas: `username,password,hall_id,product_1_id,
    product_2_id,product_3_id`. Archivo regular propio `0600`, no symlink.
+   También se acepta **tal cual** el `.local/lab05/waiters.csv` que genera
+   `laboratory_05/environment/seed_load_data.py` (P3), con encabezado
+   `username,password,user_id,hall_id,product_id_1…product_id_5`: se usa
+   `hall_id` y los tres primeros productos y se ignoran `user_id` y el resto.
+   No hace falta reescribir el CSV privado de P3, solo copiarlo fuera del
+   repositorio con permisos `0600`.
    Username único, normalizado a minúsculas sin espacios exteriores (3–80);
    contraseña de 12–4096 caracteres; IDs positivos de 64 bits. CSV UTF-8,
    encabezado exacto, sin filas vacías ni campos multilínea/control. Admite

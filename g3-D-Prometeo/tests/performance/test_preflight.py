@@ -6,8 +6,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from run_jmeter import (DIRECTORY, HEADER, PreflightError, parser, validate_csv,
-                        validate_origin, validate_timing)
+from run_jmeter import (DIRECTORY, HEADER, P3_HEADER, PreflightError, parser,
+                        validate_csv, validate_origin, validate_timing)
 
 
 class PreflightTests(unittest.TestCase):
@@ -36,14 +36,14 @@ class PreflightTests(unittest.TestCase):
             with self.assertRaises(PreflightError):
                 validate_origin(value)
 
-    def fixture(self, rows):
+    def fixture(self, rows, header=None):
         temporary = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8",
                                                newline="", dir=DIRECTORY, delete=False)
         path = Path(temporary.name)
         self.addCleanup(path.unlink)
         with temporary:
             writer = csv.writer(temporary)
-            writer.writerow(HEADER)
+            writer.writerow(header or HEADER)
             writer.writerows(rows)
         return path
 
@@ -51,8 +51,25 @@ class PreflightTests(unittest.TestCase):
         return [[f"offline_waiter_{index}", "offline-password-only", "1", "2", "2", "3"]
                 for index in range(20)]
 
+    def p3_rows(self):
+        return [[f"lab5_mesero{index + 1:02d}", "offline-password-only", "10", "1",
+                 "2", "3", "4", "5", "6"] for index in range(20)]
+
     def test_exact_twenty_and_repeated_products_permitted(self):
         validate_csv(self.fixture(self.rows()))
+
+    def test_p3_seed_csv_is_accepted_without_rewriting(self):
+        path = self.fixture(self.p3_rows(), header=P3_HEADER)
+        validate_csv(path)
+        # It also feeds the Groovy parser via the same file; keep the contract.
+        self.assertEqual(len(self.p3_rows()), 20)
+
+    def test_unknown_or_mixed_headers_rejected(self):
+        for header in (P3_HEADER[:-1], ["username", "password", "hall_id"],
+                       P3_HEADER[:2] + ["hall", "product_1", "product_2", "product_3"]):
+            rows = [[cell for cell in row[:len(header)]] for row in self.p3_rows()]
+            with self.assertRaises(PreflightError):
+                validate_csv(self.fixture(rows, header=header))
 
     def test_bad_csv_rejected_before_execution(self):
         for mutation in ("missing", "duplicate", "id", "password"):
