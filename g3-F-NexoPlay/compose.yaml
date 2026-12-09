@@ -301,6 +301,11 @@ services:
       RATE_LIMIT_BLOCK_MS: ${RATE_LIMIT_BLOCK_MS:-10000}
       RATE_LIMIT_MAX_CLIENTS: ${RATE_LIMIT_MAX_CLIENTS:-10000}
       WAF_SAMPLE_INTERVAL_MS: ${WAF_SAMPLE_INTERVAL_MS:-1000}
+      RECO_THROTTLE_ENABLED: ${RECO_THROTTLE_ENABLED:-true}
+      RECO_THROTTLE_RPS: ${RECO_THROTTLE_RPS:-300}
+      RECO_THROTTLE_BURST: ${RECO_THROTTLE_BURST:-50}
+      RECO_THROTTLE_MAX_IN_FLIGHT: ${RECO_THROTTLE_MAX_IN_FLIGHT:-64}
+      RECO_THROTTLE_RETRY_AFTER_S: ${RECO_THROTTLE_RETRY_AFTER_S:-2}
       WAF_CPU_CORES: ${WAF_CPU_CORES:-1}
       WAF_CPU_WARNING_PERCENT: ${WAF_CPU_WARNING_PERCENT:-75}
       WAF_CPU_CRITICAL_PERCENT: ${WAF_CPU_CRITICAL_PERCENT:-95}
@@ -335,6 +340,8 @@ services:
       context: ./recommendation_service
     container_name: recommendation-service
     restart: unless-stopped
+    # Fixed CPU budget: the throttle limit was calibrated against it.
+    cpus: ${RECOMMENDATION_CPU_CORES:-1}
     init: true
     environment:
       <<: *recommendation-environment

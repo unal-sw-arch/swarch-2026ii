@@ -1,0 +1,25 @@
+WARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release
+WARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release
+WARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release
+WARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release
+Dec 07, 2026 3:15:02 PM java.util.prefs.FileSystemPreferences$1 run
+INFO: Created user preferences directory.
+Creating summariser <summary>
+Created the tree successfully using lab05_throttling/jmeter/recommendations.jmx
+Starting standalone test @ 2026 Dec 7 15:15:03 UTC (1796656503058)
+Waiting for possible Shutdown/StopTestNow/HeapDump/ThreadDump message on port 4445
+summary +      1 in 00:00:01 =    1.7/s Avg:     9 Min:     9 Max:     9 Err:     0 (0.00%) Active: 8 Started: 8 Finished: 0
+summary +   4985 in 00:00:26 =  190.0/s Avg:    11 Min:     0 Max:    91 Err:     0 (0.00%) Active: 358 Started: 358 Finished: 0
+summary =   4986 in 00:00:27 =  185.8/s Avg:    11 Min:     0 Max:    91 Err:     0 (0.00%)
+summary +  11952 in 00:00:30 =  398.4/s Avg:    16 Min:     0 Max:   231 Err:     0 (0.00%) Active: 400 Started: 400 Finished: 0
+summary =  16938 in 00:00:57 =  298.0/s Avg:    14 Min:     0 Max:   231 Err:     0 (0.00%)
+summary +  12003 in 00:00:30 =  400.0/s Avg:    12 Min:     0 Max:   230 Err:     0 (0.00%) Active: 400 Started: 400 Finished: 0
+summary =  28941 in 00:01:27 =  333.3/s Avg:    13 Min:     0 Max:   231 Err:     0 (0.00%)
+summary +  11994 in 00:00:30 =  400.0/s Avg:    13 Min:     0 Max:   181 Err:     0 (0.00%) Active: 400 Started: 400 Finished: 0
+summary =  40935 in 00:01:57 =  350.4/s Avg:    13 Min:     0 Max:   231 Err:     0 (0.00%)
+summary +  12003 in 00:00:30 =  400.1/s Avg:    10 Min:     0 Max:   167 Err:     0 (0.00%) Active: 400 Started: 400 Finished: 0
+summary =  52938 in 00:02:27 =  360.5/s Avg:    12 Min:     0 Max:   231 Err:     0 (0.00%)
+summary +   1319 in 00:00:03 =  391.2/s Avg:    75 Min:     0 Max:   322 Err:     0 (0.00%) Active: 0 Started: 400 Finished: 400
+summary =  54257 in 00:02:30 =  361.2/s Avg:    14 Min:     0 Max:   322 Err:     0 (0.00%)
+Tidying up ...    @ 2026 Dec 7 15:17:33 UTC (1796656653374)
+... end of run

@@ -1,0 +1,3 @@
+# Run outputs. tokens.json holds JWTs valid for the local stack: never commit it.
+# *.samples.json are per-request records (4-7 MB per run); summaries live in results/.
+work/

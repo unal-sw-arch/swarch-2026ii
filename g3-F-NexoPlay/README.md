@@ -202,3 +202,13 @@ docker compose config --quiet
 docker compose build
 docker compose up -d --no-build
 ```
+
+## Laboratorio 5 — Throttling de recomendaciones
+
+El API Gateway aplica un throttle por capacidad a `/api/recommendations`
+(token bucket de 300 req/s, ráfaga 50, máximo 64 peticiones en curso, `429` con
+`Retry-After`). Consultar [lab05_throttling/README.md](lab05_throttling/README.md)
+para el escenario, los diagramas, la configuración y los resultados, y
+[lab05_throttling/VALIDATION.md](lab05_throttling/VALIDATION.md) para la
+validación. Datos, análisis y gráficas en
+[performance_lab05_throttling/](performance_lab05_throttling/).
