@@ -7,6 +7,7 @@ import 'package:mobile_app/features/events/presentation/bloc/events_event.dart';
 import 'package:mobile_app/features/events/presentation/bloc/events_state.dart';
 
 class _ImmediateEventsRepository implements EventsRepository {
+  bool failNextSubscription = false;
   List<EventEntity> events = [
     EventEntity(
       id: 'ev-001',
@@ -50,6 +51,10 @@ class _ImmediateEventsRepository implements EventsRepository {
 
   @override
   Future<EventEntity> toggleSubscription(String eventId, {String? email}) async {
+    if (failNextSubscription) {
+      failNextSubscription = false;
+      throw Exception('Demasiadas solicitudes. Espera 1 segundo.');
+    }
     final idx = events.indexWhere((e) => e.id == eventId);
     final updated = events[idx].copyWith(isSubscribed: !events[idx].isSubscribed);
     events[idx] = updated;
@@ -125,6 +130,37 @@ void main() {
           'evento suscrito',
           isTrue,
         ),
+      ],
+    );
+
+    blocTest<EventsBloc, EventsState>(
+      'Conserva los eventos tras un rechazo y permite reintentar',
+      build: () {
+        repository.failNextSubscription = true;
+        return eventsBloc;
+      },
+      seed: () => EventsLoaded(
+        allEvents: List.of(repository.events),
+        filteredEvents: List.of(repository.events),
+      ),
+      act: (bloc) async {
+        bloc.add(const ToggleEventSubscriptionRequested(eventId: 'ev-001'));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        bloc.add(const ToggleEventSubscriptionRequested(eventId: 'ev-001'));
+      },
+      wait: const Duration(milliseconds: 50),
+      expect: () => [
+        isA<EventsLoaded>()
+            .having((s) => s.allEvents.first.isSubscribed, 'sigue sin suscribirse', isFalse)
+            .having((s) => s.subscriptionError, 'muestra el rechazo', contains('Espera 1 segundo')),
+        isA<EventsLoaded>()
+            .having((s) => s.allEvents.first.isSubscribed, 'sin cambio al reintentar', isFalse)
+            .having((s) => s.subscriptionError, 'error limpiado al reintentar', isNull),
+        isA<EventsLoaded>().having(
+          (s) => s.allEvents.first.isSubscribed,
+          'suscrito tras reintentar',
+          isTrue,
+        ).having((s) => s.subscriptionError, 'sin error al reintentar', isNull),
       ],
     );
   });

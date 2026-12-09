@@ -1,0 +1,13 @@
+﻿START Running Jmeter on Tue Dec  8 00:25:02 CET 2026
+JVM_ARGS=-Xmn128m -Xms256m -Xmx1024m
+jmeter args=-g /work/baseline-threads-1-r3.jtl -o /work/baseline-threads-1-r3-html
+jmeter ALL ARGS=-Dlog4j2.formatMsgNoLookups=true -g /work/baseline-threads-1-r3.jtl -o /work/baseline-threads-1-r3-html
+docker.exe : Dec 08, 2026 12:25:03 AM java.util.prefs.FileSystemPreferences$1 run
+En C:\Users\Usuario\Documents\Proyectos\swarch-2026ii\g3-B-UNDesparche\docs\performance\run-sweep.ps1: 131 Carácter: 13
++             & docker @htmlArgs 2>&1 | Out-File -FilePath (Join-Path $ ...
++             ~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Dec 08, 2026 12...eferences$1 run:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+INFO: Created user preferences directory.
+END Running Jmeter on Tue Dec  8 00:25:07 CET 2026

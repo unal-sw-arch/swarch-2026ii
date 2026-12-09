@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="530" viewBox="0 0 1280 530" role="img" aria-labelledby="title desc">
+  <title id="title">UNDesparche: descomposición con limitador de suscripciones</title>
+  <desc id="desc">El subsistema API y Gateway contiene el enrutamiento y autenticación y el nuevo módulo Subscription Rate Limiter. Los demás subsistemas permanecen en sus categorías originales.</desc>
+  <style>
+    text { font-family: Arial, sans-serif; fill: #17212b; }
+    .title { font-size: 18px; font-weight: 700; }
+    .category { font-size: 16px; font-weight: 700; }
+    .subsystem { font-size: 15px; font-weight: 700; }
+    .module { font-size: 14px; font-weight: 500; }
+    .outer { fill: #ffffff; stroke: #374151; stroke-width: 2; }
+    .group { fill: #f8fafc; stroke: #64748b; stroke-width: 1.5; stroke-dasharray: 6 5; }
+    .box { fill: #ffffff; stroke: #475569; stroke-width: 1.5; }
+    .new { fill: #e7f8ed; stroke: #15803d; stroke-width: 2; }
+  </style>
+  <rect class="outer" x="1" y="1" width="1278" height="528" rx="12" />
+  <text class="title" x="26" y="32">System: UNDesparche</text>
+
+  <rect class="group" x="25" y="55" width="755" height="220" rx="8" />
+  <text class="category" x="285" y="80">Front-End &amp; Gateway</text>
+  <rect class="box" x="45" y="97" width="315" height="158" rx="8" />
+  <text class="subsystem" x="115" y="120">Presentation Subsystem</text>
+  <rect class="box" x="65" y="137" width="275" height="42" rx="4" />
+  <text class="module" x="122" y="164">Web Client App (React)</text>
+  <rect class="box" x="65" y="190" width="275" height="42" rx="4" />
+  <text class="module" x="132" y="217">Mobile Client App</text>
+
+  <rect class="box" x="390" y="97" width="365" height="158" rx="8" />
+  <text class="subsystem" x="480" y="120">API &amp; Gateway Subsystem</text>
+  <rect class="box" x="410" y="137" width="325" height="42" rx="4" />
+  <text class="module" x="471" y="164">API Routing &amp; Auth Middleware</text>
+  <rect class="new" x="410" y="190" width="325" height="42" rx="4" />
+  <text class="module" x="485" y="217">Subscription Rate Limiter</text>
+
+  <rect class="group" x="810" y="55" width="445" height="220" rx="8" />
+  <text class="category" x="918" y="80">Support &amp; Integration Services</text>
+  <rect class="box" x="830" y="97" width="405" height="158" rx="8" />
+  <text class="subsystem" x="916" y="120">Asynchronous &amp; Notification Subsystem</text>
+  <rect class="box" x="850" y="137" width="365" height="42" rx="4" />
+  <text class="module" x="963" y="164">Message Queue Adapter</text>
+  <rect class="box" x="850" y="190" width="365" height="42" rx="4" />
+  <text class="module" x="945" y="217">Background Notification Engine</text>
+
+  <rect class="group" x="25" y="300" width="1230" height="205" rx="8" />
+  <text class="category" x="550" y="325">Core Business Logic</text>
+  <rect class="box" x="45" y="345" width="370" height="138" rx="8" />
+  <text class="subsystem" x="135" y="369">User Management Subsystem</text>
+  <rect class="box" x="65" y="390" width="330" height="65" rx="4" />
+  <text class="module" x="145" y="429">User Profile &amp; Status Engine</text>
+
+  <rect class="box" x="455" y="345" width="370" height="138" rx="8" />
+  <text class="subsystem" x="570" y="369">Inventory Subsystem</text>
+  <rect class="box" x="475" y="385" width="330" height="40" rx="4" />
+  <text class="module" x="555" y="410">Equipment Inventory Engine</text>
+  <rect class="box" x="475" y="435" width="330" height="40" rx="4" />
+  <text class="module" x="586" y="460">Reservation Logic</text>
+
+  <rect class="box" x="865" y="345" width="370" height="138" rx="8" />
+  <text class="subsystem" x="960" y="369">Event Management Subsystem</text>
+  <rect class="box" x="885" y="385" width="330" height="40" rx="4" />
+  <text class="module" x="982" y="410">Event Lifecycle Engine</text>
+  <rect class="box" x="885" y="435" width="330" height="40" rx="4" />
+  <text class="module" x="948" y="460">Campus Map Integration Module</text>
+</svg>

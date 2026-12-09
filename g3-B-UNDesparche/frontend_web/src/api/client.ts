@@ -122,6 +122,12 @@ export async function apiRequest<T>(
             errorMessage = fieldErrors;
           }
         }
+        if (response.status === 429) {
+          const wait = Number(json.retry_after_seconds);
+          errorMessage = Number.isFinite(wait) && wait > 0
+            ? `Hay muchas solicitudes. Espera ${wait} segundo${wait === 1 ? '' : 's'} y vuelve a intentarlo.`
+            : 'Hay muchas solicitudes. Espera unos segundos y vuelve a intentarlo.';
+        }
       } catch {
         try {
           const text = await response.text();

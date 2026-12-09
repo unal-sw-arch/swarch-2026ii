@@ -98,6 +98,9 @@ class EventsBloc extends Bloc<EventsEvent, EventsState> {
   ) async {
     if (state is EventsLoaded) {
       final current = state as EventsLoaded;
+      if (current.subscriptionError != null) {
+        emit(current.copyWith(subscriptionError: () => null));
+      }
       try {
         final updated = await eventsRepository.toggleSubscription(
           event.eventId,
@@ -112,9 +115,10 @@ class EventsBloc extends Bloc<EventsEvent, EventsState> {
           allEvents: all,
           filteredEvents: filtered,
           selectedEvent: () => selected,
+          subscriptionError: () => null,
         ));
       } catch (e) {
-        emit(EventsError('Error al actualizar suscripción: $e'));
+        emit(current.copyWith(subscriptionError: () => 'Error al actualizar suscripción: $e'));
       }
     }
   }
