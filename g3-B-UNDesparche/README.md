@@ -810,7 +810,7 @@ Ningún módulo puede consultar la base de datos de otro servicio.
 
 #### Diagrama de descomposición
 
-![Diagrama de descomposición con Subscription Rate Limiter](images/diagrama_descomposition_throttling.svg)
+![Diagrama de descomposición con Subscription Rate Limiter](images/diagrama_descomposition.png)
 
 #### Descripción de subsistemas y módulos
 
