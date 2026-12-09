@@ -1,0 +1,63 @@
+# Compose override for the isolated Lab 5 project.
+# Run with: docker compose -p throttle_lab -f docker-compose.yml -f docs/performance/docker-compose.lab5.yml up -d --scale frontend=0
+services:
+  gateway:
+    container_name: !reset null
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    ports: !override
+      - "8100:8000"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+  db:
+    container_name: !reset null
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
+
+  users:
+    container_name: !reset null
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 384M
+
+  inventory:
+    container_name: !reset null
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 384M
+
+  events:
+    container_name: !reset null
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
+
+  notifications_service:
+    container_name: !reset null
+    environment:
+      EMAIL_DRY_RUN: "true"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 384M
+
+  rabbitmq:
+    container_name: !reset null
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 384M

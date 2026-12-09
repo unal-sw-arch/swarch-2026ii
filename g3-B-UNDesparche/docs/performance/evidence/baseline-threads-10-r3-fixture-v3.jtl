@@ -1,0 +1,504 @@
+timeStamp,elapsed,label,responseCode,responseMessage,threadName,dataType,success,failureMessage,bytes,sentBytes,grpThreads,allThreads,URL,Latency,IdleTime,Connect
+1796777289150,189,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,3,http://gateway:8000/events/,185,0,116
+1796777290401,29,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,4,http://gateway:8000/events/,29,0,0
+1796777290315,34,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,3,4,http://gateway:8000/events/1/subscribe/,34,0,5
+1796777290381,35,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,3,4,http://gateway:8000/events/1/subscribe/,35,0,1
+1796777290753,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,3,4,http://gateway:8000/events/1/subscribe/,24,0,1
+1796777291606,24,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,5,http://gateway:8000/events/,24,0,0
+1796777291611,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,4,5,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777291611,32,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,4,5,http://gateway:8000/events/1/subscribe/,32,0,0
+1796777291731,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,4,5,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777291751,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,4,5,http://gateway:8000/events/1/subscribe/,27,0,1
+1796777292583,20,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,6,http://gateway:8000/events/,20,0,0
+1796777292595,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,5,6,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777292591,34,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,5,6,http://gateway:8000/events/1/subscribe/,34,0,0
+1796777292707,31,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,5,6,http://gateway:8000/events/1/subscribe/,31,0,0
+1796777292730,37,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,5,6,http://gateway:8000/events/1/subscribe/,37,0,0
+1796777292755,74,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,6,7,http://gateway:8000/events/1/subscribe/,74,0,2
+1796777293555,16,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,7,http://gateway:8000/events/,16,0,0
+1796777293577,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,6,7,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777293574,76,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,6,7,http://gateway:8000/events/1/subscribe/,76,0,0
+1796777293705,33,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,6,7,http://gateway:8000/events/1/subscribe/,33,0,0
+1796777293719,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,6,7,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777293783,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,7,8,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777293752,69,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,7,8,http://gateway:8000/events/1/subscribe/,69,0,1
+1796777294524,17,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,8,http://gateway:8000/events/,17,0,0
+1796777294554,64,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,7,8,http://gateway:8000/events/1/subscribe/,64,0,0
+1796777294603,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,7,8,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777294691,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,7,8,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777294700,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,7,8,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777294765,32,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,7,8,http://gateway:8000/events/1/subscribe/,32,0,0
+1796777294774,33,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,8,9,http://gateway:8000/events/1/subscribe/,33,0,0
+1796777294752,74,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,8,9,http://gateway:8000/events/1/subscribe/,74,0,1
+1796777295492,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,9,http://gateway:8000/events/,18,0,0
+1796777295570,30,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,8,9,http://gateway:8000/events/1/subscribe/,30,0,0
+1796777295578,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,8,9,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777295670,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,8,9,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777295681,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,8,9,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777295751,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,8,9,http://gateway:8000/events/1/subscribe/,25,0,1
+1796777295749,32,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,8,9,http://gateway:8000/events/1/subscribe/,32,0,0
+1796777295759,40,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,8,9,http://gateway:8000/events/1/subscribe/,40,0,0
+1796777295779,79,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,9,10,http://gateway:8000/events/1/subscribe/,79,0,0
+1796777296461,17,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,10,http://gateway:8000/events/,17,0,0
+1796777296659,90,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,9,10,http://gateway:8000/events/1/subscribe/,90,0,0
+1796777296552,197,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,9,10,http://gateway:8000/events/1/subscribe/,197,0,0
+1796777296648,102,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,9,10,http://gateway:8000/events/1/subscribe/,102,0,0
+1796777296555,207,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,9,10,http://gateway:8000/events/1/subscribe/,207,0,0
+1796777296728,67,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,9,10,http://gateway:8000/events/1/subscribe/,67,0,0
+1796777296733,71,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,71,0,0
+1796777296810,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777296751,103,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,103,0,1
+1796777296751,107,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,107,0,0
+1796777297429,19,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,19,0,0
+1796777297701,32,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,32,0,0
+1796777297705,34,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,34,0,0
+1796777297701,43,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,43,0,0
+1796777297714,63,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,62,0,0
+1796777297746,92,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,92,0,0
+1796777297756,90,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,90,0,0
+1796777297752,98,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,98,0,1
+1796777297809,73,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,73,0,0
+1796777297806,84,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,84,0,0
+1796777297786,120,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,120,0,0
+1796777298399,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,18,0,0
+1796777298685,34,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,34,0,0
+1796777298693,34,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,33,0,0
+1796777298695,44,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,44,0,0
+1796777298728,78,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,78,0,0
+1796777298790,30,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,30,0,0
+1796777298802,35,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,35,0,0
+1796777298797,53,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,53,0,0
+1796777298841,82,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,82,0,0
+1796777298833,90,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,90,0,0
+1796777298857,81,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,81,0,0
+1796777299368,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,18,0,0
+1796777299672,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777299679,34,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,34,0,0
+1796777299691,33,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,33,0,0
+1796777299757,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777299772,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777299788,70,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,70,0,0
+1796777299801,73,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,73,0,0
+1796777299890,30,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,30,0,0
+1796777299874,73,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,73,0,0
+1796777299874,73,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,73,0,0
+1796777300337,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,18,0,0
+1796777300652,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777300665,37,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,37,0,0
+1796777300676,75,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,75,0,0
+1796777300735,40,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,40,0,0
+1796777300751,79,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,79,0,0
+1796777300826,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777300810,72,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,72,0,0
+1796777300872,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777300898,73,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,73,0,0
+1796777300898,73,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,73,0,0
+1796777301306,19,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,19,0,0
+1796777301629,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777301654,64,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,64,0,0
+1796777301703,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777301727,67,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,67,0,0
+1796777301781,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777301802,68,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,68,0,0
+1796777301849,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777301833,69,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,69,0,0
+1796777301922,29,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,29,0,0
+1796777301922,77,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,77,0,0
+1796777302276,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,18,0,0
+1796777302605,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777302670,29,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,29,0,0
+1796777302679,31,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,31,0,0
+1796777302746,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777302757,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777302821,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777302826,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777302853,69,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,69,0,0
+1796777302903,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777302950,72,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,72,0,0
+1796777303246,19,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,19,0,0
+1796777303581,33,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,33,0,0
+1796777303650,37,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,37,0,0
+1796777303661,38,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,38,0,0
+1796777303723,32,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,32,0,0
+1796777303736,36,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,35,0,0
+1796777303798,33,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,33,0,0
+1796777303801,77,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,77,0,0
+1796777303874,32,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,32,0,0
+1796777303880,74,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,74,0,0
+1796777303974,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777304216,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,18,0,0
+1796777304566,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777304639,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777304651,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777304708,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777304724,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777304784,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777304858,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777304829,65,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,65,0,0
+1796777304906,68,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,68,0,0
+1796777304950,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777305186,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,18,0,0
+1796777305544,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777305618,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777305629,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777305683,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777305700,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777305759,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777305835,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777305845,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777305926,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777305926,32,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,32,0,0
+1796777306155,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,18,0,0
+1796777306519,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777306594,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777306605,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777306660,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777306677,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777306734,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777306811,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777306823,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777306906,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777306909,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777307124,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,18,0,0
+1796777307495,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777307572,30,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,30,0,0
+1796777307583,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777307638,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777307652,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777307709,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777307789,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777307801,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777307885,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777307885,31,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,31,0,0
+1796777308093,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,18,0,0
+1796777308469,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777308553,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777308561,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777308614,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777308628,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777308683,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777308768,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777308778,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777308867,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777308865,29,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,29,0,0
+1796777309062,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,18,0,0
+1796777309445,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777309530,31,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,31,0,0
+1796777309540,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777309604,29,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,29,0,0
+1796777309590,76,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,76,0,0
+1796777309658,72,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,72,0,0
+1796777309746,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777309756,66,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,66,0,0
+1796777309843,37,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,37,0,0
+1796777309845,73,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,73,0,0
+1796777310031,17,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,17,0,0
+1796777310424,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777310513,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777310520,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777310584,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777310618,68,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,68,0,0
+1796777310681,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777310725,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777310773,65,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,65,0,0
+1796777310831,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777310870,68,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,68,0,0
+1796777311002,19,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,19,0,0
+1796777311400,30,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,30,0,0
+1796777311487,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777311497,29,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,29,0,0
+1796777311560,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777311637,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777311657,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777311702,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777311790,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777311808,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777311890,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777311972,17,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,17,0,0
+1796777312381,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777312467,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777312477,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777312534,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777312611,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777312632,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777312676,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777312767,33,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,33,0,0
+1796777312784,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777312865,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777312940,20,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,20,0,0
+1796777313355,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777313445,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777313455,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777313509,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777313588,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777313654,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777313611,71,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,71,0,0
+1796777313751,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777313764,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777313840,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777313911,19,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,19,0,0
+1796777314333,31,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,30,0,0
+1796777314421,33,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,33,0,0
+1796777314433,33,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,33,0,0
+1796777314483,66,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,66,0,0
+1796777314561,68,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,68,0,0
+1796777314632,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777314627,70,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,70,0,0
+1796777314742,37,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,37,0,0
+1796777314729,72,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,72,0,0
+1796777314818,71,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,71,0,0
+1796777314880,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,18,0,0
+1796777315315,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777315405,33,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,33,0,0
+1796777315418,32,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,31,0,0
+1796777315501,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777315580,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777315648,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777315608,73,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,73,0,0
+1796777315731,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777315753,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777315841,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777315850,19,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,19,0,0
+1796777316294,36,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,36,0,0
+1796777316389,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777316401,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777316476,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777316555,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777316623,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777316633,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777316710,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777316731,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777316820,19,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,19,0,0
+1796777316818,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777317281,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777317368,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777317379,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777317454,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777317534,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777317600,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777317611,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777317685,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777317708,65,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,65,0,0
+1796777317795,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777317790,67,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,67,0,0
+1796777318260,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777318346,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777318357,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777318428,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777318509,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777318590,69,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,68,0,0
+1796777318580,82,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,82,0,0
+1796777318660,69,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,69,0,0
+1796777318724,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777318769,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777318808,61,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,61,0,0
+1796777319233,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777319322,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777319332,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777319403,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777319482,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777319609,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777319612,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777319679,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777319697,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777319742,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777319819,17,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,17,0,0
+1796777320208,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777320297,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777320310,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777320378,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777320458,22,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,22,0,0
+1796777320586,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777320598,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777320658,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777320675,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777320717,67,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,67,0,0
+1796777320786,58,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,58,0,0
+1796777321183,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777321273,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777321287,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777321352,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777321431,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777321565,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777321577,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777321634,34,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,34,0,0
+1796777321650,30,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,30,0,0
+1796777321735,29,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,29,0,0
+1796777321795,65,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,65,0,0
+1796777322157,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777322250,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777322265,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777322327,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777322410,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777322544,29,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,29,0,0
+1796777322556,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777322620,30,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,30,0,0
+1796777322631,41,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,41,0,0
+1796777322715,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777322811,20,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,20,0,0
+1796777323132,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777323227,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777323241,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777323305,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777323385,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777323524,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777323535,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777323602,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777323623,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777323691,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777323782,17,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,17,0,0
+1796777324108,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777324202,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777324217,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777324279,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777324362,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777324501,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777324513,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777324577,29,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,29,0,0
+1796777324598,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777324665,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777324750,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,18,0,0
+1796777325082,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777325178,29,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,29,0,0
+1796777325190,29,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,29,0,0
+1796777325254,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777325338,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777325479,29,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,29,0,0
+1796777325491,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777325557,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777325576,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777325641,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777325719,17,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,17,0,0
+1796777326058,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777326158,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777326170,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777326233,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777326317,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777326459,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777326471,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777326536,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777326553,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777326617,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777326687,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,18,0,0
+1796777327032,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777327135,62,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,62,0,0
+1796777327147,52,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,52,0,0
+1796777327209,67,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,67,0,0
+1796777327291,69,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,69,0,0
+1796777327437,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777327448,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777327512,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777327528,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777327592,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777327655,19,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,19,0,0
+1796777328009,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777328147,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777328150,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777328227,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777328311,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777328413,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777328424,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777328489,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777328502,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777328566,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777328625,59,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,59,0,0
+1796777328983,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777329125,32,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,32,0,0
+1796777329126,33,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,33,0,0
+1796777329202,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777329285,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777329389,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777329401,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777329464,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777329478,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777329541,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777329635,17,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,17,0,0
+1796777329961,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777330110,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777330108,29,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,29,0,0
+1796777330176,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777330261,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777330367,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777330378,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777330439,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777330452,33,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,33,0,0
+1796777330515,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777330603,19,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,19,0,0
+1796777330936,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777331085,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777331088,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777331155,22,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,22,0,0
+1796777331237,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777331343,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777331355,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777331419,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777331436,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777331491,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777331572,19,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,19,0,0
+1796777331910,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777332064,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777332062,29,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,29,0,0
+1796777332128,64,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,64,0,0
+1796777332212,68,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,68,0,0
+1796777332321,31,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,31,0,0
+1796777332332,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777332395,29,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,29,0,0
+1796777332412,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777332467,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777332542,17,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,17,0,0
+1796777332888,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777333042,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777333040,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777333143,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777333231,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777333302,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777333308,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777333374,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777333390,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777333443,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777333510,17,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,17,0,0
+1796777333864,22,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,22,0,0
+1796777334017,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777334019,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777334118,29,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,29,0,0
+1796777334205,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777334284,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777334281,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777334350,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777334365,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777334418,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777334478,17,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,17,0,0
+1796777334837,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777334994,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777334996,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777335098,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777335180,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777335259,29,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,29,0,0
+1796777335260,31,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,31,0,0
+1796777335328,32,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,32,0,0
+1796777335344,37,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,37,0,0
+1796777335392,72,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,72,0,0
+1796777335446,28,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,28,0,0
+1796777335812,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777335971,29,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,29,0,0
+1796777335972,29,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,29,0,0
+1796777336074,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777336155,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777336239,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777336241,29,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,29,0,0
+1796777336311,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777336332,28,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,28,0,0
+1796777336416,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777336425,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,18,0,0
+1796777336788,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777336951,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-4,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777336952,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-3,text,true,,194,283,10,11,http://gateway:8000/events/1/subscribe/,27,0,0
+1796777337049,24,POST subscribe,201,Created,Subscriptions - target 30 per second 1-8,text,true,,194,283,8,9,http://gateway:8000/events/1/subscribe/,24,0,0
+1796777337130,25,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,283,7,8,http://gateway:8000/events/1/subscribe/,25,0,0
+1796777337217,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-10,text,true,,194,283,6,7,http://gateway:8000/events/1/subscribe/,26,0,0
+1796777337221,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-5,text,true,,194,283,6,7,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777337289,23,POST subscribe,201,Created,Subscriptions - target 30 per second 1-6,text,true,,194,283,4,5,http://gateway:8000/events/1/subscribe/,23,0,0
+1796777337311,69,POST subscribe,201,Created,Subscriptions - target 30 per second 1-7,text,true,,194,283,3,4,http://gateway:8000/events/1/subscribe/,69,0,0
+1796777337394,19,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,3,http://gateway:8000/events/,19,0,0
+1796777337391,69,POST subscribe,201,Created,Subscriptions - target 30 per second 1-9,text,true,,194,283,2,2,http://gateway:8000/events/1/subscribe/,69,0,0
+1796777337763,27,POST subscribe,201,Created,Subscriptions - target 30 per second 1-2,text,true,,194,283,1,1,http://gateway:8000/events/1/subscribe/,27,0,0

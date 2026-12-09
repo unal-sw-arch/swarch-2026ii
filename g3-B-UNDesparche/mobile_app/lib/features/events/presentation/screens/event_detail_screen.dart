@@ -139,6 +139,16 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     return BlocListener<EventsBloc, EventsState>(
       listener: (context, state) {
         if (state is EventsLoaded) {
+          if (state.subscriptionError != null) {
+            setState(() => _isSubscribing = false);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                backgroundColor: AppColors.danger,
+                content: Text(state.subscriptionError!),
+              ),
+            );
+            return;
+          }
           final updated = state.allEvents.where((e) => e.id == _event.id).firstOrNull;
           if (updated != null && updated != _event) {
             final wasSubscribed = _event.isSubscribed;
@@ -158,8 +168,6 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 ),
               );
             }
-          } else if (_isSubscribing) {
-            setState(() => _isSubscribing = false);
           }
         } else if (state is EventsError) {
           setState(() => _isSubscribing = false);

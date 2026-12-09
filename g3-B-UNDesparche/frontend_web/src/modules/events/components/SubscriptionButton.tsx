@@ -4,6 +4,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useSubscriptions } from '../../../api/hooks/useSubscriptions';
 import { EventStatus } from '../../../types/event';
 import { GuestSubscriptionDialog } from './GuestSubscriptionDialog';
+import { useToast } from '../../../shared/context/ToastContext';
 
 export interface SubscriptionButtonProps {
   eventId: number;
@@ -26,6 +27,7 @@ export function SubscriptionButton({
 }: SubscriptionButtonProps): React.JSX.Element {
   const { profile, firebaseUser, token, isAuthenticated } = useAuth();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const toast = useToast();
 
   const { isSubscribed, loading, toggleSubscription, subscribe } = useSubscriptions(
     eventId,
@@ -61,14 +63,18 @@ export function SubscriptionButton({
   }
 
   const handleClick = async () => {
-    if (!isAuthenticated) {
-      if (isSubscribed) {
-        await toggleSubscription();
+    try {
+      if (!isAuthenticated) {
+        if (isSubscribed) {
+          await toggleSubscription();
+        } else {
+          setDialogOpen(true);
+        }
       } else {
-        setDialogOpen(true);
+        await toggleSubscription();
       }
-    } else {
-      await toggleSubscription();
+    } catch (err) {
+      toast.error('No se pudo actualizar la suscripción', err instanceof Error ? err.message : undefined);
     }
   };
 

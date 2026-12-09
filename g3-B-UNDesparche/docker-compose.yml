@@ -140,6 +140,8 @@ services:
       USERS_SERVICE_URL: http://users:8001
       EVENTS_SERVICE_URL: http://events:8002
       INVENTORY_SERVICE_URL: http://inventory:8003
+      SUBSCRIPTION_RATE_LIMIT: ${SUBSCRIPTION_RATE_LIMIT:-15}
+      SUBSCRIPTION_THROTTLE_ENABLED: ${SUBSCRIPTION_THROTTLE_ENABLED:-true}
     ports:
       - "8000:8000"
     volumes:
