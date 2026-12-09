@@ -1,0 +1,6 @@
+Página de la tienda (GET http://localhost:8080/) HTTP 200
+Catálogo por el gateway (GET /api/catalog/products) HTTP 200
+Crear cuenta (POST /api/accounts/register)       HTTP 201
+Agregar 1,5 kg de banano (GraphQL addToCart)     {"data":{"addToCart":{"total":4800,"estimated":true}}}
+Confirmar pedido (GraphQL placeOrder)            {"data":{"placeOrder":{"id":"6b0ccdbd05e8e00e84de8673","status":"PENDING","total":4800}}}
+Correos procesados para prueba1796001212@correo.com (asíncrono) ORDER_PLACED ACCOUNT_CREATED 

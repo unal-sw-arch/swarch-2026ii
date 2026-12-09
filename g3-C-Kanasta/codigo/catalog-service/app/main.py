@@ -1,18 +1,48 @@
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from typing import Optional
 
-from app.database import get_connection
+import psycopg
+from fastapi import FastAPI, Header, HTTPException
+from pydantic import BaseModel, Field
+
+from app.repositories import category_repository, product_repository, review_repository, store_repository
+from app.services.catalog_service import check_product_unit
 
 app = FastAPI(title="Kanasta Catalog Service")
 
-PRODUCT_COLUMNS = """
-    p.id, p.name, p.description, p.price, p.stock, p.image,
-    c.slug AS category, c.name AS category_name
-"""
+
+class StoreIn(BaseModel):
+    name: str = Field(min_length=1)
+    slogan: str = ""
+    address: str = ""
+    phone: str = ""
+    email: str = ""
+    delivery_area: str = ""
+    opening_hours: str = ""
+
+
+class CategoryIn(BaseModel):
+    name: str = Field(min_length=1)
+    slug: str = Field(min_length=1)
+    position: int = 50
+
+
+class ProductIn(BaseModel):
+    name: str = Field(min_length=1)
+    description: str = ""
+    price: int = Field(ge=0)
+    unit: str = "unidad"
+    stock: float = Field(ge=0)
+    image: str = ""
+    category_id: int
 
 
 class StockRequest(BaseModel):
-    quantity: int
+    quantity: float
+
+
+class ReviewIn(BaseModel):
+    rating: int = Field(ge=1, le=5)
+    comment: str = ""
 
 
 @app.get("/health")
@@ -20,51 +50,133 @@ def health():
     return {"status": "ok"}
 
 
-@app.get("/api/categories")
+# ---------- store settings ----------
+
+@app.get("/api/catalog/store")
+def get_store():
+    return store_repository.get_store()
+
+
+@app.put("/api/catalog/store")
+def update_store(body: StoreIn):
+    return store_repository.update_store(
+        body.name, body.slogan, body.address, body.phone, body.email,
+        body.delivery_area, body.opening_hours,
+    )
+
+
+# ---------- categories ----------
+
+@app.get("/api/catalog/categories")
 def list_categories():
-    with get_connection() as conn:
-        return conn.execute("SELECT id, name, slug FROM categories ORDER BY name").fetchall()
+    return category_repository.list_categories()
 
 
-@app.get("/api/products")
+@app.post("/api/catalog/categories", status_code=201)
+def create_category(body: CategoryIn):
+    try:
+        return category_repository.create_category(body.name, body.slug.lower(), body.position)
+    except psycopg.errors.UniqueViolation:
+        raise HTTPException(status_code=409, detail="Ya existe una categoría con ese identificador")
+
+
+@app.delete("/api/catalog/categories/{category_id}")
+def delete_category(category_id: int):
+    try:
+        category_repository.delete_category(category_id)
+    except psycopg.errors.ForeignKeyViolation:
+        raise HTTPException(status_code=409, detail="La categoría tiene productos; muévelos o elimínalos primero")
+    return {"deleted": category_id}
+
+
+# ---------- products ----------
+
+@app.get("/api/catalog/products")
 def list_products(search: str = "", category: str = ""):
-    query = f"SELECT {PRODUCT_COLUMNS} FROM products p JOIN categories c ON c.id = p.category_id WHERE 1 = 1"
-    params = []
-    if search:
-        query += " AND (p.name ILIKE %s OR p.description ILIKE %s)"
-        params += [f"%{search}%", f"%{search}%"]
-    if category:
-        query += " AND c.slug = %s"
-        params.append(category)
-    query += " ORDER BY p.name"
-
-    with get_connection() as conn:
-        return conn.execute(query, params).fetchall()
+    return product_repository.list_products(search, category)
 
 
-@app.get("/api/products/{product_id}")
+@app.get("/api/catalog/products/{product_id}")
 def get_product(product_id: int):
-    with get_connection() as conn:
-        product = conn.execute(
-            f"SELECT {PRODUCT_COLUMNS} FROM products p JOIN categories c ON c.id = p.category_id WHERE p.id = %s",
-            [product_id],
-        ).fetchone()
+    product = product_repository.get_product(product_id)
     if product is None:
         raise HTTPException(status_code=404, detail="Producto no encontrado")
     return product
 
 
-# Used by the Orders Service when an order is placed
-@app.post("/api/products/{product_id}/reserve")
+@app.post("/api/catalog/products", status_code=201)
+def create_product(body: ProductIn):
+    check_product_unit(body.unit)
+    try:
+        return product_repository.create_product(
+            body.name, body.description, body.price, body.unit, body.stock, body.image, body.category_id
+        )
+    except psycopg.errors.ForeignKeyViolation:
+        raise HTTPException(status_code=400, detail="La categoría no existe")
+
+
+@app.put("/api/catalog/products/{product_id}")
+def update_product(product_id: int, body: ProductIn):
+    check_product_unit(body.unit)
+    try:
+        product = product_repository.update_product(
+            product_id, body.name, body.description, body.price, body.unit,
+            body.stock, body.image, body.category_id,
+        )
+    except psycopg.errors.ForeignKeyViolation:
+        raise HTTPException(status_code=400, detail="La categoría no existe")
+    if product is None:
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
+    return product
+
+
+@app.delete("/api/catalog/products/{product_id}")
+def delete_product(product_id: int):
+    row = product_repository.delete_product(product_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
+    return {"deleted": product_id}
+
+
+# ---------- stock (used by the Orders Service) ----------
+
+@app.post("/api/catalog/products/{product_id}/reserve")
 def reserve_stock(product_id: int, body: StockRequest):
     if body.quantity <= 0:
         raise HTTPException(status_code=400, detail="La cantidad debe ser mayor que cero")
 
-    with get_connection() as conn:
-        product = conn.execute(
-            "UPDATE products SET stock = stock - %s WHERE id = %s AND stock >= %s RETURNING id, name, stock",
-            [body.quantity, product_id, body.quantity],
-        ).fetchone()
+    product = product_repository.reserve_stock(product_id, body.quantity)
     if product is None:
-        raise HTTPException(status_code=409, detail="No hay unidades suficientes")
+        raise HTTPException(status_code=409, detail="No hay cantidad suficiente")
     return product
+
+
+@app.post("/api/catalog/products/{product_id}/release")
+def release_stock(product_id: int, body: StockRequest):
+    product = product_repository.release_stock(product_id, body.quantity)
+    if product is None:
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
+    return product
+
+
+# ---------- reviews ----------
+
+@app.get("/api/catalog/products/{product_id}/reviews")
+def list_reviews(product_id: int):
+    if product_repository.get_product(product_id) is None:
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
+    return review_repository.list_reviews(product_id)
+
+
+@app.post("/api/catalog/products/{product_id}/reviews", status_code=201)
+def save_review(
+    product_id: int,
+    body: ReviewIn,
+    x_user_id: Optional[int] = Header(default=None),
+    x_user_name: Optional[str] = Header(default=None),
+):
+    if x_user_id is None:
+        raise HTTPException(status_code=401, detail="Debes iniciar sesión para opinar")
+    if product_repository.get_product(product_id) is None:
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
+    return review_repository.save_review(product_id, x_user_id, x_user_name, body.rating, body.comment)

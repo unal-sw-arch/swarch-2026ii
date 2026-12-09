@@ -1,108 +1,164 @@
 # Manual de usuario
 
-Este manual explica cómo usar la tienda Kanasta paso a paso.
+Kanasta tiene dos partes:
 
-Para abrir la tienda, primero hay que encenderla (ver [README](../../README.md#cómo-ejecutar)) y luego entrar a **http://localhost:8080** desde el navegador.
+- **Kanasta Web** (http://localhost:8080): la tienda donde compran los clientes.
+- **Kanasta Admin** (http://localhost:6080/vnc.html?autoconnect=true&resize=scale): la aplicación de escritorio del administrador de la tienda.
 
-## 1. El menú
+Para encender el sistema, siga los pasos del [README](../README.md#prototipo-cómo-ejecutarlo-en-local).
 
-En la parte de arriba de todas las páginas está el menú:
+---
 
-| Opción | Para qué sirve |
-|---|---|
-| **Catálogo** | Ver y buscar productos. |
-| **Mis pedidos** | Consultar los pedidos que hiciste. |
-| **Administrar** | Ver todos los pedidos de la tienda y cambiar su estado (para el personal de la tienda). |
-| **Carrito** | Ver lo que vas a comprar. El número naranja indica cuántas unidades llevas. |
+## Parte 1. Kanasta Web (clientes)
 
-## 2. Ver el catálogo
+### 1. Ver el catálogo
 
-La página principal muestra todos los productos con su foto, categoría y precio.
+Al abrir la tienda se ven todos los productos con su foto, categoría, calificación y precio. Las frutas, verduras, carnes y líquidos muestran el precio **por kg** o **por litro**.
 
 ![Catálogo](capturas/01-catalogo.png)
 
-Si un producto no tiene unidades, el botón dice **Agotado** y no se puede agregar.
+### 2. Filtrar por categoría y buscar
 
-## 3. Filtrar por categoría
-
-Pulsa una de las categorías (Deportes, Hogar, Papelería, Ropa o Tecnología) para ver solo esos productos. Pulsa **Todas** para volver a ver todo.
+- Pulse una categoría (Frutas, Verduras, Carnes y pescado…) para ver solo sus productos. "Todas" quita el filtro.
+- Escriba una palabra en el buscador (por ejemplo, *leche*) y pulse **Buscar**.
 
 ![Filtro por categoría](capturas/02-filtro-categoria.png)
 
-## 4. Buscar un producto
-
-Escribe una palabra en el buscador, por ejemplo *mouse*, y pulsa **Buscar**.
-
 ![Búsqueda](capturas/03-busqueda.png)
 
-## 5. Ver el detalle de un producto
+### 3. Ver el detalle de un producto
 
-Pulsa la foto o el nombre de un producto para ver su descripción y cuántas unidades quedan. Desde aquí puedes elegir la cantidad y pulsar **Agregar al carrito**.
+Pulse el nombre o la foto de un producto. Verá la descripción, el precio, la cantidad disponible y las opiniones de otros clientes. En los productos por peso o volumen aparece el aviso: *el valor final puede variar un poco, porque no siempre es posible pesar o medir exactamente la cantidad que pide*.
 
 ![Detalle del producto](capturas/04-detalle-producto.png)
 
-Cuando agregas un producto aparece un aviso verde en la esquina y el contador del carrito aumenta.
+### 4. Agregar al carrito
 
-![Producto agregado](capturas/05-agregado.png)
+Escriba la cantidad y pulse **Agregar al carrito** (o **Agregar** en el catálogo).
 
-## 6. Revisar el carrito
+- Productos por unidad: cantidades enteras (1, 2, 3…).
+- Productos por kg o litro: pasos de 0,25 (por ejemplo, 1,5 kg de banano o 0,75 kg de tomate).
 
-Pulsa **Carrito** en el menú. Allí puedes:
+No se puede pedir más de lo disponible. El número del botón **Carrito** muestra cuántos productos tiene.
 
-- Cambiar la cantidad de un producto escribiendo un nuevo número.
-- Pulsar **Quitar** para sacar un producto.
-- Ver el total a pagar.
+### 5. Crear una cuenta e ingresar
 
-![Carrito](capturas/06-carrito.png)
+Para confirmar pedidos necesita una cuenta. Pulse **Crear cuenta**, llene sus datos y pulse **Crear cuenta**. Recibirá un **correo de bienvenida**.
 
-El carrito se guarda: si cierras la página y vuelves desde el mismo navegador, tus productos siguen ahí.
+![Crear cuenta](capturas/05-crear-cuenta.png)
 
-## 7. Confirmar el pedido
+Si ya tiene cuenta, pulse **Ingresar** y escriba su correo y contraseña. Para cerrar la sesión pulse **Salir**.
 
-En el mismo carrito, llena tus datos de envío (nombre, correo y dirección) y pulsa **Confirmar pedido**. El pago se hace contra entrega.
+![Sesión iniciada](capturas/06-sesion-iniciada.png)
 
-Si todo está bien, verás el número de tu pedido:
+> Cuentas de ejemplo: `ana@correo.com` / `cliente123` y `carlos@correo.com` / `cliente123`.
 
-![Pedido confirmado](capturas/07-pedido-confirmado.png)
+### 6. Revisar el carrito
 
-> Si mientras tanto otra persona compró las últimas unidades de un producto, verás un aviso rojo y podrás ajustar tu carrito.
+En **Carrito** puede cambiar cantidades (**Actualizar**) o quitar productos (**Quitar**). Si hay productos por peso o volumen, el total aparece como **aproximado**.
 
-## 8. Consultar mis pedidos
+![Carrito](capturas/07-carrito.png)
 
-Entra a **Mis pedidos**, escribe el correo que usaste al comprar y pulsa **Consultar**. Verás cada pedido con su fecha, productos, total y estado.
+### 7. Confirmar el pedido
 
-![Mis pedidos](capturas/08-mis-pedidos.png)
+Pulse **Continuar con el pedido**. Revise el teléfono y la dirección (vienen de su cuenta), agregue notas si quiere y pulse **Confirmar pedido**. El pago se hace al recibir.
 
-Los estados posibles son:
+![Confirmar pedido](capturas/08-confirmar-pedido.png)
 
-| Estado | Significado |
-|---|---|
-| Pendiente | El pedido fue recibido y se está preparando. |
-| Enviado | El pedido va en camino. |
-| Entregado | El pedido llegó a su destino. |
-| Cancelado | El pedido fue cancelado. |
+Verá el número del pedido y recibirá el **recibo por correo**.
 
-> Para probar, puedes consultar el correo **ana@correo.com**, que ya tiene pedidos de ejemplo.
+![Pedido confirmado](capturas/09-pedido-confirmado.png)
 
-## 9. Administrar pedidos (personal de la tienda)
+### 8. Ver mis pedidos
 
-Entra a **Administrar**. Verás una tabla con todos los pedidos, del más reciente al más antiguo. Para cambiar el estado de un pedido, elige el nuevo estado en la lista de la última columna. El cambio se guarda de inmediato y el cliente lo verá en **Mis pedidos**.
+En **Mis pedidos** aparecen todos sus pedidos con fecha, productos, total y estado: **Pendiente**, **En camino**, **Entregado** o **Cancelado**.
 
-![Administrar pedidos](capturas/09-administrar.png)
+![Mis pedidos](capturas/10-mis-pedidos.png)
 
-## 10. Imágenes no disponibles
+### 9. Gestionar mi cuenta
 
-Si la foto de un producto no está disponible, la tienda muestra un recuadro gris con el texto "Imagen no disponible" y todo lo demás sigue funcionando con normalidad.
+En **Mi cuenta** puede cambiar su nombre, teléfono y dirección, y cambiar su contraseña (debe escribir la actual). Al cambiar la contraseña recibirá un **correo de aviso**.
 
-![Imagen no disponible](capturas/10-imagen-no-disponible.png)
+![Mi cuenta](capturas/11-mi-cuenta.png)
 
-## Preguntas frecuentes
+### 10. Opinar sobre un producto
 
-**¿Necesito crear una cuenta?**
-No. Solo necesitas tu correo para confirmar y consultar pedidos. Las cuentas de usuario llegarán en la próxima versión.
+Con la sesión iniciada, al final del detalle de un producto elija de 1 a 5 estrellas, escriba un comentario y pulse **Publicar opinión**. Si ya opinó, puede cambiar su opinión.
 
-**¿Puedo pagar con tarjeta?**
-Por ahora el pago es contra entrega. El pago en línea está planeado para la próxima versión.
+![Opiniones](capturas/12-opiniones.png)
 
-**¿Por qué no puedo agregar más unidades de un producto?**
-Porque la tienda no permite comprar más unidades de las que hay en inventario.
+### Otros casos
+
+- Si un producto no tiene foto, se muestra un recuadro "Imagen no disponible".
+- La tienda también se ve bien en el celular.
+
+![Imagen no disponible](capturas/13-imagen-no-disponible.png)
+
+<img src="capturas/14-celular.png" alt="Vista en celular" width="300">
+
+---
+
+## Parte 2. Kanasta Admin (administrador)
+
+### 1. Abrir e ingresar
+
+Abra http://localhost:6080/vnc.html?autoconnect=true&resize=scale (o ejecute `python main.py` si la instaló en su computador). Escriba el correo y la contraseña del administrador y pulse **Ingresar**. Las cuentas de cliente no pueden entrar.
+
+> Cuenta de ejemplo: `admin@tienda.com` / `admin123`.
+
+![Ingreso](capturas/20-admin-ingreso.png)
+
+### 2. Pedidos
+
+- Elija en **Mostrar** qué pedidos ver (todos, pendientes, en camino…).
+- Al seleccionar un pedido, abajo aparecen sus productos, cantidades y notas.
+- Elija el nuevo estado y pulse **Guardar estado**. El cliente lo verá en "Mis pedidos".
+- Si cancela un pedido, sus productos vuelven al inventario. Un pedido entregado o cancelado ya no se puede cambiar.
+- En los pedidos con productos por peso o volumen, cobre el valor real de lo que entrega.
+
+![Pedidos](capturas/21-admin-pedidos.png)
+
+### 3. Productos y categorías
+
+- **Nuevo producto** abre el formulario vacío; **Editar** (o doble clic) abre el producto seleccionado; **Eliminar** lo borra del catálogo.
+- En el formulario elija si se vende por **unidad**, **kg** o **litro**; el precio es por esa unidad.
+- **Subir imagen...** envía una foto de su computador al Image Provider.
+- **Categorías...** permite crear categorías nuevas o eliminar las que no tengan productos.
+
+![Productos](capturas/22-admin-productos.png)
+
+![Editar producto](capturas/23-admin-editar-producto.png)
+
+![Categorías](capturas/23b-admin-categorias.png)
+
+### 4. Clientes
+
+Lista de todas las cuentas. Seleccione una y pulse **Activar / desactivar cuenta**. Una cuenta desactivada no puede ingresar ni hacer pedidos.
+
+![Clientes](capturas/24-admin-clientes.png)
+
+### 5. Datos de la tienda
+
+Nombre, frase, dirección, teléfono, correo de contacto, horario y zona de entregas. Se muestran en la página web y en los correos.
+
+![Tienda](capturas/25-admin-tienda.png)
+
+### 6. Correo (Resend)
+
+1. Cree una cuenta gratis en [resend.com](https://resend.com) y copie su **API key**.
+2. Péguela en **API key de Resend**, marque **Enviar correos a los clientes** y pulse **Guardar configuración**.
+3. Escriba un correo y pulse **Enviar correo de prueba**.
+
+La tabla **Últimos correos** muestra cada correo enviado por el sistema y su resultado: **Enviado**, **Falló** (con el motivo) o **No enviado** (cuando el envío no está configurado). La API key guardada nunca se vuelve a mostrar completa.
+
+> Mientras no verifique un dominio propio en Resend, use el remitente `onboarding@resend.dev`. En ese modo Resend solo entrega correos a la dirección con la que creó su cuenta.
+
+![Correo](capturas/26-admin-correo.png)
+
+### 7. Mi cuenta
+
+Cambie sus datos o su contraseña. Al cambiar la contraseña recibirá un correo de aviso.
+
+![Mi cuenta del administrador](capturas/27-admin-mi-cuenta.png)
+
+Para salir pulse **Cerrar sesión** (vuelve a la ventana de ingreso).

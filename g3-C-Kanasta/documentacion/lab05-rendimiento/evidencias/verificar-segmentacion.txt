@@ -1,0 +1,45 @@
+== Caminos permitidos ==
+[OK   ] web                    -> api-gateway:8000         esperado: permitido  obtenido: permitido
+[OK   ] admin-desktop          -> api-gateway:8000         esperado: permitido  obtenido: permitido
+[OK   ] api-gateway            -> catalog-lb:8001          esperado: permitido  obtenido: permitido
+[OK   ] api-gateway            -> orders-service:8002      esperado: permitido  obtenido: permitido
+[OK   ] api-gateway            -> image-provider:8003      esperado: permitido  obtenido: permitido
+[OK   ] api-gateway            -> accounts-service:8004    esperado: permitido  obtenido: permitido
+[OK   ] api-gateway            -> notifications-service:8005 esperado: permitido  obtenido: permitido
+[OK   ] orders-service         -> catalog-lb:8001          esperado: permitido  obtenido: permitido
+[OK   ] notifications-service  -> catalog-lb:8001          esperado: permitido  obtenido: permitido
+[OK   ] catalog-lb             -> catalog-service-1:8001   esperado: permitido  obtenido: permitido
+[OK   ] catalog-lb             -> catalog-service-3:8001   esperado: permitido  obtenido: permitido
+[OK   ] catalog-service-1      -> catalog-db:5432          esperado: permitido  obtenido: permitido
+[OK   ] catalog-service-2      -> catalog-db:5432          esperado: permitido  obtenido: permitido
+[OK   ] accounts-service       -> accounts-db:5432         esperado: permitido  obtenido: permitido
+[OK   ] orders-service         -> orders-db:27017          esperado: permitido  obtenido: permitido
+[OK   ] notifications-service  -> notifications-db:27017   esperado: permitido  obtenido: permitido
+[OK   ] orders-service         -> message-broker:5672      esperado: permitido  obtenido: permitido
+[OK   ] accounts-service       -> message-broker:5672      esperado: permitido  obtenido: permitido
+[OK   ] notifications-service  -> message-broker:5672      esperado: permitido  obtenido: permitido
+[OK   ] notifications-service  -> api.resend.com:443       esperado: permitido  obtenido: permitido
+
+== Caminos que deben estar bloqueados ==
+[OK   ] web                    -> catalog-db:5432          esperado: bloqueado  obtenido: bloqueado
+[OK   ] web                    -> catalog-lb:8001          esperado: bloqueado  obtenido: bloqueado
+[OK   ] api-gateway            -> catalog-service-1:8001   esperado: bloqueado  obtenido: bloqueado
+[OK   ] orders-service         -> catalog-service-2:8001   esperado: bloqueado  obtenido: bloqueado
+[OK   ] api-gateway            -> catalog-db:5432          esperado: bloqueado  obtenido: bloqueado
+[OK   ] api-gateway            -> accounts-db:5432         esperado: bloqueado  obtenido: bloqueado
+[OK   ] api-gateway            -> orders-db:27017          esperado: bloqueado  obtenido: bloqueado
+[OK   ] api-gateway            -> notifications-db:27017   esperado: bloqueado  obtenido: bloqueado
+[OK   ] api-gateway            -> message-broker:5672      esperado: bloqueado  obtenido: bloqueado
+[OK   ] image-provider         -> accounts-db:5432         esperado: bloqueado  obtenido: bloqueado
+[OK   ] image-provider         -> message-broker:5672      esperado: bloqueado  obtenido: bloqueado
+[OK   ] catalog-service-1      -> accounts-db:5432         esperado: bloqueado  obtenido: bloqueado
+[OK   ] catalog-service-2      -> orders-db:27017          esperado: bloqueado  obtenido: bloqueado
+[OK   ] orders-service         -> accounts-db:5432         esperado: bloqueado  obtenido: bloqueado
+[OK   ] accounts-service       -> catalog-db:5432          esperado: bloqueado  obtenido: bloqueado
+[OK   ] notifications-service  -> accounts-db:5432         esperado: bloqueado  obtenido: bloqueado
+[OK   ] catalog-service-3      -> api.resend.com:443       esperado: bloqueado  obtenido: bloqueado
+[OK   ] catalog-lb             -> catalog-db:5432          esperado: bloqueado  obtenido: bloqueado
+[OK   ] accounts-service       -> api.resend.com:443       esperado: bloqueado  obtenido: bloqueado
+[OK   ] host                   -> localhost:15672          esperado: bloqueado  obtenido: bloqueado
+
+Resultado: 40 pruebas como se esperaba, 0 con diferencias.
