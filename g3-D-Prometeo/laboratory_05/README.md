@@ -66,7 +66,8 @@ flowchart LR
     style O3 fill:#fde7c8,stroke:#d9822b
 ```
 
-Los elementos en naranja son los nuevos. La implementacion solo es un cambio dentro del API Gateway.
+Los elementos en naranja son los nuevos. La implementación solo es un cambio
+dentro del API Gateway.
 
 ## 2.2 Componentes afectados
 
