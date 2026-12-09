@@ -1,3 +1,6 @@
-# Salones
+# Modelo de salones compartido
 
-Listado, métricas, asignación de menús y editor del layout. La vista en vivo reutiliza la implementación del cliente operativo.
+Solo queda `room_layout_models.dart` con `RoomSummary`, que consumen menús,
+historial y empleados. El editor legacy `HallsPage`/`HallLayoutPage` y su
+controlador se retiraron: la vista única de salones y layout es
+`features/operation_reads/operation_halls_view.dart`.

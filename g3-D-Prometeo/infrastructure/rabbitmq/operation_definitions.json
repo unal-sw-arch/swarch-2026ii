@@ -1,0 +1,109 @@
+{
+  "bindings": [
+    {
+      "arguments": {},
+      "destination": "prometeo.operation.catalog.q",
+      "destination_type": "queue",
+      "routing_key": "prometeo.catalog.product",
+      "source": "prometeo.catalog.events",
+      "vhost": "prometeo-operation-lab"
+    },
+    {
+      "arguments": {},
+      "destination": "prometeo.reports.operation.q",
+      "destination_type": "queue",
+      "routing_key": "prometeo.operation.hall.*",
+      "source": "prometeo.operation.events",
+      "vhost": "prometeo-operation-lab"
+    },
+    {
+      "arguments": {},
+      "destination": "prometeo.operation.permissions.reply.q",
+      "destination_type": "queue",
+      "routing_key": "prometeo.operation.permissions.#",
+      "source": "prometeo.operation.permissions.reply",
+      "vhost": "prometeo-operation-lab"
+    },
+    {
+      "arguments": {},
+      "destination": "prometeo.operation.permissions.request.q",
+      "destination_type": "queue",
+      "routing_key": "prometeo.operation.permissions.query",
+      "source": "prometeo.operation.permissions.request",
+      "vhost": "prometeo-operation-lab"
+    }
+  ],
+  "exchanges": [
+    {
+      "arguments": {},
+      "auto_delete": false,
+      "durable": true,
+      "internal": false,
+      "name": "prometeo.catalog.events",
+      "type": "topic",
+      "vhost": "prometeo-operation-lab"
+    },
+    {
+      "arguments": {},
+      "auto_delete": false,
+      "durable": true,
+      "internal": false,
+      "name": "prometeo.operation.events",
+      "type": "topic",
+      "vhost": "prometeo-operation-lab"
+    },
+    {
+      "arguments": {},
+      "auto_delete": false,
+      "durable": true,
+      "internal": false,
+      "name": "prometeo.operation.permissions.request",
+      "type": "direct",
+      "vhost": "prometeo-operation-lab"
+    },
+    {
+      "arguments": {},
+      "auto_delete": false,
+      "durable": true,
+      "internal": false,
+      "name": "prometeo.operation.permissions.reply",
+      "type": "topic",
+      "vhost": "prometeo-operation-lab"
+    }
+  ],
+  "queues": [
+    {
+      "arguments": {},
+      "auto_delete": false,
+      "durable": true,
+      "name": "prometeo.operation.catalog.q",
+      "vhost": "prometeo-operation-lab"
+    },
+    {
+      "arguments": {},
+      "auto_delete": false,
+      "durable": true,
+      "name": "prometeo.operation.permissions.reply.q",
+      "vhost": "prometeo-operation-lab"
+    },
+    {
+      "arguments": {},
+      "auto_delete": false,
+      "durable": true,
+      "name": "prometeo.operation.permissions.request.q",
+      "vhost": "prometeo-operation-lab"
+    },
+    {
+      "arguments": {},
+      "auto_delete": false,
+      "durable": true,
+      "name": "prometeo.reports.operation.q",
+      "vhost": "prometeo-operation-lab"
+    }
+  ],
+  "vhosts": [
+    {
+      "name": "prometeo-operation-lab"
+    }
+  ]
+}

@@ -1,122 +1,469 @@
-# Stack contenerizado: backend (Cloudflare Worker emulado) + builds web de los
-# clientes Flutter servidos por nginx + MongoDB y su gateway de datos.
-#
-#   backend          -> wrangler dev (D1 + Durable Object emulados)   :8787
-#   web-operational  -> build web del cliente operativo (nginx)       :8080
-#   web-admin        -> build web del cliente administrativo (nginx)  :8081
-#   mongo            -> MongoDB (dueño de las métricas de ventas)      :27017
-#   metrics-gateway  -> gateway HTTP <-> Mongo para el Worker          :8788
-#
-# Por qué el gateway: los Cloudflare Workers no abren TCP crudo, así que el
-# Worker no puede usar el driver de Mongo directamente. Le habla por HTTP al
-# metrics-gateway, que sí usa el driver. El gateway es acceso a datos puro, no
-# un backend paralelo. Ver services/metrics_gateway/README.md.
-#
-# Uso:
-#   docker compose up --build
-#   # API         http://localhost:8787
-#   # Operativo   http://localhost:8080
-#   # Admin       http://localhost:8081
-#
-# Migraciones y seed (en otra terminal, con el servicio levantado):
-#   docker compose exec backend npm run cloud:d1:migrate:local
-#   docker compose exec backend npm run cloud:d1:seed:local
-#
-# NOTA: la URL del backend se compila dentro del build web (--dart-define).
-# El navegador del usuario alcanza el Worker en http://localhost:8787, por eso
-# ese es el valor por defecto de RESTAURANT_API_URL. Si cambias el puerto del
-# backend o lo despliegas en otro host, reconstruye las imágenes web con el
-# build arg actualizado.
+# Primer recorrido local exclusivamente. No inicia ni reutiliza el stack cloud.
+name: prometeologin
 
 services:
-  backend:
+  postgres:
     build:
       context: .
-      dockerfile: Dockerfile
-    image: restauranteapp-cloud:dev
-    container_name: restauranteapp-cloud
-    ports:
-      - "8787:8787"
+      dockerfile: database/postgres/Dockerfile
     environment:
-      # Fuerza color/UX razonable de wrangler en contenedor no interactivo.
-      WRANGLER_SEND_METRICS: "false"
-      # URL interna del gateway de métricas (red de docker-compose). El Worker
-      # la lee para enviar/consultar las métricas de ventas en Mongo.
-      METRICS_GATEWAY_URL: http://metrics-gateway:8788
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Ejecute scripts/local/prepare_dev.py}
+      PROMETEO_ENV: ${PROMETEO_ENV:?Se requiere entorno explícito}
+      PROMETEO_ENABLE_DEVELOPMENT_FIXTURES: ${PROMETEO_ENABLE_DEVELOPMENT_FIXTURES:-0}
+      PROMETEO_IDENTITY_DB_USER: ${PROMETEO_IDENTITY_DB_USER:?Falta usuario identidad}
+      PROMETEO_IDENTITY_DB_PASSWORD: ${PROMETEO_IDENTITY_DB_PASSWORD:?Falta secreto identidad}
+      PROMETEO_CATALOG_DB_USER: ${PROMETEO_CATALOG_DB_USER:?Falta usuario catálogo}
+      PROMETEO_CATALOG_DB_PASSWORD: ${PROMETEO_CATALOG_DB_PASSWORD:?Falta secreto catálogo}
+      PROMETEO_OPERATION_DB_USER: ${PROMETEO_OPERATION_DB_USER:?Falta usuario operación}
+      PROMETEO_OPERATION_DB_PASSWORD: ${PROMETEO_OPERATION_DB_PASSWORD:?Falta secreto operación}
     volumes:
-      # Código fuente para hot-reload. node_modules queda como volumen anónimo
-      # para no pisar las dependencias instaladas en la imagen con las del host.
-      - .:/app
-      - /app/node_modules
-      # Persistencia del estado emulado (D1, Durable Object, caché) entre
-      # reinicios del contenedor.
-      - wrangler-state:/app/.wrangler
-    command:
-      - npx
-      - wrangler
-      - dev
-      - --ip
-      - 0.0.0.0
-      - --port
-      - "8787"
-      - --var
-      - "METRICS_GATEWAY_URL:http://metrics-gateway:8788"
-    depends_on:
-      - metrics-gateway
+      - identity_cluster_data:/var/lib/postgresql/data
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/tls/postgres
+        target: /run/tls_source
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$${PROMETEO_IDENTITY_DB_PASSWORD}"
+          psql "host=postgres dbname=prometeo_identity user=$${PROMETEO_IDENTITY_DB_USER}
+          sslmode=verify-full sslrootcert=/run/tls_source/ca.crt"
+          --no-psqlrc --tuples-only --command 'SELECT 1' >/dev/null
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+    networks:
+      - database
 
+  # Proyección MongoDB de reportes. Sin puertos al host, volumen nombrado,
+  # autenticación con usuario de app separado y base prometeo_reports. La
+  # contraseña llega en tiempo de ejecución desde services.env (0600).
   mongo:
-    image: mongo:7
-    container_name: restauranteapp-mongo
-    ports:
-      - "27017:27017"
-    volumes:
-      # Persistencia de las métricas entre reinicios del contenedor.
-      - mongo-data:/data/db
-
-  metrics-gateway:
-    build:
-      context: ./services/metrics_gateway
-      dockerfile: Dockerfile
-    image: restauranteapp-metrics-gateway:dev
-    container_name: restauranteapp-metrics-gateway
-    ports:
-      - "8788:8788"
+    image: mongo:8.0
+    hostname: mongo
+    entrypoint:
+      - /usr/local/bin/prometeo-mongo-entrypoint.sh
+    env_file:
+      - path: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/rabbitmq/services.env
+        required: false
     environment:
-      MONGO_URL: mongodb://mongo:27017
-      MONGO_DB: restauranteapp_metrics
-      PORT: "8788"
-    depends_on:
-      - mongo
+      MONGO_INITDB_DATABASE: prometeo_reports
+    volumes:
+      - reports_data:/data/db
+      - type: bind
+        source: ./infrastructure/mongo/init.js
+        target: /docker-entrypoint-initdb.d/10-prometeo.js
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./infrastructure/mongo/entrypoint.sh
+        target: /usr/local/bin/prometeo-mongo-entrypoint.sh
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --host 127.0.0.1 --port 27017
+          --username "$$REPORTS_MONGO_USER"
+          --password "$$REPORTS_MONGO_PASSWORD"
+          --authenticationDatabase "$$REPORTS_MONGO_DATABASE"
+          --eval 'quit(db.runCommand({ping:1}).ok ? 0 : 1)'
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks:
+      - analytics
 
-  web-operational:
+  identity:
     build:
-      context: ./apps/operational_client
-      dockerfile: Dockerfile
-      args:
-        # URL que el navegador usa para alcanzar el backend contenerizado.
-        RESTAURANT_API_URL: http://localhost:8787
-    image: restauranteapp-web-operational:dev
-    container_name: restauranteapp-web-operational
-    ports:
-      - "8080:80"
+      context: ./services/identity
+    # Solo desarrollo Linux: permite leer binds privados0600 sin ejecutar root,
+    # sin chown del host y sin cambiar USER10001 de la imagen publicada.
+    user: "${PROMETEO_RUNTIME_UID:?Falta UID no root preparado}:${PROMETEO_RUNTIME_GID:?Falta GID preparado}"
+    environment:
+      PROMETEO_ENV: ${PROMETEO_ENV:?Se requiere entorno explícito}
+      IDENTITY_DATABASE_URL: >-
+        host=postgres port=5432 dbname=prometeo_identity
+        user=${PROMETEO_IDENTITY_DB_USER:?Falta usuario identidad}
+        password=${PROMETEO_IDENTITY_DB_PASSWORD:?Falta secreto identidad}
+        sslmode=verify-full sslrootcert=/run/tls/ca.crt connect_timeout=5
+      IDENTITY_TLS_CERT_FILE: /run/tls/identity.crt
+      IDENTITY_TLS_KEY_FILE: /run/tls/identity.key
+      JWT_PRIVATE_KEY_FILE: /run/secrets/jwt_private.pem
+      JWT_KEY_ID: ${JWT_KEY_ID:?Falta kid}
+      JWT_ISSUER: ${JWT_ISSUER:?Falta emisor}
+      PUBLIC_API_ORIGIN: ${PUBLIC_API_ORIGIN:?Falta origen HTTPS externo}
+      DPOP_MAX_AGE_SECONDS: ${DPOP_MAX_AGE_SECONDS:-60}
+    env_file:
+      - path: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/rabbitmq/services.env
+        required: false
+    volumes:
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/tls/identity
+        target: /run/tls
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/jwt/private.pem
+        target: /run/secrets/jwt_private.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/ca/ca.crt
+        target: /run/tls-rabbitmq/ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
     depends_on:
-      - backend
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - private_api
+      - database
+      - messaging
 
-  web-admin:
+  catalog:
     build:
-      # El contexto es apps/ porque admin_client depende de operational_client
-      # por path (restaurante_operational -> ../operational_client).
-      context: ./apps
-      dockerfile: admin_client/Dockerfile
-      args:
-        RESTAURANT_API_URL: http://localhost:8787
-    image: restauranteapp-web-admin:dev
-    container_name: restauranteapp-web-admin
-    ports:
-      - "8081:80"
+      context: ./services/catalog
+    user: "${PROMETEO_RUNTIME_UID:?Falta UID no root preparado}:${PROMETEO_RUNTIME_GID:?Falta GID preparado}"
+    environment:
+      PROMETEO_ENV: ${PROMETEO_ENV:?Se requiere entorno explícito}
+      CATALOG_DATABASE_URL: >-
+        host=postgres port=5432 dbname=prometeo_catalog
+        user=${PROMETEO_CATALOG_DB_USER:?Falta usuario catálogo}
+        password=${PROMETEO_CATALOG_DB_PASSWORD:?Falta secreto catálogo}
+        sslmode=verify-full sslrootcert=/run/tls/ca.crt connect_timeout=5
+      CATALOG_TLS_CERT_FILE: /run/tls/catalog.crt
+      CATALOG_TLS_KEY_FILE: /run/tls/catalog.key
+      JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public.pem
+      JWT_KEY_ID: ${JWT_KEY_ID:?Falta kid}
+      JWT_ISSUER: ${JWT_ISSUER:?Falta emisor}
+      PUBLIC_API_ORIGIN: ${PUBLIC_API_ORIGIN:?Falta origen HTTPS externo}
+      DPOP_MAX_AGE_SECONDS: ${DPOP_MAX_AGE_SECONDS:-60}
+    # services.env (0600) aporta CATALOG_RABBITMQ_* (publicador de eventos).
+    # Sin el archivo, catálogo sigue operativo por HTTPS y no publica.
+    env_file:
+      - path: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/rabbitmq/services.env
+        required: false
+    volumes:
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/tls/catalog
+        target: /run/tls
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/jwt/public.pem
+        target: /run/secrets/jwt_public.pem
+        read_only: true
+        bind:
+          create_host_path: false
     depends_on:
-      - backend
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - private_api
+      - database
+      - messaging
+
+  operation:
+    build:
+      context: ./services/operation
+    # Lab 5 (Load Balancer): el gateway reparte entre las réplicas con
+    # least_conn. Todas comparten prometeo_operation; el replay DPoP vive en
+    # la base, no en memoria. OPERATION_REPLICAS=1 reproduce la línea base.
+    deploy:
+      replicas: ${OPERATION_REPLICAS:-3}
+    user: "${PROMETEO_RUNTIME_UID:?Falta UID no root preparado}:${PROMETEO_RUNTIME_GID:?Falta GID preparado}"
+    environment:
+      PROMETEO_ENV: ${PROMETEO_ENV:?Se requiere entorno explícito}
+      OPERATION_DATABASE_URL: >-
+        host=postgres port=5432 dbname=prometeo_operation
+        user=${PROMETEO_OPERATION_DB_USER:?Falta usuario operación}
+        password=${PROMETEO_OPERATION_DB_PASSWORD:?Falta secreto operación}
+        sslmode=verify-full sslrootcert=/run/tls/ca.crt connect_timeout=5
+      OPERATION_TLS_CERT_FILE: /run/tls/operation.crt
+      OPERATION_TLS_KEY_FILE: /run/tls/operation.key
+      JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public.pem
+      JWT_KEY_ID: ${JWT_KEY_ID:?Falta kid}
+      JWT_ISSUER: ${JWT_ISSUER:?Falta emisor}
+      PUBLIC_API_ORIGIN: ${PUBLIC_API_ORIGIN:?Falta origen HTTPS externo}
+      DPOP_MAX_AGE_SECONDS: ${DPOP_MAX_AGE_SECONDS:-60}
+    # services.env (0600) aporta OPERATION_RABBITMQ_* (eventos) y
+    # OPERATION_PERMISSIONS_RABBITMQ_* (RPC P5b). Sin el archivo, ambos
+    # consumidores quedan deshabilitados y HTTPS sigue operativo.
+    env_file:
+      - path: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/rabbitmq/services.env
+        required: false
+    volumes:
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/tls/operation
+        target: /run/tls
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/jwt/public.pem
+        target: /run/secrets/jwt_public.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/ca/ca.crt
+        target: /run/tls-rabbitmq/ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - private_api
+      - database
+      - messaging
+
+  reports:
+    build:
+      context: ./services/reports
+    user: "${PROMETEO_RUNTIME_UID:?Falta UID no root preparado}:${PROMETEO_RUNTIME_GID:?Falta GID preparado}"
+    environment:
+      PROMETEO_ENV: ${PROMETEO_ENV:?Se requiere entorno explícito}
+      REPORTS_TLS_CERT_FILE: /run/tls/reports.crt
+      REPORTS_TLS_KEY_FILE: /run/tls/reports.key
+      JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public.pem
+      JWT_KEY_ID: ${JWT_KEY_ID:?Falta kid}
+      JWT_ISSUER: ${JWT_ISSUER:?Falta emisor}
+      PUBLIC_API_ORIGIN: ${PUBLIC_API_ORIGIN:?Falta origen HTTPS externo}
+      DPOP_MAX_AGE_SECONDS: ${DPOP_MAX_AGE_SECONDS:-60}
+    # services.env (0600) aporta REPORTS_MONGO_* y REPORTS_RABBITMQ_*.
+    # Sin el archivo falta la URL de MongoDB y el arranque se rechaza; con
+    # MongoDB caído pero configurado, /health responde 503.
+    env_file:
+      - path: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/rabbitmq/services.env
+        required: false
+    volumes:
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/tls/reports
+        target: /run/tls
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/jwt/public.pem
+        target: /run/secrets/jwt_public.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/ca/ca.crt
+        target: /run/tls-rabbitmq/ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      mongo:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - private_api
+      - analytics
+      - messaging
+
+  realtime:
+    build:
+      context: ./services/realtime
+    profiles:
+      - realtime
+    user: "${PROMETEO_RUNTIME_UID:?Falta UID no root preparado}:${PROMETEO_RUNTIME_GID:?Falta GID preparado}"
+    environment:
+      PROMETEO_ENV: ${PROMETEO_ENV:?Se requiere entorno explícito}
+      REALTIME_TLS_CERT_FILE: /run/tls/realtime.crt
+      REALTIME_TLS_KEY_FILE: /run/tls/realtime.key
+      REALTIME_JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public.pem
+      REALTIME_JWT_KEY_ID: ${JWT_KEY_ID:?Falta kid}
+      REALTIME_JWT_ISSUER: ${JWT_ISSUER:?Falta emisor}
+      REALTIME_PUBLIC_ORIGIN: ${REALTIME_PUBLIC_ORIGIN:-wss://localhost:9443}
+      REALTIME_LISTEN_PORT: 8443
+      REALTIME_DPOP_MAX_AGE_SECONDS: ${DPOP_MAX_AGE_SECONDS:-60}
+    # services.env (0600) aporta REALTIME_RABBITMQ_* (sesión/revocación en P2b)
+    # y REALTIME_OPERATION_RABBITMQ_* (permisos/eventos en operación). Sin el
+    # archivo arranca degradado: handshakes 4401 y suscripciones sin autorizar.
+    env_file:
+      - path: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/rabbitmq/services.env
+        required: false
+    ports:
+      - "${REALTIME_HTTPS_BIND:-127.0.0.1}:${REALTIME_HTTPS_PORT:-9443}:8443"
+    volumes:
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/tls/realtime
+        target: /run/tls
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/jwt/public.pem
+        target: /run/secrets/jwt_public.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/ca/ca.crt
+        target: /run/tls-rabbitmq/ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      postgres:
+        condition: service_healthy
+      identity:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - wss_edge
+      - wss_messaging
+
+  gateway:
+    build:
+      context: ./api_gateway
+      target: runtime
+    environment:
+      PUBLIC_API_AUTHORITY: ${PUBLIC_API_AUTHORITY:?Falta autoridad HTTPS externa}
+    ports:
+      - "${PUBLIC_HTTPS_PORT:-8443}:443"
+    volumes:
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/tls/gateway
+        target: /run/tls
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/nginx/cors_origins.conf
+        target: /etc/nginx/cors/origins.conf
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      identity:
+        condition: service_started
+      catalog:
+        condition: service_started
+      operation:
+        condition: service_started
+      reports:
+        condition: service_started
+    networks:
+      - https_edge
+      - private_api
+
+  # Descubrimiento LAN por UDP broadcast. Comparte la red del host para
+  # anunciar la IP de la interfaz correcta en cualquier red, sin DNS ni IP fija.
+  discovery:
+    build:
+      context: ./services/discovery
+    network_mode: host
+    user: "${PROMETEO_RUNTIME_UID:?Falta UID no root preparado}:${PROMETEO_RUNTIME_GID:?Falta GID preparado}"
+    environment:
+      PROMETEO_ENV: ${PROMETEO_ENV:?Se requiere entorno explícito}
+      PUBLIC_API_ORIGIN: ${PUBLIC_API_ORIGIN:?Falta origen HTTPS externo}
+      REALTIME_PUBLIC_ORIGIN: ${REALTIME_PUBLIC_ORIGIN:-wss://localhost:9443}
+      PROMETEO_DISCOVERY_PORT: ${PROMETEO_DISCOVERY_PORT:-5354}
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+
+  # Broker AMQP 0-9-1/TLS de laboratorio. Sin puertos al host, sin management.
+  # Nombre de nodo fijo para que el volumen nombrado sobreviva a recreaciones.
+  rabbitmq:
+    image: rabbitmq:4.4.1@sha256:aa82e78ca0dfa59f4eeb9e8086ac7b5c8e0b31a7bb978d948c6d32756802fb27
+    hostname: rabbitmq
+    # Envuelve el entrypoint de la imagen para copiar el material TLS con el
+    # propietario y modo que necesita el usuario rabbitmq (999:999).
+    entrypoint:
+      - /usr/local/bin/prometeo-rabbitmq-entrypoint.sh
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/tls/rabbitmq
+        target: /run/tls-in
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./infrastructure/rabbitmq/entrypoint.sh
+        target: /usr/local/bin/prometeo-rabbitmq-entrypoint.sh
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./infrastructure/rabbitmq/rabbitmq.conf
+        target: /etc/rabbitmq/rabbitmq.conf
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./infrastructure/rabbitmq/definitions.json
+        target: /etc/rabbitmq/definitions.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./infrastructure/rabbitmq/enabled_plugins
+        target: /etc/rabbitmq/enabled_plugins
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD
+        - rabbitmq-diagnostics
+        - -q
+        - ping
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+    networks:
+      - messaging
+      - wss_messaging
 
 volumes:
-  wrangler-state:
-  mongo-data:
+  identity_cluster_data:
+  rabbitmq_data:
+  reports_data:
+
+networks:
+  # Cada entrada publicada tiene su propia red de borde.
+  https_edge:
+  wss_edge:
+  private_api:
+    internal: true
+  database:
+    internal: true
+  messaging:
+    internal: true
+  # RabbitMQ es el único punto común entre WSS y la mensajería de las API.
+  wss_messaging:
+    internal: true
+  analytics:
+    internal: true
