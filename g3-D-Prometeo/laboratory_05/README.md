@@ -30,16 +30,6 @@ el cliente administrativo.
 
 **Patrón seleccionado:** Load Balancer sobre el servicio `operation`.
 
-**Reparto del trabajo:**
-
-| Rol | Responsabilidad |
-| :--- | :--- |
-| P1 | Implementación del patrón (Compose, NGINX, pruebas del gateway, decisión 0007) |
-| P2 | Plan JMeter con firma DPoP |
-| P3 | Servidor de pruebas, datos y monitoreo |
-| P4 | Ejecución de las pruebas, tabla, gráficos y análisis de la rodilla |
-| P5 | Diagrama, integración de este README, PDF y Pull Request |
-
 ---
 
 # 2. Architectural view
@@ -76,9 +66,7 @@ flowchart LR
     style O3 fill:#fde7c8,stroke:#d9822b
 ```
 
-Los elementos en naranja son los nuevos. P5 debe pasar este cambio a la vista
-C&C oficial (`diagrams/Components-and-connectors-view.png`) con las mismas
-etiquetas en el conector.
+Los elementos en naranja son los nuevos. La implementacion solo es un cambio dentro del API Gateway.
 
 ## 2.2 Componentes afectados
 
