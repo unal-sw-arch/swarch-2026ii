@@ -276,11 +276,13 @@ el stack completo y los usuarios de desarrollo.
 | `scripts/local/test_compose.py` | 31 de 33. Las 2 que fallan revisan que un script tenga permisos `0755`; en la copia de prueba quedó con `0775`. No es un fallo del cambio |
 | Plan JMeter P2: smoke temporal aislado, 1 réplica | 20 logins secuenciales y 60 s con 1 usuario: 343 ciclos completos (201/200/200), 1029 peticiones, 0 errores, p95 66 ms. En base: 343 pedidos cerrados, 1029 líneas y 343 pagos. Evidencia sanitizada en [`tests/performance/results/`](../tests/performance/results/) |
 | Plan JMeter P2: negativas TLS reales en loopback | Acepta CA confiada con SAN de IP; rechaza CA ajena y hostname incorrecto como `CLIENT_TLS_ERROR` sin alcanzar el handler |
+| Plan JMeter P2: humo en el entorno de medición | Con 1 réplica, 5/5 y 10/10 ciclos (201/200/200). Con 3 réplicas, 30/30 ciclos repartidos entre las tres IP |
+| Plan JMeter P3: WSS con 3 réplicas | 30/30 pedidos con `order.created`, `order.item_added` y `order.closed`; reparto 29/32/29 entre las tres réplicas |
+| Plan JMeter P4: matriz de carga | Ocho corridas válidas (4 niveles × 2 fases); resultados en la sección 8 |
 
-Falta ejecutar en el servidor real la comprobación de eventos por WSS a las
-tablets con varias réplicas, que `environment/smoke_realtime.py` ya automatiza,
-junto con el cliente Flutter real en dispositivos contra este stack y la misma
-prueba de humo en el servidor Linux donde se va a medir.
+Falta ejecutar la comprobación WSS con la app Flutter real en tablets contra
+este stack; el script ya la automatiza y el procedimiento está en
+[`environment/README.md`](environment/README.md).
 
 ---
 
@@ -412,11 +414,11 @@ sustituyen las negativas TLS ni el smoke contra el entorno autorizado de P3.
 
 | Dato | Valor |
 | :--- | :--- |
-| Servidor (CPU, RAM, SO, versión de Docker) | [completar con `lscpu`, `free -h`, `docker version`] |
-| Commit medido antes / después | `df3cf1e` / [hash de la rama] |
-| Máquina de JMeter | [modelo, CPU, RAM, SO, versión de Java y JMeter] |
-| Red | [cable o Wi-Fi; JMeter debe estar en otra máquina de la LAN] |
-| Datos | 4 salones, 20 meseros asignados y 5 productos activos |
+| Servidor (CPU, RAM, SO, versión de Docker) | AMD Ryzen 9 6900HS, 12 CPU lógicas, 14.8 GiB, Arch Linux (kernel 7.3.6), Docker 29.10.1 / Compose 5.8.1 |
+| Commit medido antes / después | `df3cf1e` / `fb39e58` |
+| Máquina de JMeter | La misma máquina del servidor: AMD Ryzen 9 6900HS, 12 CPU lógicas, 14.8 GiB, Arch Linux, Java 21.0.10 y JMeter 5.6.3 |
+| Red | Loopback local (`https://127.0.0.1:8443`); generador y servidor comparten máquina |
+| Datos | 4 salones (`Lab5 Salon 1` a `Lab5 Salon 4`), 20 meseros intercalados y 5 productos activos |
 
 Las filas de la tabla se obtienen con
 `lab05 collect --json results/environment/server-before.json` (y
@@ -425,6 +427,11 @@ Las filas de la tabla se obtienen con
 
 Si JMeter corre en el mismo servidor, hay que declararlo como limitación y
 reservarle núcleos limitando la CPU de los contenedores con `cpus:` en Compose.
+En esta entrega JMeter se ejecutó en la misma máquina que el stack local,
+porque no hubo un servidor de mediciones separado. No se reservaron núcleos: el
+generador compitió con los servicios, aunque las dos fases sufrieron la misma
+condición. La CPU del generador se muestrea por proceso y las corridas que
+superan el 70 % se descartan.
 
 ## 7.4 Plan y niveles de carga
 
@@ -434,6 +441,9 @@ reservarle núcleos limitando la CPU de los contenedores con `cpus:` en Compose.
   entradas; no usar el `.jmx` aislado con listeners o propiedades desconocidos.
 - Niveles: 1, 10, 25, 50, 100, 200 y 500 usuarios. Son los de la guía (1, 50,
   200, 500) más intermedios para ubicar la rodilla en un intervalo estrecho.
+- En esta entrega se miden 1, 50, 200 y 500 usuarios, los cuatro niveles de la
+  guía, para completar la matriz antes y después en el tiempo disponible. Los
+  intermedios se agregan solo si la rodilla queda en un hueco.
 - Cada nivel: 30 s de calentamiento con **1 usuario**, 30 s de subida hasta la
   carga elegida y 2 minutos estables. `duration=180` es el total **nominal**.
   El login queda fuera; se termina el ciclo de calentamiento antes de iniciar la
@@ -445,7 +455,9 @@ reservarle núcleos limitando la CPU de los contenedores con `cpus:` en Compose.
   tardíos tras el drenaje. Debe verificar la integridad de evidencia y la carga
   alcanzada; la duración configurada no demuestra por sí sola concurrencia real.
 - Se corren en el mismo orden antes y después.
-- Repeticiones: [número de corridas por nivel]. La guía recomienda 3.
+- Repeticiones: una por nivel y fase en esta entrega. La guía recomienda 3;
+  con una sola no se estima la variabilidad y queda declarado como limitación
+  en la sección 9.
 
 El CSV de P3 (`.local/lab05/waiters.csv`, con encabezado
 `username,password,user_id,hall_id,product_id_1…product_id_5`) se acepta tal
@@ -500,9 +512,39 @@ JMeter se usa `monitor --host-only` para registrar la CPU del generador.
 
 # 8. Results
 
-**Estado de la medición.** P2 publicó el plan de JMeter y una muestra de humo
-de un usuario. Las corridas comparables del entorno de la sección 7 siguen
-pendientes. La muestra verifica el formato de los archivos de evidencia.
+**Estado de la medición.** Las ocho corridas de la matriz (cuatro niveles por fase)
+se ejecutaron el 9 de diciembre de 2026 en el entorno de la sección 7. Todas
+las corridas son válidas según el validador de P2: fases coherentes, cohorte no
+vacía y CPU del proceso generador por debajo del 70 %. Los valores de esta
+sección salen de esos `.jtl` y coinciden con una verificación independiente que
+recalcula las métricas sin usar el analizador.
+
+| Fase | Usuarios activos | Subida / ventana estable | Latencia promedio (ms) | p95 (ms) | Throughput (req/s) | Errores (%) |
+| :--- | ---: | :--- | ---: | ---: | ---: | ---: |
+| Antes | 1 | 30 s / 2 min | 56,3 | 65 | 17,5 | 0,00 |
+| Antes | 50 | 30 s / 2 min | 1.009,5 | 1.136 | 33,7 | 91,59 |
+| Antes | 200 | 30 s / 2 min | 1.759,7 | 1.891 | 19,8 | 98,99 |
+| Antes | 500 | 30 s / 2 min | 1.874,8 | 2.132 | 20,1 | 99,03 |
+| Después | 1 | 30 s / 2 min | 53,8 | 62 | 18,3 | 0,00 |
+| Después | 50 | 30 s / 2 min | 677,4 | 835 | 73,7 | 0,00 |
+| Después | 200 | 30 s / 2 min | 3.312,8 | 3.791 | 30,7 | 98,18 |
+| Después | 500 | 30 s / 2 min | 5.667,7 | 6.209 | 18,2 | 99,16 |
+
+El promedio y el p95 usan solo peticiones exitosas y el throughput cuenta
+éxitos por segundo de ventana estable. Todos los errores medidos son HTTP 503;
+no aparecieron timeouts, errores TLS ni rechazos de conexión.
+
+**Gráficos**, con las series antes y después en la misma escala:
+
+- [`p95.svg`](../tests/performance/results/p4/p95.svg): p95 contra usuarios activos.
+- [`throughput.svg`](../tests/performance/results/p4/throughput.svg): throughput contra usuarios activos.
+- [`errores.svg`](../tests/performance/results/p4/errores.svg): porcentaje de errores contra usuarios activos.
+
+Los archivos completos de esta corrida están en
+[`tests/performance/results/p4/`](../tests/performance/results/p4/):
+`resultados.csv`, `errores.csv`, `resumen.md` y los tres gráficos. Los `.jtl`
+crudos y el monitoreo quedan fuera del repositorio por tamaño y porque
+describen el equipo de medición.
 
 La tabla y los gráficos de esta sección se generan con
 [`tests/performance/analyze.py`](../tests/performance/analyze.py) a partir de su
@@ -532,6 +574,10 @@ La muestra de humo de 60 s queda fuera de la tabla comparativa.
 ```bash
 python3 tests/performance/analyze.py results/corridas.csv --output results/p4
 ```
+
+La salida de esta entrega está en
+[`tests/performance/results/p4/`](../tests/performance/results/p4/), junto a
+los resultados de P2.
 
 El analizador escribe `resultados.csv`, `errores.csv`, `resumen.md` y tres
 gráficos SVG (`p95.svg`, `throughput.svg`, `errores.svg`). El resumen incluye
@@ -564,39 +610,100 @@ repítelos en las dos fases.
 
 # 9. Discussion
 
-El balanceo distribuyó las peticiones de la prueba de humo entre las tres
-réplicas (sección 5.4). Quedan por medir la diferencia de latencia, throughput
-y errores bajo carga, la posición de la rodilla y el cumplimiento de las metas
-a 500 usuarios.
+**Qué mejoró.** Con tres réplicas desaparecieron los 503 en 50 usuarios: la
+tasa de error pasó de 91,59 % a 0,00 % y el throughput de 33,7 a 73,7
+peticiones exitosas por segundo, unas 2,2 veces más. En 200 usuarios el
+throughput subió de 19,8 a 30,7 req/s. En 1 usuario no hubo diferencia
+apreciable (17,5 frente a 18,3 req/s); el balanceo no aporta cuando no hay
+contención.
 
-Para interpretar la rodilla, compara los registros de CPU de `operation`,
-PostgreSQL y el host, y las conexiones a PostgreSQL en la misma ventana que
-cada `.jtl`. Reporta la distribución de peticiones como observación del log
-del gateway. Sustenta cualquier inferencia de saturación con el recurso que
-alcanzó su límite y la coincidencia temporal con el deterioro de las métricas.
+**Qué empeoró o no cambió.** Por encima de la rodilla el sistema sigue
+saturado: en 200 y 500 usuarios la tasa de error ronda el 99 % en ambas
+fases. El p95 de las peticiones exitosas empeora en la fase después (3.313 ms
+frente a 1.760 ms en 200 usuarios; 5.668 ms frente a 1.875 ms en 500). Es un
+efecto de composición: al haber muchas más peticiones en vuelo, las pocas que
+terminan bien esperan más, y antes la mayoría se descartaba de inmediato con un
+503.
 
-Registra las repeticiones válidas por carga, las diferencias entre las
-máquinas de prueba y el uso de 20 sesiones para hasta 500 usuarios virtuales.
-El flujo usa pedidos externos. La distribución de bloqueos y el rendimiento
-de pedidos de mesa requieren una medición específica.
+**La rodilla.** Antes está **entre 1 y 50 usuarios**: en 50 ya se supera el 1 %
+de errores. Después se mueve a **entre 50 y 200**. El intervalo se acota con
+los cuatro niveles de la guía; agregar 25 y 100 lo estrecharía.
+
+**Qué recurso se saturó** (monitoreo cada 5 s, mismo intervalo que cada `.jtl`):
+
+| Fase, usuarios | CPU host (media/máx) | CPU `operation` (media/máx) | CPU PostgreSQL (media/máx) |
+| :--- | ---: | ---: | ---: |
+| Antes, 1 | 31,6 / 41,2 % | 41,9 / 45,6 % | 63,9 / 75,2 % |
+| Antes, 50 | 45,2 / 53,8 % | 102,0 / 125,5 % | 116,3 / 142,1 % |
+| Antes, 200 | 75,2 / 91,9 % | 167,4 / 228,8 % | 95,0 / 132,1 % |
+| Antes, 500 | 76,9 / 96,5 % | 169,9 / 227,9 % | 93,4 / 130,8 % |
+| Después, 1 | 24,1 / 36,1 % | 13,8 / 16,5 % | 61,1 / 65,5 % |
+| Después, 50 | 73,5 / 91,9 % | 73,8 / 104,3 % | 260,5 / 349,8 % |
+| Después, 200 | 83,3 / 99,8 % | 72,8 / 99,7 % | 164,6 / 344,0 % |
+| Después, 500 | 85,7 / 100,0 % | 67,1 / 97,0 % | 109,1 / 346,7 % |
+
+La CPU de `docker stats` está en porcentaje de un núcleo, por eso supera 100 %.
+
+**Observación.** Antes de la rodilla se saturó la CPU de `operation`: con una
+réplica y dos hilos de trabajo, el contenedor ya usaba más de un núcleo en 50
+usuarios y devolvía 503. Después, la CPU de `operation` se reparte entre tres
+contenedores y el recurso que domina pasa a ser PostgreSQL, con medias de 2,6
+núcleos en 50 usuarios. En 200 y 500 el techo es la CPU total del host, que
+roza el 100 %.
+
+**Inferencia.** Que la rodilla se mueva de "antes de 50" a "entre 50 y 200" es
+consistente con que el cuello estuviera en `operation` y se haya repartido. Que
+no llegue a triplicarse se explica porque PostgreSQL es único, cada petición
+abre su propia conexión TLS y las escrituras se serializan por la fila `hall`
+(`SELECT ... FOR UPDATE`). El límite de conexiones (100) no se alcanzó: el
+monitoreo registró como máximo 3 sesiones activas, muy por debajo.
+
+**Limitaciones del experimento.**
+
+- Una sola repetición por nivel y fase; no se estima variabilidad. La guía
+  recomienda tres.
+- JMeter corrió en la misma máquina que el servidor, en loopback. La CPU del
+  proceso generador no pasó del 32,4 %, pero la CPU del host superó el 70 % en
+  los niveles de 200 y 500, así que esas filas describen una máquina
+  compartida y no un generador dedicado.
+- Cuatro niveles (1, 50, 200, 500) en vez de siete; la rodilla queda como
+  intervalo.
+- 20 sesiones reales para hasta 500 usuarios virtuales, con los meseros
+  intercalados entre 4 salones.
+- El flujo usa pedidos externos. Los pedidos de mesa compiten por bloqueos de
+  la fila `hall` y requieren una medición específica.
+- El respaldo se restauró antes de cada fase, no antes de cada nivel.
 
 ---
 
 # 10. Recommendations
 
-Estas recomendaciones quedan sujetas a lo que muestren las corridas:
+Estas recomendaciones se derivan de los resultados de la sección 8 y del
+monitoreo de la sección 9:
 
-1. **Evaluar un pool de conexiones a PostgreSQL** si el deterioro coincide con
-   presión en la base o alta rotación de conexiones. Repite la misma carga con
-   un pool acotado y compara p95, throughput y conexiones pico entre todas las
-   réplicas.
-2. **Medir `keepalive` entre NGINX y `operation`** si los registros y una
-   medición del tramo gateway-servicio muestran un costo alto de las
-   conexiones TLS. Evalúalo como cambio independiente, con la misma cantidad
-   de réplicas, y verifica la política de reintento de los POST.
-3. **Medir carga concentrada en un solo salón** y comparar con los cuatro
-   salones. Registra esperas por bloqueo de filas para estimar el efecto de
-   serializar escrituras del mismo salón.
+1. **Pool de conexiones a PostgreSQL en `operation`.** Es la acción con más
+   respaldo: en la fase después PostgreSQL promedió 2,6 núcleos en 50 usuarios
+   mientras `operation` quedó en 0,7 núcleos por contenedor, y cada petición
+   abre su propia conexión TLS. Reutilizar conexiones debería reducir ese
+   costo, y la prueba debe repetir la misma carga con el mismo número de
+   réplicas para aislar el efecto.
+2. **Medir `keepalive` entre NGINX y `operation`.** El tramo
+   gateway-servicio hace un handshake TLS por petición; medirlo por separado
+   con la misma carga y las mismas réplicas dice cuánto de la latencia del
+   nivel 1 (unos 54 ms) es ese handshake. Debe conservarse la política de no
+   reintentar POST.
+3. **Medir carga concentrada en un solo salón.** Las escrituras se serializan
+   por la fila `hall`; con los 20 meseros repartidos en 4 salones la
+   contención está repartida. Una corrida con todos los usuarios en un solo
+   salón estimaría el costo real de esa serialización, que hoy no se midió.
+4. **Repetir con tres repeticiones y con JMeter en una máquina separada.**
+   Con una sola repetición y el generador compartiendo host no se estima
+   variabilidad ni se descarta del todo la interferencia del generador en 200
+   y 500 usuarios.
+
+No se recomienda agregar más réplicas de `operation` como primera medida: en
+50 usuarios el cuello ya se había movido a PostgreSQL, y en 200 y 500 el techo
+es la CPU del host. Más réplicas no atacarían ninguno de esos dos límites.
 
 ---
 

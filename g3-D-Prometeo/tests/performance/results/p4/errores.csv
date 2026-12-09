@@ -1,0 +1,6 @@
+Fase,Usuarios,Tipo,Ocurrencias,% de peticiones
+Después,200,HTTP 503,198724,98.177
+Después,500,HTTP 503,257738,99.160
+Antes,50,HTTP 503,43989,91.588
+Antes,200,HTTP 503,231519,98.985
+Antes,500,HTTP 503,245476,99.027
