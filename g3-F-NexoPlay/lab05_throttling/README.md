@@ -15,6 +15,7 @@ evidencia funcional y sus límites en [VALIDATION.md](VALIDATION.md).
 | Integrantes | Cristian Steven Motta Ojeda; Juan José Martin Vargas; Camilo Andrés Medina Sánchez; Nicolás Andrés Bolaños Fernández |
 | Proyecto | NexoPlay, plataforma de video bajo demanda |
 | Patrón seleccionado | **Throttling** (táctica: Manage Work Requests, con Bound Queue Sizes) |
+| Pull Request | https://github.com/unal-sw-arch/swarch-2026ii/pull/36 |
 
 ## 2. Vista arquitectónica (C&C)
 
