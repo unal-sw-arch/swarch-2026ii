@@ -185,6 +185,11 @@ services:
   operation:
     build:
       context: ./services/operation
+    # Lab 5 (Load Balancer): el gateway reparte entre las réplicas con
+    # least_conn. Todas comparten prometeo_operation; el replay DPoP vive en
+    # la base, no en memoria. OPERATION_REPLICAS=1 reproduce la línea base.
+    deploy:
+      replicas: ${OPERATION_REPLICAS:-3}
     user: "${PROMETEO_RUNTIME_UID:?Falta UID no root preparado}:${PROMETEO_RUNTIME_GID:?Falta GID preparado}"
     environment:
       PROMETEO_ENV: ${PROMETEO_ENV:?Se requiere entorno explícito}

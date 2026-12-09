@@ -21,6 +21,14 @@ Contrato vinculante: [`docs/contratos/identidad.md`](../docs/contratos/identidad
 - `/api/v1/operation` y `/api/v1/reports` conservan ruta, método y cuerpo hacia
   operación y reportes. Sus excepciones exactas `.../health` se reescriben a
   `/health` del servicio correspondiente.
+- Operación se atiende con el `upstream operation_pool` (Lab 5, patrón Load
+  Balancer, [decisión 0007](../docs/arquitectura/decisiones/0007_balanceo_operation_lab05.md)):
+  `least_conn` entre las réplicas que devuelve el DNS de Docker
+  (`resolver 127.0.0.11`, `server operation:8080 resolve`), health check
+  pasivo `max_fails=2 fail_timeout=10s` y sin reenvío de POST a otra réplica.
+  El número de réplicas lo fija `OPERATION_REPLICAS` en Compose (3 por
+  defecto). No hay `keepalive` hacia las réplicas: cada petición abre su
+  conexión TLS, igual que antes del balanceo.
 - Cualquier otra ruta devuelve 404, incluido `/api/v1/auth/register`.
 - Una DPoP con coma, incluidas cabeceras duplicadas concatenadas por NGINX,
   se rechaza antes del upstream con 401 `INVALID_DPOP_PROOF`.
@@ -53,8 +61,15 @@ No hay descubrimiento de IP, cambios de truststore ni despliegue automático.
 ```sh
 python3 -B scripts/local/prepare_dev.py --host DIRECCION_LAN
 docker compose --env-file .local/dev.env config --quiet
-docker build --target config-test --tag prometeologin-gateway:config-test api_gateway
+docker build --target config-test \
+  --add-host identity=127.0.0.1 --add-host catalog=127.0.0.1 \
+  --add-host reports=127.0.0.1 \
+  --tag prometeologin-gateway:config-test api_gateway
 ```
+
+BuildKit monta `/etc/hosts` en solo lectura durante el build; `--add-host`
+permite que `nginx -t` resuelva los upstream estáticos. `operation` no lo
+necesita porque su `upstream` se resuelve en tiempo de ejecución.
 
 `DIRECCION_LAN` es un marcador, no un nombre sugerido: sustituirlo por la IP/DNS
 real. Para web, añadir cada `--cors-origin https://HOST_WEB:PUERTO`.
@@ -102,15 +117,16 @@ resolver nuevamente su nombre.
 
 ## Logs y comprobación
 
-Access log JSON: IP, método, **path sin query**, estado y estado del upstream;
-en runtime sale por stdout. No registra cuerpos, Authorization ni DPoP.
+Access log JSON: IP, método, **path sin query**, estado, estado del upstream y
+dirección de la réplica que atendió (`upstream`); en runtime sale por stdout. No registra cuerpos, Authorization ni DPoP.
 Se descarta el error log interno de NGINX porque puede incluir la línea completa
 de la solicitud, con queries sensibles. Esto limita el diagnóstico: usar estados
 y `/health`, nunca activar trazas con credenciales reales.
 
-La etapa Docker `config-test` ejecuta `nginx -t` y quince pruebas sobre NGINX real
+La etapa Docker `config-test` ejecuta `nginx -t` y dieciséis pruebas sobre NGINX real
 con un certificado efímero, HTTPS validado, sin upstream simulado y sin publicar
 puertos. Comprueba preflight/CORS, DPoP duplicada, rutas retiradas, logs seguros,
-configuración de verificación upstream y el borde `/api/v1/identity`.
+configuración de verificación upstream, el pool balanceado de operación y el
+borde `/api/v1/identity`.
 **No prueba la conexión real con Drogon ni PostgreSQL**: esa aceptación queda
 para integración.
