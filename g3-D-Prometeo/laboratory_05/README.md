@@ -503,6 +503,10 @@ con transporte falso tampoco cuentan como smoke ni medición.
   para no dejar contraseñas o tokens en los resultados. El
   [perfil primario seguro](../tests/performance/safe_results.properties)
   se aplica mediante el ejecutor de P2; desactivar solo las cabeceras no basta.
+- El respaldo se restaura antes de cada fase y al terminar la medición se
+  devuelve el entorno a ese estado. Los pedidos, pagos y eventos generados por
+  la carga no se borran a mano: se descartan al descartar el stack temporal
+  (`docker compose down -v`) después de guardar la evidencia privada.
 
 [`environment/monitor.py`](environment/monitor.py) produce `host.csv`,
 `containers.csv`, `postgres.csv` y `meta.json` por corrida; en la máquina de
@@ -543,8 +547,8 @@ no aparecieron timeouts, errores TLS ni rechazos de conexión.
 Los archivos completos de esta corrida están en
 [`tests/performance/results/p4/`](../tests/performance/results/p4/):
 `resultados.csv`, `errores.csv`, `resumen.md` y los tres gráficos. Los `.jtl`
-crudos y el monitoreo quedan fuera del repositorio por tamaño y porque
-describen el equipo de medición.
+crudos, el monitoreo y el respaldo se conservan como evidencia privada fuera
+del repositorio, porque pesan decenas de MB y describen el equipo de medición.
 
 La tabla y los gráficos de esta sección se generan con
 [`tests/performance/analyze.py`](../tests/performance/analyze.py) a partir de su
