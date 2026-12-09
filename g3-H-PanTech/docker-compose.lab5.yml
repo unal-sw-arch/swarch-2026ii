@@ -1,0 +1,99 @@
+# =============================================================================
+# Panadería Express — Laboratorio 5: patrón Load Balancer
+#
+# Overlay que se aplica SOBRE docker-compose.p2.yml. No reemplaza el compose
+# base: agrega un balanceador y dos réplicas del Order Service, y redirige el
+# upstream del API Gateway al balanceador.
+#
+# Fase "after":
+#   docker compose -f docker-compose.p2.yml -f docker-compose.lab5.yml \
+#     --env-file .env.lab5 up -d --build
+#
+# Fase "before" (baseline, sin balanceador):
+#   docker compose -f docker-compose.p2.yml --env-file .env.lab5 up -d --build
+#
+# El plan JMeter es el mismo en ambas fases; solo cambia el stack.
+# =============================================================================
+
+name: ${COMPOSE_PROJECT_NAME:-panaderia-p2}
+
+# -----------------------------------------------------------------------------
+# Réplicas de Order Service
+#
+# La réplica 1 es el servicio `order-service` del compose base: conserva su
+# entrypoint, que aplica `alembic upgrade head` y siembra el menú una sola vez.
+#
+# Las réplicas 2 y 3 arrancan uvicorn directamente para NO ejecutar migraciones
+# en paralelo (carrera sobre el esquema) y desactivan el seed (Mongo ya sembrado).
+# Son stateless: comparten PostgreSQL, MongoDB y Redis. El relay del outbox usa
+# `FOR UPDATE SKIP LOCKED`, por lo que varias réplicas no duplican eventos.
+# -----------------------------------------------------------------------------
+x-order-replica-command: &order-replica-command
+  ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+
+x-order-replica-environment: &order-replica-environment
+  SEED_MENU: "false"
+
+services:
+  order-service-2:
+    extends:
+      file: docker-compose.p2.yml
+      service: order-service
+    container_name: panaderia-p2-order-service-2
+    command: *order-replica-command
+    environment: *order-replica-environment
+
+  order-service-3:
+    extends:
+      file: docker-compose.p2.yml
+      service: order-service
+    container_name: panaderia-p2-order-service-3
+    command: *order-replica-command
+    environment: *order-replica-environment
+
+  # ---------------------------------------------------------------------------
+  # Balanceador de carga: HAProxy
+  #
+  # - balance leastconn: asigna cada request a la réplica con menos conexiones.
+  # - health check activo GET /health cada 2 s (fall 3, rise 2).
+  # - resuelve los nombres de servicio con el DNS interno de Docker (127.0.0.11)
+  #   y refresca IPs si un contenedor se recrea.
+  # - escucha en app-net:8081 (solo alcanzable desde el API Gateway).
+  # - consola de estadísticas en :8404 (publicada solo en loopback).
+  # ---------------------------------------------------------------------------
+  order-lb:
+    image: haproxy:2.8-alpine
+    container_name: panaderia-p2-order-lb
+    restart: unless-stopped
+    volumes:
+      - ./infrastructure/lab5/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - "127.0.0.1:${LAB5_LB_STATS_PORT:-8404}:8404"
+    depends_on:
+      order-service:
+        condition: service_started
+      order-service-2:
+        condition: service_started
+      order-service-3:
+        condition: service_started
+    networks:
+      - app-net
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8404/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ---------------------------------------------------------------------------
+  # API Gateway: apunta su upstream de pedidos al balanceador y eleva los
+  # límites de tasa para el experimento (idéntico en before/after vía .env.lab5).
+  # ---------------------------------------------------------------------------
+  api-gateway:
+    environment:
+      ORDER_URL: http://order-lb:8081
+      RATE_LIMIT_USER_PER_MINUTE: ${RATE_LIMIT_USER_PER_MINUTE:-10000000}
+      RATE_LIMIT_IP_PER_MINUTE: ${RATE_LIMIT_IP_PER_MINUTE:-10000000}
+    depends_on:
+      order-lb:
+        condition: service_started

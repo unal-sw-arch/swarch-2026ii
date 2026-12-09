@@ -1,0 +1,78 @@
+@startuml arquitectura-despues
+!theme plain
+skinparam componentStyle rectangle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+title Panadería Express — C&C / despliegue DESPUÉS (Load Balancer)
+
+node "Máquina A — Docker Compose" {
+  node "edge-net" {
+    component "web-ssr\nNext.js :3000" as web
+    component "api-gateway\nGo :8080" as gw
+  }
+
+  node "app-net" {
+    component "identity-service\nKotlin :8002" as id
+    component "order-lb\nHAProxy :8081\nbalance leastconn\nhealth: GET /health" as lb
+    component "order-service-1\nFastAPI :8000" as ord1
+    component "order-service-2\nFastAPI :8000" as ord2
+    component "order-service-3\nFastAPI :8000" as ord3
+    component "kitchen-service\nPython :8001" as kit
+    component "reporting-service\nPython :8003" as rep
+    component "worker\nPython" as worker
+  }
+
+  node "data-net" {
+    database "PostgreSQL" as pg
+    database "MongoDB" as mongo
+    database "RustFS" as s3
+  }
+
+  node "cache-net" {
+    database "Redis" as redis
+  }
+
+  node "mq-net" {
+    queue "RabbitMQ" as mq
+  }
+}
+
+cloud "Máquina B — JMeter\n(generador de carga)" as jmeter
+
+jmeter --> gw : HTTP :8080\n/login /menu /orders
+web --> gw : HTTP
+gw --> id : /auth /users /roles
+gw --> lb : ORDER_URL\nhttp://order-lb:8081
+
+lb --> ord1 : leastconn
+lb --> ord2 : leastconn
+lb --> ord3 : leastconn
+
+gw --> kit : /queue
+gw --> rep : /history /reports
+
+ord1 --> pg : SQLAlchemy
+ord2 --> pg
+ord3 --> pg
+ord1 --> mongo
+ord2 --> mongo
+ord3 --> mongo
+ord1 --> mq : outbox (SKIP LOCKED)
+ord2 --> mq
+ord3 --> mq
+ord1 --> redis
+ord2 --> redis
+ord3 --> redis
+
+worker --> mq
+worker --> kit
+rep --> mongo
+rep --> s3
+
+note right of lb
+  Nuevo componente del patrón.
+  Solo alcanzable desde app-net;
+  consola de estadísticas en :8404.
+end note
+
+@enduml

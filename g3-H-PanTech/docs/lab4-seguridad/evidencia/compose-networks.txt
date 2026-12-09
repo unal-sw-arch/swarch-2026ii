@@ -1,0 +1,19 @@
+﻿Panadería Express — Laboratorio 4
+Matriz de redes por servicio (docker compose --profile init config)
+Fecha: 2026-12-04 21:52:00 -05:00
+
+api-gateway: app-net, cache-net, edge-net
+identity-service: app-net, cache-net, data-net
+kitchen-service: app-net, cache-net, data-net, mq-net
+mongodb: data-net
+order-service: app-net, cache-net, data-net, mq-net
+postgres: data-net
+rabbitmq: mq-net
+rabbitmq-init: mq-net
+redis: cache-net
+reporting-service: app-net, data-net
+rustfs: data-net
+rustfs-init: data-net
+rustfs-perms: data-net
+web-ssr: edge-net
+worker: app-net, cache-net, data-net, mq-net

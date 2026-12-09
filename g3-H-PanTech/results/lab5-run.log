@@ -1,0 +1,101 @@
+﻿**********************
+Inicio de la transcripción de Windows PowerShell
+Hora de inicio: 20261208191914
+Nombre de usuario: DESKTOP-09E225B\JaimeJaker
+Usuario RunAs: DESKTOP-09E225B\JaimeJaker
+Nombre de la configuración: 
+Máquina: DESKTOP-09E225B (Microsoft Windows NT 10.0.26100.0)
+Aplicación host: C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/performance/run-all.ps1 -Phases before -Users 500 -Repeats 3 -Levels 1,50,200,500 -SteadySeconds 120
+Id. de proceso: 22056
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Entorno guardado en F:\swarch-2026ii\g3-H-PanTech\docs\lab5-performance\evidence\environment.txt
+
+################ FASE before ################
+
+Smoke funcional (before)...
+
+Creando 500 usuarios de carga (before)...
+
+Calentamiento (before)...
+
+
+---- before | 150200500 usuarios ----
+**********************
+Inicio de la transcripción de Windows PowerShell
+Hora de inicio: 20261208200335
+Nombre de usuario: DESKTOP-09E225B\JaimeJaker
+Usuario RunAs: DESKTOP-09E225B\JaimeJaker
+Nombre de la configuración: 
+Máquina: DESKTOP-09E225B (Microsoft Windows NT 10.0.26100.0)
+Aplicación host: C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/performance/run-all.ps1
+Id. de proceso: 191244
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Niveles: 1, 50, 200, 500
+Entorno guardado en F:\swarch-2026ii\g3-H-PanTech\docs\lab5-performance\evidence\environment.txt
+
+################ FASE before ################
+
+Smoke funcional (before)...
+
+Creando 500 usuarios de carga (before)...
+
+Calentamiento (before)...
+
+
+---- before | 1 usuarios ----
+
+
+---- before | 50 usuarios ----
+
+
+---- before | 200 usuarios ----
+
+
+---- before | 500 usuarios ----
+
+
+################ FASE after ################
+
+Smoke funcional (after)...
+
+Creando 500 usuarios de carga (after)...
+
+Calentamiento (after)...
+
+
+---- after | 1 usuarios ----
+
+
+---- after | 50 usuarios ----
+
+
+---- after | 200 usuarios ----
+
+
+---- after | 500 usuarios ----
+
+
+Generando grÃ¡ficas...
+
+
+Matriz completa. Revisa results/summary.csv, results/*.png y docs/lab5-performance/evidence/.
+**********************
+Fin de la transcripción de Windows PowerShell
+Hora de finalización: 20261208214649
+**********************
