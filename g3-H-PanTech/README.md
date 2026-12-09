@@ -273,6 +273,8 @@ El despliegue del Prototipo 2 usa **12 contenedores** sobre Docker Compose y un 
 
 > **Laboratorio 4:** la red única original fue reemplazada por segmentación por zonas para impedir el acceso lateral desde `web-ssr` a las bases de datos. Ver la guía y la evidencia en [`docs/lab4-seguridad/README.md`](docs/lab4-seguridad/README.md).
 
+> **Laboratorio 5 (rendimiento y escalabilidad):** se agregó el patrón **Load Balancer** con HAProxy delante de tres réplicas de `order-service`, más un experimento JMeter antes/después sobre el flujo real de pedidos. Ver la guía, el método y las evidencias en [`docs/lab5-performance/README.md`](docs/lab5-performance/README.md).
+
 **Elementos:** un host Docker, cinco redes por zona, 12 contenedores, siete volúmenes persistentes y dos clientes externos (navegador y KDS/POS de escritorio).
 
 **Relaciones:** el navegador accede a `web-ssr`; el KDS/POS accede al Gateway; `web-ssr` accede al Gateway por la red interna; el Gateway enruta a los servicios de lógica; los servicios acceden a los almacenes y a RabbitMQ; RustFS publica el endpoint S3 para descargas firmadas; los volúmenes se montan en PostgreSQL, MongoDB, Redis, RustFS y RabbitMQ.
