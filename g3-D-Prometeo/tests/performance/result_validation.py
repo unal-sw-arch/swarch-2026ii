@@ -88,7 +88,10 @@ def analyse_results(path, metadata, *, users, warmup, rampup, duration):
             stamp = number(row["timeStamp"], 1)
             elapsed = number(row["elapsed"])
             group, total = number(row["grpThreads"], 1), number(row["allThreads"], 1)
-            if not group <= total <= users or row["success"] not in ("true", "false"):
+            # At thread-group shutdown JMeter can report grpThreads=80 with
+            # allThreads=79 for one final sample. Ordering is not an invariant;
+            # only the configured concurrency ceiling matters.
+            if max(group, total) > users or row["success"] not in ("true", "false"):
                 raise ValueError("INVALID_SAMPLE")
             if code not in SAFE_ERRORS and not re.fullmatch(r"[1-5][0-9]{2}", code):
                 raise ValueError("INVALID_RESPONSE_CODE")

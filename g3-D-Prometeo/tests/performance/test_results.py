@@ -58,6 +58,22 @@ class ResultsTests(unittest.TestCase):
             samples[1][field] = value
             self.assertFalse(self.evaluate(samples, phases)["valid"])
 
+    def test_concurrency_ceiling_allows_shutdown_artifact(self):
+        # Real JMeter output: one final sample reports grpThreads=80, allThreads=79.
+        samples, phases = self.baseline()
+        samples[1].update(grpThreads=80, allThreads=79)
+        vus = [dict(phase="load.vu", start_ms="", stable_start_ms="", end_ms="",
+                    drain_end_ms="", vu=vu, entered_ms=1000000, exited_ms=1060000)
+               for vu in range(100)]
+        jtl = self.fixture(samples, list(samples[0]))
+        metadata = self.fixture([phases[0], *vus], list(phases[0]))
+        self.assertTrue(analyse_results(jtl, metadata, users=100, warmup=0,
+                                        rampup=0, duration=60)["valid"])
+        samples[1].update(grpThreads=100, allThreads=101)
+        jtl = self.fixture(samples, list(samples[0]))
+        self.assertFalse(analyse_results(jtl, metadata, users=100, warmup=0,
+                                         rampup=0, duration=60)["valid"])
+
     def test_missing_late_or_early_vu_invalidates_without_moving_window(self):
         for field, value in (("entered_ms", 1000001), ("exited_ms", 1059999),
                              ("exited_ms", "")):
