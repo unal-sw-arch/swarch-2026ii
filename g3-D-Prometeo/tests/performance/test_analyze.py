@@ -11,8 +11,8 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
-from analyze import (Metrics, Run, Samples, analyze, find_knee, percentile_95,
-                     plot, read_runs, summarize, write_tables)
+from analyze import (Metrics, Run, Samples, analyze, find_knee, ladder,
+                     percentile_95, plot, read_runs, summarize, write_tables)
 from result_validation import JTL_FIELDS, PHASE_FIELDS
 
 RUN_FIELDS = ["phase", "users", "jtl", "phase_metadata", "peak_generator_cpu_pct"]
@@ -225,6 +225,24 @@ class AnalyzeTests(unittest.TestCase):
         self.assertEqual(percentile_95(Counter({10: 50, 20: 50}), 100), 20)
         self.assertEqual(percentile_95(Counter({100: 3, 200: 1}), 4), 200)
         self.assertIsNone(percentile_95(Counter(), 0))
+
+    def test_ladder_uses_only_measured_levels(self):
+        runs = [Run("before", users, Path("x.jtl"), Path("x.csv"), 0)
+                for users in (1, 50, 200, 500)]
+
+        self.assertEqual(ladder(runs), [1, 50, 200, 500])
+
+    def test_four_level_ladder_can_locate_a_knee(self):
+        series = {
+            1: self.metrics(successes=120, p95_ms=100),
+            50: self.metrics(successes=1440, p95_ms=110),
+            200: self.metrics(successes=1500, p95_ms=200),
+            500: self.metrics(successes=1600, p95_ms=400),
+        }
+
+        interval, _ = find_knee(series, [1, 50, 200, 500])
+
+        self.assertEqual(interval, (50, 200))
 
     def test_find_knee_detects_latency_wall_between_growing_levels(self):
         series = {

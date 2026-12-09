@@ -307,6 +307,11 @@ def plot(out, title, unit, metric, series, levels, knees, target):
     out.write_text("\n".join(svg) + "\n", encoding="utf-8")
 
 
+def ladder(runs):
+    """Solo los niveles medidos: los intermedios se agregan si hace falta."""
+    return sorted({run.users for run in runs})
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path, help="CSV con corridas y ventanas de medición")
@@ -317,7 +322,7 @@ def main():
         metrics, rejected = analyze(runs)
         if not metrics:
             raise ValueError("todas las corridas fueron descartadas por CPU del generador mayor que 70 %")
-        levels = sorted(LOAD_LEVELS | {run.users for run in runs})
+        levels = ladder(runs)
         series = {phase: {users: item for (stage, users), item in metrics.items() if stage == phase}
                   for phase in PHASES}
         knees = {phase: find_knee(items, levels) for phase, items in series.items()}
