@@ -575,5 +575,5 @@ es consistente; el sesgo de una sola máquina se declara en la sección 11.
 
 ## 12. Pull Request
 
-- Rama: `g3-H/lab05-load-balancer`
-- PR: **pendiente de abrir** (se agregará la URL completa aquí y en el PDF).
+- Rama: `g3-H/lab05-load-balancer` → `main`
+- PR: <https://github.com/unal-sw-arch/swarch-2026ii/pull/37>
