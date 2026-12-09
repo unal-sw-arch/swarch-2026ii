@@ -52,6 +52,7 @@ void main() {
     void Function(LayoutTable table)? onEditTable,
     void Function(Object error)? onError,
     LayoutEditorController? controller,
+    Widget? cameraLeading,
   }) async {
     tester.view.physicalSize = const Size(900, 700);
     tester.view.devicePixelRatio = 1;
@@ -80,6 +81,7 @@ void main() {
             onEditTable: onEditTable,
             onError: onError,
             controller: activeController,
+            cameraLeading: cameraLeading,
           ),
         ),
       ),
@@ -97,6 +99,29 @@ void main() {
       expect(find.byKey(const ValueKey('layout-wall-10')), findsOneWidget);
       expect(find.text('M1'), findsOneWidget);
       expect(find.text('M2'), findsOneWidget);
+    });
+
+    testWidgets('cameraLeading se muestra junto a los controles de cámara', (
+      tester,
+    ) async {
+      await pumpCanvas(tester);
+      expect(find.byKey(const ValueKey('camera-leading')), findsNothing);
+
+      await pumpCanvas(
+        tester,
+        cameraLeading: const Text(
+          'Nueva mesa',
+          key: ValueKey('camera-leading'),
+        ),
+      );
+      final leading = find.byKey(const ValueKey('camera-leading'));
+      final zoomOut = find.byKey(const ValueKey(LayoutEditorKeys.zoomOut));
+      expect(leading, findsOneWidget);
+      expect(zoomOut, findsOneWidget);
+      expect(
+        tester.getCenter(leading).dx,
+        lessThan(tester.getCenter(zoomOut).dx),
+      );
     });
 
     testWidgets('oculta identificadores cuando la capability lo pide', (
@@ -357,11 +382,7 @@ void main() {
     testWidgets('muestra todas las acciones con capabilities completas', (
       tester,
     ) async {
-      await pumpCanvas(
-        tester,
-        onCreateTable: (_) {},
-        onCreateWall: (_) {},
-      );
+      await pumpCanvas(tester, onCreateTable: (_) {}, onCreateWall: (_) {});
       for (final key in [
         LayoutEditorKeys.addTable,
         LayoutEditorKeys.addWall,
@@ -410,7 +431,10 @@ void main() {
         find.byKey(const ValueKey(LayoutEditorKeys.addWall)),
         findsNothing,
       );
-      expect(find.byKey(const ValueKey(LayoutEditorKeys.group)), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey(LayoutEditorKeys.group)),
+        findsOneWidget,
+      );
       expect(
         find.byKey(const ValueKey(LayoutEditorKeys.delete)),
         findsOneWidget,
