@@ -24,6 +24,9 @@ services:
   api-gateway:
     build: ./api-gateway
     environment:
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      RATE_LIMIT_RPS: ${RATE_LIMIT_RPS:-5}
+      RATE_LIMIT_BURST: ${RATE_LIMIT_BURST:-5}
       API_TARGET: http://courses-service:8000
       GRAPHQL_TARGET: http://grades-service:4000
       NOTIFICATIONS_TARGET: http://notifications-service:8081
