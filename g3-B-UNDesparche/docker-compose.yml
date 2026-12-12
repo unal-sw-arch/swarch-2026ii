@@ -77,6 +77,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     env_file:
       - ./events_service/events_service/.env
     environment:
@@ -86,6 +88,7 @@ services:
       DB_HOST: db
       DB_PORT: "5432"
       RABBITMQ_URL: amqp://undesparche:undesparche@rabbitmq:5672/%2F
+      REDIS_URL: redis://redis:6379/0
       NOTIFICATIONS_ENABLED: ${NOTIFICATIONS_ENABLED:-true}
       FIREBASE_STORAGE_BUCKET: ${FIREBASE_STORAGE_BUCKET:-undesparche.firebasestorage.app}
     expose:
@@ -95,6 +98,7 @@ services:
       - data
       - messaging
       - egress_events
+      - cache
     volumes:
       - ./events_service:/app
       - ./events_service/firebase_credentials.json:/app/firebase_credentials.json:ro
@@ -115,6 +119,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     env_file:
       - ./inventory_service/inventory_service/.env
     environment:
@@ -124,6 +130,7 @@ services:
       DB_HOST: db
       DB_PORT: "5432"
       RABBITMQ_URL: amqp://undesparche:undesparche@rabbitmq:5672/%2F
+      REDIS_URL: redis://redis:6379/1
       NOTIFICATIONS_ENABLED: ${NOTIFICATIONS_ENABLED:-true}
       FIREBASE_STORAGE_BUCKET: ${FIREBASE_STORAGE_BUCKET:-undesparche.firebasestorage.app}
     expose:
@@ -133,6 +140,7 @@ services:
       - data
       - messaging
       - egress_inventory
+      - cache
     volumes:
       - ./inventory_service:/app
       - ./inventory_service/firebase_credentials.json:/app/firebase_credentials.json:ro
@@ -226,6 +234,24 @@ services:
       start_period: 30s
     restart: unless-stopped
 
+  redis:
+    image: redis:7-alpine
+    container_name: undesparche_redis
+    # notify-keyspace-events Ex: emite eventos keyevent de expiracion (claves con TTL)
+    command: ["redis-server", "--notify-keyspace-events", "Ex"]
+    expose:
+      - "6379"
+    networks:
+      - cache
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
 networks:
   public:
     driver: bridge
@@ -244,7 +270,11 @@ networks:
     driver: bridge
   egress_notifications:
     driver: bridge
+  cache:
+    driver: bridge
+    internal: true
 
 volumes:
   postgres_data:
   rabbitmq_data:
+  redis_data:
