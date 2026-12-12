@@ -37,6 +37,12 @@ def _delete_event_image(image_url):
     delete_image(image_url)
 
 
+def _anonymous_subscription_exists(event, email):
+    return Subscription.objects.filter(
+        event=event, notification_email=email
+    ).exists()
+
+
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def unsubscribe_via_token(request):
@@ -214,15 +220,21 @@ class EventViewSet(viewsets.ModelViewSet):
             serializer.is_valid(raise_exception=True)
             email = serializer.validated_data["email"]
 
-            if Subscription.objects.filter(
-                event=event, notification_email=email
-            ).exists():
+            if _anonymous_subscription_exists(event, email):
                 raise ValidationError(
                     {"detail": "Ese correo ya está suscrito a este evento."}
                 )
-            subscription = Subscription.objects.create(
-                event=event, notification_email=email
-            )
+            try:
+                with transaction.atomic():
+                    subscription = Subscription.objects.create(
+                        event=event, notification_email=email
+                    )
+            except IntegrityError:
+                if _anonymous_subscription_exists(event, email):
+                    raise ValidationError(
+                        {"detail": "Ese correo ya está suscrito a este evento."}
+                    )
+                raise
 
         transaction.on_commit(lambda: notifications.notify_subscribed(subscription))
 

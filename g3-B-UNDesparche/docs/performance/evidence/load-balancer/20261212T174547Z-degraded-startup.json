@@ -1,0 +1,24 @@
+﻿{
+    "run_id":  "20261212T174547Z",
+    "started_at_utc":  "2026-12-12T17:45:47Z",
+    "gateway_healthy_without_events":  true,
+    "haproxy_unhealthy_without_events":  true,
+    "without_events_probe":  {
+                                 "status":  503,
+                                 "content_type":  "application/json",
+                                 "valid_json":  true,
+                                 "has_published_event":  false,
+                                 "body_prefix":  "{\"detail\":\"El servicio de eventos no está disponible temporalmente.\"}"
+                             },
+    "one_instance_probe":  {
+                               "status":  200,
+                               "content_type":  "application/json",
+                               "valid_json":  true,
+                               "has_published_event":  true,
+                               "body_prefix":  "[{\"id\":2,\"name\":\"Cineforo Freud: Ciclo Cine Latinoamericano\",\"description\":\"Proyección y conversatorio abierto sobre cine latinoamericano contemporáneo.\",\"published\":true,\"place\":\"Auditorio Alfonso Ló"
+                           },
+    "both_instances_restored":  true,
+    "failure":  null,
+    "recovery_failure":  null,
+    "completed_at_utc":  "2026-12-12T17:46:41Z"
+}

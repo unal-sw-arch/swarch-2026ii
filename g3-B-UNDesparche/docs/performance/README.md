@@ -2,6 +2,11 @@
 
 Guía técnica y registro de evidencia para la entrega de rendimiento y escalabilidad de UNDesparche (2026-II). El único patrón evaluado es **Throttling**. El piloto activo se conserva como evidencia funcional separada de los ensayos comparativos.
 
+> Esta guía conserva los resultados históricos del patrón Throttling. La
+> arquitectura de la rama `g3-B/feat-load-balancer` agrega HAProxy y dos
+> instancias Events; su escenario, comparación de una/dos instancias y nueva
+> evidencia se documentan por separado en la [guía de Load Balancer](load-balancer.md).
+
 ## 1. Equipo y entrega
 
 - **Proyecto/equipo:** UNDesparche, `g3-B`

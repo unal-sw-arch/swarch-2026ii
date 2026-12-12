@@ -17,4 +17,4 @@ COPY . .
 
 EXPOSE 8002
 
-CMD ["sh", "-c", "python manage.py migrate && python manage.py runserver 0.0.0.0:8002"]
+CMD ["sh", "-c", "exec gunicorn events_service.wsgi:application --bind 0.0.0.0:8002 --workers \"${EVENTS_GUNICORN_WORKERS:-2}\" --worker-class \"${EVENTS_GUNICORN_WORKER_CLASS:-gthread}\" --threads \"${EVENTS_GUNICORN_THREADS:-4}\" --timeout \"${EVENTS_GUNICORN_TIMEOUT:-30}\" --access-logfile - --error-logfile -"]

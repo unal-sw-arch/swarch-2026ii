@@ -1,0 +1,76 @@
+{
+  "timestamp_utc": "2026-12-12T17:37:36.647755Z",
+  "profile": "load-balancer",
+  "mode": "local",
+  "summary": {
+    "total": 6,
+    "executed": 6,
+    "passed": 6,
+    "failed": 0,
+    "errored": 0,
+    "skipped": 0,
+    "overall": "PASS"
+  },
+  "checks": [
+    {
+      "id": "cfg_ports",
+      "group": "Configuración",
+      "name": "Solo frontend (5172) y gateway (8000) publican puertos",
+      "mandatory": true,
+      "expected": "frontend={5172}, gateway={8000}, internos={}",
+      "observed": "OK",
+      "status": "PASS",
+      "duration_ms": 0.02
+    },
+    {
+      "id": "cfg_networks",
+      "group": "Configuración",
+      "name": "Redes, política internal:true y membresías coinciden con el perfil load-balancer",
+      "mandatory": true,
+      "expected": "8 redes exactas, sin default, membresías y políticas internal previstas",
+      "observed": "OK",
+      "status": "PASS",
+      "duration_ms": 0.04
+    },
+    {
+      "id": "cfg_migration_job",
+      "group": "Configuración",
+      "name": "La migración Events finalizó correctamente",
+      "mandatory": true,
+      "expected": "state=exited, exit_code=0",
+      "observed": "OK",
+      "status": "PASS",
+      "duration_ms": 0.05
+    },
+    {
+      "id": "gw_events_lb_allowed",
+      "group": "Restricciones del gateway",
+      "name": "Gateway alcanza el monitor de HAProxy",
+      "mandatory": true,
+      "expected": "HTTP 200",
+      "observed": "HTTP 200 (15.53 ms)",
+      "status": "PASS",
+      "duration_ms": 147604.02
+    },
+    {
+      "id": "gw_no_events_by_name",
+      "group": "Restricciones del gateway",
+      "name": "Gateway no alcanza Events por nombre DNS",
+      "mandatory": true,
+      "expected": "0 conexiones TCP exitosas",
+      "observed": "0 conexiones exitosas en 2 interfaces",
+      "status": "PASS",
+      "duration_ms": 147604.04
+    },
+    {
+      "id": "gw_no_events_by_ip",
+      "group": "Restricciones del gateway",
+      "name": "Gateway no alcanza Events por IP directa",
+      "mandatory": true,
+      "expected": "0 conexiones TCP exitosas",
+      "observed": "0 conexiones exitosas en 8 interfaces",
+      "status": "PASS",
+      "duration_ms": 147604.05
+    }
+  ]
+}

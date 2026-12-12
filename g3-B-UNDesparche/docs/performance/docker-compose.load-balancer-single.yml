@@ -1,0 +1,12 @@
+# Single-instance comparison with the same aggregate Events CPU/memory budget:
+# one Events container receives 2 CPU / 1.5 GiB; the replica is omitted.
+services:
+  events:
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1536M
+
+  events-replica:
+    profiles: ["load-balancer-two"]

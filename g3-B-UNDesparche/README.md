@@ -508,12 +508,13 @@ Consejo Universitario.
 
 ### Tácticas y patrones aplicados por atributo de calidad
 
-Los laboratorios 4 y 5 incorporan tácticas concretas para seguridad y rendimiento. La tabla distingue esas implementaciones de los atributos que no recibieron una táctica o patrón nuevo en esos laboratorios; los requerimientos originales siguen siendo objetivos del sistema, no evidencia de que ya se hayan satisfecho.
+Los laboratorios de seguridad y rendimiento incorporan tácticas concretas. La tabla distingue esas implementaciones de los atributos que no recibieron una táctica o patrón nuevo; los requerimientos originales siguen siendo objetivos del sistema, no evidencia de que ya se hayan satisfecho.
 
 | Atributo de calidad | Táctica aplicada | Patrón / mecanismo | Laboratorio y alcance |
 |---|---|---|---|
-| Seguridad | Limitar el acceso y reducir la conectividad lateral entre componentes. | **Network Segmentation** mediante siete redes Docker: `public`, `backend`, `data`, `messaging`, `egress_events`, `egress_inventory` y `egress_notifications`. Solo `frontend` y `gateway` publican puertos en el host; los servicios internos usan redes segmentadas y rutas de egreso dedicadas. | **Lab 4 — Seguridad.** Aísla las zonas de entrada, backend, datos y mensajería. Es segmentación de red, no autenticación criptográfica entre servicios. |
+| Seguridad | Limitar el acceso y reducir la conectividad lateral entre componentes. | **Network Segmentation** mediante ocho redes Docker: `public`, `backend`, `events_backend`, `data`, `messaging`, `egress_events`, `egress_inventory` y `egress_notifications`. `events_backend` es interna y separa el Gateway de las instancias Events; solo `frontend` y `gateway` publican puertos en el host. | **Lab 4 — Seguridad**, ampliado por Load Balancer. Aísla las zonas de entrada, backend, Events, datos y mensajería. Es segmentación de red, no autenticación criptográfica entre servicios. |
 | Rendimiento | Controlar la tasa de trabajo que alcanza los servicios aguas abajo y rechazar el exceso en el punto de entrada. | **Throttling** en Gateway, con ventana móvil de un segundo y límite configurable de 15 POST de suscripción por proceso; el exceso recibe `429` y `Retry-After`. | **Lab 5 — Rendimiento y escalabilidad.** Protege Events, EventsDB y RabbitMQ ante ráfagas; las mediciones comparativas y sus límites están en la [guía del laboratorio](docs/performance/README.md). |
+| Rendimiento y escalabilidad | Mantener múltiples copias de la computación y distribuir solicitudes entre ellas. | **Load Balancer** con HAProxy 3.2 Round Robin, dos instancias Events con Gunicorn y EventsDB compartida. | La guía de [Load Balancer](docs/performance/load-balancer.md) documenta health checks, recursos, el escenario JMeter y las condiciones de aceptación. |
 ---
 
 # Arquitectura del sistema
@@ -933,15 +934,21 @@ Para construir y levantar todos los contenedores en segundo plano:
 docker compose up -d --build
 ```
 
-Esto levantará los siguientes 8 contenedores interconectados en una red puente (`bridge`):
-1. `undesparche_db`: PostgreSQL 15 con las 3 bases de datos (`undesparche_users`, `undesparche_events`, `undesparche_inventory`).
-2. `undesparche_users_service`: Microservicio de usuarios (Django REST en puerto 8001).
-3. `undesparche_events_service`: Microservicio de eventos (Django REST en puerto 8002).
-4. `undesparche_inventory_service`: Microservicio de inventario y reservas (Django REST en puerto 8003).
-5. `rabbitmq`: Broker de mensajería AMQP (puerto 5672) y consola web de gestión (puerto 15672).
-6. `notifications_service`: Consumidor de eventos y despachador de correos (FastAPI en puerto 8090).
-7. `undesparche_gateway`: API Gateway centralizado (FastAPI / Uvicorn en puerto 8000).
-8. `frontend_web`: Aplicación web en React (Vite / Node en puerto 5172).
+Esto levanta **11 servicios permanentes** en ocho redes segmentadas y ejecuta `events-migrate` como trabajo temporal de inicio:
+1. `db`: PostgreSQL 15 con las 3 bases (`undesparche_users`, `undesparche_events`, `undesparche_inventory`).
+2. `users`: Microservicio de usuarios (Django REST en puerto interno 8001).
+3. `events`: Primera instancia de Events (Gunicorn en puerto interno 8002).
+4. `events-replica`: Segunda instancia de Events, con la misma configuración y EventsDB.
+5. `events-lb`: HAProxy 3.2 en el puerto interno 8080; distribuye Round Robin y no publica puertos al host.
+6. `events-worker`: Único proceso periódico que actualiza los estados de los eventos cada 30 segundos.
+7. `inventory`: Microservicio de inventario y reservas (puerto interno 8003).
+8. `rabbitmq`: Broker AMQP y consola de gestión, ambos internos.
+9. `notifications_service`: Consumidor de eventos y despachador de correos (puerto interno 8090).
+10. `gateway`: API Gateway centralizado (FastAPI / Uvicorn en el puerto publicado 8000).
+11. `frontend`: Aplicación web React (Vite / Node en el puerto publicado 5172).
+12. `events-migrate`: ejecuta migraciones antes de Events y termina con código de salida.
+
+Solo se publican al host los puertos `5172` y `8000`. La guía de [Load Balancer](docs/performance/load-balancer.md) incluye el diagrama actual y la verificación con JMeter.
 
 ## Poblado y sembrado de la base de datos
 

@@ -70,10 +70,10 @@ services:
       start_period: 40s
     command: ["sh", "-c", "python manage.py migrate --noinput && exec python manage.py runserver 0.0.0.0:8001"]
 
-  events:
+  events-migrate:
     build: ./events_service
-    container_name: undesparche_events_service
-    restart: unless-stopped
+    container_name: undesparche_events_migrate
+    restart: "no"
     depends_on:
       db:
         condition: service_healthy
@@ -85,13 +85,44 @@ services:
       DB_PASSWORD: undesparche_pass
       DB_HOST: db
       DB_PORT: "5432"
+      DB_CONNECT_TIMEOUT_SECONDS: ${DB_CONNECT_TIMEOUT_SECONDS:-2}
+      ENABLE_BACKGROUND_TASKS: "0"
+    networks:
+      - data
+    volumes:
+      - ./events_service:/app
+    command: ["python", "manage.py", "migrate", "--noinput"]
+
+  events:
+    build: ./events_service
+    container_name: undesparche_events_1
+    restart: unless-stopped
+    depends_on:
+      events-migrate:
+        condition: service_completed_successfully
+    env_file:
+      - ./events_service/events_service/.env
+    environment:
+      DB_NAME: undesparche_events
+      DB_USER: undesparche
+      DB_PASSWORD: undesparche_pass
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_CONNECT_TIMEOUT_SECONDS: ${DB_CONNECT_TIMEOUT_SECONDS:-2}
+      HEALTHCHECK_DB_TIMEOUT_MS: ${HEALTHCHECK_DB_TIMEOUT_MS:-1000}
+      EVENTS_INSTANCE_NAME: events-1
+      EVENTS_GUNICORN_WORKERS: ${EVENTS_GUNICORN_WORKERS:-2}
+      EVENTS_GUNICORN_WORKER_CLASS: ${EVENTS_GUNICORN_WORKER_CLASS:-gthread}
+      EVENTS_GUNICORN_THREADS: ${EVENTS_GUNICORN_THREADS:-4}
+      EVENTS_GUNICORN_TIMEOUT: ${EVENTS_GUNICORN_TIMEOUT:-30}
+      ENABLE_BACKGROUND_TASKS: "0"
       RABBITMQ_URL: amqp://undesparche:undesparche@rabbitmq:5672/%2F
       NOTIFICATIONS_ENABLED: ${NOTIFICATIONS_ENABLED:-true}
       FIREBASE_STORAGE_BUCKET: ${FIREBASE_STORAGE_BUCKET:-undesparche.firebasestorage.app}
     expose:
       - "8002"
     networks:
-      - backend
+      - events_backend
       - data
       - messaging
       - egress_events
@@ -99,14 +130,104 @@ services:
       - ./events_service:/app
       - ./events_service/firebase_credentials.json:/app/firebase_credentials.json:ro
     healthcheck:
-      test: ["CMD", "python", "-c", "import socket; s=socket.create_connection(('127.0.0.1', 8002), 3); s.close()"]
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8002/health/ready/', timeout=4)"]
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 40s
-    # ENABLE_BACKGROUND_TASKS se exporta después de migrate, solo para el servidor:
-    # activa el hilo que avanza los estados de los eventos según la hora.
-    command: ["sh", "-c", "python manage.py migrate --noinput && export ENABLE_BACKGROUND_TASKS=1 && exec python manage.py runserver 0.0.0.0:8002 --noreload"]
+      start_period: 25s
+
+  events-replica:
+    build: ./events_service
+    container_name: undesparche_events_2
+    restart: unless-stopped
+    depends_on:
+      events-migrate:
+        condition: service_completed_successfully
+    env_file:
+      - ./events_service/events_service/.env
+    environment:
+      DB_NAME: undesparche_events
+      DB_USER: undesparche
+      DB_PASSWORD: undesparche_pass
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_CONNECT_TIMEOUT_SECONDS: ${DB_CONNECT_TIMEOUT_SECONDS:-2}
+      HEALTHCHECK_DB_TIMEOUT_MS: ${HEALTHCHECK_DB_TIMEOUT_MS:-1000}
+      EVENTS_INSTANCE_NAME: events-2
+      EVENTS_GUNICORN_WORKERS: ${EVENTS_GUNICORN_WORKERS:-2}
+      EVENTS_GUNICORN_WORKER_CLASS: ${EVENTS_GUNICORN_WORKER_CLASS:-gthread}
+      EVENTS_GUNICORN_THREADS: ${EVENTS_GUNICORN_THREADS:-4}
+      EVENTS_GUNICORN_TIMEOUT: ${EVENTS_GUNICORN_TIMEOUT:-30}
+      ENABLE_BACKGROUND_TASKS: "0"
+      RABBITMQ_URL: amqp://undesparche:undesparche@rabbitmq:5672/%2F
+      NOTIFICATIONS_ENABLED: ${NOTIFICATIONS_ENABLED:-true}
+      FIREBASE_STORAGE_BUCKET: ${FIREBASE_STORAGE_BUCKET:-undesparche.firebasestorage.app}
+    expose:
+      - "8002"
+    networks:
+      - events_backend
+      - data
+      - messaging
+      - egress_events
+    volumes:
+      - ./events_service:/app
+      - ./events_service/firebase_credentials.json:/app/firebase_credentials.json:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8002/health/ready/', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+
+  events-worker:
+    build: ./events_service
+    container_name: undesparche_events_worker
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      events-migrate:
+        condition: service_completed_successfully
+    env_file:
+      - ./events_service/events_service/.env
+    environment:
+      DB_NAME: undesparche_events
+      DB_USER: undesparche
+      DB_PASSWORD: undesparche_pass
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_CONNECT_TIMEOUT_SECONDS: ${DB_CONNECT_TIMEOUT_SECONDS:-2}
+      ENABLE_BACKGROUND_TASKS: "0"
+      RABBITMQ_URL: amqp://undesparche:undesparche@rabbitmq:5672/%2F
+      NOTIFICATIONS_ENABLED: ${NOTIFICATIONS_ENABLED:-true}
+      FIREBASE_STORAGE_BUCKET: ${FIREBASE_STORAGE_BUCKET:-undesparche.firebasestorage.app}
+    networks:
+      - data
+      - messaging
+    volumes:
+      - ./events_service:/app
+    command: ["python", "manage.py", "run_event_state_worker"]
+
+  events-lb:
+    image: haproxy:3.2-alpine@sha256:7c37838c41c055e5105217cd118c26274a698c00d4a68c0b26271277f25c6b61
+    container_name: undesparche_events_lb
+    restart: unless-stopped
+    expose:
+      - "8080"
+    networks:
+      - backend
+      - events_backend
+    volumes:
+      - ./infra/load-balancer/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+      - ./infra/load-balancer/errors:/usr/local/etc/haproxy/errors:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
 
   inventory:
     build: ./inventory_service
@@ -153,15 +274,15 @@ services:
     depends_on:
       users:
         condition: service_healthy
-      events:
-        condition: service_healthy
       inventory:
         condition: service_healthy
+      events-lb:
+        condition: service_started
     env_file:
       - ./gateway/.env
     environment:
       USERS_SERVICE_URL: http://users:8001
-      EVENTS_SERVICE_URL: http://events:8002
+      EVENTS_SERVICE_URL: http://events-lb:8080
       INVENTORY_SERVICE_URL: http://inventory:8003
       SUBSCRIPTION_RATE_LIMIT: ${SUBSCRIPTION_RATE_LIMIT:-15}
       SUBSCRIPTION_THROTTLE_ENABLED: ${SUBSCRIPTION_THROTTLE_ENABLED:-true}
@@ -230,6 +351,9 @@ networks:
   public:
     driver: bridge
   backend:
+    driver: bridge
+    internal: true
+  events_backend:
     driver: bridge
     internal: true
   data:

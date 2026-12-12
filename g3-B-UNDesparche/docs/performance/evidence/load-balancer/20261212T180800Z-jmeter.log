@@ -1,0 +1,36 @@
+START Running Jmeter on Sat Dec 12 19:07:57 CET 2026
+Dec 12, 2026 7:07:58 PM java.util.prefs.FileSystemPreferences$1 run
+INFO: Created user preferences directory.
+JVM_ARGS=-Xmn128m -Xms256m -Xmx1024m
+jmeter args=-n -t /tests/load-balancer-events.jmx -JHOST=gateway -JPORT=8000 -JTHREADS=100 -JRAMP_SECONDS=15 -JDURATION_SECONDS=330 -JRESULTS_FILE=/results/20261212T180800Z.jtl
+jmeter ALL ARGS=-Dlog4j2.formatMsgNoLookups=true -n -t /tests/load-balancer-events.jmx -JHOST=gateway -JPORT=8000 -JTHREADS=100 -JRAMP_SECONDS=15 -JDURATION_SECONDS=330 -JRESULTS_FILE=/results/20261212T180800Z.jtl
+Creating summariser <summary>
+Created the tree successfully using /tests/load-balancer-events.jmx
+Starting standalone test @ December 12, 2026 7:07:58 PM CET (1797098878975)
+Waiting for possible Shutdown/StopTestNow/HeapDump/ThreadDump message on port 4445
+summary +      1 in 00:00:03 =    0.4/s Avg:    96 Min:    96 Max:    96 Err:     0 (0.00%) Active: 17 Started: 17 Finished: 0
+summary +    864 in 00:00:28 =   30.9/s Avg:    21 Min:    16 Max:   195 Err:     0 (0.00%) Active: 100 Started: 100 Finished: 0
+summary =    865 in 00:00:30 =   28.4/s Avg:    21 Min:    16 Max:   195 Err:     0 (0.00%)
+summary +    909 in 00:00:30 =   30.3/s Avg:    18 Min:    17 Max:    55 Err:     0 (0.00%) Active: 100 Started: 100 Finished: 0
+summary =   1774 in 00:01:00 =   29.3/s Avg:    20 Min:    16 Max:   195 Err:     0 (0.00%)
+summary +    909 in 00:00:30 =   30.3/s Avg:    18 Min:    17 Max:    64 Err:     0 (0.00%) Active: 100 Started: 100 Finished: 0
+summary =   2683 in 00:01:30 =   29.7/s Avg:    19 Min:    16 Max:   195 Err:     0 (0.00%)
+summary +    909 in 00:00:30 =   30.3/s Avg:    18 Min:    16 Max:    70 Err:     0 (0.00%) Active: 100 Started: 100 Finished: 0
+summary =   3592 in 00:02:00 =   29.8/s Avg:    19 Min:    16 Max:   195 Err:     0 (0.00%)
+summary +    909 in 00:00:30 =   30.3/s Avg:    18 Min:    17 Max:    42 Err:     0 (0.00%) Active: 100 Started: 100 Finished: 0
+summary =   4501 in 00:02:30 =   29.9/s Avg:    19 Min:    16 Max:   195 Err:     0 (0.00%)
+summary +    909 in 00:00:30 =   30.3/s Avg:    18 Min:    17 Max:   100 Err:     0 (0.00%) Active: 100 Started: 100 Finished: 0
+summary =   5410 in 00:03:00 =   30.0/s Avg:    19 Min:    16 Max:   195 Err:     0 (0.00%)
+summary +    910 in 00:00:30 =   30.3/s Avg:    18 Min:    17 Max:    68 Err:     0 (0.00%) Active: 100 Started: 100 Finished: 0
+summary =   6320 in 00:03:31 =   30.0/s Avg:    19 Min:    16 Max:   195 Err:     0 (0.00%)
+summary +    909 in 00:00:30 =   30.3/s Avg:    18 Min:    17 Max:   100 Err:     0 (0.00%) Active: 100 Started: 100 Finished: 0
+summary =   7229 in 00:04:01 =   30.1/s Avg:    19 Min:    16 Max:   195 Err:     0 (0.00%)
+summary +    909 in 00:00:30 =   30.3/s Avg:    18 Min:    17 Max:    64 Err:     0 (0.00%) Active: 100 Started: 100 Finished: 0
+summary =   8138 in 00:04:31 =   30.1/s Avg:    19 Min:    16 Max:   195 Err:     0 (0.00%)
+summary +    909 in 00:00:30 =   30.3/s Avg:    18 Min:    17 Max:    60 Err:     0 (0.00%) Active: 100 Started: 100 Finished: 0
+summary =   9047 in 00:05:01 =   30.1/s Avg:    18 Min:    16 Max:   195 Err:     0 (0.00%)
+summary +    897 in 00:00:30 =   30.3/s Avg:    18 Min:    17 Max:    35 Err:     0 (0.00%) Active: 0 Started: 100 Finished: 100
+summary =   9944 in 00:05:30 =   30.1/s Avg:    18 Min:    16 Max:   195 Err:     0 (0.00%)
+Tidying up ...    @ December 12, 2026 7:13:29 PM CET (1797099209626)
+... end of run
+END Running Jmeter on Sat Dec 12 19:13:29 CET 2026
