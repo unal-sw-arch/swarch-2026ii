@@ -19,11 +19,14 @@ flowchart TB
   E2 --> DB
   E1 --> MQ[RabbitMQ]
   E2 --> MQ
-  WORKER[Events State Worker] --> DB
+  E1 -->|Programar expiraciones| REDIS[(Redis DB 0)]
+  E2 -->|Programar expiraciones| REDIS
+  REDIS -->|Keyspace notifications| WORKER[Events State Worker]
+  WORKER --> DB
   WORKER --> MQ
 ```
 
-`docker compose up -d --build` inicia **11 servicios permanentes** y el
+`docker compose up -d --build` inicia **12 servicios permanentes** y el
 `events-migrate` de una sola ejecución. El Gateway mantiene autenticación,
 cache de usuarios y throttling; HAProxy distribuye cada solicitud de Events
 entre dos instancias HTTP sin afinidad de sesión.
@@ -33,8 +36,9 @@ entre dos instancias HTTP sin afinidad de sesión.
 | `public` | No | `frontend`, `gateway` |
 | `backend` | Sí | `gateway`, `users`, `inventory`, `events-lb` |
 | `events_backend` | Sí | `events-lb`, `events`, `events-replica` |
-| `data` | Sí | `db`, `users`, `inventory`, `events`, `events-replica`, `events-worker`, `events-migrate` |
+| `data` | Sí | `db`, `users`, `inventory`, `events`, `events-replica`, `events-worker`, `events-migrate` durante ejecución |
 | `messaging` | Sí | `rabbitmq`, `inventory`, `notifications_service`, `events`, `events-replica`, `events-worker` |
+| `cache` | Sí | `redis`, `events`, `events-replica`, `events-worker`, `inventory` |
 | `egress_events` | No | `events`, `events-replica` |
 | `egress_inventory` | No | `inventory` |
 | `egress_notifications` | No | `notifications_service` |
@@ -44,20 +48,18 @@ El Gateway no pertenece a `events_backend`, y las réplicas no pertenecen a
 (`8000`) publican puertos del host. No se publica `8080`, `8002` ni un puerto
 adicional para la administración de HAProxy.
 
-El perfil de verificación del [Lab 4](../../tests/security/verify_network_segmentation.py)
-comprueba la topología de ocho redes y las restricciones en ejecución. La
-[corrida del 12 de diciembre](../security/network-segmentation/evidence/load-balancer-20261212T173736Z.json)
-pasó las seis comprobaciones, incluido Gateway → HAProxy permitido y el acceso
-directo a Events bloqueado por nombre y por IP.
+El perfil del [verificador de segmentación](../../tests/security/verify_network_segmentation.py)
+comprueba la topología de nueve redes y las restricciones de acceso por nombre
+y por IP. El listener de Events tiene un único dueño, `events-worker`.
 
 ## Events con varias instancias
 
-| Servicio | HTTP | Migraciones | Estados periódicos |
+| Servicio | HTTP | Migraciones | Redis Events |
 |---|---:|---:|---:|
-| `events` | Sí | No | No |
-| `events-replica` | Sí | No | No |
+| `events` | Sí | No | Programa expiraciones en DB 0 |
+| `events-replica` | Sí | No | Programa expiraciones en DB 0 |
 | `events-migrate` | No | Una vez por `compose up` | No |
-| `events-worker` | No | No | Cada 30 s |
+| `events-worker` | No | No | Un listener y reconciliación cada 30 s |
 
 Las dos instancias HTTP y el worker usan la misma configuración de EventsDB,
 `SECRET_KEY`, `UNSUBSCRIBE_TOKEN_SALT`, RabbitMQ y Firebase Storage. Las réplicas
@@ -67,10 +69,19 @@ access logs habilitados. `EVENTS_GUNICORN_WORKERS`,
 `EVENTS_GUNICORN_TIMEOUT` permiten ajustar esos valores.
 
 `events-migrate` espera a que PostgreSQL esté saludable y ejecuta
-`migrate --noinput`. Las dos réplicas y el worker esperan a que ese comando
-termine con éxito. `events-worker` reutiliza `advance_event_states()`, sus
-transacciones y bloqueos de fila; las instancias HTTP tienen
-`ENABLE_BACKGROUND_TASKS=0`, así que Gunicorn no multiplica el hilo periódico.
+`migrate --noinput`, sin depender de Redis. Las dos réplicas y el worker
+esperan a que termine correctamente, y además esperan a que Redis esté
+saludable. Los tres usan `redis://redis:6379/0`. Solo `events-worker` escucha
+el canal `__keyevent@0__:expired`; las dos instancias HTTP mantienen
+`ENABLE_BACKGROUND_TASKS=0`.
+
+Al crear, editar, publicar o eliminar, el callback posterior a la transacción
+vuelve a leer el evento bajo `SELECT FOR UPDATE` y reemplaza las dos claves
+mediante una transacción Redis. El bloqueo de fila serializa cambios concurrentes
+entre las réplicas y evita que un callback atrasado reprograme una fecha vieja.
+El listener reconcilia al iniciar y al reconectar. Además, el worker vuelve a
+avanzar estados y programar claves cada 30 s para recuperar expiraciones
+perdidas. Inventory usa la base lógica Redis 1 y conserva su propio listener.
 
 ### Health checks
 

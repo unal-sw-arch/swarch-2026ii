@@ -13,6 +13,7 @@ No tiene tabla de usuarios propia. Identifica al usuario a través del `firebase
 - Listar eventos publicados (público) y borradores del organizador (autenticado).
 - Suscribirse y desuscribirse a eventos (usuarios registrados o externos con correo).
 - Subir y eliminar imágenes de eventos en Firebase Storage.
+- Avanzar automáticamente el estado de los eventos publicados (`PRO` → `ECU` → `FIN`) según sus fechas, mediante Redis.
 
 ---
 
@@ -180,3 +181,25 @@ El token se genera con `django.core.signing` usando `UNSUBSCRIBE_TOKEN_SALT` y c
 | Asamblea | `ASA` | Asamblea |
 | Parche | `PAR` | Recreativo |
 | Otro | `OTR` | Otro |
+
+---
+
+## Cambios de estado automáticos
+
+Las dos instancias HTTP programan en la base lógica Redis 0 el inicio y el fin de cada evento publicado. Por cada momento futuro escriben una clave cuyo tiempo de vida es el tiempo que falta para esa fecha. Un único proceso `events-worker` escucha el canal `__keyevent@0__:expired`, cambia el estado y notifica a los suscriptores mediante RabbitMQ.
+
+| Clave | Expira en | Efecto al expirar |
+|-------|-----------|-------------------|
+| `evt:start:{id}` | `datetime_start` | `PRO` → `ECU` si el evento sigue publicado y no ha terminado. Notificación `event.started`. |
+| `evt:end:{id}` | `datetime_end` | `PRO` o `ECU` → `FIN` si el evento sigue publicado. Notificación `event.finished`. |
+
+Las claves se reemplazan de forma atómica después de crear, editar o publicar un evento. Para evitar que callbacks concurrentes de las dos réplicas apliquen fechas antiguas, el scheduler relee la fila con `SELECT FOR UPDATE` y actualiza Redis dentro de una transacción. Si el evento se cancela, se borra o deja de estar publicado, las claves se eliminan. Si al expirar una clave el evento ya no cumple la condición, no se aplica ningún cambio.
+
+Al iniciar y cada vez que se reconecta, el worker actualiza los eventos cuyo inicio o fin ya pasó y reprograma las claves pendientes. También repite esa reconciliación cada 30 segundos para recuperar expiraciones perdidas. Si Redis no responde, el listener reintenta la conexión cada cinco segundos. Las instancias HTTP siguen atendiendo lecturas y registran los fallos de programación para que la reconciliación pueda reparar las claves.
+
+`events-migrate` depende de PostgreSQL, pero no de Redis. Ambas instancias y el worker esperan a que finalicen las migraciones y a que Redis esté saludable. Las réplicas mantienen `ENABLE_BACKGROUND_TASKS=0`; el comando `run_event_state_worker` inicia explícitamente el listener en el único worker.
+
+| Variable | Valor en Docker Compose | Descripción |
+|----------|-------------------------|-------------|
+| `REDIS_URL` | `redis://redis:6379/0` | Conexión a Redis. Events usa la base de datos lógica `0`. |
+| `ENABLE_BACKGROUND_TASKS` | `0` | Desactiva hilos de fondo en las réplicas HTTP. El listener único lo inicia el comando del worker. |

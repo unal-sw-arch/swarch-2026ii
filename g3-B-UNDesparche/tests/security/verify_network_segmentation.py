@@ -66,7 +66,7 @@ EXPECTED_PUBLISHED_PORTS: dict[str, set[int]] = {
 
 EXPECTED_NETWORKS: dict[str, dict[str, Any]] = {
     "public": {"internal": False, "members": {"frontend", "gateway"}},
-    "backend": {"internal": True, "members": {"gateway", "users", "events", "inventory"}},
+    "backend": {"internal": True, "members": {"gateway", "users", "inventory"}},
     "data": {"internal": True, "members": {"users", "events", "inventory", "db"}},
     "messaging": {
         "internal": True,
@@ -75,6 +75,7 @@ EXPECTED_NETWORKS: dict[str, dict[str, Any]] = {
     "egress_events": {"internal": False, "members": {"events"}},
     "egress_inventory": {"internal": False, "members": {"inventory"}},
     "egress_notifications": {"internal": False, "members": {"notifications_service"}},
+    "cache": {"internal": True, "members": {"redis", "events", "inventory"}},
 }
 
 LOAD_BALANCER_SERVICES = {
@@ -85,6 +86,7 @@ LOAD_BALANCER_SERVICES = {
     "events-replica": "undesparche_events_2",
     "events-lb": "undesparche_events_lb",
     "events-worker": "undesparche_events_worker",
+    "redis": "undesparche_redis",
     "inventory": "undesparche_inventory_service",
     "db": "undesparche_db",
     "rabbitmq": "rabbitmq",
@@ -99,14 +101,17 @@ LOAD_BALANCER_NETWORKS: dict[str, dict[str, Any]] = {
     "public": {"internal": False, "members": {"frontend", "gateway"}},
     "backend": {"internal": True, "members": {"gateway", "users", "inventory", "events-lb"}},
     "events_backend": {"internal": True, "members": {"events-lb", "events", "events-replica"}},
-    "data": {"internal": True, "members": {"db", "users", "inventory", "events", "events-replica", "events-worker", "events-migrate"}},
+    # events-migrate is a completed job and Docker detaches stopped containers from networks.
+    "data": {"internal": True, "members": {"db", "users", "inventory", "events", "events-replica", "events-worker"}},
     "messaging": {"internal": True, "members": {"rabbitmq", "inventory", "notifications_service", "events", "events-replica", "events-worker"}},
+    "cache": {"internal": True, "members": {"redis", "events", "events-replica", "events-worker", "inventory"}},
     "egress_events": {"internal": False, "members": {"events", "events-replica"}},
     "egress_inventory": {"internal": False, "members": {"inventory"}},
     "egress_notifications": {"internal": False, "members": {"notifications_service"}},
 }
 LOAD_BALANCER_INTERNAL_PORTS = [
     *INTERNAL_PORTS,
+    ("redis", 6379, "tcp"),
     ("events-replica", 8002, "http"),
     ("events-lb", 8080, "http"),
 ]
@@ -1215,7 +1220,7 @@ print(json.dumps({{'load_balancer': lb_probe, 'targets': results}}))
 """
         started = time.perf_counter()
         proc = _run_cmd(
-            ["docker", "exec", "undesparche_gateway", "python", "-c", probe_code],
+            ["docker", "exec", topo["services"]["gateway"]["container"], "python", "-c", probe_code],
             timeout=max(30.0, len(targets) * self.attempts * self.timeout + 15),
         )
         if proc.returncode != 0:
@@ -1225,7 +1230,7 @@ print(json.dumps({{'load_balancer': lb_probe, 'targets': results}}))
                     group="Restricciones del gateway",
                     name="Gateway alcanza HAProxy y no alcanza Events directamente",
                     mandatory=True,
-                    origin="undesparche_gateway (public, backend)",
+                    origin=f"{topo['services']['gateway']['container']} (public, backend)",
                     destination="events-lb:8080 y Events por nombre/IP",
                     expected="HTTP 200 por HAProxy; acceso directo bloqueado",
                     observed=f"error ejecutando la sonda: {proc.stderr.strip() or proc.stdout.strip()}",
@@ -1274,7 +1279,7 @@ print(json.dumps({{'load_balancer': lb_probe, 'targets': results}}))
                     group="Restricciones del gateway",
                     name=name,
                     mandatory=True,
-                    origin="undesparche_gateway (public, backend)",
+                    origin=f"{topo['services']['gateway']['container']} (public, backend)",
                     destination=destination,
                     expected="HTTP 200" if check_id == "gw_events_lb_allowed" else "0 conexiones TCP exitosas",
                     observed=observed,

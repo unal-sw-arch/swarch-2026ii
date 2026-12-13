@@ -91,3 +91,20 @@ def advance_event_states() -> dict[str, int]:
     )
 
     return {"started": started, "finished": finished}
+
+
+def advance_event(event_id: int, which: str) -> bool:
+    """Avanza un evento según la clave de Redis que expiró. Devuelve si lo cambió.
+
+    `which` es "start" (clave `evt:start:{id}` -> intentar PRO -> ECU) o "end"
+    (clave `evt:end:{id}` -> intentar -> FIN). Reutiliza `_advance`, por lo que
+    conserva el bloqueo de fila, la revalidación y la idempotencia: si el evento
+    ya no corresponde (no publicado, cancelado, finalizado o fuera de ventana),
+    no cambia nada ni notifica.
+    """
+    now = timezone.now()
+    if which == "start":
+        return _advance(event_id, Event.Status.ECU, _start_is_due, now)
+    if which == "end":
+        return _advance(event_id, Event.Status.FIN, _finish_is_due, now)
+    raise ValueError(f"which inválido: {which!r} (esperado 'start' o 'end')")

@@ -19,7 +19,7 @@ from .permissions import (
     IsSystemAdminOrEventAdmin,
 )
 
-from . import notifications
+from . import notifications, scheduler
 from core.firebase import init_firebase
 from core.firebase_storage import delete_image, upload_image
 from .tokens import read_unsubscribe_token
@@ -125,11 +125,12 @@ class EventViewSet(viewsets.ModelViewSet):
         image_file = self.request.FILES.get("image_file")
         image_url = _upload_event_image(image_file) if image_file else None
         user = self.request.user
-        serializer.save(
+        event = serializer.save(
             organizer_id=user.uid,
             organizer_email=user.email,
             image=image_url,
         )
+        transaction.on_commit(lambda: scheduler.refresh_event(event.pk))
 
     def perform_update(self, serializer):
         event = self.get_object()
@@ -151,6 +152,7 @@ class EventViewSet(viewsets.ModelViewSet):
         transaction.on_commit(
             lambda: notifications.notify_event_update(previous, updated_event)
         )
+        transaction.on_commit(lambda: scheduler.refresh_event(updated_event.pk))
 
     def perform_destroy(self, instance):
         is_system_admin = self.request.user.role == SYS_ADMIN
@@ -162,7 +164,9 @@ class EventViewSet(viewsets.ModelViewSet):
 
         if instance.image:
             _delete_event_image(instance.image)
+        event_id = instance.id
         super().perform_destroy(instance)
+        transaction.on_commit(lambda: scheduler.refresh_event(event_id))
 
     @action(detail=True, methods=["post"])
     def publish(self, request, pk=None):
@@ -178,6 +182,7 @@ class EventViewSet(viewsets.ModelViewSet):
 
         event.published = True
         event.save(update_fields=["published"])
+        transaction.on_commit(lambda: scheduler.refresh_event(event.pk))
         serializer = self.get_serializer(event)
 
         return Response(serializer.data)

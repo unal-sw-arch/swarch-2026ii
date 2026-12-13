@@ -54,6 +54,7 @@ Departamento de Ingeniería de Sistemas e Industrial\
     -   [Descripción de componentes](#descripción-de-componentes)
     -   [Interfaces y mecanismos de comunicación](#interfaces-y-mecanismos-de-comunicación)
     -   [Escenarios de interacción](#escenarios-de-interacción)
+    -   [Estilos y patrones](#estilos-y-patrones)
     -   [Vista de Despliegue](#vista-de-despliegue)
         -   [Diagrama de Despliegue](#diagrama-de-despliegue)
         -   [Descripción de elementos y relaciones](#descripción-de-elementos-y-relaciones)
@@ -512,7 +513,7 @@ Los laboratorios de seguridad y rendimiento incorporan tácticas concretas. La t
 
 | Atributo de calidad | Táctica aplicada | Patrón / mecanismo | Laboratorio y alcance |
 |---|---|---|---|
-| Seguridad | Limitar el acceso y reducir la conectividad lateral entre componentes. | **Network Segmentation** mediante ocho redes Docker: `public`, `backend`, `events_backend`, `data`, `messaging`, `egress_events`, `egress_inventory` y `egress_notifications`. `events_backend` es interna y separa el Gateway de las instancias Events; solo `frontend` y `gateway` publican puertos en el host. | **Lab 4 — Seguridad**, ampliado por Load Balancer. Aísla las zonas de entrada, backend, Events, datos y mensajería. Es segmentación de red, no autenticación criptográfica entre servicios. |
+| Seguridad | Limitar el acceso y reducir la conectividad lateral entre componentes. | **Network Segmentation** mediante nueve redes Docker, incluida `cache` interna para Redis. `events_backend` separa Gateway de las instancias Events; solo `frontend` y `gateway` publican puertos en el host. | **Lab 4 — Seguridad**, ampliado por Load Balancer y Redis. Es segmentación de red, no autenticación criptográfica entre servicios. |
 | Rendimiento | Controlar la tasa de trabajo que alcanza los servicios aguas abajo y rechazar el exceso en el punto de entrada. | **Throttling** en Gateway, con ventana móvil de un segundo y límite configurable de 15 POST de suscripción por proceso; el exceso recibe `429` y `Retry-After`. | **Lab 5 — Rendimiento y escalabilidad.** Protege Events, EventsDB y RabbitMQ ante ráfagas; las mediciones comparativas y sus límites están en la [guía del laboratorio](docs/performance/README.md). |
 | Rendimiento y escalabilidad | Mantener múltiples copias de la computación y distribuir solicitudes entre ellas. | **Load Balancer** con HAProxy 3.2 Round Robin, dos instancias Events con Gunicorn y EventsDB compartida. | La guía de [Load Balancer](docs/performance/load-balancer.md) documenta health checks, recursos, el escenario JMeter y las condiciones de aceptación. |
 ---
@@ -523,7 +524,7 @@ Los laboratorios de seguridad y rendimiento incorporan tácticas concretas. La t
 
 ### Diagrama C&C
 
-El diagrama muestra dos clientes, un gateway, tres servicios de dominio, sus bases de datos, un sistema de mensajería y los servicios externos de autenticación, mapas, almacenamiento y correo.
+El diagrama muestra dos clientes, un gateway, tres servicios de dominio, una base de datos relacional, un almacén clave-valor, un sistema de mensajería y los servicios externos de autenticación, mapas, almacenamiento y correo.
 
 ![C&C diagram](images/diagrama_c&c.png)
 
@@ -536,9 +537,10 @@ El diagrama muestra dos clientes, un gateway, tres servicios de dominio, sus bas
 | **FlutterMobileApp** | Aplicación móvil desarrollada en Flutter. Utiliza las mismas integraciones que el cliente web. |
 | **APIGateway** | API desarrollada con FastAPI. Valida los ID Tokens de Firebase y encamina las solicitudes a los servicios de dominio. Añade a las solicitudes internas el contexto del usuario mediante encabezados. No contiene lógica de negocio ni sustituye la autorización de cada servicio. Mantiene en memoria una caché de datos de usuario con TTL de 60 segundos y limita a 15 por segundo las solicitudes de suscripción a eventos; la validación del token se realiza en cada solicitud protegida. |
 | **Users** | Servicio desarrollado con Django REST Framework. Gestiona usuarios, roles y estados. Comprueba la identidad recibida del Gateway consultando su propia base de datos. |
-| **Events** | Servicio desarrollado con Django REST Framework. Gestiona eventos y suscripciones. Persiste los datos en `EventsDB` y utiliza Firebase Storage para las imágenes. Aplica los permisos de las operaciones sobre eventos. |
-| **Inventory** | Servicio desarrollado con Django REST Framework. Gestiona implementos, disponibilidad, reservas y préstamos. Persiste los datos en `Inventory DB` y utiliza Firebase Storage para las imágenes. Aplica las reglas de autorización del inventario. |
-| **UsersDB**, **EventsDB**, **Inventory DB** | Bases de datos PostgreSQL independientes, una para cada servicio de dominio. Los servicios acceden a ellas mediante Django ORM. |
+| **Events** | Servicio desarrollado con Django REST Framework. Gestiona eventos y suscripciones. Persiste los datos en su base de datos de `PostgreSQL` y utiliza Firebase Storage para las imágenes. Aplica los permisos de las operaciones sobre eventos. Programa en `RedisCache` el inicio y el fin de los eventos publicados para actualizar su estado al llegar la hora. |
+| **Inventory** | Servicio desarrollado con Django REST Framework. Gestiona implementos, disponibilidad, reservas y préstamos. Persiste los datos en su base de datos de `PostgreSQL` y utiliza Firebase Storage para las imágenes. Aplica las reglas de autorización del inventario. Programa en `RedisCache` el vencimiento de cada reserva para liberarla cuando se cumple el plazo de diez minutos. |
+| **PostgreSQL** | Servidor de bases de datos relacional. Aloja una base de datos independiente para cada servicio de dominio: `undesparche_users`, `undesparche_events` y `undesparche_inventory`. Los servicios acceden a ellas mediante Django ORM. |
+| **RedisCache** | Almacén clave-valor implementado con Redis. Guarda claves con tiempo de vida que representan los cambios de estado pendientes de `Events` e `Inventory`, cada servicio en su propia base de datos lógica. Cuando una clave expira, notifica al servicio que la creó. |
 | **NotificationsQueue** | Cola de mensajes implementada con RabbitMQ. Recibe mensajes publicados por `Events` e `Inventory` y los entrega al consumidor. |
 | **Notifications** | Servicio independiente desarrollado con FastAPI. Consume mensajes de RabbitMQ, construye los correos y solicita su envío a Brevo. |
 | **FirebaseAuth** | Proveedor externo de autenticación. Los clientes obtienen ID Tokens que el Gateway valida en las solicitudes protegidas. |
@@ -561,9 +563,11 @@ Cada conexión del diagrama enlaza los puertos indicados en la tabla. Los mecani
 | `APIGateway` | `usersPt` | `Users` | `apiPt` | HTTP |
 | `APIGateway` | `eventsPt` | `Events` | `apiPt` | HTTP |
 | `APIGateway` | `invPt` | `Inventory` | `apiPt` | HTTP |
-| `Users` | `usersDbPt` | `UsersDB` | `queryPt` | Django ORM / conexión PostgreSQL |
-| `Events` | `eventsDbPt` | `EventsDB` | `queryPt` | Django ORM / conexión PostgreSQL |
-| `Inventory` | `invDbPt` | `Inventory DB` | `queryPt` | Django ORM / conexión PostgreSQL |
+| `Users` | `dbPt` | `PostgreSQL` | `queryPt` | Django ORM / conexión PostgreSQL |
+| `Events` | `dbPt` | `PostgreSQL` | `queryPt` | Django ORM / conexión PostgreSQL |
+| `Inventory` | `dbPt` | `PostgreSQL` | `queryPt` | Django ORM / conexión PostgreSQL |
+| `Events` | `reCaPt` | `RedisCache` | `queryPt` | RESP, escritura de claves y suscripción a expiraciones |
+| `Inventory` | `reCaPt` | `RedisCache` | `queryPt` | RESP, escritura de claves y suscripción a expiraciones |
 | `Events` | `fbStgPt` | `Firebase Storage` | `objStgPt` | API de Firebase Storage |
 | `Inventory` | `fbStgPt` | `Firebase Storage` | `objStgPt` | API de Firebase Storage |
 | `Events` | `ntfsPt` | `NotificationsQueue` | `prodPt` | AMQP, publicación de mensajes |
@@ -573,11 +577,11 @@ Cada conexión del diagrama enlaza los puertos indicados en la tabla. Los mecani
 
 En las solicitudes protegidas, los clientes envían el ID Token en `Authorization: Bearer <token>`. El Gateway lo valida y transmite la identidad del usuario a los servicios mediante los encabezados `X-From-Gateway`, `X-User-Id`, `X-User-Email`, `X-User-Role`, `X-User-Faculty` y `X-User-Status`. El token de Firebase no se reenvía. Las solicitudes públicas pueden llegar sin contexto de usuario.
 
-El Gateway encamina las solicitudes HTTP, pero cada servicio aplica sus propios permisos. `Users` reconstruye el usuario consultando `UsersDB`; `Events` e `Inventory` utilizan el contexto recibido para evaluar sus reglas de acceso.
+El Gateway encamina las solicitudes HTTP, pero cada servicio aplica sus propios permisos. `Users` reconstruye el usuario consultando su base de datos; `Events` e `Inventory` utilizan el contexto recibido para evaluar sus reglas de acceso.
 
-Para `POST /events/{id}/subscribe/`, el Gateway controla la admisión antes de reenviar: acepta hasta 15 solicitudes en cualquier segundo móvil para todos los eventos y devuelve `429` con `Retry-After` al exceso. Las solicitudes rechazadas no llegan a `EventsDB` ni a `NotificationsQueue`. El flujo y las vistas arquitectónicas actualizadas se detallan en [Throttling de suscripciones](docs/performance/subscription-throttling.md).
+Para `POST /events/{id}/subscribe/`, el Gateway controla la admisión antes de reenviar: acepta hasta 15 solicitudes en cualquier segundo móvil para todos los eventos y devuelve `429` con `Retry-After` al exceso. Las solicitudes rechazadas no llegan a `PostgreSQL` ni a `NotificationsQueue`. El flujo y las vistas arquitectónicas actualizadas se detallan en [Throttling de suscripciones](docs/performance/subscription-throttling.md).
 
-Las tareas periódicas previstas en `Events` e `Inventory` revisarán, aproximadamente cada 30 segundos, condiciones temporales o cambios de estado que puedan generar notificaciones. Cuando corresponda, publicarán un mensaje en RabbitMQ. `Notifications` consume los mensajes de forma continua y llama a la API de Brevo para solicitar el envío del correo.
+Los cambios de estado que dependen del tiempo se programan en `RedisCache`. `Events` escribe las claves de inicio y fin desde cualquiera de sus réplicas, siempre en la base lógica 0. Un único `events-worker` escucha expiraciones y actualiza EventsDB. Cada 30 segundos reconcilia el estado y vuelve a programar claves pendientes, cubriendo expiraciones perdidas o interrupciones de Redis. La escritura de ambas claves es atómica en Redis y las modificaciones se serializan por fila de PostgreSQL entre las réplicas. `Inventory` mantiene su base lógica 1 y su listener propio. `Notifications` consume los mensajes de forma continua y solicita el envío del correo a Brevo.
 
 **Consideración de seguridad:** el encabezado `X-From-Gateway: true` no autentica criptográficamente al emisor. La comunicación interna debe restringirse a los componentes autorizados y requiere un mecanismo de autenticación entre servicios para evitar la falsificación de encabezados.
 
@@ -596,24 +600,102 @@ Las tareas periódicas previstas en `Events` e `Inventory` revisarán, aproximad
 
 1. El cliente solicita los eventos al Gateway.
 2. El Gateway reenvía la solicitud a `Events`.
-3. `Events` consulta `EventsDB` y devuelve los eventos correspondientes.
+3. `Events` consulta su base de datos en `PostgreSQL` y devuelve los eventos correspondientes.
 4. El cliente utiliza los datos de ubicación para mostrarlos mediante `GoogleMapsAPI`, sin pasar por el Gateway.
 
 #### 3. Cambio de evento y envío de correo
 
 1. El cliente envía al Gateway una solicitud para crear o modificar un evento.
 2. El Gateway valida la identidad y remite la solicitud a `Events`.
-3. `Events` verifica los permisos y guarda los cambios en `EventsDB`.
-4. Si el cambio requiere notificaciones, `Events` publica un mensaje en `NotificationsQueue` mediante AMQP.
-5. `Notifications` consume el mensaje y solicita a Brevo el envío del correo mediante su API.
+3. `Events` verifica los permisos y guarda los cambios en `PostgreSQL`.
+4. Si el evento está publicado, `Events` reprograma en `RedisCache` las claves de inicio y fin según las fechas vigentes; si el evento se cancela, las elimina.
+5. Si el cambio requiere notificaciones, `Events` publica un mensaje en `NotificationsQueue` mediante AMQP.
+6. `Notifications` consume el mensaje y solicita a Brevo el envío del correo mediante su API.
 
 #### 4. Reserva y vencimiento de un implemento
 
 1. El cliente solicita a `Inventory` la disponibilidad de un implemento.
-2. `Inventory` consulta `Inventory DB` y, al recibir una solicitud de reserva, verifica las reglas correspondientes, incluido el límite de un implemento reservado o prestado por miembro.
-3. Si se cumplen las condiciones, registra la reserva, que debe confirmarse en un plazo de diez minutos.
-4. La tarea periódica prevista detecta las reservas vencidas, las cancela y restablece la disponibilidad del implemento.
-5. Si corresponde enviar una notificación, `Inventory` publica el mensaje en RabbitMQ para que `Notifications` lo procese y solicite el envío a Brevo.
+2. `Inventory` consulta su base de datos en `PostgreSQL` y, al recibir una solicitud de reserva, verifica las reglas correspondientes, incluido el límite de un implemento reservado o prestado por miembro.
+3. Si se cumplen las condiciones, registra la reserva, que debe confirmarse en un plazo de diez minutos, y escribe en `RedisCache` una clave que expira al terminar ese plazo.
+4. Si la reserva se confirma o se cancela antes del vencimiento, `Inventory` elimina la clave.
+5. Si la clave expira, `RedisCache` lo notifica a `Inventory`, que cancela la reserva y restablece la disponibilidad del implemento.
+6. Si corresponde enviar una notificación, `Inventory` publica el mensaje en RabbitMQ para que `Notifications` lo procese y solicite el envío a Brevo.
+
+#### 5. Inicio y fin de un evento
+
+1. Al publicarse un evento, `Events` escribe en `RedisCache` una clave que expira en la fecha de inicio y otra que expira en la fecha de fin.
+2. Cuando expira la clave de inicio, `RedisCache` lo notifica a `Events`, que cambia el estado del evento a En Curso.
+3. Cuando expira la clave de fin, `Events` cambia el estado del evento a Finalizado.
+4. En cada cambio, `Events` publica un mensaje en `NotificationsQueue` para avisar a los suscriptores del evento.
+
+### Estilos y patrones
+
+La vista C&C combina cinco estilos y patrones. La tabla resume dónde se aplica cada uno; las subsecciones explican cómo se aplican y qué limitaciones tienen en esta implementación.
+
+| Estilo o patrón | Componentes | Conectores |
+|---|---|---|
+| Cliente-servidor | Clientes, `APIGateway`, servicios de dominio, `PostgreSQL`, `RedisCache` y servicios externos | HTTP, Django ORM, RESP, HTTPS |
+| Microservicios | `Users`, `Events`, `Inventory`, `Notifications` | HTTP a través del Gateway, AMQP |
+| API Gateway | `APIGateway` | HTTP desde los clientes y hacia los servicios |
+| Publicación/suscripción | `Events`, `Inventory`, `NotificationsQueue`, `Notifications`, `RedisCache` | AMQP, RESP |
+| Base de datos por servicio | `Users`, `Events`, `Inventory`, `PostgreSQL`, `RedisCache` | Django ORM, RESP |
+
+#### Cliente-servidor
+
+Un componente cliente inicia una solicitud y un componente servidor la atiende y responde. Es el estilo de la mayoría de los conectores del diagrama, y en todos ellos la comunicación es síncrona:
+
+- `ReactWebPage` y `FlutterMobileApp` son clientes del `APIGateway` por HTTP. Solo presentan la información; no contienen reglas de negocio.
+- El `APIGateway` es, a su vez, cliente de `Users`, `Events` e `Inventory`.
+- Los servicios de dominio son clientes de `PostgreSQL` mediante Django ORM, y `Events` e `Inventory` son clientes de `RedisCache` mediante RESP cuando escriben o borran claves.
+- Los clientes usan `FirebaseAuth` y `GoogleMapsAPI`; `Events` e `Inventory` usan Firebase Storage, y `Notifications` usa Brevo. En estos casos el servidor es un servicio externo.
+
+El servidor no guarda la sesión del cliente: cada solicitud protegida lleva su ID Token y el Gateway lo valida de nuevo.
+
+#### Microservicios
+
+El backend se divide en servicios pequeños, cada uno responsable de un dominio: `Users` (usuarios y roles), `Events` (eventos y suscripciones), `Inventory` (implementos, reservas y préstamos) y `Notifications` (envío de correos). Cada servicio tiene su propio código, su propia imagen y su propio contenedor, y se puede construir o reiniciar sin detener a los demás.
+
+Los servicios no se llaman entre sí. Las solicitudes de los clientes llegan a cada uno a través del Gateway, y la identidad del usuario viaja en los encabezados `X-User-*`, por lo que `Events` e `Inventory` no consultan a `Users`. La única comunicación entre servicios es la publicación de mensajes de `Events` e `Inventory` hacia `Notifications` mediante RabbitMQ.
+
+Cada servicio usa la tecnología que conviene a su función: Django REST Framework para los servicios de dominio y FastAPI para el Gateway y `Notifications`. Todos se ejecutan en el mismo equipo, así que la independencia es de código y de despliegue, no de infraestructura física.
+
+#### API Gateway
+
+El `APIGateway` es el único punto de entrada al backend. Los clientes no conocen la dirección de los servicios de dominio, y sus puertos no se publican fuera de Docker. El Gateway:
+
+- valida el ID Token de Firebase y el dominio `@unal.edu.co` en cada solicitud protegida;
+- obtiene o crea el usuario en `Users` y lo guarda en una caché en memoria con TTL de 60 segundos;
+- encamina la solicitud según su prefijo (`/users/`, `/events/`, `/inventory/`) y añade los encabezados `X-From-Gateway` y `X-User-*`;
+- limita a 15 por segundo las solicitudes de suscripción a eventos.
+
+No contiene lógica de negocio ni decide permisos: cada servicio aplica su propia autorización con el contexto recibido. Como concentra todo el tráfico, si el Gateway falla los clientes pierden el acceso al backend.
+
+#### Publicación/suscripción
+
+El componente que produce la información la publica sin conocer quién la recibe, y el componente que la necesita se suscribe a ella. El sistema aplica este patrón en dos lugares:
+
+| Uso | Publicador | Intermediario | Suscriptor | Qué se publica |
+|---|---|---|---|---|
+| Notificaciones por correo | `Events`, `Inventory` | `NotificationsQueue` (RabbitMQ) | `Notifications` | El tipo de notificación, los destinatarios y los datos del correo. |
+| Cambios de estado por tiempo | `RedisCache` | Canal de expiración de cada base de datos lógica | `Events`, `Inventory` | El nombre de la clave que expiró. |
+
+En las notificaciones, `Events` e `Inventory` publican en el exchange `notifications` y RabbitMQ entrega el mensaje a la cola que consume `Notifications`. Los productores responden al cliente sin esperar el envío del correo y no conocen las plantillas ni a Brevo. Si el envío falla, `Notifications` reintenta o mueve el mensaje a la cola de mensajes muertos.
+
+En los cambios de estado, el sentido se invierte: `Events` e `Inventory` escriben las claves en Redis como clientes y se suscriben al canal de expiración de su base de datos lógica. Cuando una clave expira, Redis publica el aviso y el servicio actualiza el estado. Redis no guarda estos avisos: si el servicio está detenido o sin conexión cuando la clave expira, el aviso se pierde y el cambio se aplica cuando el servicio vuelve a iniciar o se reconecta, y revisa los registros pendientes.
+
+#### Base de datos por servicio
+
+Cada servicio de dominio es dueño de sus datos y ningún otro servicio accede a ellos. `PostgreSQL` es un solo componente, pero aloja una base de datos separada por servicio, y `RedisCache` hace lo mismo con sus bases de datos lógicas:
+
+| Servicio | Base de datos en `PostgreSQL` | Base de datos lógica en `RedisCache` |
+|---|---|---|
+| `Users` | `undesparche_users` | — |
+| `Events` | `undesparche_events` | `0` |
+| `Inventory` | `undesparche_inventory` | `1` |
+
+Como las bases de datos son distintas, no hay llaves foráneas entre servicios. `Events` e `Inventory` guardan el `firebase_uid` y el correo del usuario como datos propios, en lugar de referenciar la tabla de `Users`. `Notifications` no tiene base de datos: la información que necesita viaja en el mensaje.
+
+La separación es lógica, no física. Las tres bases comparten el mismo servidor, así que una falla de `PostgreSQL` detiene a los tres servicios. Además, los tres usan el mismo usuario de base de datos (`undesparche`), por lo que el aislamiento depende de la configuración de cada servicio y no de permisos del servidor.
 
 ---
 
@@ -628,19 +710,19 @@ Las tareas periódicas previstas en `Events` e `Inventory` revisarán, aproximad
 
 La vista asigna cada componente de la vista C&C al elemento del entorno donde se ejecuta, mediante la relación `deployed_in`. El diagrama muestra el despliegue local segmentado y las conexiones controladas hacia los servicios SaaS.
 
-En **Local (MyPC)** los servicios corren como contenedores Docker. Siete redes separan el tráfico: `public` conecta frontend y Gateway; `backend` enlaza Gateway con los servicios de dominio; `data` limita las conexiones a PostgreSQL; `messaging` conecta productores y consumidores con RabbitMQ; y tres redes puente dedicadas habilitan el egreso de Events, Inventory y Notifications a sus integraciones externas. Solo frontend (`5172`) y Gateway (`8000`) publican puertos en el host. La base de datos, los servicios internos y el broker no exponen puertos directamente al host. En **Client**, la app móvil corre como APK en un teléfono Android; en **Cloud** están Firebase Auth, Firebase Storage, Google Maps y Brevo.
+En **Local (MyPC)** los servicios corren como contenedores Docker. Ocho redes separan el tráfico: `public` conecta frontend y Gateway; `backend` enlaza Gateway con los servicios de dominio; `data` limita las conexiones a PostgreSQL; `messaging` conecta productores y consumidores con RabbitMQ; `cache` conecta Events e Inventory con Redis; y tres redes puente dedicadas habilitan el egreso de Events, Inventory y Notifications a sus integraciones externas. Solo frontend (`5172`) y Gateway (`8000`) publican puertos en el host. La base de datos, Redis, los servicios internos y el broker no exponen puertos directamente al host. En **Client**, la app móvil corre como APK en un teléfono Android; en **Cloud** están Firebase Auth, Firebase Storage, Google Maps y Brevo.
 
 La segmentación limita la conectividad entre zonas, pero no autentica criptográficamente las llamadas internas. El Gateway sigue siendo el punto de entrada desde `public`; los servicios solo se comunican por las redes que necesitan. El diagrama refleja la topología del laboratorio de seguridad y debe cotejarse con el Compose de esa entrega antes de desplegarla.
 
 El teléfono llega al equipo por HTTP, usando la IP del PC en la red local y los puertos 5172 (frontend) y 8000 (gateway). Dentro del equipo los contenedores se comunican por nombre de servicio en la red interna que crea Docker Compose. Las llamadas hacia Cloud salen del equipo por HTTPS.
 
-Todos los nodos locales dependen de un mismo equipo, así que si este falla el sistema completo se detiene. Si falla db, se detienen users, events e inventory. Si falla rabbitmq, dejan de enviarse correos, pero el resto del sistema sigue funcionando.
+Todos los nodos locales dependen de un mismo equipo, así que si este falla el sistema completo se detiene. Si falla db, se detienen users, events e inventory. Si falla rabbitmq, dejan de enviarse correos, pero el resto del sistema sigue funcionando. Si falla redis, events e inventory siguen atendiendo solicitudes, pero los cambios de estado por tiempo se detienen hasta que redis vuelve a estar disponible; en ese momento los servicios se reconectan y aplican los cambios pendientes.
 
 ### Descripción de patrones arquitecturales
 
 El despliegue está **orientado a contenedores**. Cada componente tiene su propia imagen y su propio contenedor, y `docker-compose.yml` los levanta juntos en un solo host. Así cada servicio se puede construir, reiniciar o reemplazar sin tocar a los demás.
 
-Los nodos se organizan por zonas según quién puede alcanzarlos. Frontend y Gateway están en la **DMZ**; el Gateway comunica esa zona con el backend. Los servicios de dominio y RabbitMQ están en **Internal**, mientras PostgreSQL queda en **Restrict**. Las redes `internal: true` impiden el egreso directo desde las zonas de datos y mensajería; las redes puente dedicadas habilitan solo las salidas requeridas por las integraciones externas. La figura distingue estos límites de conectividad y los puertos publicados en el host.
+Los nodos se organizan por zonas según quién puede alcanzarlos. Frontend y Gateway están en la **DMZ**; el Gateway comunica esa zona con el backend. Los servicios de dominio, RabbitMQ y Redis están en **Internal**, mientras PostgreSQL queda en **Restrict**. Las redes `internal: true` impiden el egreso directo desde las zonas de datos, mensajería y caché; las redes puente dedicadas habilitan solo las salidas requeridas por las integraciones externas. La figura distingue estos límites de conectividad y los puertos publicados en el host.
 
 ### Infraestructura y comunicaciones
 
@@ -692,9 +774,9 @@ Contiene las reglas del dominio universitario. Cada servicio de esta capa es aut
 - **Perfiles y Usuarios (Users):** administra usuarios, roles y estados. Aplica sus permisos con el contexto recibido del Gateway: el administrador del sistema no puede modificar ni eliminar a otro administrador del sistema, el administrador de implementos solo puede cambiar el estado de un usuario, y el alta de usuarios nunca acepta rol ni estado.
 - **Eventos y Suscripciones (Events):** gestiona eventos, publicación, suscripciones y bajas por token. Aplica los permisos sobre el propietario del evento, valida fechas, redondea las coordenadas a 6 decimales y no permite editar eventos cancelados o finalizados. Guarda las imágenes en Firebase Storage.
 - **Catálogo de Equipos (Inventory):** gestiona implementos y su disponibilidad. Aplica los permisos del administrador de la misma facultad, impide asignar manualmente los estados Reservado y Prestado, y guarda las imágenes en Firebase Storage.
-- **Reservas y Préstamos (Inventory):** aplica la regla de una sola reserva o préstamo activo por usuario, el plazo de confirmación de diez minutos y la liberación de reservas vencidas mediante una tarea periódica.
+- **Reservas y Préstamos (Inventory):** aplica la regla de una sola reserva o préstamo activo por usuario, el plazo de confirmación de diez minutos y la liberación de reservas vencidas cuando expira su clave en Redis.
 
-Cada servicio accede solo a su base de datos PostgreSQL mediante Django ORM: Users usa `UsersDB`, Events usa `EventsDB` e Inventory usa `Inventory DB`. Las tareas periódicas previstas en Events e Inventory publican mensajes cuando detectan cambios que requieren notificación.
+Cada servicio accede solo a su base de datos PostgreSQL mediante Django ORM: Users usa `undesparche_users`, Events usa `undesparche_events` e Inventory usa `undesparche_inventory`. Events e Inventory programan en Redis los cambios de estado que dependen del tiempo y publican mensajes cuando esos cambios requieren notificación.
 
 Esta capa no conoce cómo se construyen las interfaces ni cómo se envían los correos.
 
@@ -706,7 +788,7 @@ Events e Inventory no se comunican con el servicio de notificaciones: publican m
 
 Este desacoplamiento evita que la lógica de negocio dependa del mecanismo de envío y permite procesar las notificaciones sin bloquear la respuesta de los servicios de eventos e inventario.
 
-PostgreSQL, RabbitMQ, Firebase Storage, `FirebaseAuth`, `GoogleMapsAPI` y Brevo no son módulos del sistema: son componentes de infraestructura o servicios externos utilizados desde los módulos ya definidos.
+PostgreSQL, Redis, RabbitMQ, Firebase Storage, `FirebaseAuth`, `GoogleMapsAPI` y Brevo no son módulos del sistema: son componentes de infraestructura o servicios externos utilizados desde los módulos ya definidos.
 
 ### Organización de módulos por capa
 
@@ -715,10 +797,10 @@ PostgreSQL, RabbitMQ, Firebase Storage, `FirebaseAuth`, `GoogleMapsAPI` y Brevo 
 | Presentation Layer | Front-End & Gateway | Presentation Subsystem | Web Client App (React) | Renderizar el catálogo de implementos, el mapa de eventos y la interfaz de reservas. Gestionar el estado de la sesión en el navegador. | `ReactWebPage` |
 | Presentation Layer | Front-End & Gateway | Presentation Subsystem | Mobile Client App | Proporcionar la interfaz móvil e integrar el SDK de autenticación en dispositivos móviles. | `FlutterMobileApp` |
 | API & Gateway Layer | Front-End & Gateway | API & Gateway Subsystem | API Routing & Auth Middleware | Recibir y encaminar el tráfico de los clientes, validar los tokens de Firebase, construir el contexto del usuario y mantener la caché de usuarios con TTL de 60 segundos. No contiene lógica de negocio. | `APIGateway` |
-| Core Business Logic Layer | Core Business Logic | User Management Subsystem | User Profile & Status Engine | Validar usuarios con correo institucional, administrar perfiles, roles y estados, y persistir la información en `UsersDB`. También comprueba la identidad recibida consultando su propia base de datos. | `Users` |
-| Core Business Logic Layer | Core Business Logic | Inventory Subsystem | Equipment Inventory Engine | Registrar, actualizar, consultar y eliminar implementos; filtrarlos por categoría; controlar su disponibilidad y vincular sus imágenes en Firebase Storage. Persiste en `Inventory DB`. | `Inventory` |
-| Core Business Logic Layer | Core Business Logic | Inventory Subsystem | Reservation Logic | Procesar reservas y préstamos, aplicar el límite de un implemento por miembro, activar el plazo de confirmación de diez minutos y cancelar reservas vencidas restableciendo la disponibilidad. | `Inventory` |
-| Core Business Logic Layer | Core Business Logic | Event Management Subsystem | Event Lifecycle Engine | Crear, modificar y cancelar eventos; gestionar suscripciones y estados de publicación; aplicar los permisos correspondientes y persistir la información en `EventsDB`. | `Events` |
+| Core Business Logic Layer | Core Business Logic | User Management Subsystem | User Profile & Status Engine | Validar usuarios con correo institucional, administrar perfiles, roles y estados, y persistir la información en `undesparche_users`. También comprueba la identidad recibida consultando su propia base de datos. | `Users` |
+| Core Business Logic Layer | Core Business Logic | Inventory Subsystem | Equipment Inventory Engine | Registrar, actualizar, consultar y eliminar implementos; filtrarlos por categoría; controlar su disponibilidad y vincular sus imágenes en Firebase Storage. Persiste en `undesparche_inventory`. | `Inventory` |
+| Core Business Logic Layer | Core Business Logic | Inventory Subsystem | Reservation Logic | Procesar reservas y préstamos, aplicar el límite de un implemento por miembro, programar en Redis el plazo de confirmación de diez minutos y cancelar las reservas vencidas restableciendo la disponibilidad. | `Inventory` |
+| Core Business Logic Layer | Core Business Logic | Event Management Subsystem | Event Lifecycle Engine | Crear, modificar y cancelar eventos; gestionar suscripciones y estados de publicación; programar en Redis el inicio y el fin de los eventos publicados; aplicar los permisos correspondientes y persistir la información en `undesparche_events`. | `Events` |
 | Core Business Logic Layer | Core Business Logic | Event Management Subsystem | Campus Map Integration Module | Estructurar y procesar las coordenadas geográficas y los datos descriptivos de los eventos dentro del campus. | `Events` |
 | Support & Integration Layer | Support & Integration Services | Asynchronous & Notification Subsystem | Message Queue Adapter | Recibir las publicaciones asíncronas de eventos e inventario mediante AMQP y almacenarlas en la cola para garantizar su entrega al consumidor. | Interacción con `NotificationsQueue` |
 | Support & Integration Layer | Support & Integration Services | Asynchronous & Notification Subsystem | Background Notification Engine | Consumir los mensajes de la cola, construir los correos y solicitar su envío mediante Brevo. | `Notifications` |
@@ -730,7 +812,8 @@ PostgreSQL, RabbitMQ, Firebase Storage, `FirebaseAuth`, `GoogleMapsAPI` y Brevo 
 - La gestión de perfiles e historial está implementada en Users, pero **el historial de préstamos todavía no tiene código asociado**.
 - La sanción de usuarios (pasar de «Activo» a «Sancionado») la realiza un administrador a través de la API de Users. No es una llamada entre servicios.
 - `NotificationsQueue` es infraestructura en tiempo de ejecución. Su código de publicación y consumo está en los módulos Publicador y Consumidor AMQP.
-- `UsersDB`, `EventsDB` e `Inventory DB` son bases de datos independientes accedidas solo por sus módulos propietarios.
+- `undesparche_users`, `undesparche_events` y `undesparche_inventory` son bases de datos independientes dentro del mismo servidor PostgreSQL, accedidas solo por sus módulos propietarios.
+- Redis es infraestructura en tiempo de ejecución. Events usa su base de datos lógica `0` e Inventory la `1`; cada servicio solo lee y escribe sus propias claves.
 - `FirebaseAuth`, `GoogleMapsAPI`, Firebase Storage y Brevo son servicios externos y no forman una capa.
 
 ### Reglas de dependencia
@@ -761,13 +844,13 @@ PostgreSQL, RabbitMQ, Firebase Storage, `FirebaseAuth`, `GoogleMapsAPI` y Brevo 
 
 **R7. Encapsulamiento de la persistencia.** Cada servicio de dominio accede solo a su propia base de datos:
 
-- Gestión de Perfiles e Historial → `UsersDB`
-- Ciclo de Vida y Suscripción de Eventos → `EventsDB`
-- Catálogo e Inventario de Equipos y Lógica y Temporizador de Reservas → `Inventory DB`
+- Gestión de Perfiles e Historial → `undesparche_users`
+- Ciclo de Vida y Suscripción de Eventos → `undesparche_events` y base de datos lógica `0` de Redis
+- Catálogo e Inventario de Equipos y Lógica y Temporizador de Reservas → `undesparche_inventory` y base de datos lógica `1` de Redis
 
 Ningún módulo puede consultar la base de datos de otro servicio.
 
-**R8. Comunicación asíncrona mediante la capa de soporte.** Eventos e Inventario publican sus notificaciones mediante el Publicador AMQP. No se comunican directamente con el Motor de Notificaciones ni con Brevo. Las tareas periódicas publican un mensaje cuando detectan un vencimiento o cambio de estado y terminan sin esperar el envío del correo.
+**R8. Comunicación asíncrona mediante la capa de soporte.** Eventos e Inventario publican sus notificaciones mediante el Publicador AMQP. No se comunican directamente con el Motor de Notificaciones ni con Brevo. Cuando expira una clave en Redis, el servicio aplica el cambio de estado, publica el mensaje y continúa sin esperar el envío del correo.
 
 **R9. Uso controlado de servicios externos.** El uso de `FirebaseAuth` y `GoogleMapsAPI` por parte de los clientes, y el de Firebase Storage por parte de Events e Inventory, no constituye un salto de capas, porque esos servicios no son módulos internos. La validación del token permanece en la capa 2 y las reglas de eventos e inventario en la capa 3.
 
@@ -802,7 +885,7 @@ Ningún módulo puede consultar la base de datos de otro servicio.
 - Cliente Web → Publicador y Consumidor Asíncrono, porque la presentación no debe conocer los mecanismos de mensajería.
 - Enrutador API Gateway → Motor de Notificaciones, porque saltaría la capa de negocio y la cola de mensajes.
 - Motor de Notificaciones → Lógica y Temporizador de Reservas, porque constituiría una dependencia ascendente.
-- Catálogo e Inventario de Equipos → `EventsDB`, porque rompería el encapsulamiento de datos de cada servicio.
+- Catálogo e Inventario de Equipos → `undesparche_events`, porque rompería el encapsulamiento de datos de cada servicio.
 - Ciclo de Vida y Suscripción de Eventos → Brevo directamente, porque el envío de correos pertenece exclusivamente al Motor de Notificaciones.
 - Gestión de Perfiles e Historial → Catálogo e Inventario de Equipos para modificar disponibilidad, porque invertiría la dependencia de inventario hacia usuarios y podría producir un ciclo.
 
@@ -934,19 +1017,20 @@ Para construir y levantar todos los contenedores en segundo plano:
 docker compose up -d --build
 ```
 
-Esto levanta **11 servicios permanentes** en ocho redes segmentadas y ejecuta `events-migrate` como trabajo temporal de inicio:
+Esto levanta **12 servicios permanentes** en nueve redes segmentadas y ejecuta `events-migrate` como trabajo temporal de inicio:
 1. `db`: PostgreSQL 15 con las 3 bases (`undesparche_users`, `undesparche_events`, `undesparche_inventory`).
 2. `users`: Microservicio de usuarios (Django REST en puerto interno 8001).
 3. `events`: Primera instancia de Events (Gunicorn en puerto interno 8002).
 4. `events-replica`: Segunda instancia de Events, con la misma configuración y EventsDB.
 5. `events-lb`: HAProxy 3.2 en el puerto interno 8080; distribuye Round Robin y no publica puertos al host.
-6. `events-worker`: Único proceso periódico que actualiza los estados de los eventos cada 30 segundos.
+6. `events-worker`: Único listener de expiraciones Events en Redis, con reconciliación cada 30 segundos.
 7. `inventory`: Microservicio de inventario y reservas (puerto interno 8003).
 8. `rabbitmq`: Broker AMQP y consola de gestión, ambos internos.
 9. `notifications_service`: Consumidor de eventos y despachador de correos (puerto interno 8090).
 10. `gateway`: API Gateway centralizado (FastAPI / Uvicorn en el puerto publicado 8000).
 11. `frontend`: Aplicación web React (Vite / Node en el puerto publicado 5172).
-12. `events-migrate`: ejecuta migraciones antes de Events y termina con código de salida.
+12. `redis`: Redis 7 con notificaciones de expiración y bases lógicas separadas para Events e Inventory.
+13. `events-migrate`: ejecuta migraciones antes de Events y termina con código de salida.
 
 Solo se publican al host los puertos `5172` y `8000`. La guía de [Load Balancer](docs/performance/load-balancer.md) incluye el diagrama actual y la verificación con JMeter.
 

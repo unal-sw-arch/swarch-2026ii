@@ -13,7 +13,7 @@ No tiene tabla de usuarios propia. Identifica al usuario a través del `firebase
 - Crear, confirmar y cancelar reservas (10 minutos de expiración).
 - Gestionar préstamos y devoluciones de implementos.
 - Subir y eliminar imágenes de implementos en Firebase Storage.
-- Liberar automáticamente reservas expiradas.
+- Liberar automáticamente las reservas expiradas, mediante Redis.
 
 ---
 
@@ -173,3 +173,22 @@ Soporta `application/json` o `multipart/form-data` (para subir imagen).
 | `MED` | Medicina |
 | `MVZ` | Medicina Veterinaria y Zootecnia |
 | `ODO` | Odontología |
+
+---
+
+## Liberación automática de reservas
+
+Al crear una reserva, el servicio escribe en Redis una clave cuyo tiempo de vida es el plazo de retiro de diez minutos. Cuando la clave expira, Redis publica el aviso en el canal `__keyevent@1__:expired`; el servicio lo recibe, libera la reserva y notifica al usuario mediante RabbitMQ.
+
+| Clave | Expira en | Efecto al expirar |
+|-------|-----------|-------------------|
+| `inv:reserve:{id}` | `datetime_expiration` | La reserva pasa a inactiva y el implemento vuelve de `RES` a `DIS`. Notificación `implement.reserve_expired`. |
+
+La clave se elimina cuando la reserva se confirma o se cancela antes del vencimiento. Si al expirar la clave la reserva ya no está activa, no se aplica ningún cambio. Si el implemento ya no está en `RES`, la reserva se desactiva pero el estado del implemento no se modifica.
+
+Al iniciar, y cada vez que recupera la conexión con Redis, el servicio libera las reservas que vencieron sin aviso y vuelve a programar las claves de las reservas activas. Si Redis no responde, reintenta la conexión cada cinco segundos; mientras tanto, la API sigue atendiendo solicitudes.
+
+| Variable | Valor en Docker Compose | Descripción |
+|----------|-------------------------|-------------|
+| `REDIS_URL` | `redis://redis:6379/1` | Conexión a Redis. Inventory usa la base de datos lógica `1`. |
+| `ENABLE_BACKGROUND_TASKS` | `1` | Activa la escucha de expiraciones. Solo se define para el servidor, no para `migrate` ni para las pruebas. |

@@ -13,7 +13,7 @@ from django_filters.rest_framework import DjangoFilterBackend
 from core.firebase import init_firebase
 from core.firebase_storage import delete_image, upload_image
 
-from . import notifications
+from . import notifications, scheduler
 from .models import Borrowing, Implement, Reserve
 from .permissions import IsSystemAdminOrImplementAdmin
 from .serializers import (
@@ -192,6 +192,9 @@ class ReserveViewSet(
                 implement.state = Implement.State.RESERVED
                 implement.save(update_fields=["state"])
                 transaction.on_commit(lambda: notifications.notify_reserved(reserve))
+                transaction.on_commit(
+                    lambda: scheduler.schedule_reserve_expiry(reserve)
+                )
                 return reserve
         except Implement.DoesNotExist:
             raise ValidationError({"implement": "Implemento no encontrado."})
@@ -231,6 +234,10 @@ class ReserveViewSet(
                 reserve.implement.state = Implement.State.BORROWED
                 reserve.implement.save(update_fields=["state"])
                 transaction.on_commit(lambda: notifications.notify_borrowed(borrowing))
+                reserve_id = reserve.pk
+                transaction.on_commit(
+                    lambda: scheduler.cancel_reserve_expiry(reserve_id)
+                )
         except IntegrityError:
             raise ValidationError({"detail": "El usuario ya tiene un préstamo activo."})
 
@@ -254,6 +261,10 @@ class ReserveViewSet(
             reserve.save(update_fields=["active"])
             reserve.implement.state = Implement.State.AVAILABLE
             reserve.implement.save(update_fields=["state"])
+            reserve_id = reserve.pk
+            transaction.on_commit(
+                lambda: scheduler.cancel_reserve_expiry(reserve_id)
+            )
 
         return Response({"detail": "Reserva cancelada correctamente."})
 

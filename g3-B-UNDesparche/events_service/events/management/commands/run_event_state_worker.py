@@ -7,10 +7,10 @@ import threading
 from django.core.management.base import BaseCommand
 from django.db import close_old_connections, connections
 
-from events import services
-from events.background import CHECK_INTERVAL_SECONDS
+from events import listener
 
 logger = logging.getLogger(__name__)
+RECONCILIATION_INTERVAL_SECONDS = 30
 
 
 class Command(BaseCommand):
@@ -25,18 +25,19 @@ class Command(BaseCommand):
 
         previous_sigterm = signal.signal(signal.SIGTERM, request_stop)
         previous_sigint = signal.signal(signal.SIGINT, request_stop)
+        listener.start()
         self.stdout.write(
             self.style.SUCCESS(
-                f"Events state worker started; interval={CHECK_INTERVAL_SECONDS}s"
+                f"Events state worker started; reconciliation_interval={RECONCILIATION_INTERVAL_SECONDS}s"
             )
         )
 
         try:
-            while not stop.wait(CHECK_INTERVAL_SECONDS):
+            while not stop.wait(RECONCILIATION_INTERVAL_SECONDS):
                 close_old_connections()
                 try:
-                    result = services.advance_event_states()
-                    if result["started"] or result["finished"]:
+                    result = listener.reconcile()
+                    if result and (result["started"] or result["finished"]):
                         logger.info(
                             "Events started=%d finished=%d",
                             result["started"],

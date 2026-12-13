@@ -11,6 +11,6 @@ class InventoryConfig(AppConfig):
         # Opt-in por variable de entorno: migrate, shell y los tests también
         # ejecutan ready() y no deben lanzar el hilo. Solo se define en docker-compose.
         if os.environ.get("ENABLE_BACKGROUND_TASKS") == "1":
-            from . import background
+            from . import listener
 
-            background.start()
+            listener.start()

@@ -33,6 +33,13 @@ class VerifierUnitTests(unittest.TestCase):
                 self.assertEqual(checks.call_count, int(profile == "load-balancer"))
                 self.assertEqual(("events-lb", 8080, "http") in verifier.internal_ports,
                                  profile == "load-balancer")
+                if profile == "load-balancer":
+                    self.assertEqual(len(verifier.expected_networks), 9)
+                    self.assertTrue(verifier.expected_networks["cache"]["internal"])
+                    self.assertEqual(
+                        verifier.expected_networks["cache"]["members"],
+                        {"redis", "events", "events-replica", "events-worker", "inventory"},
+                    )
 
     def test_parse_args_modes(self):
         local_args = vns.parse_args(["--mode", "local"])

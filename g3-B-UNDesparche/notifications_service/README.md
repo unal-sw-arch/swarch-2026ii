@@ -253,7 +253,8 @@ Se entregó una integración de referencia que mantiene el cambio mínimo sobre 
 | Inventory | crear reserva | `notify_reserved` | `implement.reserved`, con `transaction.on_commit`. |
 | Inventory | confirmar reserva | `notify_borrowed` | `implement.borrowed`, con `on_commit`. |
 | Inventory | registrar devolución | `notify_returned` | `implement.returned`, con `on_commit`. |
-| Inventory | `release_expired_reserves` | `notify_reserve_expired` | `implement.reserve_expired`, con `on_commit`. |
+| Events | `advance_event` (expira `evt:start:{id}` o `evt:end:{id}` en Redis) | `notify_event_update` | `event.started` o `event.finished` para todos los suscriptores con correo, con `on_commit`. |
+| Inventory | `release_reserve` (expira `inv:reserve:{id}` en Redis) | `notify_reserve_expired` | `implement.reserve_expired`, con `on_commit`. |
 
 Los destinatarios salen de la base de datos: en Events, los `notification_email` de las suscripciones, cada uno con un `unsubscribe_url` construido con el token firmado de `make_unsubscribe_token`; en Inventory, el correo del usuario de la reserva o préstamo.
 
@@ -304,8 +305,8 @@ La imagen usa `python:3.13-slim` y arranca con `uvicorn app.main:app --port 8090
 1. **Posibles duplicados.** Ni Brevo ni SMTP ofrecen clave de idempotencia. Si el proceso se detiene entre enviar y confirmar el mensaje, un correo podría repetirse. Para reducirlo, los reintentos incluyen solo a los destinatarios fallidos. Es un riesgo aceptado para esta entrega.
 2. **Remitente institucional.** Enviar con `@unal.edu.co` a través de Brevo no está autorizado en el DNS de la universidad (SPF/DKIM), por lo que algunos proveedores pueden filtrar el correo como spam. La alternativa es verificar en Brevo una dirección personal como remitente. Tampoco hay garantía de bandeja principal con una dirección de Gmail.
 3. **Límite diario.** El plan gratuito de Brevo permite 300 correos por día.
-4. **Reservas vencidas.** `release_expired_reserves` se ejecuta cuando alguien consulta implementos o reservas, no por reloj. El correo de reserva vencida puede llegar con retraso si nadie consulta.
-5. **Eventos que inician o terminan.** El estado `ECU` o `FIN` solo cambia por PATCH; no hay un proceso programado que lo haga al llegar la hora, por lo que `event.started` y `event.finished` solo se envían cuando alguien cambia el estado.
+4. **Reservas vencidas.** Inventory libera la reserva y publica `implement.reserve_expired` cuando expira su clave en Redis. Si Inventory está detenido o sin conexión a Redis en ese momento, la reserva se libera cuando el servicio vuelve a iniciar o se reconecta, y el correo llega con ese retraso.
+5. **Eventos que inician o terminan.** Events cambia el estado a `ECU` o `FIN` y publica `event.started` o `event.finished` cuando expiran las claves de inicio y fin del evento en Redis. Si Events está detenido o sin conexión a Redis en ese momento, el cambio y el correo se aplican cuando el servicio vuelve a iniciar o se reconecta.
 6. **Préstamos sin fecha límite.** El modelo `Borrowing` no tiene fecha de vencimiento, por lo que no existe una notificación de préstamo vencido.
 7. **Enlace de baja.** Apunta a `FRONTEND_URL + UNSUBSCRIBE_PATH + ?token=...`. El frontend debe tener esa ruta y llamar al endpoint de baja por token de Events. El token se genera con la firma de Django y no se comprueba su antigüedad, por lo que el enlace no caduca.
 8. **Tipos sin validar en la entrada HTTP.** `POST /dev/publish` acepta cualquier `type`; el rechazo ocurre en el consumidor.
