@@ -7,6 +7,18 @@ class EmailSubscriptionSerializer(serializers.Serializer):
     email = serializers.EmailField(required=True)
 
 
+class NewEmailSubscriptionSerializer(EmailSubscriptionSerializer):
+    # Match the special-use domains rejected by Notifications (email-validator).
+    # Keep the legacy lookup permissive so existing subscribers can opt out.
+    reserved_domains = {"arpa", "invalid", "local", "localhost", "onion", "test"}
+
+    def validate_email(self, value):
+        domain = value.rsplit("@", 1)[1].lower()
+        if domain.rsplit(".", 1)[-1] in self.reserved_domains:
+            raise serializers.ValidationError("El dominio del correo no admite notificaciones.")
+        return value
+
+
 class RoundedCoordinateField(serializers.FloatField):
     def to_internal_value(self, data):
         val = super().to_internal_value(data)

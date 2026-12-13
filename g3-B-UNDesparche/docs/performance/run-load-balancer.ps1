@@ -54,7 +54,24 @@ if ($Mode -eq 'one') {
 
 New-Item -ItemType Directory -Force -Path $evidence | Out-Null
 Push-Location $repoRoot
+$restoreFiles = $null
 try {
+    # Restore the supported Compose profile that was running before the benchmark.
+    $baseFile = Join-Path $repoRoot 'docker-compose.yml'
+    $limitsFile = Join-Path $PSScriptRoot 'docker-compose.load-balancer.yml'
+    $existing = & docker compose -f docker-compose.yml ps -q events
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot determine the original Events profile.' }
+    if ($existing) {
+        $original = & docker inspect --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}' $existing
+        if ($original -eq $baseFile) {
+            $restoreFiles = @('-f', 'docker-compose.yml')
+        } elseif ($original -ne "$baseFile,$limitsFile") {
+            throw "Unrecognized Compose profile. Use an isolated benchmark project to preserve custom settings."
+        }
+    }
+    if ($Mode -eq 'one' -and -not $restoreFiles) {
+        $restoreFiles = @('-f', 'docker-compose.yml', '-f', 'docs/performance/docker-compose.load-balancer.yml')
+    }
     if ($Mode -eq 'one') {
         $removeArgs = @('compose') + $composeFiles + @('--profile', 'load-balancer-two', 'rm', '--stop', '--force', 'events-replica')
         $removeExit = Invoke-DockerLogged -Arguments $removeArgs -LogPath (Join-Path $evidence "$RunId-compose-rm.log")
@@ -231,8 +248,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Load Balancer acceptance criteria failed; review $summaryPath and the captured logs." }
 }
 finally {
-    if ($Mode -eq 'one') {
-        $restoreFiles = @('-f', 'docker-compose.yml', '-f', 'docs/performance/docker-compose.load-balancer.yml')
+    if ($restoreFiles) {
         $restoreArgs = @('compose') + $restoreFiles + @('up', '-d', '--build')
         $restoreLog = Join-Path $evidence "$RunId-compose-restore-two.log"
         $restoreExit = Invoke-DockerLogged -Arguments $restoreArgs -LogPath $restoreLog

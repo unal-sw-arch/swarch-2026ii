@@ -18,8 +18,8 @@ subscription throttling remain unchanged.
 - Retries are disabled so HAProxy cannot replay a request after a failure.
 - Logs go to stdout in HTTP format and include the selected backend server for
   distribution checks.
-- Port `8080` is exposed only to the `backend` Docker network; Compose does not
-  publish a host port for HAProxy or Events.
+- HAProxy listens on port `8080` on both internal networks, `backend` and
+  `events_backend`. Compose publishes no host port for HAProxy or Events.
 
 ## Network path
 

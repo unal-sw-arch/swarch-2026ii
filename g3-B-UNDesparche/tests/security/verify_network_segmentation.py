@@ -1142,7 +1142,8 @@ class Verifier:
                 )
             )
 
-        self.run_gateway_events_route_checks(topo, prefix=prefix)
+        if self.profile == "load-balancer":
+            self.run_gateway_events_route_checks(topo, prefix=prefix)
 
     def run_gateway_events_route_checks(self, topo: dict[str, Any], prefix: str = "") -> None:
         """Require the Gateway to reach HAProxy and block direct Events access by name and IP."""
@@ -1826,7 +1827,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--profile",
         choices=("auto", "lab4", "load-balancer"),
         default="auto",
-        help="Topología a verificar. auto detecta events-lb en el Compose seleccionado.",
+        help="auto detecta events-lb en Compose local y usa load-balancer en remoto.",
     )
     parser.add_argument(
         "--config-only",
@@ -1866,6 +1867,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Etiqueta identificable del origen (p. ej. segundo-equipo-lan).",
     )
     args = parser.parse_args(argv)
+    if args.mode == "remote" and args.profile == "auto":
+        args.profile = "load-balancer"
     if args.mode == "local" and not args.target_host:
         args.target_host = "127.0.0.1"
     if args.mode == "remote" and not args.target_host:

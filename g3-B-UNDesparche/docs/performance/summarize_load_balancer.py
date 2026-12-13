@@ -58,11 +58,19 @@ def main() -> int:
     parser.add_argument("--threads", type=int, default=100)
     parser.add_argument("--ramp-seconds", type=int, default=15)
     parser.add_argument("--settle-seconds", type=int, default=5)
-    parser.add_argument("--duration-seconds", type=int, default=320)
+    parser.add_argument("--duration-seconds", type=int, help="Total available test time including ramp and stabilization")
     parser.add_argument("--measurement-seconds", type=int, default=300)
     parser.add_argument("--target-rps", type=float, default=30.0)
     parser.add_argument("--minimum-log-coverage", type=float, default=0.95)
     args = parser.parse_args()
+    if min(args.ramp_seconds, args.settle_seconds) < 0 or args.measurement_seconds <= 0:
+        parser.error("Invalid measurement window")
+    if args.duration_seconds is not None and args.duration_seconds < (
+        args.ramp_seconds + args.settle_seconds + args.measurement_seconds
+    ):
+        parser.error("Test duration is shorter than the requested measurement window")
+    if not math.isfinite(args.target_rps) or args.target_rps <= 0:
+        parser.error("Target rate must be positive and finite")
 
     with args.jtl.open("r", encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
@@ -95,7 +103,7 @@ def main() -> int:
 
     test_start_ms = load_start_time(args.jmeter_log, rows)
     steady_start_ms = test_start_ms + (args.ramp_seconds + args.settle_seconds) * 1000
-    steady_end_ms = test_start_ms + args.duration_seconds * 1000
+    steady_end_ms = steady_start_ms + args.measurement_seconds * 1000
     measured = [
         row
         for row in normalized_rows
@@ -107,6 +115,8 @@ def main() -> int:
     latencies = [row["elapsed"] for row in measured]
     unexpected = sum(not row["success"] for row in measured)
     rate = len(measured) / args.measurement_seconds
+    active_seconds = len({(row["timestamp"] - steady_start_ms) // 1000 for row in measured})
+    tolerance = args.target_rps / 30  # 29–31 at the planned 30 requests/s
     error_percent = 100 * unexpected / len(measured)
     min_threads = min(row["threads"] for row in measured)
 
@@ -152,8 +162,9 @@ def main() -> int:
         else distribution["events-1"] > 0 and distribution["events-2"] == 0
     )
     criteria = {
-        "100 virtual users active during measurement": min_threads >= args.threads,
-        "target rate within 29-31 requests/second": 29.0 <= rate <= 31.0,
+        f"{args.threads} virtual users active during measurement": min_threads >= args.threads,
+        "every measurement second has samples": active_seconds == args.measurement_seconds,
+        "rate within target tolerance": args.target_rps - tolerance <= rate <= args.target_rps + tolerance,
         "p95 at or below 2000 ms": p95_ms <= 2000,
         "unexpected errors below 1 percent": error_percent < 1.0,
         "JMeter samples have unique correlation IDs": len(valid_ids) == len(measured)
@@ -176,6 +187,9 @@ def main() -> int:
         "measurement_start_offset_seconds": args.ramp_seconds + args.settle_seconds,
         "virtual_users_minimum": min_threads,
         "measurement_seconds": args.measurement_seconds,
+        "active_seconds": active_seconds,
+        "target_rps": args.target_rps,
+        "rate_tolerance_rps": tolerance,
         "requests": len(measured),
         "requests_per_second": round(rate, 3),
         "p95_response_ms": p95_ms,

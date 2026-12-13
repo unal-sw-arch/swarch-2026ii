@@ -1,13 +1,13 @@
 param(
-    [string]$RunId = ([DateTime]::UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'"))
+    [string]$RunId = ([DateTime]::UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'")),
+    [string[]]$ComposeFiles = @('docker-compose.yml')
 )
 
 $ErrorActionPreference = 'Stop'
 if ($RunId -notmatch '^[A-Za-z0-9_-]+$') { throw 'RunId may contain only letters, numbers, underscores, and hyphens.' }
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $evidence = Join-Path $PSScriptRoot 'evidence\load-balancer'
-$gatewayContainer = 'undesparche_gateway'
-$compose = @('compose', '-f', 'docker-compose.yml')
+. (Join-Path $PSScriptRoot 'load-balancer-probes.ps1')
 $result = [ordered]@{
     run_id = $RunId
     started_at_utc = [DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")
@@ -23,29 +23,13 @@ $result = [ordered]@{
     recovery_failure = $null
 }
 
-function Invoke-Docker {
-    param([string[]]$Arguments)
-    $previousPreference = $ErrorActionPreference
-    try {
-        # Windows PowerShell 5.1 can promote Docker stderr output to ErrorRecord.
-        $ErrorActionPreference = 'Continue'
-        $lines = & docker @Arguments 2>&1
-        $exitCode = $LASTEXITCODE
-    }
-    finally {
-        $ErrorActionPreference = $previousPreference
-    }
-    if ($exitCode -ne 0) { throw "docker $($Arguments -join ' ') failed: $($lines -join ' ')" }
-    return ($lines -join "`n").Trim()
-}
-
 function Wait-Healthy {
     param([string[]]$Containers, [int]$TimeoutSeconds = 180)
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     do {
         $ready = $true
         foreach ($container in $Containers) {
-            $state = Invoke-Docker @('inspect', '--format', '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}', $container)
+            $state = Get-ServiceState $container
             if ($state -ne 'healthy') { $ready = $false; break }
         }
         if ($ready) { return }
@@ -64,19 +48,26 @@ import urllib.request
 try:
     response = urllib.request.urlopen("http://127.0.0.1:8000/events/?_lb_request_id=__REQUEST_ID__", timeout=3)
     status = response.status
-    body = response.read(200).decode("utf-8", "replace")
+    body = response.read().decode("utf-8", "replace")
     content_type = response.headers.get("content-type", "")
 except urllib.error.HTTPError as error:
     status = error.code
-    body = error.read(200).decode("utf-8", "replace")
+    body = error.read().decode("utf-8", "replace")
     content_type = error.headers.get("content-type", "")
 
-print(json.dumps({"request_id": "__REQUEST_ID__", "status": status, "content_type": content_type, "body_prefix": body}))
+try:
+    payload = json.loads(body)
+    valid_body = (isinstance(payload, list) if status == 200
+                  else isinstance(payload, dict) and bool(payload.get("detail")))
+except ValueError:
+    valid_body = False
+print(json.dumps({"request_id": "__REQUEST_ID__", "status": status, "content_type": content_type,
+                  "body_prefix": body[:200], "valid_body": valid_body}))
 '@
     $source = $source.Replace('__REQUEST_ID__', $RequestId)
     $byteValues = [string]::Join(',', [System.Text.Encoding]::UTF8.GetBytes($source))
     $probe = "exec(bytes([$byteValues]))"
-    $output = Invoke-Docker @('exec', $gatewayContainer, 'python', '-c', $probe)
+    $output = Invoke-Docker ($compose + @('exec', '-T', 'gateway', 'python', '-c', $probe))
     return ($output | ConvertFrom-Json)
 }
 
@@ -87,7 +78,8 @@ function Get-HaproxyProbeRoute {
     $line = ($logs -split "`n" | Where-Object { $_ -match "GET /events/\?_lb_request_id=$escapedId HTTP/1\.1" } | Select-Object -Last 1)
     if (-not $line) { return $null }
     if ($line -match 'events_backend/(events-1|events-2)') { return $Matches[1] }
-    return 'no-backend'
+    if ($line -match 'events_frontend/<NOSRV>\s+\S+\s+503\s') { return 'no-backend' }
+    return $null
 }
 
 function Wait-ForProbe {
@@ -96,7 +88,8 @@ function Wait-ForProbe {
         [string]$ExpectedBackend,
         [string]$ExpectedBodyFragment,
         [int]$TimeoutSeconds = 45,
-        [switch]$RequireBackendRoute
+        [switch]$RequireBackendRoute,
+        [switch]$SingleAttempt
     )
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     $lastProbe = $null
@@ -110,17 +103,11 @@ function Wait-ForProbe {
             else { $true }
         $bodyMatches = -not $ExpectedBodyFragment -or $lastProbe.body_prefix -match [regex]::Escape($ExpectedBodyFragment)
         $isJson = $lastProbe.content_type -match 'application/json'
-        $jsonBodyValid = $true
-        if ($ExpectedStatus -eq 503) {
-            try {
-                $parsedErrorBody = $lastProbe.body_prefix | ConvertFrom-Json -ErrorAction Stop
-                $jsonBodyValid = $null -ne $parsedErrorBody
-            }
-            catch { $jsonBodyValid = $false }
-        }
+        $jsonBodyValid = $lastProbe.valid_body -and ($ExpectedStatus -ne 503 -or (Get-MonitorStatus) -eq 503)
         if ($statusMatches -and $backendMatches -and $bodyMatches -and $isJson -and $jsonBodyValid) {
             return [pscustomobject]@{ probe = $lastProbe; backend = $lastBackend }
         }
+        if ($SingleAttempt) { throw "Recovery request $($lastProbe.request_id) failed: status=$($lastProbe.status) backend=$lastBackend" }
         Start-Sleep -Seconds 1
     } while ((Get-Date) -lt $deadline)
     throw "Probe condition timed out: expected HTTP $ExpectedStatus backend='$ExpectedBackend'; last status=$($lastProbe.status), backend='$lastBackend', content-type='$($lastProbe.content_type)', body='$($lastProbe.body_prefix)'."
@@ -130,22 +117,25 @@ New-Item -ItemType Directory -Force -Path $evidence | Out-Null
 Push-Location $repoRoot
 try {
     try {
-        Wait-Healthy @('undesparche_events_1', 'undesparche_events_2', 'undesparche_events_lb', $gatewayContainer)
-        $result.haproxy_restart_count_before = [int](Invoke-Docker @('inspect', '--format', '{{.RestartCount}}', 'undesparche_events_lb'))
+        Wait-Healthy @('events', 'events-replica', 'events-lb', 'gateway')
+        $result.haproxy_restart_count_before = [int](Get-ServiceState 'events-lb' '{{.RestartCount}}')
+        $result.haproxy_process_before = Get-ServiceState 'events-lb' '{{.Id}} {{.State.StartedAt}}'
 
         Invoke-Docker ($compose + @('stop', 'events-replica')) | Out-Null
         $probe = Wait-ForProbe -ExpectedStatus 200 -ExpectedBackend 'events-1' -ExpectedBodyFragment '['
         $result.events_1_only_response = $probe
 
         Invoke-Docker ($compose + @('start', 'events-replica')) | Out-Null
-        Wait-Healthy @('undesparche_events_2')
+        Wait-Healthy @('events-replica')
         Invoke-Docker ($compose + @('stop', 'events')) | Out-Null
         $probe = Wait-ForProbe -ExpectedStatus 200 -ExpectedBackend 'events-2' -ExpectedBodyFragment '['
         $result.events_2_only_response = $probe
 
         Invoke-Docker ($compose + @('stop', 'events-replica')) | Out-Null
-        $probe = Wait-ForProbe -ExpectedStatus 503
+        $probe = Wait-ForProbe -ExpectedStatus 503 -ExpectedBackend no-backend
         $result.both_instances_down_response = $probe.probe
+        $result.down_route = $probe.backend
+        $result.monitor_status = 503
     }
     catch {
         $result.failure = $_.Exception.Message
@@ -153,9 +143,9 @@ try {
     finally {
         try {
             Invoke-Docker ($compose + @('start', 'events', 'events-replica')) | Out-Null
-            Wait-Healthy @('undesparche_events_1', 'undesparche_events_2', 'undesparche_events_lb', $gatewayContainer)
+            Wait-Healthy @('events', 'events-replica', 'events-lb', 'gateway')
             for ($index = 0; $index -lt 8; $index++) {
-                $probe = Wait-ForProbe -ExpectedStatus 200 -ExpectedBodyFragment '[' -TimeoutSeconds 20 -RequireBackendRoute
+                $probe = Wait-ForProbe -ExpectedStatus 200 -ExpectedBodyFragment '[' -SingleAttempt -RequireBackendRoute
                 $result.recovery_responses += [pscustomobject]@{ status = $probe.probe.status; backend = $probe.backend; request_id = $probe.probe.request_id }
             }
             $recoveryBackends = @($result.recovery_responses | ForEach-Object { $_.backend } | Select-Object -Unique)
@@ -164,8 +154,9 @@ try {
             if (-not $result.both_backends_seen_after_recovery) {
                 throw "Recovery probes did not reach both backends: $($recoveryBackends -join ', ')"
             }
-            $result.haproxy_restart_count_after = [int](Invoke-Docker @('inspect', '--format', '{{.RestartCount}}', 'undesparche_events_lb'))
-            if ($result.haproxy_restart_count_after -ne $result.haproxy_restart_count_before) { throw 'HAProxy restarted during the failover scenario.' }
+            $result.haproxy_restart_count_after = [int](Get-ServiceState 'events-lb' '{{.RestartCount}}')
+            $result.haproxy_process_after = Get-ServiceState 'events-lb' '{{.Id}} {{.State.StartedAt}}'
+            if ($result.haproxy_process_after -ne $result.haproxy_process_before -or $result.haproxy_restart_count_after -ne $result.haproxy_restart_count_before) { throw 'HAProxy restarted during the failover scenario.' }
         }
         catch {
             $result.recovery_failure = $_.Exception.Message

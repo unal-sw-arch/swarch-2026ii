@@ -116,7 +116,7 @@ saludable. Así puede iniciar aunque HAProxy aún no tenga backends saludables;
 `GET /events/` devuelve `503` JSON hasta que al menos una réplica supere sus
 comprobaciones. Esta decisión mantiene Users e Inventory disponibles durante
 una caída total de Events. El [escenario reproducible](run-load-balancer-degraded-startup.ps1)
-detiene ambas réplicas, recrea Gateway y HAProxy, comprueba el estado saludable
+detiene ambas réplicas, reinicia Gateway y HAProxy, comprueba las horas de inicio, el estado saludable
 de Gateway y el `503` de Events, y después valida `200` cuando arranca una
 réplica. El script restaura ambas instancias al terminar. La ejecución
 [20261212T174547Z](evidence/load-balancer/20261212T174547Z-degraded-startup.json)
@@ -170,10 +170,20 @@ El runner crea/reconstruye el stack con límites de recursos reproducibles,
 espera a que los componentes estén saludables, guarda la salida de Compose y
 JMeter, captura de `docker inspect` las cuotas efectivas (NanoCPUs, memoria,
 quota y periodo) de los contenedores persistentes y del generador JMeter, y
-produce un resumen JSON. El modo de una instancia restaura al terminar
-las dos instancias predeterminadas y espera a que el stack vuelva a estar
-saludable, incluso si falla la medición. No elimina los volúmenes de PostgreSQL
-ni RabbitMQ.
+produce un resumen JSON. Si Events ya estaba activo, el script identifica el
+perfil Compose original por las etiquetas de Docker y restaura el perfil base
+o el de dos réplicas con límites. Para configuraciones personalizadas conviene
+usar un proyecto aislado. Sin despliegue previo deja el perfil doble de pruebas.
+Los cambios manuales de cuotas fuera de Compose quedan fuera de esta restauración.
+
+El evaluador toma los 300 s a partir del final de la rampa y la estabilización.
+Exige muestras en cada segundo y compara la media con `--target-rps` con una
+tolerancia de 1/30 del objetivo. A 30 solicitudes/s admite de 29 a 31.
+Los scripts de disponibilidad admiten `-ComposeFiles` con los archivos del
+proyecto de pruebas. El identificador de proyecto se selecciona con
+`COMPOSE_PROJECT_NAME`. Ambos detienen servicios y deben ejecutarse en un
+entorno de prueba. El fallo total exige monitor 503 y un acceso correlacionado
+con `<NOSRV>`. Tras la recuperación se exigen ocho éxitos consecutivos.
 
 ### Resultados registrados
 

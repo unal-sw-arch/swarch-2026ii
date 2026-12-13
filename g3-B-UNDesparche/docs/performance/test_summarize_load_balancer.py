@@ -21,7 +21,7 @@ class LoadBalancerEvidenceTests(unittest.TestCase):
     sample_count = 9091
     start_ms = 1_767_225_600_000  # 2026-01-01T00:00:00Z
 
-    def run_summary(self, log_count: int) -> tuple[int, dict]:
+    def run_summary(self, log_count: int, *options: str, span_ms=300_000) -> tuple[int, dict]:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             jtl = root / "load.jtl"
@@ -34,7 +34,7 @@ class LoadBalancerEvidenceTests(unittest.TestCase):
                 writer = csv.DictWriter(handle, fieldnames=fields)
                 writer.writeheader()
                 for index, request_id in enumerate(request_ids):
-                    timestamp = self.start_ms + 20_000 + int(index * 300_000 / self.sample_count)
+                    timestamp = self.start_ms + 20_000 + int(index * span_ms / self.sample_count)
                     writer.writerow(
                         {
                             "timeStamp": timestamp,
@@ -74,11 +74,28 @@ class LoadBalancerEvidenceTests(unittest.TestCase):
                 str(haproxy_log),
                 "--mode",
                 "two",
+                *options,
             ]
             output = io.StringIO()
             with patch.object(sys, "argv", arguments), contextlib.redirect_stdout(output):
                 exit_code = summarize_load_balancer.main()
             return exit_code, json.loads(output.getvalue())
+
+    def test_compressed_run_fails_despite_correct_total(self):
+        code, result = self.run_summary(self.sample_count, span_ms=100_000)
+        self.assertEqual(code, 1)
+        self.assertEqual(result["active_seconds"], 100)
+
+    def test_target_rate_is_enforced(self):
+        code, result = self.run_summary(self.sample_count, "--target-rps", "60")
+        self.assertEqual(code, 1)
+        self.assertFalse(result["criteria"]["rate within target tolerance"])
+
+    def test_measurement_length_controls_end(self):
+        code, result = self.run_summary(self.sample_count, "--measurement-seconds", "60")
+        self.assertEqual(code, 0)
+        self.assertEqual(result["active_seconds"], 60)
+        self.assertEqual(result["requests"], 1819)
 
     def test_complete_correlated_access_logs_pass(self):
         exit_code, result = self.run_summary(self.sample_count)

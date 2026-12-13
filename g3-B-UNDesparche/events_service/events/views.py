@@ -11,7 +11,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.decorators import action, api_view, permission_classes
 
 from .models import Event, Subscription
-from .serializers import EmailSubscriptionSerializer, EventSerializer
+from .serializers import EmailSubscriptionSerializer, EventSerializer, NewEmailSubscriptionSerializer
 from .permissions import (
     SYS_ADMIN,
     IsEventOwner,
@@ -216,7 +216,7 @@ class EventViewSet(viewsets.ModelViewSet):
                     {"detail": "Este usuario o correo ya está suscrito a este evento."}
                 )
         else:
-            serializer = EmailSubscriptionSerializer(data=request.data)
+            serializer = NewEmailSubscriptionSerializer(data=request.data)
             serializer.is_valid(raise_exception=True)
             email = serializer.validated_data["email"]
 

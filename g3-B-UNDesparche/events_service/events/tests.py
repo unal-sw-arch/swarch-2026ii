@@ -33,9 +33,31 @@ class AnonymousSubscriptionConcurrencyTests(TransactionTestCase):
         )
 
     @patch("events.views.notifications.notify_subscribed")
+    def test_reserved_domain_rejected_only_for_new_subscriptions(self, notify):
+        client = APIClient()
+        url = f"/events/{self.event.pk}/"
+        for domain in ("example.TEST", "a.invalid", "a.local", "localhost", "a.onion", "a.arpa"):
+            with self.subTest(domain=domain):
+                response = client.post(
+                    url + "subscribe/", {"email": "alice@" + domain},
+                    format="json", HTTP_X_FROM_GATEWAY="true",
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("email", response.json())
+        self.assertFalse(Subscription.objects.exists())
+        notify.assert_not_called()
+        email = "old@example.test"
+        Subscription.objects.create(event=self.event, notification_email=email)
+        response = client.post(
+            url + "unsubscribe/", {"email": email}, format="json", HTTP_X_FROM_GATEWAY="true",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Subscription.objects.exists())
+
+    @patch("events.views.notifications.notify_subscribed")
     def test_duplicate_anonymous_posts_return_json_validation_errors(self, notify):
         request_count = 12
-        email = "duplicate@example.test"
+        email = "duplicate@example.com"
         barrier = Barrier(request_count)
         thread_state = local()
 
