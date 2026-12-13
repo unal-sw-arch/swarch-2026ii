@@ -1,6 +1,7 @@
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.core import signing
+from django.shortcuts import get_object_or_404
 
 from django_filters.rest_framework import DjangoFilterBackend
 
@@ -120,6 +121,17 @@ class EventViewSet(viewsets.ModelViewSet):
 
         # Publicados, más los propios (incluidos los borradores del organizador)
         return queryset.filter(Q(published=True) | Q(organizer_id=user.uid))
+
+    def update(self, request, *args, **kwargs):
+        """Serialize partial edits so each serializer reads the latest row state."""
+        lookup_url_kwarg = self.lookup_url_kwarg or self.lookup_field
+        with transaction.atomic():
+            instance = get_object_or_404(
+                self.filter_queryset(self.get_queryset()).select_for_update(),
+                **{self.lookup_field: kwargs[lookup_url_kwarg]},
+            )
+            self.check_object_permissions(request, instance)
+            return super().update(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         image_file = self.request.FILES.get("image_file")

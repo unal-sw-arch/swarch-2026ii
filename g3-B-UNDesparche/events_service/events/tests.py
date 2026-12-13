@@ -2,7 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 import random
 from contextlib import AbstractContextManager
 from unittest.mock import patch
-from threading import Barrier, Lock, local
+from threading import Barrier, Event as ThreadEvent, Lock, local
 from django.db import close_old_connections, transaction
 from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
@@ -99,6 +99,86 @@ class AnonymousSubscriptionConcurrencyTests(TransactionTestCase):
         notify.assert_called_once()
 
 
+class ConcurrentPartialEventUpdateTests(TransactionTestCase):
+    reset_sequences = True
+
+    def setUp(self):
+        start = timezone.now() + timedelta(days=2)
+        self.event = Event.objects.create(
+            name="Original name",
+            description="Synthetic test event",
+            published=True,
+            place="Test location",
+            latitude=4.7110,
+            longitude=-74.0721,
+            datetime_start=start,
+            datetime_end=start + timedelta(hours=1),
+            organizer_id="concurrent-edit-owner",
+            organizer_email="owner@example.com",
+            status=Event.Status.PRO,
+            category=Event.Category.ACA,
+        )
+
+    def test_overlapping_partial_updates_preserve_both_changes(self):
+        lock_acquired = ThreadEvent()
+        release_lock = ThreadEvent()
+        new_start = timezone.now() + timedelta(days=4)
+
+        def hold_and_change_name():
+            close_old_connections()
+            try:
+                with transaction.atomic():
+                    event = Event.objects.select_for_update().get(pk=self.event.pk)
+                    event.name = "Updated name"
+                    event.save(update_fields=["name"])
+                    lock_acquired.set()
+                    if not release_lock.wait(timeout=15):
+                        raise TimeoutError("Test did not release the event row lock")
+            finally:
+                close_old_connections()
+
+        def patch_dates():
+            close_old_connections()
+            try:
+                client = APIClient()
+                response = client.patch(
+                    f"/events/{self.event.pk}/",
+                    {
+                        "datetime_start": new_start.isoformat(),
+                        "datetime_end": (new_start + timedelta(hours=1)).isoformat(),
+                    },
+                    format="json",
+                    HTTP_X_FROM_GATEWAY="true",
+                    HTTP_X_USER_ID="concurrent-edit-owner",
+                    HTTP_X_USER_ROLE="EVENT_ADMIN",
+                )
+                return response.status_code
+            finally:
+                close_old_connections()
+
+        with patch("events.views.notifications.notify_event_update"), patch(
+            "events.views.scheduler.refresh_event"
+        ):
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                name_future = pool.submit(hold_and_change_name)
+                self.assertTrue(lock_acquired.wait(timeout=10))
+                date_future = pool.submit(patch_dates)
+                try:
+                    self.assertFalse(
+                        date_future.done(),
+                        "PATCH must wait for the existing event row lock before reading it",
+                    )
+                finally:
+                    release_lock.set()
+                name_future.result(timeout=10)
+                self.assertEqual(date_future.result(timeout=10), 200)
+
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.name, "Updated name")
+        self.assertEqual(self.event.datetime_start, new_start)
+        self.assertEqual(self.event.datetime_end, new_start + timedelta(hours=1))
+
+
 class FakeRedis:
     """Doble en memoria del subconjunto de Redis que usa el scheduler."""
 
@@ -122,6 +202,9 @@ class FakeRedis:
 
     def pipeline(self, transaction=True):
         return FakePipeline(self)
+
+    def ping(self):
+        return True
 
 
 class FakePipeline(AbstractContextManager):
@@ -213,11 +296,24 @@ class SchedulerKeyExampleTests(TestCase):
 
     def test_redis_failure_does_not_raise(self):
         class Boom:
-            def set(self, *a, **k):
-                raise RuntimeError("redis down")
+            class Pipeline:
+                def __enter__(self):
+                    return self
 
-            def delete(self, *a, **k):
-                raise RuntimeError("redis down")
+                def __exit__(self, *_exc):
+                    return False
+
+                def delete(self, *a, **k):
+                    return self
+
+                def set(self, *a, **k):
+                    return self
+
+                def execute(self):
+                    raise RuntimeError("redis connection lost")
+
+            def pipeline(self, transaction=True):
+                return self.Pipeline()
 
         event = _event()
         scheduler.reschedule_event(event, client=Boom())
@@ -456,3 +552,25 @@ class ReconcileTests(TransactionTestCase):
         self.assertTrue(fake.exists(f"evt:end:{future.id}"))
         self.assertFalse(fake.exists(f"evt:start:{due.id}"))
         self.assertFalse(fake.exists(f"evt:end:{due.id}"))
+
+    def test_redis_outage_advances_due_events_and_skips_key_refresh(self):
+        due = _due_event(started_ago=60, ends_in=3600)
+
+        class UnavailableRedis:
+            ping_calls = 0
+
+            def ping(self):
+                self.ping_calls += 1
+                raise ConnectionError("redis down")
+
+        redis = UnavailableRedis()
+        with patch.object(listener, "get_client", return_value=redis), patch.object(
+            listener.services.notifications, "notify_event_update"
+        ), patch.object(listener.scheduler, "refresh_event") as refresh:
+            result = listener.reconcile()
+
+        due.refresh_from_db()
+        self.assertEqual(due.status, Event.Status.ECU)
+        self.assertEqual(result, {"started": 1, "finished": 0})
+        self.assertEqual(redis.ping_calls, 1)
+        refresh.assert_not_called()

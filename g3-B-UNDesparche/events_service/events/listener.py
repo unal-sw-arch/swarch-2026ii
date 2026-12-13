@@ -42,7 +42,8 @@ def dispatch(key: str, advance=services.advance_event) -> None:
 
 
 def reconcile() -> dict[str, int] | None:
-    """Avanza lo debido y reprograma lo futuro al arrancar y al reconectar (R5.2)."""
+    """Advance due states even when Redis is unavailable, then refresh future keys."""
+    result = None
     try:
         result = services.advance_event_states()
         if result["started"] or result["finished"]:
@@ -53,6 +54,9 @@ def reconcile() -> dict[str, int] | None:
             )
 
         client = get_client()
+        # Fail fast once per cycle. Do not wait on a Redis socket timeout for every
+        # active event when Redis is already unavailable.
+        client.ping()
         for event in Event.objects.filter(published=True).exclude(
             status__in=[Event.Status.CAN, Event.Status.FIN]
         ):
@@ -60,7 +64,7 @@ def reconcile() -> dict[str, int] | None:
         return result
     except Exception:
         logger.exception("Falló la reconciliación de eventos")
-        return None
+        return result
     finally:
         connection.close()
 

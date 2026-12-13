@@ -33,7 +33,11 @@ class VerifierUnitTests(unittest.TestCase):
                 self.assertEqual(checks.call_count, int(profile == "load-balancer"))
                 self.assertEqual(("events-lb", 8080, "http") in verifier.internal_ports,
                                  profile == "load-balancer")
-                if profile == "load-balancer":
+                if profile == "lab4":
+                    self.assertEqual(len(verifier.expected_networks), 7)
+                    self.assertIn("events", verifier.expected_networks["backend"]["members"])
+                    self.assertNotIn("cache", verifier.expected_networks)
+                else:
                     self.assertEqual(len(verifier.expected_networks), 9)
                     self.assertTrue(verifier.expected_networks["cache"]["internal"])
                     self.assertEqual(

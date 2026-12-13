@@ -66,7 +66,7 @@ EXPECTED_PUBLISHED_PORTS: dict[str, set[int]] = {
 
 EXPECTED_NETWORKS: dict[str, dict[str, Any]] = {
     "public": {"internal": False, "members": {"frontend", "gateway"}},
-    "backend": {"internal": True, "members": {"gateway", "users", "inventory"}},
+    "backend": {"internal": True, "members": {"gateway", "users", "events", "inventory"}},
     "data": {"internal": True, "members": {"users", "events", "inventory", "db"}},
     "messaging": {
         "internal": True,
@@ -75,7 +75,6 @@ EXPECTED_NETWORKS: dict[str, dict[str, Any]] = {
     "egress_events": {"internal": False, "members": {"events"}},
     "egress_inventory": {"internal": False, "members": {"inventory"}},
     "egress_notifications": {"internal": False, "members": {"notifications_service"}},
-    "cache": {"internal": True, "members": {"redis", "events", "inventory"}},
 }
 
 LOAD_BALANCER_SERVICES = {
