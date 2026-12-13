@@ -27,7 +27,7 @@ services:
       RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
       RATE_LIMIT_RPS: ${RATE_LIMIT_RPS:-5}
       RATE_LIMIT_BURST: ${RATE_LIMIT_BURST:-5}
-      API_TARGET: http://courses-service:8000
+      API_TARGET: http://courses-lb:8000
       GRAPHQL_TARGET: http://grades-service:4000
       NOTIFICATIONS_TARGET: http://notifications-service:8081
       STATS_TARGET: http://stats-service:8082
@@ -40,6 +40,16 @@ services:
       - stats-service
 
   # ---------- Lógica ----------
+  
+  courses-lb:
+    image: nginx:alpine
+    volumes:
+      - ./courses-lb/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "8002:8000"
+    depends_on:
+      - courses-service
+  
   courses-service:
     build: ./courses-service
     environment:
@@ -56,7 +66,7 @@ services:
     build: ./grades-service
     environment:
       MONGO_URL: mongodb://grades-db:27017
-      COURSES_SERVICE_URL: http://courses-service:8000
+      COURSES_SERVICE_URL: http://courses-lb:8000
     depends_on:
       grades-db:
         condition: service_healthy
