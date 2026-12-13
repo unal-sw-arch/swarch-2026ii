@@ -62,7 +62,7 @@ try {
     $existing = & docker compose -f docker-compose.yml ps -q events
     if ($LASTEXITCODE -ne 0) { throw 'Cannot determine the original Events profile.' }
     if ($existing) {
-        $original = & docker inspect --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}' $existing
+        $original = & docker inspect --format '{{ index .Config.Labels `com.docker.compose.project.config_files` }}' $existing
         if ($original -eq $baseFile) {
             $restoreFiles = @('-f', 'docker-compose.yml')
         } elseif ($original -ne "$baseFile,$limitsFile") {
