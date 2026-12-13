@@ -101,8 +101,8 @@ LOAD_BALANCER_NETWORKS: dict[str, dict[str, Any]] = {
     "public": {"internal": False, "members": {"frontend", "gateway"}},
     "backend": {"internal": True, "members": {"gateway", "users", "inventory", "events-lb"}},
     "events_backend": {"internal": True, "members": {"events-lb", "events", "events-replica"}},
-    # events-migrate is a completed job and Docker detaches stopped containers from networks.
-    "data": {"internal": True, "members": {"db", "users", "inventory", "events", "events-replica", "events-worker"}},
+    # Compose retains completed one-off containers on their configured networks.
+    "data": {"internal": True, "members": {"db", "users", "inventory", "events", "events-replica", "events-worker", "events-migrate"}},
     "messaging": {"internal": True, "members": {"rabbitmq", "inventory", "notifications_service", "events", "events-replica", "events-worker"}},
     "cache": {"internal": True, "members": {"redis", "events", "events-replica", "events-worker", "inventory"}},
     "egress_events": {"internal": False, "members": {"events", "events-replica"}},

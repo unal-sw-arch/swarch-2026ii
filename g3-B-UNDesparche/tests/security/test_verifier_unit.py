@@ -40,6 +40,7 @@ class VerifierUnitTests(unittest.TestCase):
                         verifier.expected_networks["cache"]["members"],
                         {"redis", "events", "events-replica", "events-worker", "inventory"},
                     )
+                    self.assertIn("events-migrate", verifier.expected_networks["data"]["members"])
 
     def test_parse_args_modes(self):
         local_args = vns.parse_args(["--mode", "local"])
