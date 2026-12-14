@@ -33,6 +33,12 @@ class Settings:
     # --- otros ---
     frontend_url: str
     dev_endpoints: bool
+    DATABASE_URL: str = os.getenv("DATABASE_URL", "postgresql://postgres:postgres@db:5432/undesparche")
+    LEASE_TTL_SECONDS: int = int(os.getenv("LEASE_TTL_SECONDS", "6"))
+    LEASE_CHECK_INTERVAL: float = float(os.getenv("LEASE_CHECK_INTERVAL", "2.0"))
+    database_url: str = "postgresql://postgres:postgres@db:5432/undesparche"
+    lease_ttl_seconds: int = 6
+    lease_check_interval: float = 2.0
 
 
 def load_settings() -> Settings:
@@ -65,4 +71,7 @@ def load_settings() -> Settings:
         breaker_cooldown_s=float(os.getenv("BREAKER_COOLDOWN_S", "60")),
         frontend_url=os.getenv("FRONTEND_URL", "http://localhost:5172").rstrip("/"),
         dev_endpoints=_bool("DEV_ENDPOINTS", False),
+        database_url=os.getenv("DATABASE_URL", "postgresql://postgres:postgres@db:5432/undesparche"),
+        lease_ttl_seconds=int(os.getenv("LEASE_TTL_SECONDS", "6")),
+        lease_check_interval=float(os.getenv("LEASE_CHECK_INTERVAL", "2.0")),
     )

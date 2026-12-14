@@ -1,0 +1,44 @@
+services:
+  notifications_active:
+    build: ./notifications_service
+    container_name: undesparche_notifications_active
+    ports:
+      - "8004:8090"
+    environment:
+      - DATABASE_URL=postgresql://undesparche:undesparche_pass@db:5432/undesparche_users
+      - RABBITMQ_URL=amqp://undesparche:undesparche@rabbitmq:5672/
+      - LEASE_TTL_SECONDS=6
+      - LEASE_CHECK_INTERVAL=2.0
+      - DEV_ENDPOINTS=true
+      - DRY_RUN=true
+    networks:
+      - messaging
+      - egress_notifications
+      - data
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  notifications_spare:
+    build: ./notifications_service
+    container_name: undesparche_notifications_spare
+    ports:
+      - "8005:8090"
+    environment:
+      - DATABASE_URL=postgresql://undesparche:undesparche_pass@db:5432/undesparche_users
+      - RABBITMQ_URL=amqp://undesparche:undesparche@rabbitmq:5672/
+      - LEASE_TTL_SECONDS=6
+      - LEASE_CHECK_INTERVAL=2.0
+      - DEV_ENDPOINTS=true
+      - DRY_RUN=true
+    networks:
+      - messaging
+      - egress_notifications
+      - data
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
