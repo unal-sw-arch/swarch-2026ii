@@ -106,6 +106,10 @@ redes privadas con `internal: true`.
 | `database` | sí | postgres, identity, catalog, operation | Acceso a PostgreSQL |
 | `analytics` | sí | mongo, reports | Proyecciones de reportes |
 | `messaging` | sí | rabbitmq, identity, catalog, operation, reports | Mensajería de las API |
+
+El repuesto frío `reports-spare` (perfil `cold-spare`, Lab 6) pertenece a las
+mismas redes que `reports` (`private_api`, `analytics` y `messaging`) con el
+alias `reports`, y solo corre cuando reemplaza al activo.
 | `wss_messaging` | sí | rabbitmq, realtime | Mensajería de Realtime |
 
 Realtime comparte `wss_messaging` únicamente con RabbitMQ. Las API usan

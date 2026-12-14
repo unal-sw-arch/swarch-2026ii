@@ -12,6 +12,7 @@ Una referencia al código existente no es una aprobación de sus contratos ni de
 | [0005 — Broker RabbitMQ aislado de laboratorio (P1)](0005_rabbitmq_aislado_p1.md) | Implementada y aceptada; documentación en `25023b8` | Imagen fijada, TLS 5671 sin mTLS, sin puertos host, volumen nombrado, topología y ACL de laboratorio; no completa RNF-003/RNF-012 |
 | [0006 — Sesiones persistentes en identidad (P2a)](0006_sesiones_persistentes_identidad_p2a.md) | Implementada con aceptación real y revisión final independiente aprobadas; commits pendientes | `sid`, registro y revocación individual en identidad; concurrencia aprobada, sin revocación global ni AMQP/WSS |
 | [0007 — Balanceo de carga de operación (Lab 5)](0007_balanceo_operation_lab05.md) | Implementada y medida antes/después (2026-12-09) | Réplicas de `operation` tras `upstream` NGINX `least_conn`; sin cambios de contrato |
+| [0008 — Repuesto frío de reportes (Lab 6)](0008_cold_spare_reports_lab06.md) | Implementada | `reports-spare` inactivo con alias `reports`, `upstream` resoluble y monitor Ping/Echo externo; sin cambios de contrato |
 
 **Retomar trabajo:** [plan de incrementos y checklist](../../desarrollo/incrementos_tiempo_real_operacion.md).
 0004 concreta aprobaciones posteriores sin presentar cambios futuros como producto
