@@ -1,0 +1,40 @@
+91s         Normal    SuccessfulCreate        replicaset/metadata-db-failover-794dcf54cb   Created pod: metadata-db-failover-794dcf54cb-xlpnr
+91s         Normal    SuccessfulDelete        replicaset/metadata-db-failover-794dcf54cb   Deleted pod: metadata-db-failover-794dcf54cb-xlpnr
+90s         Normal    ScalingReplicaSet       deployment/metadata-db-failover              Scaled up replica set metadata-db-failover-899f79cd4 from 0 to 1
+90s         Normal    SuccessfulCreate        replicaset/metadata-db-failover-899f79cd4    Created pod: metadata-db-failover-899f79cd4-k7nm4
+89s         Normal    Created                 pod/metadata-db-failover-899f79cd4-k7nm4     Container created
+89s         Normal    Scheduled               pod/streaming-service-74b7ddf4b6-7q54d       Successfully assigned nexoplay/streaming-service-74b7ddf4b6-7q54d to nexoplay-worker
+89s         Normal    Pulled                  pod/metadata-db-failover-899f79cd4-k7nm4     Container image "nexoplay/streaming-service:lab06" already present on machine and can be accessed by the pod
+89s         Normal    Started                 pod/metadata-db-failover-899f79cd4-k7nm4     Container started
+89s         Normal    ScalingReplicaSet       deployment/streaming-service                 Scaled up replica set streaming-service-74b7ddf4b6 from 0 to 1
+89s         Normal    Started                 pod/streaming-service-74b7ddf4b6-7q54d       Container started
+89s         Normal    SuccessfulCreate        replicaset/streaming-service-74b7ddf4b6      Created pod: streaming-service-74b7ddf4b6-7q54d
+89s         Normal    Scheduled               pod/metadata-db-failover-899f79cd4-k7nm4     Successfully assigned nexoplay/metadata-db-failover-899f79cd4-k7nm4 to nexoplay-control-plane
+89s         Normal    Created                 pod/streaming-service-74b7ddf4b6-7q54d       Container created
+89s         Normal    Pulled                  pod/streaming-service-74b7ddf4b6-7q54d       Container image "nexoplay/streaming-service:lab06" already present on machine and can be accessed by the pod
+86s         Normal    ScalingReplicaSet       deployment/streaming-service                 Scaled up replica set streaming-service-74b7ddf4b6 from 1 to 2
+86s         Normal    SuccessfulDelete        replicaset/streaming-service-66c786bc        Deleted pod: streaming-service-66c786bc-lfx9s
+86s         Normal    Killing                 pod/streaming-service-66c786bc-lfx9s         Stopping container streaming
+86s         Normal    SuccessfulCreate        replicaset/streaming-service-74b7ddf4b6      Created pod: streaming-service-74b7ddf4b6-slmjd
+86s         Normal    ScalingReplicaSet       deployment/streaming-service                 Scaled down replica set streaming-service-66c786bc from 2 to 1
+86s         Normal    Scheduled               pod/streaming-service-74b7ddf4b6-slmjd       Successfully assigned nexoplay/streaming-service-74b7ddf4b6-slmjd to nexoplay-worker2
+85s         Normal    Started                 pod/streaming-service-74b7ddf4b6-slmjd       Container started
+85s         Normal    Created                 pod/streaming-service-74b7ddf4b6-slmjd       Container created
+85s         Normal    Pulled                  pod/streaming-service-74b7ddf4b6-slmjd       Container image "nexoplay/streaming-service:lab06" already present on machine and can be accessed by the pod
+82s         Normal    SuccessfulDelete        replicaset/streaming-service-66c786bc        Deleted pod: streaming-service-66c786bc-xlfpg
+82s         Normal    Killing                 pod/streaming-service-66c786bc-xlfpg         Stopping container streaming
+82s         Normal    ScalingReplicaSet       deployment/streaming-service                 Scaled down replica set streaming-service-66c786bc from 1 to 0
+54s         Normal    Created                 pod/probe                                    Container created
+54s         Normal    Pulled                  pod/writer                                   Container image "nexoplay/streaming-service:lab06" already present on machine and can be accessed by the pod
+54s         Normal    Started                 pod/writer                                   Container started
+54s         Normal    Created                 pod/writer                                   Container created
+54s         Normal    Scheduled               pod/writer                                   Successfully assigned nexoplay/writer to nexoplay-control-plane
+54s         Normal    Scheduled               pod/probe                                    Successfully assigned nexoplay/probe to nexoplay-control-plane
+54s         Normal    Pulled                  pod/probe                                    Container image "nexoplay/streaming-service:lab06" already present on machine and can be accessed by the pod
+54s         Normal    Started                 pod/probe                                    Container started
+37s         Normal    SuccessfulDelete        statefulset/metadata-db-a                    Delete Pod metadata-db-a-0 in StatefulSet metadata-db-a successful
+11s         Normal    Killing                 pod/probe                                    Stopping container probe
+11s         Normal    Killing                 pod/metadata-db-a-0                          Stopping container postgres
+11s         Warning   Unhealthy               pod/metadata-db-a-0                          Readiness probe failed: 127.0.0.1:5432 - rejecting connections
+11s         Warning   Unhealthy               pod/metadata-db-a-0                          Liveness probe failed: 127.0.0.1:5432 - rejecting connections
+11s         Normal    Killing                 pod/writer                                   Stopping container writer

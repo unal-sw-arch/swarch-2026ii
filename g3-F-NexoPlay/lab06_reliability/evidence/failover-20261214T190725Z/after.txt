@@ -1,0 +1,23 @@
+### 2026-12-14T19:08:18.464Z
+NAME                     STATUS   ROLES           AGE     VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION            CONTAINER-RUNTIME
+nexoplay-control-plane   Ready    control-plane   6m33s   v1.37.0   172.19.0.3    <none>        Debian GNU/Linux 13 (trixie)   7.0.14-linuxkit (arm64)   containerd://2.3.4
+nexoplay-worker          Ready    <none>          6m19s   v1.37.0   172.19.0.5    <none>        Debian GNU/Linux 13 (trixie)   7.0.14-linuxkit (arm64)   containerd://2.3.4
+nexoplay-worker2         Ready    <none>          6m19s   v1.37.0   172.19.0.2    <none>        Debian GNU/Linux 13 (trixie)   7.0.14-linuxkit (arm64)   containerd://2.3.4
+nexoplay-worker3         Ready    <none>          6m19s   v1.37.0   172.19.0.6    <none>        Debian GNU/Linux 13 (trixie)   7.0.14-linuxkit (arm64)   containerd://2.3.4
+nexoplay-worker4         Ready    <none>          6m19s   v1.37.0   172.19.0.4    <none>        Debian GNU/Linux 13 (trixie)   7.0.14-linuxkit (arm64)   containerd://2.3.4
+NAME                             READY   AGE     CONTAINERS   IMAGES
+statefulset.apps/metadata-db-a   1/0     4m51s   postgres     postgres:16-alpine
+statefulset.apps/metadata-db-b   1/1     4m51s   postgres     postgres:16-alpine
+
+NAME                                       READY   STATUS        RESTARTS   AGE     IP            NODE                     NOMINATED NODE   READINESS GATES
+pod/metadata-db-a-0                        1/1     Terminating   0          2m20s   10.244.1.9    nexoplay-worker3         <none>           <none>
+pod/metadata-db-b-0                        1/1     Running       0          72s     10.244.3.9    nexoplay-worker4         <none>           <none>
+pod/metadata-db-failover-899f79cd4-k7nm4   1/1     Running       0          4m39s   10.244.0.7    nexoplay-control-plane   <none>           <none>
+pod/probe                                  1/1     Terminating   0          44s     10.244.0.13   nexoplay-control-plane   <none>           <none>
+pod/streaming-service-74b7ddf4b6-7q54d     1/1     Running       0          4m38s   10.244.2.4    nexoplay-worker          <none>           <none>
+pod/streaming-service-74b7ddf4b6-slmjd     1/1     Running       0          4m35s   10.244.4.4    nexoplay-worker2         <none>           <none>
+pod/writer                                 1/1     Terminating   0          44s     10.244.0.12   nexoplay-control-plane   <none>           <none>
+NAME                  ADDRESSTYPE   PORTS   ENDPOINTS    AGE
+metadata-db-primary   IPv4          5432    10.244.3.9   4m45s
+--- metadata-db-state
+{"epoch":"4","last_failover_at":"2026-12-14T19:07:52.497Z","previous_primary":"metadata-db-a","primary":"metadata-db-b","standby":""}

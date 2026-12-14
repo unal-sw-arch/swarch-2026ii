@@ -1,0 +1,14 @@
+mode: graceful
+fault (pod deletion): 2026-12-14T19:10:00.556Z
+victim: streaming-service-74b7ddf4b6-7q54d
+replacement created after: 39 ms
+deployment back to 2/2 ready after: 3456 ms
+requests: 289  ok (200): 289  failed: 0  availability: 100.00 %
+window: 2026-12-14T19:09:50.425Z -> 2026-12-14T19:10:19.283Z
+latency ms (200): p50 9  p95 12  max 38
+served by:
+  streaming-service-74b7ddf4b6-7q54d: 53
+  streaming-service-74b7ddf4b6-hm4h9: 88
+  streaming-service-74b7ddf4b6-slmjd: 148
+after fault (2026-12-14T19:10:00.556000+00:00): 187 requests, 0 failed
+longest run of consecutive failures after fault: 0

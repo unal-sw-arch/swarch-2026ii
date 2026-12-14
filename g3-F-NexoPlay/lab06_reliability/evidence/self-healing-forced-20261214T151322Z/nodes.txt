@@ -1,0 +1,4 @@
+NAME                     STATUS   ROLES           AGE     VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION            CONTAINER-RUNTIME
+nexoplay-control-plane   Ready    control-plane   3m55s   v1.37.0   172.22.0.2    <none>        Debian GNU/Linux 13 (trixie)   7.0.14-linuxkit (arm64)   containerd://2.3.4
+nexoplay-worker          Ready    <none>          3m40s   v1.37.0   172.22.0.4    <none>        Debian GNU/Linux 13 (trixie)   7.0.14-linuxkit (arm64)   containerd://2.3.4
+nexoplay-worker2         Ready    <none>          3m40s   v1.37.0   172.22.0.3    <none>        Debian GNU/Linux 13 (trixie)   7.0.14-linuxkit (arm64)   containerd://2.3.4

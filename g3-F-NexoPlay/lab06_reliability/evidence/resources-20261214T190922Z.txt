@@ -1,0 +1,7 @@
+# CPU (millicores, average over 10 s) and memory of each Metadata DB container, idle catalog traffic
+# roles: {"epoch":"4","last_failover_at":"2026-12-14T19:07:52.497Z","previous_primary":"","primary":"metadata-db-b","standby":"metadata-db-a"}
+metadata-db-a-0 cpu_millicores=12 memory_MiB=87
+metadata-db-b-0 cpu_millicores=13 memory_MiB=144
+NAME                   STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE     VOLUMEMODE
+data-metadata-db-a-0   Bound    pvc-ac3b2f9a-5901-449f-9a6c-2bdf1c9e797d   1Gi        RWO            standard       <unset>                 32s     Filesystem
+data-metadata-db-b-0   Bound    pvc-ba46d28e-d280-416f-b546-928b8008609e   1Gi        RWO            standard       <unset>                 2m36s   Filesystem

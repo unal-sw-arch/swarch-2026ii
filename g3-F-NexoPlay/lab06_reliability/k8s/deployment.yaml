@@ -1,0 +1,82 @@
+# Lab 6 Part A: Streaming Service (catalog, HLS playlists and segments) as a
+# Deployment of two interchangeable replicas.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: streaming-service
+  namespace: nexoplay
+  labels:
+    app: streaming-service
+    app.kubernetes.io/part-of: nexoplay
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: streaming-service
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: streaming-service
+        app.kubernetes.io/part-of: nexoplay
+    spec:
+      # Spread the replicas over the two workers when both are available.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          # Count only nodes this Pod may use: the tainted Part B data nodes
+          # never host Streaming and must not skew the spread.
+          nodeTaintsPolicy: Honor
+          labelSelector:
+            matchLabels:
+              app: streaming-service
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: streaming
+          # Built from streaming_service/ and loaded into the nodes by
+          # scripts/up.sh; there is no registry, so it is never pulled.
+          image: nexoplay/streaming-service:lab06
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 8082
+          envFrom:
+            - configMapRef:
+                name: streaming-config
+            - secretRef:
+                name: streaming-credentials
+          # /health is the only health endpoint the service exposes. It proves
+          # the process serves HTTP; it does not check PostgreSQL, Redis or MinIO.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+          lifecycle:
+            # Keep serving for a few seconds after deletion starts, while the
+            # Service stops routing to this Pod; then Node closes on SIGTERM.
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 96Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi

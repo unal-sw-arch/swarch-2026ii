@@ -212,3 +212,10 @@ para el escenario, los diagramas, la configuración y los resultados, y
 [lab05_throttling/VALIDATION.md](lab05_throttling/VALIDATION.md) para la
 validación. Datos, análisis y gráficas en
 [performance_lab05_throttling/](performance_lab05_throttling/).
+
+## Laboratorio 6 — Confiabilidad
+
+- **Parte A (Cluster Pattern):** Streaming Service desplegado en Kubernetes (kind) como un Deployment de 2 réplicas detrás de un Service ClusterIP, con evidencia de self-healing al borrar un Pod y de escalado 2 → 4 → 2.
+- **Parte B (Warm Spare):** la Metadata DB (PostgreSQL) funciona como primaria más un standby tibio, con replicación de WAL. Un controlador de failover detecta la caída de la primaria, la aísla, promueve el standby y redirige el Service. En 3 failovers medidos: failover en 3,2–3,7 s, catálogo restablecido en 5,3–6,2 s y 0 escrituras confirmadas perdidas.
+
+La guía completa (vistas, escenario, manifiestos, evidencia y recomendaciones) está en [lab06_reliability/README.md](lab06_reliability/README.md).

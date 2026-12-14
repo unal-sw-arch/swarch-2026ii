@@ -1,0 +1,33 @@
+NAME                             READY   AGE     CONTAINERS   IMAGES
+statefulset.apps/metadata-db-a   1/1     3m52s   postgres     postgres:16-alpine
+statefulset.apps/metadata-db-b   1/1     3m52s   postgres     postgres:16-alpine
+
+NAME                                       READY   STATUS        RESTARTS   AGE     IP            NODE                     NOMINATED NODE   READINESS GATES
+pod/metadata-db-a-0                        1/1     Running       0          81s     10.244.1.9    nexoplay-worker3         <none>           <none>
+pod/metadata-db-b-0                        1/1     Running       0          13s     10.244.3.9    nexoplay-worker4         <none>           <none>
+pod/metadata-db-failover-899f79cd4-k7nm4   1/1     Running       0          3m40s   10.244.0.7    nexoplay-control-plane   <none>           <none>
+pod/probe                                  1/1     Terminating   0          59s     10.244.0.11   nexoplay-control-plane   <none>           <none>
+pod/streaming-service-74b7ddf4b6-7q54d     1/1     Running       0          3m39s   10.244.2.4    nexoplay-worker          <none>           <none>
+pod/streaming-service-74b7ddf4b6-slmjd     1/1     Running       0          3m36s   10.244.4.4    nexoplay-worker2         <none>           <none>
+pod/writer                                 1/1     Terminating   0          59s     10.244.0.10   nexoplay-control-plane   <none>           <none>
+{"epoch":"3","last_failover_at":"2026-12-14T19:06:38.455Z","previous_primary":"","primary":"metadata-db-a","standby":"metadata-db-b"}
+metadata-db-b|streaming|0/70098D8|0
+2026-12-14T19:07:10Z [metadata-db-b] cloning warm standby from metadata-db-a-0.metadata-db-a.nexoplay.svc.cluster.local (slot standby_metadata_db_b)
+2026-12-14T19:07:11Z [metadata-db-b] role at start: STANDBY (replaying WAL from upstream)
+
+PostgreSQL Database directory appears to contain a database; Skipping initialization
+
+2026-12-14 19:07:11.054 UTC [1] LOG:  starting PostgreSQL 16.16 on aarch64-unknown-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+2026-12-14 19:07:11.054 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-12-14 19:07:11.054 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-12-14 19:07:11.055 UTC [1] LOG:  listening on Unix socket "/run/postgresql/.s.PGSQL.5432"
+2026-12-14 19:07:11.057 UTC [46] LOG:  database system was interrupted; last known up at 2026-12-14 19:07:10 UTC
+2026-12-14 19:07:11.081 UTC [46] LOG:  entering standby mode
+2026-12-14 19:07:11.081 UTC [46] LOG:  starting backup recovery with redo LSN 0/6000028, checkpoint LSN 0/6000060, on timeline ID 3
+2026-12-14 19:07:11.082 UTC [46] LOG:  redo starts at 0/6000028
+2026-12-14 19:07:11.083 UTC [46] LOG:  completed backup recovery with redo LSN 0/6000028 and end LSN 0/6000100
+2026-12-14 19:07:11.083 UTC [46] LOG:  consistent recovery state reached at 0/6000100
+2026-12-14 19:07:11.083 UTC [1] LOG:  database system is ready to accept read-only connections
+2026-12-14 19:07:11.087 UTC [47] LOG:  started streaming WAL from primary at 0/7000000 on timeline 3
+{"ts":"2026-12-14T19:07:14.690Z","event":"heartbeat","primary":{"instance":"metadata-db-a","node":"nexoplay-worker3","lsn":"0/7006690","replicas":[{"standby":"metadata-db-b","state":"streaming","replay_lsn":"0/7006690","lag_bytes":0,"replay_lag_ms":1}],"check_ms":8},"standby":{"instance":"metadata-db-b","node":"nexoplay-worker4","healthy":true,"replay_lsn":"0/7006690","receiver":"streaming","last_replayed_commit":"2026-12-14T19:07:14.660Z"}}
+{"ts":"2026-12-14T19:07:19.687Z","event":"heartbeat","primary":{"instance":"metadata-db-a","node":"nexoplay-worker3","lsn":"0/7008900","replicas":[{"standby":"metadata-db-b","state":"streaming","replay_lsn":"0/7008900","lag_bytes":0,"replay_lag_ms":0}],"check_ms":5},"standby":{"instance":"metadata-db-b","node":"nexoplay-worker4","healthy":true,"replay_lsn":"0/7008900","receiver":"streaming","last_replayed_commit":"2026-12-14T19:07:19.679Z"}}
