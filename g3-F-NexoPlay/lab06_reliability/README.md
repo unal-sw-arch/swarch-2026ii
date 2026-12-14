@@ -76,7 +76,7 @@ flowchart LR
 ### 2.2 Vista B — Redundancia: Warm Spare de la Metadata DB
 
 ```mermaid
-flowchart LR
+flowchart TB
   user["Usuario / frontend"]
   subgraph kind["Clúster kind «nexoplay»"]
     subgraph cp["Nodo nexoplay-control-plane"]
