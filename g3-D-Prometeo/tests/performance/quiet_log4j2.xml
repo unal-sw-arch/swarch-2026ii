@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Primary logging configuration: no appenders, no raw runtime diagnostics. -->
+<Configuration status="OFF">
+  <Loggers>
+    <Root level="OFF"/>
+  </Loggers>
+</Configuration>

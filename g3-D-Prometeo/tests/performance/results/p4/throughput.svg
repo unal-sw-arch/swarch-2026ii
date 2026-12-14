@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="460" viewBox="0 0 880 460" role="img"><title>Throughput exitoso</title>
+<rect width="880" height="460" fill="white"/>
+<g font-family="sans-serif" font-size="13" fill="#26354a">
+<text x="90" y="32" font-size="22" font-weight="bold">Throughput exitoso</text>
+<text x="90" y="52">Peticiones exitosas por segundo</text>
+<rect x="90.00" y="65" width="465.82" height="305" fill="#17569b" opacity="0.13"/>
+<rect x="555.82" y="65" width="165.07" height="305" fill="#a43f13" opacity="0.13"/>
+<path d="M90 370.00H830" stroke="#d8e0e8"/>
+<text x="80" y="374.00" text-anchor="end">0</text>
+<path d="M90 293.75H830" stroke="#d8e0e8"/>
+<text x="80" y="297.75" text-anchor="end">20</text>
+<path d="M90 217.50H830" stroke="#d8e0e8"/>
+<text x="80" y="221.50" text-anchor="end">40</text>
+<path d="M90 141.25H830" stroke="#d8e0e8"/>
+<text x="80" y="145.25" text-anchor="end">60</text>
+<path d="M90 65.00H830" stroke="#d8e0e8"/>
+<text x="80" y="69.00" text-anchor="end">80</text>
+<path d="M90 65V370H830" fill="none" stroke="#53647a"/>
+<path d="M90.00 370v5" stroke="#53647a"/>
+<text x="90.00" y="392" text-anchor="middle">1</text>
+<path d="M555.82 370v5" stroke="#53647a"/>
+<text x="555.82" y="392" text-anchor="middle">50</text>
+<path d="M720.89 370v5" stroke="#53647a"/>
+<text x="720.89" y="392" text-anchor="middle">200</text>
+<path d="M830.00 370v5" stroke="#53647a"/>
+<text x="830.00" y="392" text-anchor="middle">500</text>
+<circle cx="90.00" cy="303.38" r="5" fill="#17569b" stroke="white"><title>Antes, 1 usuarios: 17.475</title></circle>
+<path d="M90.00 303.38L555.82 241.65" stroke="#17569b" stroke-width="2"/>
+<circle cx="555.82" cy="241.65" r="5" fill="#17569b" stroke="white"><title>Antes, 50 usuarios: 33.667</title></circle>
+<path d="M555.82 241.65L720.89 294.61" stroke="#17569b" stroke-width="2"/>
+<circle cx="720.89" cy="294.61" r="5" fill="#17569b" stroke="white"><title>Antes, 200 usuarios: 19.775</title></circle>
+<path d="M720.89 294.61L830.00 293.37" stroke="#17569b" stroke-width="2"/>
+<circle cx="830.00" cy="293.37" r="5" fill="#17569b" stroke="white"><title>Antes, 500 usuarios: 20.100</title></circle>
+<path d="M90 442h23" stroke-width="2" stroke="#17569b"/>
+<text x="119" y="446">Antes</text>
+<circle cx="90.00" cy="300.36" r="3" fill="#a43f13" stroke="white"><title>Después, 1 usuarios: 18.267</title></circle>
+<path d="M90.00 300.36L555.82 89.11" stroke="#a43f13" stroke-width="2" stroke-dasharray="6 4"/>
+<circle cx="555.82" cy="89.11" r="3" fill="#a43f13" stroke="white"><title>Después, 50 usuarios: 73.675</title></circle>
+<path d="M555.82 89.11L720.89 252.80" stroke="#a43f13" stroke-width="2" stroke-dasharray="6 4"/>
+<circle cx="720.89" cy="252.80" r="3" fill="#a43f13" stroke="white"><title>Después, 200 usuarios: 30.742</title></circle>
+<path d="M720.89 252.80L830.00 300.61" stroke="#a43f13" stroke-width="2" stroke-dasharray="6 4"/>
+<circle cx="830.00" cy="300.61" r="3" fill="#a43f13" stroke="white"><title>Después, 500 usuarios: 18.200</title></circle>
+<path d="M190 442h23" stroke-width="2" stroke="#a43f13" stroke-dasharray="6 4"/>
+<text x="219" y="446">Después</text>
+<text x="460" y="417" text-anchor="middle">Usuarios activos (escala logarítmica)</text>
+<text x="290" y="446">Meta (100) por encima de la escala. Franjas: intervalos de rodilla.</text>
+</g></svg>

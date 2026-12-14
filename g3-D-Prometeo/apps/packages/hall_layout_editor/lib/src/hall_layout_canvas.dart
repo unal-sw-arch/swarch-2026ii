@@ -42,6 +42,7 @@ class HallLayoutCanvas extends StatefulWidget {
     this.onEditWall,
     this.onError,
     this.controller,
+    this.cameraLeading,
   });
 
   /// Documento confirmado por el cliente. Uno nuevo se sincroniza si no hay
@@ -84,6 +85,10 @@ class HallLayoutCanvas extends StatefulWidget {
   /// Controlador opcional para observación externa. Si se entrega, el widget
   /// no lo destruye.
   final LayoutEditorController? controller;
+
+  /// Acciones del cliente a la izquierda de los controles de cámara, en la
+  /// barra inferior (por ejemplo, alta de mesas y paredes en pantalla completa).
+  final Widget? cameraLeading;
 
   @override
   State<HallLayoutCanvas> createState() => _HallLayoutCanvasState();
@@ -235,11 +240,20 @@ class _HallLayoutCanvasState extends State<HallLayoutCanvas> {
                       right: 0,
                       bottom: 14,
                       child: Center(
-                        child: LayoutCameraControls(
-                          onZoomIn: () => _zoom(1.22),
-                          onZoomOut: () => _zoom(.82),
-                          onRotate: _rotateCanvas,
-                          onCenter: _centerCanvas,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (widget.cameraLeading != null) ...[
+                              widget.cameraLeading!,
+                              const SizedBox(width: 8),
+                            ],
+                            LayoutCameraControls(
+                              onZoomIn: () => _zoom(1.22),
+                              onZoomOut: () => _zoom(.82),
+                              onRotate: _rotateCanvas,
+                              onCenter: _centerCanvas,
+                            ),
+                          ],
                         ),
                       ),
                     ),

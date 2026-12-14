@@ -187,8 +187,19 @@ class GatewayTests(unittest.TestCase):
     def test_operation_upstream_configuration(self):
         config = Path("/etc/nginx/conf.d/default.conf").read_text()
         self.assertIn("proxy_ssl_name operation;", config)
-        self.assertIn("proxy_pass https://operation:8080/health;", config)
-        self.assertIn("proxy_pass https://operation:8080;", config)
+        self.assertIn("proxy_pass https://operation_pool/health;", config)
+        self.assertIn("proxy_pass https://operation_pool;", config)
+        self.assertNotIn("proxy_pass https://operation:8080", config)
+
+    def test_operation_pool_balances_replicas(self):
+        config = Path("/etc/nginx/conf.d/default.conf").read_text()
+        pool = config.split("upstream operation_pool {", 1)[1].split("}", 1)[0]
+        self.assertIn("least_conn;", pool)
+        self.assertIn("zone operation_pool", pool)
+        self.assertIn("server operation:8080 resolve max_fails=2 fail_timeout=10s;", pool)
+        self.assertIn("resolver 127.0.0.11", config)
+        # Un POST fallido no debe reenviarse a otra réplica.
+        self.assertNotIn("non_idempotent", config)
 
     def test_reports_preflight_boundaries_and_upstream(self):
         for path in ["/api/v1/reports", "/api/v1/reports/summary",
@@ -215,6 +226,7 @@ class GatewayTests(unittest.TestCase):
         for secret in ["do-not-log-query", "do-not-log-proof", "do-not-log-auth"]:
             self.assertNotIn(secret, log)
         self.assertIn("/unknown", log)
+        self.assertIn('"upstream":', log)
 
 
 if __name__ == "__main__":
