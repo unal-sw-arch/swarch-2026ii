@@ -1,4 +1,4 @@
-services:
+﻿services:
   notifications_active:
     build: ./notifications_service
     container_name: undesparche_notifications_active
@@ -42,3 +42,41 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - messaging
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: 
+      POSTGRES_PASSWORD: 
+      POSTGRES_DB: 
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - data
+
+networks:
+  messaging:
+    driver: bridge
+  egress_notifications:
+    driver: bridge
+  data:
+    driver: bridge
+
