@@ -1,0 +1,8 @@
+build/
+evidence/
+*.pem
+*.key
+*.crt
+*.log
+.env*
+**/*.md

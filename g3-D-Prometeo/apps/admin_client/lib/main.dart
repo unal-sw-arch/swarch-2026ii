@@ -7,7 +7,7 @@ import 'features/dashboard/admin_dashboard.dart';
 import 'features/auth/login_page.dart';
 import 'features/splash/splash_screen.dart';
 
-/// Atajo exclusivo de debug. Valores: splash, login, register o dashboard.
+/// Atajo exclusivo de debug. Valores: splash, login o dashboard.
 const _debugStartScreen = String.fromEnvironment(
   'START_SCREEN',
   defaultValue: 'splash',
@@ -73,8 +73,6 @@ class _RestaurantAppState extends State<RestaurantApp>
       switch (_debugStartScreen.toLowerCase()) {
         case 'dashboard':
           return AdminDashboard(strings: strings, onLogout: () {});
-        case 'register':
-          return AdminAuthView(strings: strings, initialRegistration: true);
         case 'login':
           return AdminAuthView(strings: strings);
         case 'splash':

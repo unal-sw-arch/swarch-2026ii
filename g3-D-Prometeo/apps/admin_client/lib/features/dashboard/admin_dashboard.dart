@@ -5,10 +5,11 @@ import 'package:flutter/material.dart';
 
 import '../auth/login_page.dart';
 import 'employees/employees_page.dart';
-import 'halls/halls_page.dart';
 import 'history/order_history_page.dart';
 import 'menus/menus_page.dart';
 import 'ingredients/ingredients_page.dart';
+import 'reports/reports_page.dart';
+import '../operation_reads/operation_halls_view.dart';
 import '../../services/admin_api.dart';
 import '../../services/admin_realtime.dart';
 import '../../utils/money.dart';
@@ -27,6 +28,7 @@ const _surface = Colors.white;
 
 const _emptyOverview = AdminOverviewMetrics(
   salesToday: 0,
+  tipToday: 0,
   ordersToday: 0,
   averageTicket: 0,
   points: [],
@@ -42,7 +44,15 @@ Future<AdminOverviewMetrics> _loadOverview(
     ? Future.value(_emptyOverview)
     : getAdminOverview(token, period: period, range: range);
 
-enum _AdminSection { overview, menus, ingredients, halls, employees, history }
+enum _AdminSection {
+  overview,
+  menus,
+  ingredients,
+  operationReads,
+  employees,
+  history,
+  reports,
+}
 
 typedef LoadAdminActivities =
     Future<List<AdminActivity>> Function(String token);
@@ -55,6 +65,9 @@ class AdminDashboard extends StatefulWidget {
     this.adminName = 'Admin User',
     this.sessionToken = '',
     this.loadActivities = getAdminActivities,
+    this.loadEmployees = getEmployees,
+    this.loadEmployeeHalls = getEmployeeRooms,
+    this.realtime,
   });
 
   final AppStrings strings;
@@ -62,6 +75,11 @@ class AdminDashboard extends StatefulWidget {
   final String adminName;
   final String sessionToken;
   final LoadAdminActivities loadActivities;
+  final LoadEmployees loadEmployees;
+  final LoadEmployeeHalls loadEmployeeHalls;
+
+  /// Solo para pruebas; por defecto el dashboard crea su servicio realtime.
+  final AdminRealtimeService? realtime;
 
   @override
   State<AdminDashboard> createState() => _AdminDashboardState();
@@ -69,6 +87,7 @@ class AdminDashboard extends StatefulWidget {
 
 class _AdminDashboardState extends State<AdminDashboard> {
   _AdminSection _section = _AdminSection.overview;
+  bool _hallEditorFullscreen = false;
   late final AdminRealtimeService _realtime;
   StreamSubscription<AdminRealtimeMessage>? _realtimeSubscription;
   int _sectionRevision = 0;
@@ -79,15 +98,23 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
   bool get _es => widget.strings.isSpanish;
 
+  /// Cambia de sección y reinicia la pantalla completa del editor de salones,
+  /// que se destruye junto con su sección al salir de ella.
+  void _selectSection(_AdminSection section) {
+    if (section == _section) return;
+    setState(() {
+      _section = section;
+      _hallEditorFullscreen = false;
+    });
+  }
+
   @override
   void initState() {
     super.initState();
-    _realtime = AdminRealtimeService(widget.sessionToken);
+    _realtime = widget.realtime ?? AdminRealtimeService(widget.sessionToken);
     _realtimeSubscription = _realtime.messages.listen((message) {
       if (!mounted) return;
-      if (message.type == 'realtime.resync-required') {
-        if (message.changesActivity) unawaited(_reloadActivities());
-      } else if (message.type == 'activity.created') {
+      if (message.type == 'activity.created') {
         final raw = message.payload['activity'];
         if (raw is Map) {
           _activityPatchRevision++;
@@ -95,32 +122,23 @@ class _AdminDashboardState extends State<AdminDashboard> {
             AdminActivity.fromJson(Map<String, dynamic>.from(raw)),
           ]);
         }
+      } else if (message.changesActivity) {
+        unawaited(_reloadActivities());
       }
-      final resync = message.type == 'realtime.resync-required';
-      final catalogSection =
-          _section == _AdminSection.menus ||
-          _section == _AdminSection.ingredients;
       if (message.changesDashboard) {
         setState(() => _dashboardRevision++);
       }
+      // La vista de operación abre su propio WSS y controla su estado en vivo;
+      // el dashboard no la remonta con cada evento ni duplica su suscripción.
       if (_section == _AdminSection.overview ||
-          isLocalAdminMutation(message.mutationId)) {
+          _section == _AdminSection.operationReads) {
         return;
       }
-      if (catalogSection && !message.changesCatalog) {
-        return;
-      }
-      if ((resync &&
-              (!catalogSection ||
-                  message.staleResources.contains('catalog'))) ||
-          message.type.startsWith('catalog.') ||
-          message.type == 'hall.layout.changed' ||
-          message.type == 'hall.catalog.changed' ||
-          message.type == 'hall.orders.changed' ||
-          (message.type == 'dashboard.changed' &&
-              _section == _AdminSection.halls) ||
-          message.type.startsWith('halls.') ||
-          message.type.startsWith('employee.')) {
+      final catalogSection =
+          _section == _AdminSection.menus ||
+          _section == _AdminSection.ingredients;
+      if (catalogSection && !message.changesCatalog) return;
+      if (message.changesCatalog || message.type.startsWith('employee.')) {
         setState(() => _sectionRevision++);
       }
     });
@@ -183,21 +201,35 @@ class _AdminDashboardState extends State<AdminDashboard> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final desktop = constraints.maxWidth >= 840;
+        // El editor del salón ocupa la ventana completa: se colapsa la barra
+        // lateral sin sacar la vista de su posición en el árbol, para no
+        // perder su estado (salón y lienzo) al alternar.
+        final editor = _hallEditorFullscreen;
         if (desktop) {
           return Scaffold(
             body: Row(
               children: [
                 SizedBox(
-                  width: 244,
-                  child: _NavigationPanel(
-                    adminName: widget.adminName,
-                    spanish: _es,
-                    onLogout: widget.onLogout,
-                    selected: _section,
-                    onSelected: (value) => setState(() => _section = value),
+                  width: editor ? 0 : 244,
+                  child: Visibility(
+                    visible: !editor,
+                    maintainState: true,
+                    child: _NavigationPanel(
+                      adminName: widget.adminName,
+                      spanish: _es,
+                      onLogout: widget.onLogout,
+                      selected: _section,
+                      onSelected: _selectSection,
+                    ),
                   ),
                 ),
-                const VerticalDivider(width: 1, color: Color(0xFFE3E4E4)),
+                Visibility(
+                  visible: !editor,
+                  child: const VerticalDivider(
+                    width: 1,
+                    color: Color(0xFFE3E4E4),
+                  ),
+                ),
                 Expanded(child: _content()),
               ],
             ),
@@ -205,25 +237,29 @@ class _AdminDashboardState extends State<AdminDashboard> {
         }
 
         return Scaffold(
-          appBar: AppBar(
-            backgroundColor: _surface,
-            surfaceTintColor: Colors.transparent,
-            titleSpacing: 4,
-            title: _AdminIdentity(name: widget.adminName, compact: true),
-          ),
-          drawer: Drawer(
-            child: SafeArea(
-              child: _NavigationPanel(
-                adminName: widget.adminName,
-                spanish: _es,
-                onLogout: widget.onLogout,
-                hideIdentity: true,
-                selected: _section,
-                closeOnSelect: true,
-                onSelected: (value) => setState(() => _section = value),
-              ),
-            ),
-          ),
+          appBar: editor
+              ? null
+              : AppBar(
+                  backgroundColor: _surface,
+                  surfaceTintColor: Colors.transparent,
+                  titleSpacing: 4,
+                  title: _AdminIdentity(name: widget.adminName, compact: true),
+                ),
+          drawer: editor
+              ? null
+              : Drawer(
+                  child: SafeArea(
+                    child: _NavigationPanel(
+                      adminName: widget.adminName,
+                      spanish: _es,
+                      onLogout: widget.onLogout,
+                      hideIdentity: true,
+                      selected: _section,
+                      closeOnSelect: true,
+                      onSelected: _selectSection,
+                    ),
+                  ),
+                ),
           body: _content(),
         );
       },
@@ -242,10 +278,14 @@ class _AdminDashboardState extends State<AdminDashboard> {
       _AdminSection.employees => EmployeesPage(
         spanish: _es,
         token: widget.sessionToken,
+        loadEmployees: widget.loadEmployees,
+        loadHalls: widget.loadEmployeeHalls,
       ),
-      _AdminSection.halls => HallsPage(
+      _AdminSection.operationReads => OperationHallsView(
         spanish: _es,
         token: widget.sessionToken,
+        onFullscreenChanged: (fullscreen) =>
+            setState(() => _hallEditorFullscreen = fullscreen),
       ),
       _AdminSection.menus => MenusPage(
         spanish: _es,
@@ -256,6 +296,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
         token: widget.sessionToken,
       ),
       _AdminSection.history => OrderHistoryPage(
+        spanish: _es,
+        token: widget.sessionToken,
+      ),
+      _AdminSection.reports => ReportsPage(
         spanish: _es,
         token: widget.sessionToken,
       ),

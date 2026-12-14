@@ -59,7 +59,12 @@ extension _MenusPageComponents on _MenusPageState {
   );
 
   String _assignmentText(RestaurantMenu menu) {
-    String names(List<int> ids) => _rooms
+    if (!_roomsAvailable) {
+      return _es
+          ? 'Asignaciones a salones no disponibles (conservadas).'
+          : 'Hall assignments unavailable (preserved).';
+    }
+    String names(List<int> ids) => _rooms!
         .where((room) => ids.contains(room.id))
         .map((room) => room.name)
         .join(', ');

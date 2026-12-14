@@ -9,12 +9,23 @@ part 'parts/employee_dialog.dart';
 const _ink = Color(0xFF222326);
 const _muted = Color(0xFF7A7D82);
 const _accent = Color(0xFF8798AC);
-const _roles = ['waiter', 'kitchen', 'cashier', 'manager'];
+const _roles = ['waiter', 'admin'];
+
+typedef LoadEmployees = Future<List<EmployeeAccount>> Function(String token);
+typedef LoadEmployeeHalls = Future<List<RoomSummary>> Function(String token);
 
 class EmployeesPage extends StatefulWidget {
-  const EmployeesPage({super.key, required this.spanish, required this.token});
+  const EmployeesPage({
+    super.key,
+    required this.spanish,
+    required this.token,
+    this.loadEmployees = getEmployees,
+    this.loadHalls = getEmployeeRooms,
+  });
   final bool spanish;
   final String token;
+  final LoadEmployees loadEmployees;
+  final LoadEmployeeHalls loadHalls;
 
   @override
   State<EmployeesPage> createState() => _EmployeesPageState();
@@ -33,7 +44,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
 
   Future<void> _load() async {
     try {
-      final employees = await getEmployees(widget.token);
+      final employees = await widget.loadEmployees(widget.token);
       if (mounted) {
         setState(() {
           _employees = employees;
@@ -54,6 +65,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
   }
 
   Future<void> _openEditor([EmployeeAccount? employee]) async {
+    if (employee != null && !employee.active) return;
     final changed = await showGeneralDialog<bool>(
       context: context,
       barrierDismissible: true,
@@ -64,6 +76,7 @@ class _EmployeesPageState extends State<EmployeesPage> {
         spanish: widget.spanish,
         token: widget.token,
         employee: employee,
+        loadHalls: widget.loadHalls,
       ),
       transitionBuilder: (context, animation, secondaryAnimation, child) =>
           FadeTransition(

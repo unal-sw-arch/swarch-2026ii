@@ -88,7 +88,7 @@ class MenusPage extends StatefulWidget {
     required this.spanish,
     required this.token,
     this.loadCatalog = getCatalog,
-    this.loadRooms = getRooms,
+    this.loadRooms = getOperationRooms,
     this.addMenu = createMenu,
     this.addIngredient = createIngredient,
     this.addCategory = createMenuCategory,
@@ -118,7 +118,11 @@ class MenusPage extends StatefulWidget {
 
 class _MenusPageState extends State<MenusPage> {
   CatalogSnapshot _catalog = const CatalogSnapshot(menus: [], ingredients: []);
-  List<RoomSummary> _rooms = [];
+  List<RoomSummary>? _rooms;
+  bool _roomsLoading = true;
+  String? _roomsError;
+  bool get _roomsAvailable =>
+      !_roomsLoading && _roomsError == null && _rooms != null;
   int? _menuId;
   int? _categoryId;
   final Map<int, List<CatalogProduct>> _productOrderOverrides = {};
@@ -147,6 +151,7 @@ class _MenusPageState extends State<MenusPage> {
   void initState() {
     super.initState();
     _load();
+    _loadRooms();
   }
 
   Future<void> _load() async {
@@ -155,12 +160,9 @@ class _MenusPageState extends State<MenusPage> {
       _error = null;
     });
     try {
-      final values = await Future.wait([
-        widget.loadCatalog(widget.token),
-        widget.loadRooms(widget.token),
-      ]);
-      _catalog = values[0] as CatalogSnapshot;
-      _rooms = values[1] as List<RoomSummary>;
+      final catalog = await widget.loadCatalog(widget.token);
+      if (!mounted) return;
+      _catalog = catalog;
       _productOrderOverrides.clear();
       _categoryOrderOverrides.clear();
       if (_menuId != null && _menu == null) _resetNavigation();
@@ -173,13 +175,61 @@ class _MenusPageState extends State<MenusPage> {
     }
   }
 
+  Future<void> _loadRooms() async {
+    setState(() {
+      _roomsLoading = true;
+      _roomsError = null;
+    });
+    try {
+      final rooms = await widget.loadRooms(widget.token);
+      if (!mounted) return;
+      _rooms = rooms;
+    } on Object {
+      if (!mounted) return;
+      _roomsError = _es
+          ? 'No se pudieron cargar los salones. Las asignaciones existentes se conservan.'
+          : 'Halls could not be loaded. Existing assignments are preserved.';
+    } finally {
+      if (mounted) setState(() => _roomsLoading = false);
+    }
+  }
+
   void _resetNavigation() {
     _menuId = null;
     _categoryId = null;
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Column(
+    children: [
+      if (_roomsLoading || _roomsError != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(28, 12, 28, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _roomsError ??
+                      (_es
+                          ? 'Cargando salones; asignaciones no disponibles.'
+                          : 'Loading halls; assignments unavailable.'),
+                ),
+              ),
+              if (_roomsError != null)
+                TextButton.icon(
+                  key: const ValueKey('retry-menu-rooms'),
+                  onPressed: _loadRooms,
+                  icon: const Icon(Icons.refresh),
+                  label: Text(_es ? 'Reintentar salones' : 'Retry halls'),
+                ),
+            ],
+          ),
+        ),
+      Expanded(child: _catalogContent()),
+    ],
+  );
+
+  Widget _catalogContent() {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) {
       return Center(

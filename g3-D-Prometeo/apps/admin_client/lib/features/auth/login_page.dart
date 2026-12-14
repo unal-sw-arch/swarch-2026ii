@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:motor/motor.dart';
+import '../../services/admin_api.dart';
 
 const _snappyMotion = CupertinoMotion(
   duration: Duration(milliseconds: 260),
@@ -22,21 +23,8 @@ class AppStrings {
     required this.cloudUnavailable,
     required this.cloudUnavailableDetail,
     required this.retry,
-    required this.noAccount,
-    required this.register,
-    required this.registrationTitle,
-    required this.registrationSubtitle,
-    required this.fullName,
-    required this.fullNameHint,
-    required this.usernameHint,
-    required this.createAccount,
-    required this.alreadyHaveAccount,
     required this.isSpanish,
-    required this.registrationSuccess,
     required this.fillAllFields,
-    required this.passwordTooShort,
-    required this.usernameTaken,
-    required this.registrationError,
     required this.invalidCredentials,
   });
 
@@ -51,23 +39,10 @@ class AppStrings {
         hidePassword: 'Ocultar contraseña',
         cloudUnavailable: 'Servicio no disponible',
         cloudUnavailableDetail:
-            'No se pudo conectar con el servicio en la nube.',
+            'No se pudo conectar con el servidor local.',
         retry: 'Reintentar',
-        noAccount: '¿No tienes una cuenta?',
-        register: 'Registrarse',
-        registrationTitle: 'Registro de administrador',
-        registrationSubtitle: 'Completa los datos para crear tu cuenta.',
-        fullName: 'Nombre completo',
-        fullNameHint: 'p. ej., Jane Doe',
-        usernameHint: 'jane.doe',
-        createAccount: 'Crear cuenta',
-        alreadyHaveAccount: '¿Ya tienes una cuenta?',
         isSpanish: true,
-        registrationSuccess: 'Cuenta creada correctamente.',
         fillAllFields: 'Completa todos los campos.',
-        passwordTooShort: 'La contraseña debe tener al menos 12 caracteres.',
-        usernameTaken: 'Ese nombre de usuario ya está registrado.',
-        registrationError: 'No se pudo crear la cuenta.',
         invalidCredentials: 'Usuario o contraseña incorrectos.',
       );
     }
@@ -79,23 +54,10 @@ class AppStrings {
       showPassword: 'Show password',
       hidePassword: 'Hide password',
       cloudUnavailable: 'Service unavailable',
-      cloudUnavailableDetail: 'The cloud service could not be reached.',
+      cloudUnavailableDetail: 'The local server could not be reached.',
       retry: 'Retry',
-      noAccount: "Don't have an account?",
-      register: 'Register',
-      registrationTitle: 'Admin Registration',
-      registrationSubtitle: 'Complete the details to create your account.',
-      fullName: 'Full Name',
-      fullNameHint: 'e.g. Jane Doe',
-      usernameHint: 'jane.doe',
-      createAccount: 'Create Account',
-      alreadyHaveAccount: 'Already have an account?',
       isSpanish: false,
-      registrationSuccess: 'Account created successfully.',
       fillAllFields: 'Complete all fields.',
-      passwordTooShort: 'Password must contain at least 12 characters.',
-      usernameTaken: 'That username is already registered.',
-      registrationError: 'The account could not be created.',
       invalidCredentials: 'Incorrect username or password.',
     );
   }
@@ -109,21 +71,8 @@ class AppStrings {
   final String cloudUnavailable;
   final String cloudUnavailableDetail;
   final String retry;
-  final String noAccount;
-  final String register;
-  final String registrationTitle;
-  final String registrationSubtitle;
-  final String fullName;
-  final String fullNameHint;
-  final String usernameHint;
-  final String createAccount;
-  final String alreadyHaveAccount;
   final bool isSpanish;
-  final String registrationSuccess;
   final String fillAllFields;
-  final String passwordTooShort;
-  final String usernameTaken;
-  final String registrationError;
   final String invalidCredentials;
 }
 
@@ -131,12 +80,10 @@ class LoginPage extends StatefulWidget {
   const LoginPage({
     super.key,
     required this.strings,
-    this.onRegister,
     this.onSignIn,
   });
 
   final AppStrings strings;
-  final VoidCallback? onRegister;
   final Future<void> Function(String username, String password)? onSignIn;
 
   @override
@@ -171,14 +118,26 @@ class _LoginPageState extends State<LoginPage> {
     } on Object catch (error) {
       if (mounted) {
         setState(
-          () => _error = error.toString().contains('INVALID_CREDENTIALS')
-              ? widget.strings.invalidCredentials
-              : widget.strings.registrationError,
+          () => _error = _loginError(error),
         );
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  String _loginError(Object error) {
+    if (error is AdminRegistrationException) {
+      if (error.code == 'INVALID_CREDENTIALS') {
+        return widget.strings.invalidCredentials;
+      }
+      if (error.code == 'CLIENT_NOT_ALLOWED') {
+        return widget.strings.isSpanish
+            ? 'Esta cuenta no puede acceder al cliente administrativo.'
+            : 'This account cannot access the admin client.';
+      }
+    }
+    return widget.strings.cloudUnavailable;
   }
 
   @override
@@ -312,27 +271,6 @@ class _LoginPageState extends State<LoginPage> {
                           color: Color(0xFFC65353),
                           fontSize: 14,
                         ),
-                      ),
-                    ],
-                    if (widget.onRegister != null) ...[
-                      const SizedBox(height: 25),
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            widget.strings.noAccount,
-                            style: const TextStyle(
-                              color: Color(0xFF778395),
-                              fontSize: 14,
-                            ),
-                          ),
-                          TextButton(
-                            key: const ValueKey('open-register'),
-                            onPressed: widget.onRegister,
-                            child: Text(widget.strings.register),
-                          ),
-                        ],
                       ),
                     ],
                   ],

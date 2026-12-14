@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>La aplicación necesita encontrar el servidor Restaurante ejecutándose en este dispositivo.</string>
+	<string>Prometeo busca el servidor en la red local para sincronizar pedidos.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_http._tcp</string>

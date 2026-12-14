@@ -1,17 +1,13 @@
 import 'dart:async';
 
-import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:restaurante_admin/services/admin_api.dart';
 import 'package:restaurante_admin/features/dashboard/admin_dashboard.dart';
 import 'package:restaurante_admin/features/auth/login_page.dart';
 import 'package:restaurante_admin/main.dart';
-import 'package:restaurante_admin/features/auth/registration_page.dart';
 import 'package:restaurante_admin/features/splash/splash_screen.dart';
-import 'package:restaurante_admin/features/dashboard/halls/hall_layout_page.dart';
-import 'package:restaurante_admin/features/dashboard/halls/halls_page.dart';
 import 'package:restaurante_admin/features/dashboard/halls/room_layout_models.dart';
 import 'package:restaurante_admin/features/dashboard/menus/catalog_models.dart';
 import 'package:restaurante_admin/features/dashboard/menus/menus_page.dart';
@@ -24,6 +20,9 @@ Future<void> failChecksImmediately() async => throw Exception('not found');
 Future<AdminSession?> restoreNoSession() async => null;
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  FlutterSecureStorage.setMockInitialValues({});
+
   test('formats stored pesos directly with spaces', () {
     expect(formatPesos(1800), r'$1 800');
     expect(formatPesos(123400), r'$123 400');
@@ -118,7 +117,7 @@ void main() {
     expect(find.text('Sign In'), findsOneWidget);
   });
 
-  testWidgets('shows unavailable state when the cloud API is unreachable', (
+  testWidgets('shows unavailable state when an initial check throws', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -135,7 +134,9 @@ void main() {
     expect(find.byType(LoginPage), findsNothing);
   });
 
-  testWidgets('crossfades between login and registration', (tester) async {
+  testWidgets('login has no initial administrator registration entry', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const RestaurantApp(
         initialChecks: completeChecksImmediately,
@@ -144,62 +145,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('open-register')));
-    await tester.pump(const Duration(milliseconds: 210));
     expect(find.byType(LoginPage), findsOneWidget);
-    expect(find.byType(RegistrationPage), findsOneWidget);
-
-    await tester.pumpAndSettle();
-    expect(find.byType(LoginPage), findsNothing);
-    expect(find.text('Admin Registration'), findsOneWidget);
-
-    await tester.ensureVisible(find.byKey(const ValueKey('return-to-login')));
-    await tester.tap(find.byKey(const ValueKey('return-to-login')));
-    await tester.pumpAndSettle();
-    expect(find.byType(LoginPage), findsOneWidget);
-  });
-
-  testWidgets('registration submits its fields and returns to login', (
-    tester,
-  ) async {
-    var submitted = false;
-    var returnedToLogin = false;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: RegistrationPage(
-          strings: AppStrings.fromLocale(const Locale('en')),
-          onSignIn: () => returnedToLogin = true,
-          onRegisterAdmin:
-              ({
-                required fullName,
-                required username,
-                required password,
-              }) async {
-                expect(fullName, 'Jane Doe');
-                expect(username, 'jane.doe');
-                expect(password, 'a-secure-password');
-                submitted = true;
-                return const RegisteredAdmin(
-                  id: 1,
-                  fullName: 'Jane Doe',
-                  username: 'jane.doe',
-                  role: 'admin',
-                );
-              },
-        ),
-      ),
-    );
-
-    final fields = find.byType(TextField);
-    await tester.enterText(fields.at(0), 'Jane Doe');
-    await tester.enterText(fields.at(1), 'jane.doe');
-    await tester.enterText(fields.at(2), 'a-secure-password');
-    await tester.tap(find.byKey(const ValueKey('create-account')));
-    await tester.pumpAndSettle();
-
-    expect(submitted, isTrue);
-    expect(returnedToLogin, isTrue);
-    expect(find.text('Account created successfully.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('open-register')), findsNothing);
+    expect(find.text('Register'), findsNothing);
+    expect(find.byKey(const ValueKey('create-account')), findsNothing);
   });
 
   testWidgets('dashboard adapts to desktop and mobile sizes', (tester) async {
@@ -215,6 +164,8 @@ void main() {
     expect(find.text('Admin User'), findsWidgets);
     expect(find.text("Today's Performance"), findsOneWidget);
     expect(find.text('Manage menus'), findsOneWidget);
+    expect(find.text('Operation'), findsOneWidget);
+    expect(find.text('Halls and tables'), findsNothing);
     expect(tester.takeException(), isNull);
 
     await tester.binding.setSurfaceSize(const Size(390, 844));
@@ -222,330 +173,6 @@ void main() {
     expect(find.text('Admin User'), findsWidgets);
     expect(find.text("Today's Performance"), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('layout editor saves its independent state and gates edit mode', (
-    tester,
-  ) async {
-    const emptyLayout = RoomLayoutModel(
-      roomId: 1,
-      roomName: 'Main Hall',
-      tables: [],
-      walls: [],
-      groups: [],
-    );
-    RoomLayoutModel? submitted;
-    Future<RoomLayoutModel> load({
-      required String token,
-      required int roomId,
-    }) async {
-      expect(token, 'admin-token');
-      return emptyLayout;
-    }
-
-    Future<RoomLayoutModel> save({
-      required String token,
-      required int roomId,
-      required RoomLayoutModel layout,
-    }) async {
-      submitted = layout;
-      return layout;
-    }
-
-    await tester.binding.setSurfaceSize(const Size(1200, 850));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: HallLayoutPage(
-            spanish: false,
-            token: 'admin-token',
-            loadLayout: load,
-            saveLayout: save,
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Edit Layout'), findsOneWidget);
-    expect(find.byKey(const ValueKey('room-layout-canvas')), findsOneWidget);
-    expect(find.byKey(const ValueKey('save-layout')), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Create table'));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('new-table-identifier')),
-      'T-01',
-    );
-    await tester.tap(find.text('Create').last);
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('rotate-table--1')), findsOneWidget);
-    expect(find.byTooltip('Move walls'), findsNothing);
-
-    await tester.tapAt(const Offset(900, 600));
-    await tester.pump();
-    expect(find.byKey(const ValueKey('rotate-table--1')), findsNothing);
-
-    final createdTable = find.byKey(const ValueKey('room-table--1'));
-    await tester.tap(createdTable);
-    await tester.pump();
-    expect(find.byKey(const ValueKey('rotate-table--1')), findsOneWidget);
-    final rotationGesture = await tester.startGesture(
-      tester.getCenter(find.byKey(const ValueKey('rotate-table--1'))),
-    );
-    await rotationGesture.moveBy(const Offset(18, 0));
-    await tester.pump();
-    await rotationGesture.moveBy(const Offset(24, 0));
-    await rotationGesture.up();
-    await tester.pump();
-    await tester.drag(createdTable, const Offset(50, 20));
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('save-layout')));
-    await tester.pumpAndSettle();
-    expect(submitted?.tables, hasLength(1));
-    expect(submitted?.walls, isEmpty);
-    expect(submitted!.tables.single.x, greaterThan(-65));
-    expect(submitted!.tables.single.rotation.abs(), greaterThan(0));
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: HallLayoutPage(
-            spanish: false,
-            token: 'employee-token',
-            isAdmin: false,
-            loadLayout: ({required token, required roomId}) async =>
-                emptyLayout,
-            saveLayout: save,
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Edit Layout'), findsNothing);
-    expect(find.byKey(const ValueKey('save-layout')), findsNothing);
-    expect(find.byKey(const ValueKey('admin-live-view-badge')), findsOneWidget);
-  });
-
-  testWidgets('layout objects support keyboard and contextual copy paste', (
-    tester,
-  ) async {
-    const layout = RoomLayoutModel(
-      roomId: 1,
-      roomName: 'Main Hall',
-      walls: [],
-      groups: [],
-      tables: [
-        RoomTableModel(
-          id: 1,
-          identifier: '1',
-          x: 0,
-          y: 0,
-          width: 100,
-          height: 70,
-        ),
-      ],
-    );
-    await tester.binding.setSurfaceSize(const Size(1200, 850));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: HallLayoutPage(
-            spanish: false,
-            token: 'admin-token',
-            loadLayout: ({required token, required roomId}) async => layout,
-            saveLayout:
-                ({required token, required roomId, required layout}) async =>
-                    layout,
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const ValueKey('room-table-1')));
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyC);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyC);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyV);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyV);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pumpAndSettle();
-    expect(find.text('1 copy'), findsOneWidget);
-
-    await tester.tap(
-      find.byKey(const ValueKey('room-table--1')),
-      buttons: kSecondaryMouseButton,
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Copy'), findsOneWidget);
-    await tester.tap(find.text('Copy'));
-    await tester.pumpAndSettle();
-
-    await tester.tapAt(const Offset(80, 700), buttons: kSecondaryMouseButton);
-    await tester.pumpAndSettle();
-    expect(find.text('Paste'), findsOneWidget);
-    await tester.tap(find.text('Paste'));
-    await tester.pumpAndSettle();
-    expect(find.text('1 copy copy'), findsOneWidget);
-  });
-
-  testWidgets('grouping tables keeps the name dialog alive while it closes', (
-    tester,
-  ) async {
-    const layout = RoomLayoutModel(
-      roomId: 1,
-      roomName: 'Main Hall',
-      walls: [],
-      groups: [],
-      tables: [
-        RoomTableModel(
-          id: 1,
-          identifier: '1',
-          x: 0,
-          y: 0,
-          width: 100,
-          height: 70,
-        ),
-        RoomTableModel(
-          id: 2,
-          identifier: '2',
-          x: 180,
-          y: 0,
-          width: 100,
-          height: 70,
-        ),
-      ],
-    );
-    await tester.binding.setSurfaceSize(const Size(1200, 850));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: HallLayoutPage(
-            spanish: false,
-            token: 'admin-token',
-            loadLayout: ({required token, required roomId}) async => layout,
-            saveLayout:
-                ({required token, required roomId, required layout}) async =>
-                    layout,
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const ValueKey('room-table-1')));
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('room-table-2')));
-    await tester.pump();
-    await tester.tap(find.byTooltip('Group tables'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Window table');
-    await tester.tap(find.text('Group'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Window table'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('rooms overview shows statistics before opening an editor', (
-    tester,
-  ) async {
-    RoomMenuConfiguration? savedConfiguration;
-    const room = RoomSummary(
-      id: 8,
-      name: 'Terraza',
-      tableCount: 12,
-      orderCount: 31,
-      totalSales: 82050,
-      averageSale: 2647,
-    );
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: HallsPage(
-            spanish: false,
-            token: 'admin-token',
-            loadRooms: (_) async => const [room],
-            createNewRoom: ({required token, required name}) async => room,
-            loadMenus: (_) async => const CatalogSnapshot(
-              ingredients: [],
-              menus: [
-                RestaurantMenu(
-                  id: 4,
-                  name: 'Dinner',
-                  hallAssignments: [
-                    MenuHallAssignment(hallId: 8, isPrimary: true),
-                  ],
-                  categories: [],
-                ),
-                RestaurantMenu(
-                  id: 5,
-                  name: 'Extras',
-                  hallAssignments: [
-                    MenuHallAssignment(hallId: 8, isPrimary: false),
-                  ],
-                  categories: [
-                    MenuCategory(
-                      id: 50,
-                      menuId: 5,
-                      name: 'Sides',
-                      products: [
-                        CatalogProduct(
-                          id: 51,
-                          name: 'Fries',
-                          value: 8500,
-                          menuId: 5,
-                          categoryId: 50,
-                          ingredientIds: [],
-                          hallIds: [8],
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            saveMenus:
-                ({
-                  required token,
-                  required roomId,
-                  required configuration,
-                }) async {
-                  expect(roomId, 8);
-                  savedConfiguration = configuration;
-                },
-            editorBuilder: (selected, onBack) => Center(
-              key: const ValueKey('fake-room-editor'),
-              child: Text(selected.name),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Terraza'), findsOneWidget);
-    expect(find.text('12'), findsOneWidget);
-    expect(find.text('31'), findsOneWidget);
-    expect(find.text(r'$82 050'), findsOneWidget);
-    expect(find.text(r'$2 647'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('room-menus-8')));
-    await tester.pumpAndSettle();
-    expect(find.text('Terraza menus'), findsOneWidget);
-    expect(find.text('Dinner'), findsOneWidget);
-    expect(find.text('Extras'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('save-room-menus')));
-    await tester.pumpAndSettle();
-    expect(savedConfiguration!.primaryMenuId, 4);
-    expect(savedConfiguration!.secondaryMenus, hasLength(1));
-    expect(savedConfiguration!.secondaryMenus.single.menuId, 5);
-    expect(savedConfiguration!.secondaryMenus.single.productIds, [51]);
-    await tester.tap(find.byKey(const ValueKey('room-card-8')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('fake-room-editor')), findsOneWidget);
   });
 
   testWidgets('menu catalog requires a category before creating products', (
@@ -891,6 +518,8 @@ void main() {
         home: AdminDashboard(
           strings: AppStrings.fromLocale(const Locale('en')),
           onLogout: () {},
+          loadEmployees: (_) async => const [],
+          loadEmployeeHalls: (_) async => const [],
         ),
       ),
     );
@@ -900,16 +529,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 130));
     expect(find.byKey(const ValueKey('employee-name')), findsOneWidget);
     expect(find.byKey(const ValueKey('employee-password')), findsOneWidget);
+    expect(find.byKey(const ValueKey('employee-role')), findsOneWidget);
+    expect(find.text('Eliminar'), findsNothing);
+    expect(find.byIcon(Icons.delete_outline), findsNothing);
     await tester.tapAt(const Offset(1180, 780));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('employee-name')), findsNothing);
   });
 
-  testWidgets('order history cleanup selects statuses and confirms deletion', (
+  testWidgets('order history is read-only and filters by status', (
     tester,
   ) async {
-    Set<String>? deletedStatuses;
-    var summaryLoads = 0;
     const room = RoomSummary(
       id: 4,
       name: 'Terraza',
@@ -918,6 +548,24 @@ void main() {
       totalSales: 100000,
       averageSale: 20000,
     );
+    final entries = [
+      AdminOrderHistoryEntry(
+        id: 10,
+        label: 'Mesa 1',
+        status: 'waiting',
+        totalValue: 3500,
+        paymentMethod: null,
+        updatedAt: DateTime.utc(2026, 11, 26, 12),
+      ),
+      AdminOrderHistoryEntry(
+        id: 11,
+        label: 'Ana',
+        status: 'closed',
+        totalValue: 7000,
+        paymentMethod: 'card',
+        updatedAt: DateTime.utc(2026, 11, 26, 13),
+      ),
+    ];
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -925,44 +573,40 @@ void main() {
             spanish: true,
             token: 'admin-token',
             loadRooms: (_) async => const [room],
-            loadSummary: ({required token, required roomId}) async {
-              summaryLoads++;
-              return summaryLoads == 1
-                  ? const AdminOrderHistorySummary(
-                      waiting: 2,
-                      eating: 1,
-                      closed: 6,
-                    )
-                  : const AdminOrderHistorySummary(
-                      waiting: 0,
-                      eating: 1,
-                      closed: 6,
-                    );
-            },
-            loadEntries: ({required token, required roomId}) async => const [],
-            deleteOrders:
-                ({required token, required roomId, required statuses}) async {
-                  deletedStatuses = Set.of(statuses);
-                  return 2;
-                },
+            loadSummary: ({required token, required roomId}) async =>
+                const AdminOrderHistorySummary(
+                  waiting: 1,
+                  eating: 0,
+                  closed: 1,
+                ),
+            loadEntries: ({required token, required roomId}) async => entries,
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('history-status-waiting')));
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('delete-order-history')));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('2 órdenes de Terraza'), findsOneWidget);
-    await tester.tap(
-      find.byKey(const ValueKey('confirm-delete-order-history')),
+    expect(find.text('Historial'), findsOneWidget);
+    expect(find.byKey(const ValueKey('history-readonly')), findsOneWidget);
+    expect(
+      find.text('Solo consulta: aquí no se elimina ningún pedido.'),
+      findsOneWidget,
     );
+    expect(find.byKey(const ValueKey('history-room-selector')), findsOneWidget);
+    expect(find.byKey(const ValueKey('history-order-10')), findsOneWidget);
+    expect(find.byKey(const ValueKey('history-order-11')), findsOneWidget);
+    expect(find.byKey(const ValueKey('delete-order-history')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('confirm-delete-order-history')),
+      findsNothing,
+    );
+    expect(find.byIcon(Icons.delete_outline_rounded), findsNothing);
+    expect(find.byIcon(Icons.delete_sweep_outlined), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('history-status-waiting')));
     await tester.pumpAndSettle();
 
-    expect(deletedStatuses, {'waiting'});
-    expect(summaryLoads, 2);
-    expect(find.text('Se eliminaron 2 órdenes.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('history-order-10')), findsOneWidget);
+    expect(find.byKey(const ValueKey('history-order-11')), findsNothing);
   });
 }
