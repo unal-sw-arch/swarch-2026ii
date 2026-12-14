@@ -574,18 +574,6 @@ CSVs y registros de resultados que respaldan las medidas:
 - [Control del failover](k8s/evidence/cold-spare-control-success.txt)
 - [Restauración del estado normal](k8s/evidence/cold-spare-restore.txt)
 
-### Estado de entrega
-
-La URL del Pull Request abierto sigue pendiente. La copia local no contiene
-metadatos Git ni un remoto configurado; el enlace de proyecto suministrado por
-el equipo no es una URL de PR. Agregar el enlace completo del PR antes de entregar.
-
-En una ejecución adicional de 60 s, la sonda de auto-reparación registró 51
-muestras totales; 45 posteriores al borrado del Pod fueron HTTP 200 y ninguna
-falló ([CSV de la ejecución adicional](k8s/evidence/gateway-probe-20261213-182445-886.csv)).
-Las latencias de los CSV incluyen el overhead de `kubectl exec`; no deben
-interpretarse como latencia de producción.
-
 ### Limitaciones y recomendaciones
 
 - El clúster de laboratorio tiene un solo nodo; no tolera una falla del host o del nodo.
