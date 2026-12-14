@@ -7,9 +7,10 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from . import config
 from .cache import clean_expired_users
 from .clients import close_http_client
-from .config import CORS_ORIGINS, validate_config
+from .config import CORS_ORIGIN_REGEX, CORS_ORIGINS, validate_config
 from .firebase import init_firebase
 from .routers import events, inventory, users
 
@@ -20,6 +21,10 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     validate_config()
     init_firebase()
+    if config.ALLOW_DEMO_AUTH:
+        logger.warning(
+            "SECURITY WARNING: ALLOW_DEMO_AUTH=true está activado; los tokens demo_user_* y mock_* serán aceptados sin validación de Firebase."
+        )
 
     # Tarea de limpieza periódica del caché TTL (cada 60 segundos)
     async def cleanup_task():
@@ -43,6 +48,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
+    allow_origin_regex=CORS_ORIGIN_REGEX,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

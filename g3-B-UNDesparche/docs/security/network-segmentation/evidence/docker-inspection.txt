@@ -1,0 +1,28 @@
+﻿=== DOCKER COMPOSE PS ===
+NAME                            IMAGE                                    COMMAND                  SERVICE                 CREATED              STATUS                        PORTS
+frontend_web                    g3-b-undesparche-frontend                "docker-entrypoint.s…"   frontend                About a minute ago   Up About a minute (healthy)   0.0.0.0:5172->5172/tcp, [::]:5172->5172/tcp
+notifications_service           g3-b-undesparche-notifications_service   "uvicorn app.main:ap…"   notifications_service   About a minute ago   Up About a minute (healthy)   8090/tcp
+rabbitmq                        rabbitmq:3-management                    "docker-entrypoint.s…"   rabbitmq                2 minutes ago        Up About a minute (healthy)   4369/tcp, 5671-5672/tcp, 15671-15672/tcp, 15691-15692/tcp, 25672/tcp
+undesparche_db                  postgres:15-alpine                       "docker-entrypoint.s…"   db                      2 minutes ago        Up About a minute (healthy)   5432/tcp
+undesparche_events_service      g3-b-undesparche-events                  "sh -c 'python manag…"   events                  About a minute ago   Up About a minute (healthy)   8002/tcp
+undesparche_gateway             g3-b-undesparche-gateway                 "uvicorn app.main:ap…"   gateway                 About a minute ago   Up About a minute (healthy)   0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
+undesparche_inventory_service   g3-b-undesparche-inventory               "sh -c 'python manag…"   inventory               2 minutes ago        Up About a minute (healthy)   8003/tcp
+undesparche_users_service       g3-b-undesparche-users                   "sh -c 'python manag…"   users                   About a minute ago   Up About a minute (healthy)   8001/tcp
+
+=== DOCKER NETWORKS ===
+g3-b-undesparche_public | internal=false | driver=bridge | containers=frontend_web(172.22.0.3/16) undesparche_gateway(172.22.0.2/16) 
+g3-b-undesparche_backend | internal=true | driver=bridge | containers=undesparche_events_service(172.23.0.3/16) undesparche_users_service(172.23.0.4/16) undesparche_inventory_service(172.23.0.2/16) undesparche_gateway(172.23.0.5/16) 
+g3-b-undesparche_data | internal=true | driver=bridge | containers=undesparche_events_service(172.24.0.4/16) undesparche_users_service(172.24.0.5/16) undesparche_db(172.24.0.2/16) undesparche_inventory_service(172.24.0.3/16) 
+g3-b-undesparche_messaging | internal=true | driver=bridge | containers=undesparche_events_service(172.21.0.4/16) notifications_service(172.21.0.5/16) rabbitmq(172.21.0.2/16) undesparche_inventory_service(172.21.0.3/16) 
+g3-b-undesparche_egress_events | internal=false | driver=bridge | containers=undesparche_events_service(172.26.0.2/16) 
+g3-b-undesparche_egress_inventory | internal=false | driver=bridge | containers=undesparche_inventory_service(172.25.0.2/16) 
+g3-b-undesparche_egress_notifications | internal=false | driver=bridge | containers=notifications_service(172.27.0.2/16) 
+
+=== HOST PORT 5432 CHECK ===
+
+Name              DisplayName                               Status
+----              -----------                               ------
+postgresql-x64-17 postgresql-x64-17 - PostgreSQL Server 17 Stopped
+
+
+

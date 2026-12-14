@@ -18,12 +18,26 @@ USER_CACHE_TTL_SECONDS = int(os.getenv("USER_CACHE_TTL_SECONDS", "60"))
 # Tiempo máximo de espera (segundos) por la respuesta de un microservicio
 HTTP_TIMEOUT_SECONDS = float(os.getenv("HTTP_TIMEOUT_SECONDS", "30"))
 
-# Orígenes permitidos para CORS (separados por coma en el .env)
+# Tokens de demostración/mock: desactivados por defecto por seguridad.
+ALLOW_DEMO_AUTH = os.getenv("ALLOW_DEMO_AUTH", "false").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+
+# Orígenes permitidos para CORS (separados por coma en el .env) y regex para acceso LAN
 cors_raw = os.getenv(
     "CORS_ORIGINS",
     "http://localhost:5172,http://localhost:3000,http://127.0.0.1:5172,http://127.0.0.1:3000",
 )
 CORS_ORIGINS = [o.strip() for o in cors_raw.split(",") if o.strip()]
+DEFAULT_LAN_CORS_REGEX = (
+    r"^https?://(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}"
+    r"|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}"
+    r"|192\.168\.\d{1,3}\.\d{1,3}):(?:5172|3000)$"
+)
+CORS_ORIGIN_REGEX = os.getenv("CORS_ORIGIN_REGEX", DEFAULT_LAN_CORS_REGEX).strip() or None
 
 
 def validate_config():
