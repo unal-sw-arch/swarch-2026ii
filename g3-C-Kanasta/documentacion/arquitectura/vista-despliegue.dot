@@ -1,6 +1,6 @@
-// Kanasta - Deployment view with network segmentation (prototype 2 + security pattern)
+// Kanasta - Deployment view: network segmentation + Catalog Load Balancer
 digraph deployment {
-  graph [rankdir=TB, fontname="Helvetica", bgcolor="white", pad=0.3, nodesep=0.3, ranksep=0.55, compound=true, label=<<font point-size="18"><b>Kanasta - Vista de Despliegue (segmentación de red)</b></font>>, labelloc=t, fontsize=12, newrank=true];
+  graph [rankdir=TB, fontname="Helvetica", bgcolor="white", pad=0.3, nodesep=0.3, ranksep=0.55, compound=true, label=<<font point-size="18"><b>Kanasta - Vista de Despliegue (segmentación de red + balanceador del catálogo)</b></font>>, labelloc=t, fontsize=12, newrank=true];
   node [fontname="Helvetica", fontsize=11];
   edge [fontname="Helvetica", fontsize=9, color="#455A64"];
   subgraph cluster_customer { label=<<b>&lt;&lt;device&gt;&gt; Celular o computador del cliente</b>>; style="rounded,dashed"; color="#90A4AE";
@@ -16,15 +16,20 @@ digraph deployment {
   }
   subgraph cluster_private { label=<<b>zona privada (redes internal: no se alcanzan desde fuera del servidor)</b>>; style="rounded,dashed"; fillcolor="white"; color="#78909C"; penwidth=1.6; fontsize=11;
     subgraph cluster_services { label=<<b>&lt;&lt;network&gt;&gt; services  (internal: sin Internet)  ·  zona privada de servicios</b>>; style="rounded,filled"; fillcolor="#F6FBF6"; color="#66BB6A"; penwidth=1.6; fontsize=11;
-    catalog [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#E8F5E9"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>catalog-service</b></td></tr><tr><td><font point-size="9">imagen: kanasta-catalog-service (Python)</font></td></tr><tr><td><font point-size="9">puerto 8001 (interno)</font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: services, data-catalog</i></font></td></tr></table>>];
+    cataloglb [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#FFF8E1"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>catalog-lb</b></td></tr><tr><td><font point-size="9">imagen: nginx:1.27-alpine</font></td></tr><tr><td><font point-size="9">puerto 8001 (interno)</font></td></tr><tr><td><font point-size="9" color="#E65100"><b>&lt;&lt;load balancer&gt;&gt; least_conn</b></font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: services, catalog-pool</i></font></td></tr></table>>];
     orders [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#E8F5E9"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>orders-service</b></td></tr><tr><td><font point-size="9">imagen: kanasta-orders-service (Node.js 20)</font></td></tr><tr><td><font point-size="9">puerto 8002 (interno)</font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: services, messaging, data-orders</i></font></td></tr></table>>];
     accounts [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#E8F5E9"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>accounts-service</b></td></tr><tr><td><font point-size="9">imagen: kanasta-accounts-service (Java 21)</font></td></tr><tr><td><font point-size="9">puerto 8004 (interno)</font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: services, messaging, data-accounts</i></font></td></tr></table>>];
     notifications [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#FFF3E0"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>notifications-service</b></td></tr><tr><td><font point-size="9">imagen: kanasta-notifications-service (Go)</font></td></tr><tr><td><font point-size="9">puerto 8005 (interno)</font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: services, messaging,<br/>data-notifications, egress</i></font></td></tr></table>>];
     images [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#E8F5E9"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>image-provider</b></td></tr><tr><td><font point-size="9">imagen: kanasta-image-provider (Node.js 20)</font></td></tr><tr><td><font point-size="9">puerto 8003 (interno)</font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: services</i></font></td></tr></table>>];
     v_images [shape=cylinder, style=filled, fillcolor="#ECEFF1", fontsize=9, label="<<volume>>\nimages-data"];
   }
+    subgraph cluster_catalog_pool { label=<<b>&lt;&lt;network&gt;&gt; catalog-pool  (internal)  ·  réplicas del catálogo</b>>; style="rounded,filled"; fillcolor="#FFFDF5"; color="#FFB300"; penwidth=1.6; fontsize=11;
+    catalog [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#E8F5E9"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>catalog-service-1</b></td></tr><tr><td><font point-size="9">imagen: kanasta-catalog-service (Python)</font></td></tr><tr><td><font point-size="9">puerto 8001 (interno) · pool 20 conexiones</font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: catalog-pool, data-catalog</i></font></td></tr></table>>];
+    catalog2 [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#E8F5E9"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>catalog-service-2</b></td></tr><tr><td><font point-size="9">imagen: kanasta-catalog-service (Python)</font></td></tr><tr><td><font point-size="9">puerto 8001 (interno) · pool 20 conexiones</font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: catalog-pool, data-catalog</i></font></td></tr></table>>];
+    catalog3 [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#E8F5E9"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>catalog-service-3</b></td></tr><tr><td><font point-size="9">imagen: kanasta-catalog-service (Python)</font></td></tr><tr><td><font point-size="9">puerto 8001 (interno) · pool 20 conexiones</font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: catalog-pool, data-catalog</i></font></td></tr></table>>];
+  }
     subgraph cluster_data_catalog { label=<<b>&lt;&lt;network&gt;&gt; data-catalog  (internal)</b>>; style="rounded,filled"; fillcolor="#FBF6FC"; color="#BA68C8"; penwidth=1.6; fontsize=11;
-    catalogdb [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#F3E5F5"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>catalog-db</b></td></tr><tr><td><font point-size="9">imagen: postgres:16-alpine</font></td></tr><tr><td><font point-size="9">puerto 5432 (interno)</font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: data-catalog</i></font></td></tr></table>>];
+    catalogdb [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#F3E5F5"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>catalog-db</b></td></tr><tr><td><font point-size="9">imagen: postgres:16-alpine</font></td></tr><tr><td><font point-size="9">puerto 5432 (interno) · max_connections 200</font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: data-catalog</i></font></td></tr></table>>];
     v_catalog [shape=cylinder, style=filled, fillcolor="#ECEFF1", fontsize=9, label="<<volume>>\ncatalog-data"];
   }
     subgraph cluster_messaging { label=<<b>&lt;&lt;network&gt;&gt; messaging  (internal)</b>>; style="rounded,filled"; fillcolor="#FFFAF2"; color="#FFB74D"; penwidth=1.6; fontsize=11;
@@ -57,10 +62,11 @@ digraph deployment {
   adminbrowser -> admin [label=" HTTP / WebSocket :6080"];
   adminnative -> gateway [label=" HTTP :8000", style=dashed];
   web -> gateway [label=" HTTP"]; admin -> gateway [label=" HTTP"];
-  gateway -> catalog [label=" HTTP"]; gateway -> orders [label=" HTTP"]; gateway -> accounts [label=" HTTP"]; gateway -> notifications [label=" HTTP"]; gateway -> images [label=" HTTP"];
-  orders -> catalog [label=" HTTP", constraint=false]; notifications -> catalog [label=" HTTP", constraint=false, style=dashed];
+  gateway -> cataloglb [label=" HTTP"]; gateway -> orders [label=" HTTP"]; gateway -> accounts [label=" HTTP"]; gateway -> notifications [label=" HTTP"]; gateway -> images [label=" HTTP"];
+  orders -> cataloglb [label=" HTTP", constraint=false]; notifications -> cataloglb [label=" HTTP", constraint=false, style=dashed];
   orders -> broker [label=" AMQP", minlen=2]; accounts -> broker [label=" AMQP", minlen=2]; notifications -> broker [label=" AMQP", minlen=2];
-  catalog -> catalogdb [label=" TCP", minlen=2]; accounts -> accountsdb [label=" JDBC", minlen=2];
+  cataloglb -> catalog [label=" HTTP"]; cataloglb -> catalog2 [label=" HTTP\n least_conn"]; cataloglb -> catalog3 [label=" HTTP"];
+  catalog -> catalogdb [label=" TCP"]; catalog2 -> catalogdb [label=" TCP"]; catalog3 -> catalogdb [label=" TCP"]; accounts -> accountsdb [label=" JDBC", minlen=2];
   orders -> ordersdb [label=" TCP", minlen=2]; notifications -> notificationsdb [label=" TCP", minlen=2];
   catalogdb -> v_catalog [arrowhead=none, style=dotted]; accountsdb -> v_accounts [arrowhead=none, style=dotted];
   ordersdb -> v_orders [arrowhead=none, style=dotted]; notificationsdb -> v_notifications [arrowhead=none, style=dotted];
@@ -68,9 +74,9 @@ digraph deployment {
   notifications -> resend [label=" HTTPS :443\n (red egress)"];
   edge [color="#C62828", fontcolor="#C62828", style=dashed, arrowhead=tee, constraint=false];
   gateway -> accountsdb [label="✗ bloqueado"];
-  catalog -> resend [label="✗ sin Internet"];
+  gateway -> catalog [label="✗ bloqueado"];
   {rank=same; browser; adminbrowser; adminnative; legend}
   {rank=same; web; admin}
-  {rank=same; catalog; orders; accounts; notifications; images}
-  {rank=same; catalogdb; ordersdb; broker; accountsdb; notificationsdb}
+  {rank=same; cataloglb; orders; accounts; notifications; images}
+  {rank=same; catalog; catalog2; catalog3; ordersdb; broker; accountsdb; notificationsdb}
 }

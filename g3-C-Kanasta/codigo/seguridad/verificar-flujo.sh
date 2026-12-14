@@ -3,8 +3,8 @@
 # legitimate paths still work: web page, register, cart, order and email events.
 # Run it while the system is running: ./seguridad/verificar-flujo.sh
 
-API=http://localhost:8000
-WEB=http://localhost:8080
+API=${API:-http://localhost:8000}
+WEB=${WEB:-http://localhost:8080}
 EMAIL="prueba$(date +%s)@correo.com"
 CART="carrito-$(date +%s)"
 

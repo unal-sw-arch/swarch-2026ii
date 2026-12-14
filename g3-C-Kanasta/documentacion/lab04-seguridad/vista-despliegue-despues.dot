@@ -1,0 +1,76 @@
+// Kanasta - Deployment view with network segmentation (prototype 2 + security pattern)
+digraph deployment {
+  graph [rankdir=TB, fontname="Helvetica", bgcolor="white", pad=0.3, nodesep=0.3, ranksep=0.55, compound=true, label=<<font point-size="18"><b>Kanasta - Vista de Despliegue (segmentación de red)</b></font>>, labelloc=t, fontsize=12, newrank=true];
+  node [fontname="Helvetica", fontsize=11];
+  edge [fontname="Helvetica", fontsize=9, color="#455A64"];
+  subgraph cluster_customer { label=<<b>&lt;&lt;device&gt;&gt; Celular o computador del cliente</b>>; style="rounded,dashed"; color="#90A4AE";
+    browser [shape=box, style="rounded,filled", fillcolor="#F5F5F5", label="<<execution environment>>\nNavegador web"]; }
+  subgraph cluster_adminpc { label=<<b>&lt;&lt;device&gt;&gt; Computador del administrador</b>>; style="rounded,dashed"; color="#90A4AE";
+    adminbrowser [shape=box, style="rounded,filled", fillcolor="#F5F5F5", label="<<execution environment>>\nNavegador web (noVNC)"];
+    adminnative [shape=box, style="rounded,filled,dashed", fillcolor="#F5F5F5", label="<<execution environment>>\nPython 3 + PyQt5\n(opción sin contenedor)"]; }
+  subgraph cluster_server { label=<<b>&lt;&lt;device&gt;&gt; Servidor de la tienda  ·  &lt;&lt;execution environment&gt;&gt; Docker Engine + Docker Compose</b>>; style="rounded"; color="#1f8a5b"; penwidth=2;
+  subgraph cluster_public { label=<<b>&lt;&lt;network&gt;&gt; public  ·  zona pública (únicos puertos publicados)</b>>; style="rounded,filled"; fillcolor="#F4F9FF"; color="#64B5F6"; penwidth=1.6; fontsize=11;
+    web [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#E3F0FF"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>web</b></td></tr><tr><td><font point-size="9">imagen: kanasta-web (Node.js 20)</font></td></tr><tr><td><font point-size="9">puerto 8080 → 8080</font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: public</i></font></td></tr></table>>];
+    admin [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#E3F0FF"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>admin-desktop</b></td></tr><tr><td><font point-size="9">imagen: kanasta-admin-desktop (PyQt5 + noVNC)</font></td></tr><tr><td><font point-size="9">puerto 6080 → 6080</font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: public</i></font></td></tr></table>>];
+    gateway [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#FCE4EC"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>api-gateway</b></td></tr><tr><td><font point-size="9">imagen: kanasta-api-gateway (Go)</font></td></tr><tr><td><font point-size="9">puerto 8000 → 8000</font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: public, services</i></font></td></tr></table>>];
+  }
+  subgraph cluster_private { label=<<b>zona privada (redes internal: no se alcanzan desde fuera del servidor)</b>>; style="rounded,dashed"; fillcolor="white"; color="#78909C"; penwidth=1.6; fontsize=11;
+    subgraph cluster_services { label=<<b>&lt;&lt;network&gt;&gt; services  (internal: sin Internet)  ·  zona privada de servicios</b>>; style="rounded,filled"; fillcolor="#F6FBF6"; color="#66BB6A"; penwidth=1.6; fontsize=11;
+    catalog [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#E8F5E9"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>catalog-service</b></td></tr><tr><td><font point-size="9">imagen: kanasta-catalog-service (Python)</font></td></tr><tr><td><font point-size="9">puerto 8001 (interno)</font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: services, data-catalog</i></font></td></tr></table>>];
+    orders [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#E8F5E9"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>orders-service</b></td></tr><tr><td><font point-size="9">imagen: kanasta-orders-service (Node.js 20)</font></td></tr><tr><td><font point-size="9">puerto 8002 (interno)</font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: services, messaging, data-orders</i></font></td></tr></table>>];
+    accounts [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#E8F5E9"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>accounts-service</b></td></tr><tr><td><font point-size="9">imagen: kanasta-accounts-service (Java 21)</font></td></tr><tr><td><font point-size="9">puerto 8004 (interno)</font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: services, messaging, data-accounts</i></font></td></tr></table>>];
+    notifications [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#FFF3E0"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>notifications-service</b></td></tr><tr><td><font point-size="9">imagen: kanasta-notifications-service (Go)</font></td></tr><tr><td><font point-size="9">puerto 8005 (interno)</font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: services, messaging,<br/>data-notifications, egress</i></font></td></tr></table>>];
+    images [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#E8F5E9"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>image-provider</b></td></tr><tr><td><font point-size="9">imagen: kanasta-image-provider (Node.js 20)</font></td></tr><tr><td><font point-size="9">puerto 8003 (interno)</font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: services</i></font></td></tr></table>>];
+    v_images [shape=cylinder, style=filled, fillcolor="#ECEFF1", fontsize=9, label="<<volume>>\nimages-data"];
+  }
+    subgraph cluster_data_catalog { label=<<b>&lt;&lt;network&gt;&gt; data-catalog  (internal)</b>>; style="rounded,filled"; fillcolor="#FBF6FC"; color="#BA68C8"; penwidth=1.6; fontsize=11;
+    catalogdb [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#F3E5F5"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>catalog-db</b></td></tr><tr><td><font point-size="9">imagen: postgres:16-alpine</font></td></tr><tr><td><font point-size="9">puerto 5432 (interno)</font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: data-catalog</i></font></td></tr></table>>];
+    v_catalog [shape=cylinder, style=filled, fillcolor="#ECEFF1", fontsize=9, label="<<volume>>\ncatalog-data"];
+  }
+    subgraph cluster_messaging { label=<<b>&lt;&lt;network&gt;&gt; messaging  (internal)</b>>; style="rounded,filled"; fillcolor="#FFFAF2"; color="#FFB74D"; penwidth=1.6; fontsize=11;
+    broker [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#FFF3E0"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>message-broker</b></td></tr><tr><td><font point-size="9">imagen: rabbitmq:3-management</font></td></tr><tr><td><font point-size="9">puerto 5672 (interno) · sin consola publicada</font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: messaging</i></font></td></tr></table>>];
+  }
+    subgraph cluster_data_accounts { label=<<b>&lt;&lt;network&gt;&gt; data-accounts  (internal)</b>>; style="rounded,filled"; fillcolor="#FBF6FC"; color="#BA68C8"; penwidth=1.6; fontsize=11;
+    accountsdb [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#F3E5F5"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>accounts-db</b></td></tr><tr><td><font point-size="9">imagen: postgres:16-alpine</font></td></tr><tr><td><font point-size="9">puerto 5432 (interno)</font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: data-accounts</i></font></td></tr></table>>];
+    v_accounts [shape=cylinder, style=filled, fillcolor="#ECEFF1", fontsize=9, label="<<volume>>\naccounts-data"];
+  }
+    subgraph cluster_data_orders { label=<<b>&lt;&lt;network&gt;&gt; data-orders  (internal)</b>>; style="rounded,filled"; fillcolor="#FBF6FC"; color="#BA68C8"; penwidth=1.6; fontsize=11;
+    ordersdb [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#F3E5F5"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>orders-db</b></td></tr><tr><td><font point-size="9">imagen: mongo:7</font></td></tr><tr><td><font point-size="9">puerto 27017 (interno)</font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: data-orders</i></font></td></tr></table>>];
+    v_orders [shape=cylinder, style=filled, fillcolor="#ECEFF1", fontsize=9, label="<<volume>>\norders-data"];
+  }
+    subgraph cluster_data_notifications { label=<<b>&lt;&lt;network&gt;&gt; data-notifications  (internal)</b>>; style="rounded,filled"; fillcolor="#FBF6FC"; color="#BA68C8"; penwidth=1.6; fontsize=11;
+    notificationsdb [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#F3E5F5"><tr><td><font point-size="9">&lt;&lt;container&gt;&gt;</font></td></tr><tr><td><b>notifications-db</b></td></tr><tr><td><font point-size="9">imagen: mongo:7</font></td></tr><tr><td><font point-size="9">puerto 27017 (interno)</font></td></tr><tr><td><font point-size="9" color="#37474F"><i>redes: data-notifications</i></font></td></tr></table>>];
+    v_notifications [shape=cylinder, style=filled, fillcolor="#ECEFF1", fontsize=9, label="<<volume>>\nnotifications-data"];
+  }
+  }
+  }
+  subgraph cluster_internet { label=<<b>Internet</b>>; style="rounded,dashed"; color="#90A4AE";
+    resend [shape=box3d, style=filled, fillcolor="#F5F5F5", label="<<external system>>\nResend\napi.resend.com"]; }
+  legend [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="2" cellpadding="3" bgcolor="white">
+    <tr><td colspan="2"><b>Convenciones</b></td></tr>
+    <tr><td><font color="#455A64">——▶</font></td><td align="left">comunicación permitida (protocolo)</td></tr>
+    <tr><td><font color="#C62828">- - ✗</font></td><td align="left">comunicación bloqueada (ejemplos probados)</td></tr>
+    <tr><td bgcolor="#F4F9FF" border="1">  </td><td align="left">zona de red; <i>internal</i> = sin salida a Internet</td></tr>
+    <tr><td><font point-size="9"><i>redes:</i></font></td><td align="left">redes de Docker a las que se conecta el contenedor</td></tr>
+  </table>>];
+  browser -> web [label=" HTTP :8080\n red local o Internet"];
+  adminbrowser -> admin [label=" HTTP / WebSocket :6080"];
+  adminnative -> gateway [label=" HTTP :8000", style=dashed];
+  web -> gateway [label=" HTTP"]; admin -> gateway [label=" HTTP"];
+  gateway -> catalog [label=" HTTP"]; gateway -> orders [label=" HTTP"]; gateway -> accounts [label=" HTTP"]; gateway -> notifications [label=" HTTP"]; gateway -> images [label=" HTTP"];
+  orders -> catalog [label=" HTTP", constraint=false]; notifications -> catalog [label=" HTTP", constraint=false, style=dashed];
+  orders -> broker [label=" AMQP", minlen=2]; accounts -> broker [label=" AMQP", minlen=2]; notifications -> broker [label=" AMQP", minlen=2];
+  catalog -> catalogdb [label=" TCP", minlen=2]; accounts -> accountsdb [label=" JDBC", minlen=2];
+  orders -> ordersdb [label=" TCP", minlen=2]; notifications -> notificationsdb [label=" TCP", minlen=2];
+  catalogdb -> v_catalog [arrowhead=none, style=dotted]; accountsdb -> v_accounts [arrowhead=none, style=dotted];
+  ordersdb -> v_orders [arrowhead=none, style=dotted]; notificationsdb -> v_notifications [arrowhead=none, style=dotted];
+  images -> v_images [arrowhead=none, style=dotted];
+  notifications -> resend [label=" HTTPS :443\n (red egress)"];
+  edge [color="#C62828", fontcolor="#C62828", style=dashed, arrowhead=tee, constraint=false];
+  gateway -> accountsdb [label="✗ bloqueado"];
+  catalog -> resend [label="✗ sin Internet"];
+  {rank=same; browser; adminbrowser; adminnative; legend}
+  {rank=same; web; admin}
+  {rank=same; catalog; orders; accounts; notifications; images}
+  {rank=same; catalogdb; ordersdb; broker; accountsdb; notificationsdb}
+}

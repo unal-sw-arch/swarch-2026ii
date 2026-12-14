@@ -27,7 +27,8 @@ Este documento describe las cuatro estructuras arquitectónicas de Kanasta: **co
 | **Kanasta Web** | SSR Web App (presentación) | JavaScript: Node.js, Express, EJS | Tienda para los clientes. Arma cada página en el servidor con datos del API Gateway. | `paginas-html` (proveedor); `rest`, `graphql`, `imagenes` (consumidores) |
 | **Kanasta Admin** | Desktop App (presentación) | Python: PyQt5 | Aplicación de escritorio del administrador: pedidos, productos, categorías, clientes, datos de la tienda, correo y cuenta propia. | `rest`, `graphql`, `imagenes` (consumidores) |
 | **API Gateway** | API Gateway (comunicación) | Go (solo librería estándar) | Punto de entrada único. Valida la sesión con el Accounts Service, revisa permisos, agrega los encabezados `X-User-*` y envía cada petición a su servicio. | `api-rest`, `api-graphql`, `api-imagenes` (proveedores); `catalogo`, `pedidos`, `cuentas`, `correo`, `imagenes` (consumidores) |
-| **Catalog Service** | Service (lógica) | Python: FastAPI | Productos (por unidad, kg o litro), categorías, inventario, opiniones y datos de la tienda. | `api-rest`, `api-interna` (proveedores); `bd` (consumidor) |
+| **Catalog Load Balancer** | Load Balancer (comunicación) | Nginx | Recibe todas las peticiones del catálogo y las reparte entre las 3 réplicas del Catalog Service (`least_conn`); deja de usar una réplica que falla. | `api-rest`, `api-interna` (proveedores); `replicas` (consumidor) |
+| **Catalog Service** (3 réplicas) | Service (lógica) | Python: FastAPI | Productos (por unidad, kg o litro), categorías, inventario, opiniones y datos de la tienda. Sin estado: cualquier réplica puede atender cualquier petición. | `api-rest` (proveedor); `bd` (consumidor) |
 | **Orders Service** | Service (lógica) | JavaScript: Node.js, GraphQL | Carritos y pedidos. Reserva y devuelve inventario y publica el evento del recibo. | `api-graphql` (proveedor); `cliente-catalogo`, `eventos`, `bd` (consumidores) |
 | **Accounts Service** | Service (lógica) | Java: Spring Boot | Cuentas, contraseñas (BCrypt), sesiones y roles. Publica eventos de cuenta creada y contraseña cambiada. | `api-rest` (proveedor); `eventos`, `bd` (consumidores) |
 | **Notifications Service** | Async Worker (lógica asíncrona) | Go | Lee los eventos de la cola, arma los correos y los envía con Resend. Guarda la configuración del correo y el historial de envíos. | `api-rest` (proveedor); `eventos`, `cliente-catalogo`, `correo`, `bd` (consumidores) |
@@ -47,12 +48,12 @@ Este documento describe las cuatro estructuras arquitectónicas de Kanasta: **co
 | C2 | REST | Kanasta Web, Kanasta Admin → API Gateway | Catálogo, cuentas, tienda y correo. |
 | C3 | GraphQL | Kanasta Web, Kanasta Admin → API Gateway | Carrito y pedidos. |
 | C4 | HTTP | Kanasta Web, Kanasta Admin → API Gateway | Descargar y subir imágenes. |
-| C5 | REST | API Gateway → Catalog Service | `/api/catalog/...` |
+| C5 | REST | API Gateway → Catalog Load Balancer | `/api/catalog/...` |
 | C6 | GraphQL | API Gateway → Orders Service | `/graphql` |
 | C7 | REST | API Gateway → Accounts Service | `/api/accounts/...` (incluye validar la sesión). |
 | C8 | REST | API Gateway → Notifications Service | `/api/notifications/...` |
 | C9 | HTTP | API Gateway → Image Provider | `/images/...` |
-| C10 | REST | Orders Service, Notifications Service → Catalog Service | Consultar productos, reservar y devolver inventario; leer los datos de la tienda para los correos. |
+| C10 | REST | Orders Service, Notifications Service → Catalog Load Balancer | Consultar productos, reservar y devolver inventario; leer los datos de la tienda para los correos. |
 | C11 | AMQP | Orders Service, Accounts Service → Message Broker | Publicar eventos (`ORDER_PLACED`, `ACCOUNT_CREATED`, `PASSWORD_CHANGED`). |
 | C12 | AMQP | Notifications Service → Message Broker | Suscribirse a la cola y recibir los eventos. |
 | C13 | REST (HTTPS) | Notifications Service → Resend | Enviar cada correo. |
@@ -68,6 +69,7 @@ Este documento describe las cuatro estructuras arquitectónicas de Kanasta: **co
 - **Base de datos por servicio.** Cada base de datos tiene un único dueño. Si otro servicio necesita esos datos, los pide por la API (por ejemplo, Orders → Catalog para reservar inventario).
 - **Persistencia políglota.** Relacional donde los datos son tablas con reglas (catálogo y cuentas) y documentos donde cada registro es un todo (pedidos, configuración y correos).
 - **Límites de confianza (segmentación de red).** La vista marca con línea punteada dos zonas: la **zona pública** (Kanasta Web, Kanasta Admin y API Gateway, los únicos con puertos publicados) y la **zona privada** (servicios, broker y bases de datos en redes `internal`). Los únicos conectores que cruzan el límite son los del API Gateway hacia los servicios y el del Notifications Service hacia Resend. Dentro de la zona privada, cada base de datos tiene su propia red, así que la regla de *base de datos por servicio* también se cumple en la red (ver la vista de despliegue).
+- **Balanceador de carga.** El conector entre el API Gateway (y Orders y Notifications) y el Catalog Service pasa por el **Catalog Load Balancer** (Nginx), que reparte cada petición entre **tres réplicas** idénticas del Catalog Service con el algoritmo `least_conn` (la réplica con menos conexiones activas) y deja de enviar tráfico a una réplica que falla.
 
 ---
 
@@ -85,11 +87,12 @@ Este documento describe las cuatro estructuras arquitectónicas de Kanasta: **co
 | Celular o computador del cliente | Dispositivo | Solo necesita un navegador. Se conecta al puerto **8080** por la red local o por Internet (por ejemplo, con el puerto abierto en el router). |
 | Computador del administrador | Dispositivo | Usa Kanasta Admin desde el navegador (noVNC, puerto **6080**) o instalada con Python, conectada al API Gateway en el puerto **8000**. Puede ser el mismo servidor. |
 | Red `public` | Red de Docker | Zona pública: los dos front-ends y el API Gateway. Es la única red con puertos publicados. |
-| Red `services` | Red de Docker (`internal`) | Zona privada de servicios: el API Gateway y los 5 servicios. Sin salida a Internet. |
+| Red `services` | Red de Docker (`internal`) | Zona privada de servicios: el API Gateway, el Catalog Load Balancer y los otros 4 servicios. Sin salida a Internet. |
+| Red `catalog-pool` | Red de Docker (`internal`) | Solo el Catalog Load Balancer y las 3 réplicas del Catalog Service: nadie más llega a una réplica directamente. |
 | Red `messaging` | Red de Docker (`internal`) | El broker y los servicios que publican o consumen eventos (Orders, Accounts y Notifications). |
 | Redes `data-catalog`, `data-accounts`, `data-orders`, `data-notifications` | Redes de Docker (`internal`) | Una por base de datos: solo la base y su servicio dueño. |
 | Red `egress` | Red de Docker | Salida a Internet; solo la usa el Notifications Service para llamar a Resend. |
-| 13 contenedores | Contenedor | Uno por componente: `web`, `admin-desktop`, `api-gateway`, `catalog-service`, `orders-service`, `accounts-service`, `notifications-service`, `image-provider`, `message-broker`, `catalog-db`, `accounts-db`, `orders-db`, `notifications-db`. |
+| 16 contenedores | Contenedor | Uno por componente, salvo el Catalog Service, que corre en 3 réplicas detrás de su balanceador: `web`, `admin-desktop`, `api-gateway`, `catalog-lb`, `catalog-service-1`, `catalog-service-2`, `catalog-service-3`, `orders-service`, `accounts-service`, `notifications-service`, `image-provider`, `message-broker`, `catalog-db`, `accounts-db`, `orders-db`, `notifications-db`. |
 | 5 volúmenes | Volumen de Docker | `catalog-data`, `accounts-data`, `orders-data`, `notifications-data` e `images-data`. Guardan los datos aunque los contenedores se apaguen o se actualicen. |
 | Resend | Sistema externo | Servicio en Internet que entrega los correos (HTTPS, puerto 443). |
 
@@ -109,8 +112,10 @@ Los servicios, el broker y las bases de datos **no publican puertos**.
 |---|---|---|
 | Navegadores | `web` (8080), `admin-desktop` (6080), `api-gateway` (8000) | puertos publicados de `public` |
 | `web`, `admin-desktop` | `api-gateway` | `public` |
-| `api-gateway` | los 5 servicios | `services` |
-| `orders-service`, `notifications-service` | `catalog-service` | `services` |
+| `api-gateway` | `catalog-lb` y los otros 4 servicios | `services` |
+| `orders-service`, `notifications-service` | `catalog-lb` | `services` |
+| `catalog-lb` | `catalog-service-1`, `-2` y `-3` | `catalog-pool` |
+| `catalog-service-1`, `-2` y `-3` | `catalog-db` | `data-catalog` |
 | `orders-service`, `accounts-service`, `notifications-service` | `message-broker` | `messaging` |
 | Cada servicio | su propia base de datos | `data-*` |
 | `notifications-service` | Resend (Internet) | `egress` |
@@ -121,7 +126,8 @@ Todo lo demás queda bloqueado: por ejemplo, el API Gateway no llega a ninguna b
 
 - **Un contenedor por componente** (*single service per container*): cada componente se construye, se actualiza y se reinicia por separado.
 - **Orquestación con Docker Compose**: un solo archivo declara contenedores, redes, volúmenes, variables y el orden de arranque (con revisiones de salud para las bases de datos y el broker).
-- **Segmentación de red** (patrón de seguridad): ocho redes de Docker separan la zona pública, los servicios, la mensajería, cada base de datos y la salida a Internet. Cada contenedor solo está en las redes que necesita (mínimo privilegio en la red).
+- **Segmentación de red** (patrón de seguridad): nueve redes de Docker separan la zona pública, los servicios, la mensajería, cada base de datos y la salida a Internet. Cada contenedor solo está en las redes que necesita (mínimo privilegio en la red).
+- **Balanceador de carga** (patrón de rendimiento): el Catalog Service, el servicio más consultado, corre en 3 réplicas sin estado detrás de un Nginx (`catalog-lb`, algoritmo `least_conn`) que reparte las peticiones y retira una réplica que falla. Las réplicas comparten `catalog-db` y usan un pool de 20 conexiones cada una. Mediciones y análisis en el [Laboratorio 5](../lab05-rendimiento/README.md).
 - **Datos en volúmenes** (*externalized state*): los contenedores no guardan estado propio; todo el estado está en volúmenes con nombre.
 - **Despliegue local (on-premise)**: cada tienda tiene su propia copia completa, sin depender de una nube; solo el envío de correos sale a Internet.
 
@@ -172,9 +178,10 @@ El sistema se divide en **subsistemas** (uno por capa), cada subsistema en **mó
 | Presentación | Kanasta Web | `codigo/web/` | `src/index.js` (rutas y páginas), `src/gateway.js` (cliente del gateway), `src/format.js` (formatos), `views/*.ejs` (plantillas) |
 | Presentación | Kanasta Admin | `codigo/admin-desktop/` | `main.py`, `app/main_window.py` (ventana), `app/api.py` (cliente del gateway), `app/*_tab.py` y `app/login_dialog.py` (pantallas) |
 | Comunicación | API Gateway | `codigo/api-gateway/` | `main.go`: tabla de rutas (`routes`), sesión (`currentUser`) y permisos (`access`) |
-| Lógica | Catalog Service | `codigo/catalog-service/` | `app/main.py` (API REST), `app/database.py` (conexión), `db/init.sql` (tablas y datos) |
-| Lógica | Orders Service | `codigo/orders-service/` | `src/schema.js` (esquema GraphQL), `src/resolvers.js` (reglas), `src/catalogClient.js`, `src/publisher.js`, `src/db.js` |
-| Lógica | Accounts Service | `codigo/accounts-service/` | `AccountController.java` (API REST), `UserRepository.java` (datos), `NotificationPublisher.java` (eventos), `DataSeeder.java` (cuentas de ejemplo) |
+| Comunicación | Catalog Load Balancer | `codigo/catalog-lb/` | `nginx.conf`: réplicas, algoritmo `least_conn`, reintentos y tiempos de espera |
+| Lógica | Catalog Service | `codigo/catalog-service/` | `app/main.py` (API REST), `app/services/` (reglas), `app/repositories/` (consultas SQL), `app/database.py` (pool de conexiones), `db/init.sql` (tablas y datos) |
+| Lógica | Orders Service | `codigo/orders-service/` | `src/schema.js` (esquema GraphQL), `src/resolvers.js` (entrada GraphQL), `src/services/` (reglas), `src/repositories/` (datos), `src/catalogClient.js`, `src/publisher.js`, `src/db.js` |
+| Lógica | Accounts Service | `codigo/accounts-service/` | `AccountController.java` (API REST), `UserService.java` (reglas), `UserRepository.java` (datos), `NotificationPublisher.java` (eventos), `DataSeeder.java` (cuentas de ejemplo) |
 | Lógica | Notifications Service | `codigo/notifications-service/` | `main.go` (API REST), `consumer.go` (lector de la cola), `email.go` (correos y Resend), `database.go` (configuración e historial) |
 | Lógica | Image Provider | `codigo/image-provider/` | `src/index.js` (API de imágenes), `images/` (fotos iniciales) |
 | Mensajería | Message Broker | `codigo/docker-compose.yml` | Imagen oficial de RabbitMQ; la cola `notifications` la declaran los propios servicios. |

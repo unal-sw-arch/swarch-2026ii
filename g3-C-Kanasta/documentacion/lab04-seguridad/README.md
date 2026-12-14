@@ -26,7 +26,7 @@ Guía técnica de la integración del patrón **Segmentación de red** (*Network
 
 ### Vista de despliegue después del cambio
 
-![Vista de despliegue con segmentación de red](../arquitectura/vista-despliegue.png)
+![Vista de despliegue con segmentación de red](vista-despliegue-despues.png)
 
 Las zonas son redes de Docker. Una red `internal` no tiene salida a Internet y no se alcanza desde fuera del servidor. Cada contenedor indica en *redes:* a qué redes está conectado. Las flechas rojas punteadas son ejemplos de caminos bloqueados que se probaron.
 
@@ -49,7 +49,7 @@ Antes había solo dos redes: `frontend` y `backend`. La red `backend` era **plan
 
 ### Vista de componentes y conectores (límites de confianza)
 
-![Vista C&C con límites de confianza](../arquitectura/vista-cc.png)
+![Vista C&C con límites de confianza](vista-cc-despues.png)
 
 Los componentes y conectores **no cambian**: el patrón no agrega contenedores ni toca el código. La vista C&C ahora marca los dos límites de confianza:
 

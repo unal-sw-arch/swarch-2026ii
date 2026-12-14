@@ -50,7 +50,8 @@ Notación: `<<tipo>>`, nombre y puertos con nombre en cada componente; en cada c
 | Kanasta Web | Presentación (web SSR) | JavaScript: Node.js, Express, EJS | Tienda para los clientes; arma el HTML en el servidor. |
 | Kanasta Admin | Presentación (escritorio) | Python: PyQt5 | Aplicación del administrador. |
 | API Gateway | Comunicación y orquestación | Go | Entrada única; sesión, permisos y enrutamiento. |
-| Catalog Service | Lógica | Python: FastAPI | Productos, inventario, categorías, opiniones y datos de la tienda. |
+| Catalog Load Balancer | Comunicación | Nginx | Reparte las peticiones del catálogo entre las 3 réplicas del Catalog Service. |
+| Catalog Service (3 réplicas) | Lógica | Python: FastAPI | Productos, inventario, categorías, opiniones y datos de la tienda. |
 | Orders Service | Lógica | JavaScript: Node.js, GraphQL | Carritos y pedidos. |
 | Accounts Service | Lógica | Java: Spring Boot | Cuentas, contraseñas y sesiones. |
 | Notifications Service | Lógica asíncrona | Go | Lee eventos de la cola y envía los correos con Resend. |
@@ -67,12 +68,12 @@ Notación: `<<tipo>>`, nombre y puertos con nombre en cada componente; en cada c
 | C2 | REST | Kanasta Web, Kanasta Admin → API Gateway |
 | C3 | GraphQL | Kanasta Web, Kanasta Admin → API Gateway |
 | C4 | HTTP | Kanasta Web, Kanasta Admin → API Gateway (imágenes) |
-| C5 | REST | API Gateway → Catalog Service |
+| C5 | REST | API Gateway → Catalog Load Balancer (→ 3 réplicas del Catalog Service) |
 | C6 | GraphQL | API Gateway → Orders Service |
 | C7 | REST | API Gateway → Accounts Service |
 | C8 | REST | API Gateway → Notifications Service |
 | C9 | HTTP | API Gateway → Image Provider |
-| C10 | REST | Orders Service, Notifications Service → Catalog Service |
+| C10 | REST | Orders Service, Notifications Service → Catalog Load Balancer |
 | C11 | AMQP | Orders Service, Accounts Service → Message Broker (publicar) |
 | C12 | AMQP | Notifications Service → Message Broker (suscribir) |
 | C13 | REST (HTTPS) | Notifications Service → Resend |
@@ -96,8 +97,8 @@ Notación: `<<tipo>>`, nombre y puertos con nombre en cada componente; en cada c
 
 #### Elementos y relaciones
 
-- **Servidor de la tienda:** un computador con Docker que ejecuta los 13 contenedores (uno por componente) y 5 volúmenes con los datos.
-- **Redes de Docker (segmentación de red):** `public` (Kanasta Web, Kanasta Admin y API Gateway; la única con puertos publicados), `services` (API Gateway y los 5 servicios), `messaging` (broker y los servicios que publican o consumen eventos), una red `data-*` por base de datos (solo la base y su servicio dueño) y `egress` (salida a Internet, solo para el Notifications Service). Todas menos `public` y `egress` son `internal`: no tienen salida a Internet ni se alcanzan desde fuera del servidor.
+- **Servidor de la tienda:** un computador con Docker que ejecuta 16 contenedores (uno por componente, y el Catalog Service en 3 réplicas detrás de su balanceador) y 5 volúmenes con los datos.
+- **Redes de Docker (segmentación de red):** `public` (Kanasta Web, Kanasta Admin y API Gateway; la única con puertos publicados), `services` (API Gateway, el balanceador del catálogo y los otros 4 servicios), `catalog-pool` (solo el balanceador y las 3 réplicas del catálogo), `messaging` (broker y los servicios que publican o consumen eventos), una red `data-*` por base de datos (solo la base y su servicio dueño) y `egress` (salida a Internet, solo para el Notifications Service). Todas menos `public` y `egress` son `internal`: no tienen salida a Internet ni se alcanzan desde fuera del servidor.
 - **Puertos publicados:** 8080 (tienda web), 6080 (Kanasta Admin en el navegador) y 8000 (API Gateway). Los servicios, el broker y las bases no publican puertos.
 - **Dispositivos externos:** el celular o computador del cliente (navegador), el computador del administrador (navegador o Python con PyQt5) y el servicio de correo Resend en Internet (HTTPS).
 
@@ -105,6 +106,7 @@ Notación: `<<tipo>>`, nombre y puertos con nombre en cada componente; en cada c
 
 - **Un contenedor por componente**, orquestados con **Docker Compose**.
 - **Segmentación de red** (patrón de seguridad, ver [Laboratorio 4](documentacion/lab04-seguridad/README.md)): zona pública, zona de servicios, red de mensajería y una red privada por base de datos; el API Gateway es el único puente entre la zona pública y los servicios.
+- **Balanceador de carga** (patrón de rendimiento, ver [Laboratorio 5](documentacion/lab05-rendimiento/README.md)): el Catalog Service corre en 3 réplicas detrás de Nginx (`least_conn`); el gateway, Orders y Notifications usan el balanceador, nunca una réplica directa.
 - **Estado en volúmenes con nombre**; los contenedores no guardan datos propios.
 - **Instalación local (on-premise)**: cada tienda tiene su propia copia del sistema.
 
@@ -220,8 +222,11 @@ En la ventana de ingreso, el campo **Servidor** debe apuntar al API Gateway: `ht
 ├── README.md                       ← este archivo
 ├── recursos/                       ← logo e ícono
 ├── codigo/                         ← todo lo necesario para ejecutar el sistema
-│   ├── docker-compose.yml          ← despliegue de los 13 contenedores y sus 8 redes
+│   ├── docker-compose.yml          ← despliegue de los 16 contenedores y sus 9 redes
+│   ├── docker-compose.base.yml     ← configuración anterior al balanceador (línea base del Laboratorio 5)
 │   ├── seguridad/                  ← pruebas de la segmentación de red (Laboratorio 4)
+│   ├── rendimiento/                ← plan de JMeter y scripts de medición (Laboratorio 5)
+│   ├── catalog-lb/                 ← balanceador del catálogo (Nginx)
 │   ├── web/                        ← Kanasta Web (Node.js, SSR)
 │   ├── admin-desktop/              ← Kanasta Admin (Python, PyQt5)
 │   ├── api-gateway/                ← API Gateway (Go)
@@ -236,6 +241,7 @@ En la ventana de ingreso, el campo **Servidor** debe apuntar al API Gateway: `ht
 │   ├── mapa-historias-usuario.puml / .png
 │   ├── arquitectura/               ← las cuatro vistas (.dot / .png) y su descripción
 │   ├── lab04-seguridad/            ← guía técnica del Laboratorio 4 y evidencias
+│   ├── lab05-rendimiento/          ← guía técnica del Laboratorio 5, resultados y gráficas
 │   ├── manual-de-usuario.md
 │   └── capturas/
 ├── recorrido/                      ← recorrido interactivo por los requisitos no funcionales
@@ -251,5 +257,6 @@ En la ventana de ingreso, el campo **Servidor** debe apuntar al API Gateway: `ht
 - [Recorrido interactivo](recorrido/index.html): abrir `recorrido/index.html` directamente en el navegador (no necesita servidor).
 - [Laboratorio 4: seguridad con segmentación de red](documentacion/lab04-seguridad/README.md): guía técnica, escenario, pruebas y evidencias.
 - [Recorrido del Laboratorio 4](recorrido%20lab%2004/index.html): abrir `recorrido lab 04/index.html` directamente en el navegador.
+- [Laboratorio 5: rendimiento con balanceador de carga](documentacion/lab05-rendimiento/README.md): escenario, pruebas con JMeter antes y después, gráficas y análisis.
 
 Las imágenes de los productos provienen de Wikimedia Commons con licencias libres; los créditos están en [CREDITOS.md](codigo/image-provider/images/CREDITOS.md).

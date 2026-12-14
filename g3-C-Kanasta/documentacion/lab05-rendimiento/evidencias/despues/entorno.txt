@@ -1,0 +1,23 @@
+Fecha: 2026-12-08 21:33:26 -0500
+Equipo: Linux 6.12.117+deb13-amd64 x86_64, 8 CPU, 15Gi RAM
+Docker: 26.1.5+dfsg1
+JMeter: alpine/jmeter:5.6.3 (CPU 6-7), aplicación en CPU 0-5
+Rampa: 30s, ventana estable: 60s, corridas por nivel: 3
+Niveles: 1 10 25 50 100 200 500
+
+kanasta-accounts-db-1	postgres:16-alpine	Up 49 seconds (healthy)
+kanasta-accounts-service-1	kanasta-accounts-service	Up 37 seconds
+kanasta-admin-desktop-1	kanasta-admin-desktop	Up 20 seconds
+kanasta-api-gateway-1	kanasta-api-gateway	Up 20 seconds
+kanasta-catalog-db-1	postgres:16-alpine	Up 49 seconds (healthy)
+kanasta-catalog-lb-1	nginx:1.27-alpine	Up 32 seconds (healthy)
+kanasta-catalog-service-1-1	kanasta-catalog-service-1	Up 43 seconds (healthy)
+kanasta-catalog-service-2-1	kanasta-catalog-service-2	Up 43 seconds (healthy)
+kanasta-catalog-service-3-1	kanasta-catalog-service-3	Up 43 seconds (healthy)
+kanasta-image-provider-1	kanasta-image-provider	Up 49 seconds
+kanasta-message-broker-1	rabbitmq:3-management	Up 49 seconds (healthy)
+kanasta-notifications-db-1	mongo:7	Up 49 seconds (healthy)
+kanasta-notifications-service-1	kanasta-notifications-service	Up 37 seconds
+kanasta-orders-db-1	mongo:7	Up 49 seconds (healthy)
+kanasta-orders-service-1	kanasta-orders-service	Up 21 seconds
+kanasta-web-1	kanasta-web	Up 20 seconds

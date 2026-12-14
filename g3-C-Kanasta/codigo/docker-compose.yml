@@ -4,6 +4,7 @@ name: kanasta
 # - public: the only zone with published ports (front-ends and API Gateway).
 # - services: the gateway and the logic services, no Internet access.
 # - messaging: only the services that publish or consume events.
+# - catalog-pool: only the Catalog Load Balancer and its replicas.
 # - data-*: one private network per database, shared only with its owner service.
 # - egress: Internet access, only for the Notifications Service (Resend API).
 networks:
@@ -11,6 +12,8 @@ networks:
   services:
     internal: true
   messaging:
+    internal: true
+  catalog-pool:
     internal: true
   data-catalog:
     internal: true
@@ -55,7 +58,7 @@ services:
   api-gateway:
     build: ./api-gateway
     environment:
-      CATALOG_URL: http://catalog-service:8001
+      CATALOG_URL: http://catalog-lb:8001
       ORDERS_URL: http://orders-service:8002
       IMAGES_URL: http://image-provider:8003
       ACCOUNTS_URL: http://accounts-service:8004
@@ -63,7 +66,7 @@ services:
     ports:
       - "8000:8000"
     networks: [public, services]
-    depends_on: [catalog-service, orders-service, image-provider, accounts-service, notifications-service]
+    depends_on: [catalog-lb, orders-service, image-provider, accounts-service, notifications-service]
 
   message-broker:
     image: rabbitmq:3-management
@@ -74,21 +77,54 @@ services:
       retries: 12
 
   # ---------- logic ----------
-  catalog-service:
+  # Load Balancer (performance pattern): three identical, stateless replicas
+  # of the Catalog Service behind Nginx. Only the balancer can reach them.
+  catalog-service-1: &catalog-service
     build: ./catalog-service
     environment:
       DATABASE_URL: postgresql://kanasta:kanasta@catalog-db:5432/catalog
-    networks: [services, data-catalog]
+      DB_POOL_MAX: "20"
+    networks: [catalog-pool, data-catalog]
     depends_on:
       catalog-db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  catalog-service-2:
+    <<: *catalog-service
+
+  catalog-service-3:
+    <<: *catalog-service
+
+  catalog-lb:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./catalog-lb/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks: [services, catalog-pool]
+    depends_on:
+      catalog-service-1:
+        condition: service_healthy
+      catalog-service-2:
+        condition: service_healthy
+      catalog-service-3:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8001/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
 
   orders-service:
     build: ./orders-service
     environment:
       MONGO_URL: mongodb://orders-db:27017
       MONGO_DB: orders
-      CATALOG_URL: http://catalog-service:8001/api/catalog
+      CATALOG_URL: http://catalog-lb:8001/api/catalog
       RABBITMQ_URL: amqp://guest:guest@message-broker:5672
     networks: [services, messaging, data-orders]
     depends_on:
@@ -96,8 +132,8 @@ services:
         condition: service_healthy
       message-broker:
         condition: service_healthy
-      catalog-service:
-        condition: service_started
+      catalog-lb:
+        condition: service_healthy
 
   accounts-service:
     build: ./accounts-service
@@ -119,7 +155,7 @@ services:
       MONGO_URL: mongodb://notifications-db:27017
       MONGO_DB: notifications
       RABBITMQ_URL: amqp://guest:guest@message-broker:5672/
-      CATALOG_URL: http://catalog-service:8001
+      CATALOG_URL: http://catalog-lb:8001
     networks: [services, messaging, data-notifications, egress]
     depends_on:
       notifications-db:
@@ -138,6 +174,8 @@ services:
   # ---------- data ----------
   catalog-db:
     image: postgres:16-alpine
+    # Three replicas with a pool of 20 each need more than the default 100 connections.
+    command: ["postgres", "-c", "max_connections=200"]
     environment:
       POSTGRES_USER: kanasta
       POSTGRES_PASSWORD: kanasta
