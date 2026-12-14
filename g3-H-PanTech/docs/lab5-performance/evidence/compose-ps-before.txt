@@ -1,0 +1,13 @@
+﻿NAME                             STATUS
+panaderia-p2-api-gateway         Up 6 seconds (healthy)
+panaderia-p2-identity-service    Up 22 seconds (healthy)
+panaderia-p2-kitchen-service     Up 11 seconds (healthy)
+panaderia-p2-mongodb             Up 28 seconds (healthy)
+panaderia-p2-order-service       Up 12 seconds (healthy)
+panaderia-p2-postgres            Up 28 seconds (healthy)
+panaderia-p2-rabbitmq            Up 27 seconds (healthy)
+panaderia-p2-redis               Up 27 seconds (healthy)
+panaderia-p2-reporting-service   Up 21 seconds (healthy)
+panaderia-p2-rustfs              Up 27 seconds (healthy)
+panaderia-p2-web-ssr             Up 5 seconds (healthy)
+panaderia-p2-worker              Up 11 seconds (healthy)

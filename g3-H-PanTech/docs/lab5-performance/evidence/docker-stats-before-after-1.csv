@@ -1,0 +1,13 @@
+﻿NAME                             CPU %     MEM USAGE / LIMIT     MEM %     NET I/O           BLOCK I/O
+panaderia-p2-web-ssr             0.00%     25.84MiB / 15.58GiB   0.16%     1.44kB / 126B     0B / 0B
+panaderia-p2-worker              5.31%     85.84MiB / 15.58GiB   0.54%     196kB / 191kB     0B / 4.1kB
+panaderia-p2-api-gateway         0.00%     8.105MiB / 15.58GiB   0.05%     38.1MB / 49.9MB   0B / 0B
+panaderia-p2-order-service       0.17%     81.64MiB / 15.58GiB   0.51%     41.5MB / 32.2MB   0B / 0B
+panaderia-p2-kitchen-service     2.59%     4.816MiB / 15.58GiB   0.03%     18.5kB / 25.3kB   0B / 0B
+panaderia-p2-reporting-service   0.06%     53.76MiB / 15.58GiB   0.34%     27.6kB / 18.6kB   0B / 4.1kB
+panaderia-p2-identity-service    0.15%     423.7MiB / 15.58GiB   2.66%     11.3MB / 16.8MB   0B / 291kB
+panaderia-p2-rustfs              0.03%     98.36MiB / 15.58GiB   0.62%     2.36kB / 126B     0B / 176kB
+panaderia-p2-redis               0.45%     5.781MiB / 15.58GiB   0.04%     7.92MB / 2.52MB   1.86MB / 9.97MB
+panaderia-p2-rabbitmq            1.17%     136.3MiB / 15.58GiB   0.85%     197kB / 193kB     0B / 868kB
+panaderia-p2-postgres            0.01%     68.27MiB / 15.58GiB   0.43%     25.6MB / 22.9MB   0B / 167MB
+panaderia-p2-mongodb             0.35%     179.4MiB / 15.58GiB   1.12%     2.59MB / 6.69MB   0B / 3.77MB

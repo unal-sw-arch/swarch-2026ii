@@ -1,0 +1,13 @@
+﻿Fecha: 2026-12-08T20:03:35.2524335-05:00
+Rama: g3-H/lab05-load-balancer
+Commit: 64bbe7e8e0a237f173e4d11df59b1fdcb0d990d7
+Docker Engine: 29.9.3
+Docker Compose: Docker Compose version v5.7.0
+JMeter: 5.6.3 (C:\tools\apache-jmeter-5.6.3\bin\jmeter.bat)
+Python: Python 3.15.0
+Host: DESKTOP-09E225B
+SO: Microsoft Windows 11 IoT Enterprise LTSC
+CPU logicos: 12
+RAM total: 34277052416 bytes
+Docker CPUs: 12
+Docker RAM: 16729776128 bytes

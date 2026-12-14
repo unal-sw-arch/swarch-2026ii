@@ -1,0 +1,55 @@
+@startuml arquitectura-antes
+!theme plain
+skinparam componentStyle rectangle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+title Panadería Express — C&C / despliegue ANTES (baseline, una instancia)
+
+node "Máquina A — Docker Compose" {
+  node "edge-net" {
+    component "web-ssr\nNext.js :3000" as web
+    component "api-gateway\nGo :8080" as gw
+  }
+
+  node "app-net" {
+    component "identity-service\nKotlin :8002" as id
+    component "order-service\nFastAPI :8000\n(1 instancia)" as ord
+    component "kitchen-service\nPython :8001" as kit
+    component "reporting-service\nPython :8003" as rep
+    component "worker\nPython" as worker
+  }
+
+  node "data-net" {
+    database "PostgreSQL" as pg
+    database "MongoDB" as mongo
+    database "RustFS" as s3
+  }
+
+  node "cache-net" {
+    database "Redis" as redis
+  }
+
+  node "mq-net" {
+    queue "RabbitMQ" as mq
+  }
+}
+
+cloud "Máquina B — JMeter\n(generador de carga)" as jmeter
+
+jmeter --> gw : HTTP :8080\n/login /menu /orders
+web --> gw : HTTP
+gw --> id : /auth /users /roles
+gw --> ord : ORDER_URL\nhttp://order-service:8000
+gw --> kit : /queue
+gw --> rep : /history /reports
+
+ord --> pg : SQLAlchemy
+ord --> mongo : read models
+ord --> redis : idempotencia
+ord --> mq : outbox
+worker --> mq
+worker --> kit
+rep --> mongo
+rep --> s3
+
+@enduml
