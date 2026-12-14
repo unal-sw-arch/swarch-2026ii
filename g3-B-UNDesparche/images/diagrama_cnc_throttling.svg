@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="390" viewBox="0 0 1180 390" role="img" aria-labelledby="title desc">
+  <title id="title">C&amp;C: control de suscripciones en el API Gateway</title>
+  <desc id="desc">Clientes web y móvil envían POST subscribe al Gateway. El limitador devuelve 429 al exceso y solo envía las solicitudes admitidas a Events, EventsDB y RabbitMQ.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#334155"/></marker>
+  </defs>
+  <style>
+    text { font-family: Arial, sans-serif; fill: #17212b; }
+    .title { font-size: 19px; font-weight: 700; }
+    .label { font-size: 14px; font-weight: 700; }
+    .small { font-size: 12px; }
+    .box { fill: #fff; stroke: #475569; stroke-width: 2; rx: 8; }
+    .gateway { fill: #f8fafc; stroke: #475569; stroke-width: 2; rx: 10; }
+    .limiter { fill: #e7f8ed; stroke: #15803d; stroke-width: 2; rx: 8; }
+    .line { stroke: #334155; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    .reject { stroke: #b42318; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+  </style>
+  <text class="title" x="25" y="32">C&amp;C · Suscripciones con throttling</text>
+  <rect class="box" x="30" y="75" width="160" height="65"/><text class="label" x="67" y="113">Cliente web</text>
+  <rect class="box" x="30" y="200" width="160" height="65"/><text class="label" x="60" y="238">Cliente móvil</text>
+  <rect class="gateway" x="285" y="65" width="280" height="250"/>
+  <text class="label" x="384" y="91">API Gateway</text>
+  <rect class="limiter" x="310" y="112" width="230" height="89"/>
+  <text class="label" x="337" y="144">Subscription Rate Limiter</text>
+  <text class="small" x="345" y="168">15 solicitudes / segundo móvil</text>
+  <text class="small" x="365" y="187">para todos los eventos</text>
+  <rect class="box" x="310" y="235" width="230" height="55"/>
+  <text class="label" x="332" y="267">Enrutamiento y autenticación</text>
+  <rect class="box" x="665" y="165" width="150" height="65"/><text class="label" x="715" y="203">Events</text>
+  <rect class="box" x="915" y="85" width="205" height="65"/><text class="label" x="975" y="123">EventsDB</text>
+  <rect class="box" x="915" y="240" width="205" height="65"/><text class="label" x="967" y="278">RabbitMQ</text>
+  <path class="line" d="M190 108 H245 V145 H310"/><text class="small" x="201" y="101">POST subscribe</text>
+  <path class="line" d="M190 233 H245 V175 H310"/><text class="small" x="200" y="225">POST subscribe</text>
+  <path class="line" d="M425 201 V235"/>
+  <path class="line" d="M540 262 H620 V198 H665"/><text class="small" x="574" y="250">admitida</text>
+  <path class="line" d="M815 185 H875 V118 H915"/><text class="small" x="825" y="177">persistir</text>
+  <path class="line" d="M815 210 H875 V272 H915"/><text class="small" x="820" y="233">confirmación</text>
+  <path class="reject" d="M310 122 H265 V52 H115 V75"/>
+  <text class="small" x="160" y="48" fill="#b42318">429 + Retry-After</text>
+  <text class="small" x="312" y="345">GET /events/ y desuscripciones atraviesan el Gateway sin este límite.</text>
+</svg>

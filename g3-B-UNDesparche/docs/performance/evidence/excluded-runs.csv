@@ -1,0 +1,20 @@
+run_id,profile,reason
+baseline-threads-1-r1-fixture-v2,concurrency-sweep,corrida de preparación obsoleta (fixture-v2)
+active-threads-1-r1-fixture-v2,concurrency-sweep,corrida de preparación obsoleta (fixture-v2)
+baseline-target-30rps-r1-fixture-v4,target-30-post-s,"E2E no coincide en corrida completa: JMeter 201=1189, EventsDB=1221, dry-run=1221"
+active-threads-1-r1,concurrency-sweep,JTL sin resumen
+active-threads-1-r2,concurrency-sweep,JTL sin resumen
+active-threads-1-r3,concurrency-sweep,JTL sin resumen
+active-threads-10-r1,concurrency-sweep,JTL sin resumen
+active-threads-10-r2,concurrency-sweep,JTL sin resumen
+active-threads-10-r3,concurrency-sweep,JTL sin resumen
+active-threads-15-r1,concurrency-sweep,JTL sin resumen
+baseline-threads-1-r1,concurrency-sweep,JTL sin resumen
+baseline-threads-1-r2,concurrency-sweep,JTL sin resumen
+baseline-threads-1-r3,concurrency-sweep,JTL sin resumen
+baseline-threads-10-r1,concurrency-sweep,JTL sin resumen
+baseline-threads-10-r2,concurrency-sweep,JTL sin resumen
+baseline-threads-10-r3,concurrency-sweep,JTL sin resumen
+baseline-threads-1015203050-r1,concurrency-sweep,corrida interrumpida/incompleta; fuera de resultados
+baseline-threads-15-r1-fixture-v3,concurrency-sweep,corrida interrumpida/incompleta; fuera de resultados
+baseline-threads-15-r1,concurrency-sweep,JTL sin resumen

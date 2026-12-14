@@ -18,6 +18,13 @@ USER_CACHE_TTL_SECONDS = int(os.getenv("USER_CACHE_TTL_SECONDS", "60"))
 # Tiempo máximo de espera (segundos) por la respuesta de un microservicio
 HTTP_TIMEOUT_SECONDS = float(os.getenv("HTTP_TIMEOUT_SECONDS", "30"))
 
+# Límite global de suscripciones por segundo para el único proceso Gateway.
+SUBSCRIPTION_RATE_LIMIT = int(os.getenv("SUBSCRIPTION_RATE_LIMIT", "15"))
+SUBSCRIPTION_THROTTLE_ENABLED = os.getenv(
+    "SUBSCRIPTION_THROTTLE_ENABLED", "true"
+).strip().lower() in {"1", "true", "yes", "on"}
+
+# Orígenes permitidos para CORS (separados por coma en el .env)
 # Tokens de demostración/mock: desactivados por defecto por seguridad.
 ALLOW_DEMO_AUTH = os.getenv("ALLOW_DEMO_AUTH", "false").strip().lower() in {
     "1",
@@ -48,3 +55,5 @@ def validate_config():
         raise FileNotFoundError(
             f"No se encontró el archivo de credenciales de Firebase: {FIREBASE_CREDENTIALS_PATH}"
         )
+    if SUBSCRIPTION_RATE_LIMIT <= 0:
+        raise ValueError("SUBSCRIPTION_RATE_LIMIT debe ser mayor que cero")

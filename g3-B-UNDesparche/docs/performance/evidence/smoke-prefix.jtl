@@ -1,0 +1,12 @@
+timeStamp,elapsed,label,responseCode,responseMessage,threadName,dataType,success,failureMessage,bytes,sentBytes,grpThreads,allThreads,URL,Latency,IdleTime,Connect
+1796686303635,183,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,2,http://gateway:8000/events/,171,0,95
+1796686304900,34,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,2,http://gateway:8000/events/,34,0,0
+1796686304782,50,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,262,1,2,http://gateway:8000/events/1/subscribe/,50,0,9
+1796686306464,32,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,2,http://gateway:8000/events/,32,0,0
+1796686306471,42,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,262,1,2,http://gateway:8000/events/1/subscribe/,42,0,0
+1796686307448,21,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,2,http://gateway:8000/events/,21,0,0
+1796686307465,70,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,262,1,2,http://gateway:8000/events/1/subscribe/,70,0,0
+1796686308421,22,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,2,http://gateway:8000/events/,22,0,0
+1796686308487,26,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,262,1,2,http://gateway:8000/events/1/subscribe/,26,0,0
+1796686309394,23,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,2,http://gateway:8000/events/,23,0,0
+1796686309466,40,POST subscribe,201,Created,Subscriptions - target 30 per second 1-1,text,true,,194,262,1,1,http://gateway:8000/events/1/subscribe/,40,0,0

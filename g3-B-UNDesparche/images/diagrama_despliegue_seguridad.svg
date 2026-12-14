@@ -1,0 +1,214 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1130" height="840" viewBox="0 0 1130 840" role="img" aria-label="Segmented deployment view of UNDesparche">
+      <defs>
+<style><![CDATA[
+    html, body {
+      margin: 0;
+      padding: 16px;
+      background: #ffffff;
+      color: #18181b;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    .diagram-wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      background: #ffffff;
+    }
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    text { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    .frame { fill: #ffffff; stroke: #d4d4d8; stroke-width: 1; }
+    .comp { fill: #ffffff; stroke: #4f6d9a; stroke-width: 1.25; }
+    .node, .node-dmz { fill: #dceddd; stroke: #5f9e62; stroke-width: 1.25; }
+    .infra { fill: #f6faf6; stroke: #5f9e62; stroke-width: 1.25; }
+    .zone { fill: none; stroke: #8c96a4; stroke-width: 1; stroke-dasharray: 5 4; }
+    .policy-box { fill: #fafafa; stroke: #8c96a4; stroke-width: 1; stroke-dasharray: 5 4; }
+    .dep { fill: none; stroke: #4f6d9a; stroke-width: 1.25; stroke-dasharray: 5 4; marker-end: url(#ar); }
+    .pill { fill: #ffffff; stroke: #a1a1aa; stroke-width: 1; }
+    .st { fill: #4f6d9a; font-size: 9.5px; font-weight: 500; }
+    .nm { fill: #18181b; font-size: 12px; font-weight: 600; }
+    .sm { fill: #52525b; font-size: 9.5px; }
+    .xs { fill: #3f3f46; font-size: 9px; }
+    .hd { fill: #18181b; font-size: 11.5px; font-weight: 700; }
+    .ar-fill { fill: #4f6d9a; }
+  ]]></style>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+          <path d="M0,0 L10,5 L0,10 z" class="ar-fill"></path>
+        </marker>
+      </defs>
+
+      <rect x="6" y="6" width="1118" height="828" rx="8" class="frame"></rect>
+      <text x="26" y="28" class="hd" style="font-size: 13.5px;">UNDesparche · Vista de Despliegue Segmentada (docker compose)</text>
+      <text x="28" y="64" class="sm">SOFTWARE (C&amp;C)</text>
+
+      <!-- Left column: Software Components -->
+      <rect x="28" y="83" width="190" height="40" rx="5" class="comp"></rect>
+      <text x="123" y="99" class="st" text-anchor="middle">«Mobile Client»</text>
+      <text x="123" y="114" class="nm" text-anchor="middle">mobile_app</text>
+
+      <rect x="28" y="236" width="190" height="40" rx="5" class="comp"></rect>
+      <text x="123" y="252" class="st" text-anchor="middle">«Web Client»</text>
+      <text x="123" y="267" class="nm" text-anchor="middle">frontend_web</text>
+
+      <rect x="28" y="284" width="190" height="40" rx="5" class="comp"></rect>
+      <text x="123" y="300" class="st" text-anchor="middle">«API Gateway»</text>
+      <text x="123" y="315" class="nm" text-anchor="middle">gateway</text>
+
+      <rect x="28" y="367" width="190" height="40" rx="5" class="comp"></rect>
+      <text x="123" y="383" class="st" text-anchor="middle">«Service»</text>
+      <text x="123" y="398" class="nm" text-anchor="middle">users_service</text>
+
+      <rect x="28" y="417" width="190" height="40" rx="5" class="comp"></rect>
+      <text x="123" y="433" class="st" text-anchor="middle">«Service»</text>
+      <text x="123" y="448" class="nm" text-anchor="middle">events_service</text>
+
+      <rect x="28" y="467" width="190" height="40" rx="5" class="comp"></rect>
+      <text x="123" y="483" class="st" text-anchor="middle">«Service»</text>
+      <text x="123" y="498" class="nm" text-anchor="middle">inventory_service</text>
+
+      <rect x="28" y="551" width="190" height="40" rx="5" class="comp"></rect>
+      <text x="123" y="567" class="st" text-anchor="middle">«Background Service»</text>
+      <text x="123" y="582" class="nm" text-anchor="middle">notifications_service</text>
+
+      <rect x="28" y="601" width="190" height="40" rx="20" class="comp"></rect>
+      <text x="123" y="617" class="st" text-anchor="middle">«Broker»</text>
+      <text x="123" y="632" class="nm" text-anchor="middle">RabbitMQ</text>
+
+      <path d="M28,690 V740 A95,6 0 0 0 218,740 V690 Z" class="comp"></path>
+      <ellipse cx="123" cy="690" rx="95" ry="6" class="comp"></ellipse>
+      <text x="123" y="709" class="st" text-anchor="middle">«DBMS»</text>
+      <text x="123" y="723" class="nm" text-anchor="middle">PostgreSQL 15</text>
+      <text x="123" y="736" class="sm" text-anchor="middle">users_db · events_db · inventory_db</text>
+
+      <!-- Center column: Client Infrastructure -->
+      <rect x="335" y="38" width="420" height="106" rx="8" class="infra"></rect>
+      <text x="348" y="56" class="hd">Infrastructure · Client</text>
+      <rect x="350" y="64" width="390" height="68" rx="6" class="zone"></rect>
+      <text x="360" y="76" class="sm">Public Zone</text>
+      <rect x="365" y="82" width="360" height="42" rx="5" class="node"></rect>
+      <text x="545" y="99" class="nm" text-anchor="middle">Web Browser &amp; Android phone</text>
+      <text x="545" y="114" class="sm" text-anchor="middle">[SPA / Flutter APK] · acceso externo solo a :5172 y :8000</text>
+
+      <!-- Center column: Local Docker Infrastructure -->
+      <rect x="335" y="172" width="420" height="612" rx="8" class="infra"></rect>
+      <text x="348" y="190" class="hd">Infrastructure · Local (Host Docker)</text>
+      <text x="348" y="204" class="sm">Docker Engine · 7 redes bridge segmentadas · servicios internos sin puertos en host</text>
+
+      <!-- Published ports pill bridging Client and Local Host -->
+      <rect x="430" y="148" width="230" height="20" rx="10" class="pill"></rect>
+      <text x="545" y="161.5" class="sm" text-anchor="middle">HTTP · solo :5172 · :8000 publicados</text>
+
+      <!-- DMZ / Public Zone -->
+      <rect x="350" y="214" width="390" height="118" rx="6" class="zone"></rect>
+      <text x="360" y="227" class="sm">DMZ Zone · red: public (puertos publicados en host)</text>
+      <rect x="365" y="236" width="360" height="40" rx="5" class="node-dmz"></rect>
+      <text x="545" y="253" class="nm" text-anchor="middle">frontend</text>
+      <text x="545" y="267" class="sm" text-anchor="middle">[Docker container] :5172 (publicado) · red: public</text>
+      <rect x="365" y="284" width="360" height="40" rx="5" class="node-dmz"></rect>
+      <text x="545" y="301" class="nm" text-anchor="middle">gateway</text>
+      <text x="545" y="315" class="sm" text-anchor="middle">:8000 (publicado) · public, backend · ALLOW_DEMO_AUTH=false</text>
+
+      <!-- Internal / Backend Zone -->
+      <rect x="350" y="344" width="390" height="172" rx="6" class="zone"></rect>
+      <text x="360" y="357" class="sm">Internal Zone · backend (internal: true, expose sin ports en host)</text>
+      <rect x="365" y="366" width="360" height="42" rx="5" class="node"></rect>
+      <text x="545" y="383" class="nm" text-anchor="middle">users</text>
+      <text x="545" y="398" class="sm" text-anchor="middle">:8001 (expose) · redes: backend, data · sin egreso</text>
+      <rect x="365" y="416" width="360" height="42" rx="5" class="node"></rect>
+      <text x="545" y="433" class="nm" text-anchor="middle">events</text>
+      <text x="545" y="448" class="sm" text-anchor="middle">:8002 (expose) · backend, data, messaging, egress_events</text>
+      <rect x="365" y="466" width="360" height="42" rx="5" class="node"></rect>
+      <text x="545" y="483" class="nm" text-anchor="middle">inventory</text>
+      <text x="545" y="498" class="sm" text-anchor="middle">:8003 (expose) · backend, data, messaging, egress_inventory</text>
+
+      <!-- Messaging Zone -->
+      <rect x="350" y="528" width="390" height="124" rx="6" class="zone"></rect>
+      <text x="360" y="541" class="sm">Messaging Zone · messaging (internal: true, expose sin ports)</text>
+      <rect x="365" y="550" width="360" height="42" rx="5" class="node"></rect>
+      <text x="545" y="567" class="nm" text-anchor="middle">notifications_service</text>
+      <text x="545" y="582" class="sm" text-anchor="middle">:8090 (expose) · redes: messaging, egress_notifications</text>
+      <rect x="365" y="600" width="360" height="42" rx="5" class="node"></rect>
+      <text x="545" y="617" class="nm" text-anchor="middle">rabbitmq</text>
+      <text x="545" y="632" class="sm" text-anchor="middle">:5672 / :15672 (expose) · vol. rabbitmq_data · messaging</text>
+
+      <!-- Restrict Data Zone -->
+      <rect x="350" y="664" width="390" height="96" rx="6" class="zone"></rect>
+      <text x="360" y="677" class="sm">Restrict Zone (Data) · data (internal: true, sin publicaciones)</text>
+      <rect x="365" y="694" width="360" height="44" rx="5" class="node"></rect>
+      <text x="545" y="712" class="nm" text-anchor="middle">db</text>
+      <text x="545" y="727" class="sm" text-anchor="middle">:5432 (expose) · vol. postgres_data · red: data · sin egreso</text>
+
+      <text x="545" y="775" class="xs" text-anchor="middle">Solo frontend (:5172) y gateway (:8000) publican puertos; acceso directo externo al resto bloqueado.</text>
+
+      <!-- HTTPS Bridge Pill -->
+      <rect x="758" y="295" width="59" height="20" rx="10" class="pill"></rect>
+      <text x="787.5" y="308.5" class="sm" text-anchor="middle">HTTPS</text>
+
+      <!-- Right column: Cloud SaaS Providers -->
+      <rect x="820" y="172" width="284" height="282" rx="8" class="infra"></rect>
+      <text x="833" y="190" class="hd">Infrastructure · Cloud</text>
+      <text x="833" y="204" class="sm">SaaS providers (salida controlada)</text>
+      <rect x="832" y="214" width="260" height="226" rx="6" class="zone"></rect>
+      <text x="842" y="227" class="sm">Public Zone</text>
+
+      <rect x="845" y="236" width="234" height="42" rx="5" class="node"></rect>
+      <text x="962" y="253" class="nm" text-anchor="middle">Firebase Auth</text>
+      <text x="962" y="267" class="sm" text-anchor="middle">[SaaS] identity ← gateway (vía public)</text>
+
+      <rect x="845" y="286" width="234" height="42" rx="5" class="node"></rect>
+      <text x="962" y="303" class="nm" text-anchor="middle">Firebase Storage</text>
+      <text x="962" y="317" class="sm" text-anchor="middle">[SaaS] images ← events / inventory (egress_*)</text>
+
+      <rect x="845" y="336" width="234" height="42" rx="5" class="node"></rect>
+      <text x="962" y="353" class="nm" text-anchor="middle">Google Maps</text>
+      <text x="962" y="367" class="sm" text-anchor="middle">[SaaS] campus map ← frontend cliente</text>
+
+      <rect x="845" y="386" width="234" height="42" rx="5" class="node"></rect>
+      <text x="962" y="403" class="nm" text-anchor="middle">Brevo</text>
+      <text x="962" y="417" class="sm" text-anchor="middle">[SaaS] email ← notifications (egress_notif.)</text>
+
+      <!-- Right column bottom: 7-Network Segmentation Summary Panel -->
+      <rect x="820" y="472" width="284" height="312" rx="6" class="policy-box"></rect>
+      <text x="833" y="492" class="hd">Redes Docker implementadas (7)</text>
+      <text x="833" y="514" class="xs"><tspan font-weight="700">1. public</tspan> (bridge): frontend, gateway</text>
+      <text x="833" y="534" class="xs"><tspan font-weight="700">2. backend</tspan> (internal): gateway ↔ dominio</text>
+      <text x="833" y="554" class="xs"><tspan font-weight="700">3. data</tspan> (internal): users, events, inventory ↔ db</text>
+      <text x="833" y="574" class="xs"><tspan font-weight="700">4. messaging</tspan> (internal): events, inv., notif. ↔ rmq</text>
+      <text x="833" y="594" class="xs"><tspan font-weight="700">5. egress_events</tspan> (bridge): salida de events</text>
+      <text x="833" y="614" class="xs"><tspan font-weight="700">6. egress_inventory</tspan> (bridge): salida inventory</text>
+      <text x="833" y="634" class="xs"><tspan font-weight="700">7. egress_notifications</tspan>: salida notifications</text>
+
+      <line x1="833" y1="650" x2="1090" y2="650" stroke="#d4d4d8" stroke-width="1"></line>
+      <text x="833" y="670" class="hd">Controles de frontera</text>
+      <text x="833" y="690" class="xs">• frontend (solo public) sin ruta a :8001..:5432</text>
+      <text x="833" y="709" class="xs">• users, db y rabbitmq sin salida a Internet</text>
+      <text x="833" y="728" class="xs">• gateway fuerza X-From-Gateway / X-User-*</text>
+      <text x="833" y="747" class="xs">• ALLOW_DEMO_AUTH=false por defecto</text>
+      <text x="833" y="766" class="xs">• Egreso = interfaz puente dedicada, no proxy</text>
+
+      <!-- deployed_in horizontal dashed arrows -->
+      <path d="M218,103 H363" class="dep"></path>
+      <text x="291" y="96" class="sm" text-anchor="middle">deployed_in</text>
+      <path d="M218,256 H363" class="dep"></path>
+      <path d="M218,304 H363" class="dep"></path>
+      <path d="M218,387 H363" class="dep"></path>
+      <path d="M218,437 H363" class="dep"></path>
+      <path d="M218,487 H363" class="dep"></path>
+      <path d="M218,571 H363" class="dep"></path>
+      <path d="M218,621 H363" class="dep"></path>
+      <path d="M218,715 H363" class="dep"></path>
+
+      <!-- Legend -->
+      <rect x="28" y="803" width="26" height="14" rx="3" class="comp"></rect>
+      <text x="60" y="814" class="sm">Component</text>
+      <rect x="135" y="803" width="26" height="14" rx="3" class="node"></rect>
+      <text x="167" y="814" class="sm">Node</text>
+      <rect x="215" y="803" width="26" height="14" rx="3" class="zone"></rect>
+      <text x="247" y="814" class="sm">Zone</text>
+      <path d="M292,810 H332" class="dep"></path>
+      <text x="340" y="814" class="sm">deployed_in</text>
+      <rect x="422" y="803" width="26" height="14" rx="3" class="infra"></rect>
+      <text x="454" y="814" class="sm">Infrastructure</text>
+    </svg>

@@ -1,0 +1,9 @@
+# Higher but still fixed service budget for the 30 POST/s target-rate profile.
+# Apply identically to baseline and active variants; topology and data stay the same.
+services:
+  events:
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1024M

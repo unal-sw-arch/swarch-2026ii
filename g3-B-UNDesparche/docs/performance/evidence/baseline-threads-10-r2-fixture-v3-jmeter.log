@@ -1,0 +1,23 @@
+﻿START Running Jmeter on Wed Dec  9 01:44:37 CET 2026
+JVM_ARGS=-Xmn128m -Xms256m -Xmx1024m
+jmeter args=-n -t /tests/subscriptions-load.jmx -JHOST=gateway -JPORT=8000 -JEVENT_ID=1 -JTHREADS=10 -JRAMP_SECONDS=10 -JDURATION_SECONDS=50 -JPOST_DELAY_MS=950 -JEMAIL_PREFIX=baseline-threads-10-r2-fixture-v3 -JRESULTS_FILE=/work/baseline-threads-10-r2-fixture-v3.jtl
+jmeter ALL ARGS=-Dlog4j2.formatMsgNoLookups=true -n -t /tests/subscriptions-load.jmx -JHOST=gateway -JPORT=8000 -JEVENT_ID=1 -JTHREADS=10 -JRAMP_SECONDS=10 -JDURATION_SECONDS=50 -JPOST_DELAY_MS=950 -JEMAIL_PREFIX=baseline-threads-10-r2-fixture-v3 -JRESULTS_FILE=/work/baseline-threads-10-r2-fixture-v3.jtl
+docker.exe : Dec 09, 2026 1:44:38 AM java.util.prefs.FileSystemPreferences$1 run
+En C:\Users\Usuario\Documents\Proyectos\swarch-2026ii\g3-B-UNDesparche\docs\performance\run-sweep.ps1: 130 Carácter: 13
++             & docker @jmeterArgs 2>&1 | Out-File -FilePath $consoleFi ...
++             ~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Dec 09, 2026 1:...eferences$1 run:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+INFO: Created user preferences directory.
+Creating summariser <summary>
+Created the tree successfully using /tests/subscriptions-load.jmx
+Starting standalone test @ December 9, 2026 1:44:39 AM CET (1796777079450)
+Waiting for possible Shutdown/StopTestNow/HeapDump/ThreadDump message on port 4445
+summary +    164 in 00:00:20 =    8.2/s Avg:    38 Min:    17 Max:   105 Err:     0 (0.00%) Active: 11 Started: 11 Finished: 0
+summary +    339 in 00:00:30 =   11.2/s Avg:    29 Min:    17 Max:    82 Err:     0 (0.00%) Active: 1 Started: 11 Finished: 10
+summary =    503 in 00:00:50 =   10.0/s Avg:    32 Min:    17 Max:   105 Err:     0 (0.00%)
+summary =    503 in 00:00:50 =   10.0/s Avg:    32 Min:    17 Max:   105 Err:     0 (0.00%)
+Tidying up ...    @ December 9, 2026 1:45:30 AM CET (1796777130257)
+... end of run
+END Running Jmeter on Wed Dec  9 01:45:30 CET 2026

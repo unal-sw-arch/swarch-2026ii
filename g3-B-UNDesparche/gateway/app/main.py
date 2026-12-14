@@ -13,6 +13,7 @@ from .clients import close_http_client
 from .config import CORS_ORIGIN_REGEX, CORS_ORIGINS, validate_config
 from .firebase import init_firebase
 from .routers import events, inventory, users
+from .subscription_throttle import SubscriptionThrottleMiddleware
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +46,10 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+if config.SUBSCRIPTION_THROTTLE_ENABLED:
+    app.add_middleware(
+        SubscriptionThrottleMiddleware, max_requests=config.SUBSCRIPTION_RATE_LIMIT
+    )
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,

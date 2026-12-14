@@ -25,6 +25,7 @@ class EventsLoaded extends EventsState {
   final EventCategory? selectedCategory;
   final String searchQuery;
   final EventEntity? selectedEvent;
+  final String? subscriptionError;
 
   /// Evento que el usuario pidió "Ver en mapa". El shell lo observa para saltar
   /// a la pestaña Mapa, sin pasar un callback dentro de los argumentos de ruta (#9).
@@ -40,6 +41,7 @@ class EventsLoaded extends EventsState {
     this.selectedCategory,
     this.searchQuery = '',
     this.selectedEvent,
+    this.subscriptionError,
     this.mapRequest,
     this.mapRequestToken = 0,
   });
@@ -50,6 +52,7 @@ class EventsLoaded extends EventsState {
     EventCategory? Function()? selectedCategory,
     String? searchQuery,
     EventEntity? Function()? selectedEvent,
+    String? Function()? subscriptionError,
     EventEntity? Function()? mapRequest,
     int? mapRequestToken,
   }) {
@@ -59,6 +62,7 @@ class EventsLoaded extends EventsState {
       selectedCategory: selectedCategory != null ? selectedCategory() : this.selectedCategory,
       searchQuery: searchQuery ?? this.searchQuery,
       selectedEvent: selectedEvent != null ? selectedEvent() : this.selectedEvent,
+      subscriptionError: subscriptionError != null ? subscriptionError() : this.subscriptionError,
       mapRequest: mapRequest != null ? mapRequest() : this.mapRequest,
       mapRequestToken: mapRequestToken ?? this.mapRequestToken,
     );
@@ -71,6 +75,7 @@ class EventsLoaded extends EventsState {
     selectedCategory,
     searchQuery,
     selectedEvent,
+    subscriptionError,
     mapRequest,
     mapRequestToken,
   ];
