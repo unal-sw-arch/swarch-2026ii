@@ -37,3 +37,4 @@ firebase_credentials.json
 docs/performance/evidence/*-html/
 docs/performance/evidence/**/*-html/
 docs/performance/generate_pdf.py
+**/tools/evidencia/
