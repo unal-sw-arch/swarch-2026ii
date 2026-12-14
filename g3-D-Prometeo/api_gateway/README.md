@@ -29,6 +29,12 @@ Contrato vinculante: [`docs/contratos/identidad.md`](../docs/contratos/identidad
   El número de réplicas lo fija `OPERATION_REPLICAS` en Compose (3 por
   defecto). No hay `keepalive` hacia las réplicas: cada petición abre su
   conexión TLS, igual que antes del balanceo.
+- Reportes se atiende con el `upstream reports_pool` (Lab 6, patrón Cold Spare,
+  [decisión 0008](../docs/arquitectura/decisiones/0008_cold_spare_reports_lab06.md)):
+  `server reports:8080 resolve`. El servicio activo `reports` y su repuesto
+  inactivo `reports-spare` comparten el alias de red `reports`; cuando el
+  repuesto arranca, el gateway lo encuentra al volver a resolver el nombre
+  (cada 10 s) sin reiniciarse.
 - Cualquier otra ruta devuelve 404, incluido `/api/v1/auth/register`.
 - Una DPoP con coma, incluidas cabeceras duplicadas concatenadas por NGINX,
   se rechaza antes del upstream con 401 `INVALID_DPOP_PROOF`.
@@ -63,13 +69,12 @@ python3 -B scripts/local/prepare_dev.py --host DIRECCION_LAN
 docker compose --env-file .local/dev.env config --quiet
 docker build --target config-test \
   --add-host identity=127.0.0.1 --add-host catalog=127.0.0.1 \
-  --add-host reports=127.0.0.1 \
   --tag prometeologin-gateway:config-test api_gateway
 ```
 
 BuildKit monta `/etc/hosts` en solo lectura durante el build; `--add-host`
-permite que `nginx -t` resuelva los upstream estáticos. `operation` no lo
-necesita porque su `upstream` se resuelve en tiempo de ejecución.
+permite que `nginx -t` resuelva los upstream estáticos. `operation` y `reports`
+no lo necesitan porque sus `upstream` se resuelven en tiempo de ejecución.
 
 `DIRECCION_LAN` es un marcador, no un nombre sugerido: sustituirlo por la IP/DNS
 real. Para web, añadir cada `--cors-origin https://HOST_WEB:PUERTO`.
@@ -123,10 +128,10 @@ Se descarta el error log interno de NGINX porque puede incluir la línea complet
 de la solicitud, con queries sensibles. Esto limita el diagnóstico: usar estados
 y `/health`, nunca activar trazas con credenciales reales.
 
-La etapa Docker `config-test` ejecuta `nginx -t` y dieciséis pruebas sobre NGINX real
+La etapa Docker `config-test` ejecuta `nginx -t` y diecisiete pruebas sobre NGINX real
 con un certificado efímero, HTTPS validado, sin upstream simulado y sin publicar
 puertos. Comprueba preflight/CORS, DPoP duplicada, rutas retiradas, logs seguros,
-configuración de verificación upstream, el pool balanceado de operación y el
-borde `/api/v1/identity`.
+configuración de verificación upstream, el pool balanceado de operación, el
+upstream resoluble de reportes y el borde `/api/v1/identity`.
 **No prueba la conexión real con Drogon ni PostgreSQL**: esa aceptación queda
 para integración.
