@@ -1,0 +1,102 @@
+{
+  "bindings": [
+    {
+      "arguments": {},
+      "destination": "prometeo.p1.lab.rpc.reply.q",
+      "destination_type": "queue",
+      "routing_key": "p1.rpc.reply",
+      "source": "prometeo.p1.lab.rpc.reply",
+      "vhost": "prometeo-p1-lab"
+    },
+    {
+      "arguments": {},
+      "destination": "prometeo.p1.lab.rpc.request.q",
+      "destination_type": "queue",
+      "routing_key": "p1.rpc.request",
+      "source": "prometeo.p1.lab.rpc.request",
+      "vhost": "prometeo-p1-lab"
+    },
+    {
+      "arguments": {},
+      "destination": "prometeo.p1.lab.smoke",
+      "destination_type": "queue",
+      "routing_key": "p1.smoke",
+      "source": "prometeo.p1.lab.topic",
+      "vhost": "prometeo-p1-lab"
+    }
+  ],
+  "exchanges": [
+    {
+      "arguments": {},
+      "auto_delete": false,
+      "durable": true,
+      "internal": false,
+      "name": "prometeo.p1.lab.rpc.reply",
+      "type": "direct",
+      "vhost": "prometeo-p1-lab"
+    },
+    {
+      "arguments": {},
+      "auto_delete": false,
+      "durable": true,
+      "internal": false,
+      "name": "prometeo.p1.lab.rpc.request",
+      "type": "direct",
+      "vhost": "prometeo-p1-lab"
+    },
+    {
+      "arguments": {},
+      "auto_delete": false,
+      "durable": true,
+      "internal": false,
+      "name": "prometeo.p1.lab.topic",
+      "type": "topic",
+      "vhost": "prometeo-p1-lab"
+    }
+  ],
+  "global_parameters": [],
+  "parameters": [],
+  "permissions": [],
+  "policies": [],
+  "queues": [
+    {
+      "arguments": {
+        "x-queue-type": "classic"
+      },
+      "auto_delete": false,
+      "durable": true,
+      "exclusive": false,
+      "name": "prometeo.p1.lab.rpc.reply.q",
+      "vhost": "prometeo-p1-lab"
+    },
+    {
+      "arguments": {
+        "x-queue-type": "classic"
+      },
+      "auto_delete": false,
+      "durable": true,
+      "exclusive": false,
+      "name": "prometeo.p1.lab.rpc.request.q",
+      "vhost": "prometeo-p1-lab"
+    },
+    {
+      "arguments": {
+        "x-queue-type": "classic"
+      },
+      "auto_delete": false,
+      "durable": true,
+      "exclusive": false,
+      "name": "prometeo.p1.lab.smoke",
+      "vhost": "prometeo-p1-lab"
+    }
+  ],
+  "rabbit_version": "4.4.1",
+  "rabbitmq_version": "4.4.1",
+  "topic_permissions": [],
+  "users": [],
+  "vhosts": [
+    {
+      "name": "prometeo-p1-lab"
+    }
+  ]
+}

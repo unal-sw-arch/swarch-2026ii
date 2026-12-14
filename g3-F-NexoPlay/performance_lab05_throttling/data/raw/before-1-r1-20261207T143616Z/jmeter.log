@@ -1,0 +1,76 @@
+2026-12-07 14:36:17,645 INFO o.a.j.u.JMeterUtils: Setting Locale to en_EN
+2026-12-07 14:36:17,659 INFO o.a.j.JMeter: Loading user properties from: /opt/jmeter/bin/user.properties
+2026-12-07 14:36:17,659 INFO o.a.j.JMeter: Loading system properties from: /opt/jmeter/bin/system.properties
+2026-12-07 14:36:17,659 INFO o.a.j.JMeter: Loading additional properties from: lab05_throttling/jmeter/lab05.properties
+2026-12-07 14:36:17,660 INFO o.a.j.JMeter: Setting JMeter property: host=api-gateway
+2026-12-07 14:36:17,660 INFO o.a.j.JMeter: Setting JMeter property: port=6767
+2026-12-07 14:36:17,661 INFO o.a.j.JMeter: Setting JMeter property: users=1
+2026-12-07 14:36:17,661 INFO o.a.j.JMeter: Setting JMeter property: ramp_seconds=30
+2026-12-07 14:36:17,661 INFO o.a.j.JMeter: Setting JMeter property: steady_seconds=120
+2026-12-07 14:36:17,661 INFO o.a.j.JMeter: Setting JMeter property: requests_per_minute=60
+2026-12-07 14:36:17,661 INFO o.a.j.JMeter: Setting JMeter property: tokens_file=lab05_throttling/work/tokens.csv
+2026-12-07 14:36:17,661 INFO o.a.j.JMeter: Setting JMeter property: run_id=before-1-r1-20261207T143616Z
+2026-12-07 14:36:17,664 INFO o.a.j.JMeter: Copyright (c) 1998-2024 The Apache Software Foundation
+2026-12-07 14:36:17,664 INFO o.a.j.JMeter: Version 5.6.3
+2026-12-07 14:36:17,664 INFO o.a.j.JMeter: java.version=17.0.21.1
+2026-12-07 14:36:17,664 INFO o.a.j.JMeter: java.vm.name=OpenJDK 64-Bit Server VM
+2026-12-07 14:36:17,664 INFO o.a.j.JMeter: os.name=Linux
+2026-12-07 14:36:17,664 INFO o.a.j.JMeter: os.arch=aarch64
+2026-12-07 14:36:17,664 INFO o.a.j.JMeter: os.version=7.0.14-linuxkit
+2026-12-07 14:36:17,664 INFO o.a.j.JMeter: file.encoding=UTF-8
+2026-12-07 14:36:17,664 INFO o.a.j.JMeter: java.awt.headless=true
+2026-12-07 14:36:17,664 INFO o.a.j.JMeter: Max memory     =1610612736
+2026-12-07 14:36:17,665 INFO o.a.j.JMeter: Available Processors =2
+2026-12-07 14:36:17,669 INFO o.a.j.JMeter: Default Locale=English (EN)
+2026-12-07 14:36:17,669 INFO o.a.j.JMeter: JMeter  Locale=English (EN)
+2026-12-07 14:36:17,670 INFO o.a.j.JMeter: JMeterHome=/opt/jmeter
+2026-12-07 14:36:17,670 INFO o.a.j.JMeter: user.dir  =/work
+2026-12-07 14:36:17,670 INFO o.a.j.JMeter: PWD       =/work
+2026-12-07 14:36:17,670 INFO o.a.j.JMeter: IP: 172.21.0.5 Name: 22b792a74893 FullName: 22b792a74893
+2026-12-07 14:36:17,680 INFO o.a.j.s.FileServer: Default base='/work'
+2026-12-07 14:36:17,680 INFO o.a.j.s.FileServer: Set new base='/work/lab05_throttling/jmeter'
+2026-12-07 14:36:17,769 INFO o.a.j.s.SaveService: Testplan (JMX) version: 2.2. Testlog (JTL) version: 2.2
+2026-12-07 14:36:17,780 INFO o.a.j.s.SaveService: Using SaveService properties version 5.0
+2026-12-07 14:36:17,781 INFO o.a.j.s.SaveService: Using SaveService properties file encoding UTF-8
+2026-12-07 14:36:17,782 INFO o.a.j.s.SaveService: Loading file: lab05_throttling/jmeter/recommendations.jmx
+2026-12-07 14:36:17,825 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for text/html is org.apache.jmeter.protocol.http.parser.LagartoBasedHtmlParser
+2026-12-07 14:36:17,825 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for application/xhtml+xml is org.apache.jmeter.protocol.http.parser.LagartoBasedHtmlParser
+2026-12-07 14:36:17,825 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for application/xml is org.apache.jmeter.protocol.http.parser.LagartoBasedHtmlParser
+2026-12-07 14:36:17,825 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for text/xml is org.apache.jmeter.protocol.http.parser.LagartoBasedHtmlParser
+2026-12-07 14:36:17,825 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for text/vnd.wap.wml is org.apache.jmeter.protocol.http.parser.RegexpHTMLParser
+2026-12-07 14:36:17,825 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for text/css is org.apache.jmeter.protocol.http.parser.CssParser
+2026-12-07 14:36:17,837 INFO o.a.j.JMeter: Creating summariser <summary>
+2026-12-07 14:36:17,844 INFO o.a.j.e.StandardJMeterEngine: Running the test!
+2026-12-07 14:36:17,844 INFO o.a.j.s.SampleEvent: List of sample_variables: [run_id]
+2026-12-07 14:36:17,845 INFO o.a.j.s.SampleEvent: List of sample_variables: [run_id]
+2026-12-07 14:36:17,848 INFO o.a.j.e.u.CompoundVariable: Note: Function class names must contain the string: '.functions.'
+2026-12-07 14:36:17,848 INFO o.a.j.e.u.CompoundVariable: Note: Function class names must not contain the string: '.gui.'
+2026-12-07 14:36:17,949 INFO o.a.j.JMeter: Running test (1796654177949)
+2026-12-07 14:36:17,960 INFO o.a.j.e.StandardJMeterEngine: Starting ThreadGroup: 1 : Catalog visitors
+2026-12-07 14:36:17,961 INFO o.a.j.e.StandardJMeterEngine: Starting 1 threads for group Catalog visitors.
+2026-12-07 14:36:17,961 INFO o.a.j.e.StandardJMeterEngine: Thread will continue on error
+2026-12-07 14:36:17,961 INFO o.a.j.t.ThreadGroup: Starting thread group... number=1 threads=1 ramp-up=30 delayedStart=false
+2026-12-07 14:36:17,963 INFO o.a.j.t.ThreadGroup: Started thread group number 1
+2026-12-07 14:36:17,963 INFO o.a.j.e.StandardJMeterEngine: All thread groups have been started
+2026-12-07 14:36:17,965 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-1
+2026-12-07 14:36:17,966 INFO o.a.j.s.FileServer: Stored: lab05_throttling/work/tokens.csv
+2026-12-07 14:36:17,977 INFO o.a.j.p.h.s.HTTPHCAbstractImpl: Local host = 22b792a74893
+2026-12-07 14:36:17,979 INFO o.a.j.p.h.s.HTTPHC4Impl: HTTP request retry count = 0
+2026-12-07 14:36:17,980 INFO o.a.j.s.SampleResult: Note: Sample TimeStamps are START times
+2026-12-07 14:36:17,980 INFO o.a.j.s.SampleResult: sampleresult.default.encoding is set to UTF-8
+2026-12-07 14:36:17,980 INFO o.a.j.s.SampleResult: sampleresult.useNanoTime=true
+2026-12-07 14:36:17,980 INFO o.a.j.s.SampleResult: sampleresult.nanoThreadSleep=5000
+2026-12-07 14:36:30,008 INFO o.a.j.r.Summariser: summary +     13 in 00:00:12 =    1.1/s Avg:    32 Min:    17 Max:    74 Err:     0 (0.00%) Active: 1 Started: 1 Finished: 0
+2026-12-07 14:37:01,011 INFO o.a.j.r.Summariser: summary +     31 in 00:00:31 =    1.0/s Avg:    24 Min:     8 Max:    50 Err:     0 (0.00%) Active: 1 Started: 1 Finished: 0
+2026-12-07 14:37:01,013 INFO o.a.j.r.Summariser: summary =     44 in 00:00:43 =    1.0/s Avg:    27 Min:     8 Max:    74 Err:     0 (0.00%)
+2026-12-07 14:37:30,007 INFO o.a.j.r.Summariser: summary +     29 in 00:00:29 =    1.0/s Avg:    23 Min:     9 Max:    40 Err:     0 (0.00%) Active: 1 Started: 1 Finished: 0
+2026-12-07 14:37:30,010 INFO o.a.j.r.Summariser: summary =     73 in 00:01:12 =    1.0/s Avg:    25 Min:     8 Max:    74 Err:     0 (0.00%)
+2026-12-07 14:38:00,008 INFO o.a.j.r.Summariser: summary +     30 in 00:00:30 =    1.0/s Avg:    23 Min:     8 Max:    50 Err:     0 (0.00%) Active: 1 Started: 1 Finished: 0
+2026-12-07 14:38:00,013 INFO o.a.j.r.Summariser: summary =    103 in 00:01:42 =    1.0/s Avg:    25 Min:     8 Max:    74 Err:     0 (0.00%)
+2026-12-07 14:38:31,031 INFO o.a.j.r.Summariser: summary +     31 in 00:00:31 =    1.0/s Avg:    21 Min:     7 Max:    42 Err:     0 (0.00%) Active: 1 Started: 1 Finished: 0
+2026-12-07 14:38:31,032 INFO o.a.j.r.Summariser: summary =    134 in 00:02:13 =    1.0/s Avg:    24 Min:     7 Max:    74 Err:     0 (0.00%)
+2026-12-07 14:38:47,004 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-1
+2026-12-07 14:38:47,012 INFO o.a.j.e.StandardJMeterEngine: Notifying test listeners of end of test
+2026-12-07 14:38:47,013 INFO o.a.j.s.FileServer: Close: lab05_throttling/work/tokens.csv
+2026-12-07 14:38:47,025 INFO o.a.j.r.Summariser: summary +     16 in 00:00:16 =    1.0/s Avg:    23 Min:    10 Max:    40 Err:     0 (0.00%) Active: 0 Started: 1 Finished: 1
+2026-12-07 14:38:47,025 INFO o.a.j.r.Summariser: summary =    150 in 00:02:29 =    1.0/s Avg:    24 Min:     7 Max:    74 Err:     0 (0.00%)

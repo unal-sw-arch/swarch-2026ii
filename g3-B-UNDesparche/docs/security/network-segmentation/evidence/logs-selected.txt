@@ -1,0 +1,108 @@
+﻿=== GATEWAY LOGS (sin healthchecks 127.0.0.1) ===
+undesparche_gateway  | INFO:     Will watch for changes in these directories: ['/app']
+undesparche_gateway  | INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+undesparche_gateway  | INFO:     Started reloader process [1] using WatchFiles
+undesparche_gateway  | INFO:     Started server process [8]
+undesparche_gateway  | INFO:     Waiting for application startup.
+undesparche_gateway  | INFO:     Application startup complete.
+undesparche_gateway  | INFO:     172.22.0.1:60210 - "GET / HTTP/1.1" 200 OK
+undesparche_gateway  | INFO:     172.22.0.1:60214 - "GET /events/ HTTP/1.1" 200 OK
+undesparche_gateway  | INFO:     172.22.0.1:60224 - "GET /inventory/implements/ HTTP/1.1" 200 OK
+undesparche_gateway  | INFO:     172.22.0.1:60240 - "GET /users/me/ HTTP/1.1" 401 Unauthorized
+undesparche_gateway  | Error validando token Firebase: Token de Firebase inválido o expirado. (cause: Invalid base64-encoded string: number of data characters (5) cannot be 1 more than a multiple of 4)
+undesparche_gateway  | INFO:     172.22.0.1:60248 - "GET /users/me/ HTTP/1.1" 401 Unauthorized
+undesparche_gateway  | INFO:     172.22.0.1:60256 - "GET /users/me/ HTTP/1.1" 401 Unauthorized
+undesparche_gateway  | INFO:     172.22.0.1:60260 - "GET /users/me/ HTTP/1.1" 401 Unauthorized
+undesparche_gateway  | INFO:     172.22.0.1:60272 - "GET /users/me/ HTTP/1.1" 401 Unauthorized
+undesparche_gateway  | INFO:     172.22.0.1:60286 - "GET /users/ HTTP/1.1" 401 Unauthorized
+undesparche_gateway  | INFO:     172.22.0.1:60288 - "POST /events/ HTTP/1.1" 401 Unauthorized
+undesparche_gateway  | INFO:     172.22.0.3:52006 - "GET / HTTP/1.1" 200 OK
+undesparche_gateway  | INFO:     172.22.0.3:33868 - "GET / HTTP/1.1" 200 OK
+undesparche_gateway  | INFO:     172.22.0.1:53848 - "GET / HTTP/1.1" 200 OK
+undesparche_gateway  | INFO:     172.22.0.1:36548 - "GET / HTTP/1.1" 200 OK
+
+=== NOTIFICATIONS LOGS (sin healthchecks) ===
+notifications_service  | INFO:     Started server process [1]
+notifications_service  | INFO:     Waiting for application startup.
+notifications_service  | INFO:     Application startup complete.
+notifications_service  | INFO:     Uvicorn running on http://0.0.0.0:8090 (Press CTRL+C to quit)
+notifications_service  | 2026-11-30 02:48:41,921 ERROR aiormq.connection: error when creating transport: <AMQPConnectionError: (111, 'Connection refused')>
+notifications_service  | 2026-11-30 02:48:41,921 INFO aio_pika.robust_connection: Connection to amqp://undesparche:******@rabbitmq:5672/ closed. Reconnecting after 5 seconds.
+notifications_service  | 2026-11-30 02:48:41,922 ERROR app.consumer: No se pudo conectar a RabbitMQ; reintentando en 5 s
+notifications_service  | Traceback (most recent call last):
+notifications_service  |   File "/usr/local/lib/python3.13/site-packages/aiormq/connection.py", line 328, in create
+notifications_service  |     return await asyncio.open_connection(
+notifications_service  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+notifications_service  |         host=url.host, port=url.port, ssl=None, **kwargs,
+notifications_service  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+notifications_service  |     )
+notifications_service  |     ^
+notifications_service  |   File "/usr/local/lib/python3.13/asyncio/streams.py", line 48, in open_connection
+notifications_service  |     transport, _ = await loop.create_connection(
+notifications_service  |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+notifications_service  |         lambda: protocol, host, port, **kwds)
+notifications_service  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+notifications_service  |   File "uvloop/loop.pyx", line 2040, in create_connection
+notifications_service  |   File "uvloop/loop.pyx", line 2017, in uvloop.loop.Loop.create_connection
+notifications_service  |     await waiter
+notifications_service  | ConnectionRefusedError: [Errno 111] Connection refused
+notifications_service  | 
+notifications_service  | The above exception was the direct cause of the following exception:
+notifications_service  | 
+notifications_service  | Traceback (most recent call last):
+notifications_service  |   File "/app/app/consumer.py", line 46, in run
+notifications_service  |     await self._setup()
+notifications_service  |   File "/app/app/consumer.py", line 65, in _setup
+notifications_service  |     self._connection = await aio_pika.connect_robust(self._s.rabbitmq_url)
+notifications_service  |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+notifications_service  |   File "/usr/local/lib/python3.13/site-packages/aio_pika/robust_connection.py", line 445, in connect_robust
+notifications_service  |     await connection.connect(timeout=timeout)
+notifications_service  |   File "/usr/local/lib/python3.13/site-packages/aio_pika/robust_connection.py", line 238, in connect
+notifications_service  |     await self.__fail_fast_future
+notifications_service  |   File "/usr/local/lib/python3.13/site-packages/aio_pika/robust_connection.py", line 168, in __connection_factory
+notifications_service  |     await self.__connect_transport()
+notifications_service  |   File "/usr/local/lib/python3.13/site-packages/aio_pika/robust_connection.py", line 213, in __connect_transport
+notifications_service  |     await Connection.connect(self, self.__connect_timeout)
+notifications_service  |   File "/usr/local/lib/python3.13/site-packages/aio_pika/connection.py", line 166, in connect
+notifications_service  |     self.transport = await UnderlayConnection.connect(
+notifications_service  |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+notifications_service  |     ...<4 lines>...
+notifications_service  |     )
+notifications_service  |     ^
+notifications_service  |   File "/usr/local/lib/python3.13/site-packages/aio_pika/abc.py", line 866, in connect
+notifications_service  |     connection = await cls.make_connection(
+notifications_service  |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^
+notifications_service  |     ...<3 lines>...
+notifications_service  |     )
+notifications_service  |     ^
+notifications_service  |   File "/usr/local/lib/python3.13/site-packages/aio_pika/abc.py", line 850, in make_connection
+notifications_service  |     connection: aiormq.abc.AbstractConnection = await asyncio.wait_for(
+notifications_service  |                                                 ^^^^^^^^^^^^^^^^^^^^^^^
+notifications_service  |     ...<2 lines>...
+notifications_service  |     )
+notifications_service  |     ^
+notifications_service  |   File "/usr/local/lib/python3.13/asyncio/tasks.py", line 514, in wait_for
+notifications_service  |     return await fut
+notifications_service  |            ^^^^^^^^^
+notifications_service  |   File "/usr/local/lib/python3.13/site-packages/aiormq/connection.py", line 1111, in __connect
+notifications_service  |     await self.connection.connect()
+notifications_service  |   File "/usr/local/lib/python3.13/site-packages/aiormq/base.py", line 215, in wrap
+notifications_service  |     return await self.create_task(func(self, *args, **kwargs))
+notifications_service  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+notifications_service  |   File "/usr/local/lib/python3.13/site-packages/aiormq/abc.py", line 42, in __inner
+notifications_service  |     return await self.task
+notifications_service  |            ^^^^^^^^^^^^^^^
+notifications_service  |   File "/usr/local/lib/python3.13/site-packages/aiormq/connection.py", line 556, in connect
+notifications_service  |     raise e
+notifications_service  |   File "/usr/local/lib/python3.13/site-packages/aiormq/connection.py", line 545, in connect
+notifications_service  |     reader, writer = await self._transport_factory.create(
+notifications_service  |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+notifications_service  |     ...<7 lines>...
+notifications_service  |     )
+notifications_service  |     ^
+notifications_service  |   File "/usr/local/lib/python3.13/site-packages/aiormq/connection.py", line 332, in create
+notifications_service  |     raise AMQPConnectionError(*e.args) from e
+notifications_service  | aiormq.exceptions.AMQPConnectionError: [Errno 111] Connection refused
+notifications_service  | 2026-11-30 02:48:46,967 INFO app.consumer: Consumer listo en 'notifications.email' (dry_run=True, sandbox_to=None)
+notifications_service  | 2026-11-30 02:50:21,613 INFO app.mailer: [DRY-RUN] to=sec-test@unal.edu.co subject='[SEC-EVIDENCE] Prueba final ha finalizado' (html 1079 bytes)
+notifications_service  | 2026-11-30 02:50:21,613 INFO app.consumer: Procesado sec-evidence-final-1 type=event.finished enviados=1 fallas_temporales=0 fallas_permanentes=0

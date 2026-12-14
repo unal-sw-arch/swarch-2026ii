@@ -1,0 +1,1 @@
+Discarded: the Mac entered Idle Sleep (on battery) at 2026-12-07 09:42:53 -0500 and woke at 09:48:18 during this run (pmset -g log). Resource samples stop between t=32 s and t=360 s and JMeter recorded 822 samples in 5.5 min. Not a system behavior: repeated with caffeinate.

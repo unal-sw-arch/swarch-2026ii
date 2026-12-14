@@ -2,19 +2,18 @@
 
 ## 3.1. Artifact
 
-
 ### Team
 
 **Grupo F - Nexo play**
 
 #### Full names of the team members
 
-| Integrante | Frente de referencia |
-| --- | --- |
-| Cristian Steven Motta Ojeda | Interactions Service e Interaction Worker |
-| Juan Jose Martin | Integración y despliegue, en coordinación con el equipo |
-| Camilo Andrés Medina Sánchez | Embeddings API y perfiles vectoriales |
-| Nicolas Andrés Bolaños Fernandez | Recommendation Service y personalización |
+| Integrante                       | Frente de referencia                                    |
+| -------------------------------- | ------------------------------------------------------- |
+| Cristian Steven Motta Ojeda      | Interactions Service e Interaction Worker               |
+| Juan Jose Martin                 | Integración y despliegue, en coordinación con el equipo |
+| Camilo Andrés Medina Sánchez     | Embeddings API y perfiles vectoriales                   |
+| Nicolas Andrés Bolaños Fernandez | Recommendation Service y personalización                |
 
 ### Software System
 
@@ -53,32 +52,30 @@ El producto permite publicar contenido y recuperarlo para reproducción, y añad
 
 ##### Description of architectural elements and relations
 
-| Componente | Responsabilidad y relación |
-| --- | --- |
-| Frontend (`frontend`) | Presenta acceso, carga, catálogo, reproductor e interacciones. Consulta el API Gateway y recibe HLS directamente de Streaming. |
-| API Gateway (`api-gateway`) | Verifica la identidad y dirige solicitudes HTTP a Auth, Processing, Interactions y Recommendation. |
-| Auth Service (`auth-service`) | Gestiona registro e inicio de sesión, conserva cuentas en Users DB y se integra con Google cuando se habilita OAuth. |
-| Processing Service (`processing-service`) | Guarda metadatos en Metadata DB y originales en Videos DB. Registra trabajos de transcodificación y envía una copia de los metadatos a Embeddings. |
-| Job Dispatcher (`job-dispatcher`) | Recupera trabajos pendientes de Metadata DB, los publica en el canal de transcodificación y recupera trabajos cuyo plazo de ejecución venció. |
-| Encoder Worker (`encoder-worker`) | Consume trabajos de transcodificación, genera HLS y miniaturas con FFmpeg, guarda archivos en Videos DB y actualiza el estado en Metadata DB. |
-| Embeddings Dispatcher (`embeddings-dispatcher`) | Recupera de Metadata DB las notificaciones pendientes y reintenta su entrega HTTP a Embeddings. |
-| Streaming Service (`streaming-service`) | Consulta Metadata DB para servir el catálogo, recupera HLS y miniaturas de Videos DB y utiliza Streaming Cache para las listas de reproducción. |
-| Interactions Service (`interactions-service`) | Recibe reproducciones, likes y comentarios, valida el video en Metadata DB y publica eventos en Interaction Broker. Consulta Interactions DB para mostrar likes y comentarios. |
-| Interaction Worker (`interaction-worker`) | Consume eventos, los conserva en Interactions DB y envía a Embeddings el resumen acumulado del usuario al completar diez eventos nuevos desde la última actualización confirmada. |
-| Embeddings API (`embeddings-service`) | Genera vectores de videos y perfiles de usuarios, los guarda en Qdrant y conserva estado de recuperación en diarios SQLite locales. Recibe metadatos de Processing y resúmenes del Interaction Worker. |
-| Recommendation Service (`recommendation-service`) | Consulta los vectores de usuario y video en Qdrant, verifica disponibilidad en Metadata DB y devuelve recomendaciones ordenadas al Gateway. |
-| Transcoding Broker | Canal de RabbitMQ que entrega trabajos al Encoder Worker. Comparte el servidor `transcoding-broker` con el canal de interacciones. |
-| Interaction Broker | Canal de RabbitMQ que entrega eventos de Interactions Service al Interaction Worker, mediante exchanges y colas separados del flujo de transcodificación. |
-| Metadata DB (`metadataba-db`) | PostgreSQL para metadatos, estados de procesamiento, trabajos y notificaciones pendientes de embeddings. Lo utilizan Processing, dispatchers, Encoder, Streaming, Interactions y Recommendation. |
-| Users DB (`users-db`) | PostgreSQL para cuentas y credenciales, utilizado por Auth Service. |
-| Videos DB (`videos-db`) | MinIO para originales, segmentos HLS y miniaturas. Processing y Encoder escriben objetos; Streaming los recupera para entregarlos al navegador. |
-| Streaming Cache (`redis`) | Conserva listas de reproducción en caché para reducir lecturas repetidas desde Streaming. |
-| Interactions DB (`interactions-db`) | MongoDB para eventos, likes, comentarios y estado de actualización de perfiles. El Worker persiste la actividad y el servicio de interacciones consulta sus resultados. |
-| Metadata Embeddings DB (`video_embeddings`) | Colección de Qdrant que asocia cada UUID de video con su vector y datos adicionales. Embeddings la actualiza y Recommendation la consulta. |
-| User Embeddings DB (`user_embeddings`) | Colección de Qdrant con los perfiles vectoriales de usuarios. Embeddings la actualiza y Recommendation la consulta; comparte la instancia `qdrant` y el endpoint REST con `video_embeddings`. |
-| Google Identity | Proveedor externo de identidad que se comunica con Auth Service mediante OAuth 2.0 cuando se habilita el acceso con Google. |
-
-
+| Componente                                        | Responsabilidad y relación                                                                                                                                                                             |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Frontend (`frontend`)                             | Presenta acceso, carga, catálogo, reproductor e interacciones. Consulta el API Gateway y recibe HLS directamente de Streaming.                                                                         |
+| API Gateway (`api-gateway`)                       | Verifica la identidad y dirige solicitudes HTTP a Auth, Processing, Interactions y Recommendation.                                                                                                     |
+| Auth Service (`auth-service`)                     | Gestiona registro e inicio de sesión, conserva cuentas en Users DB y se integra con Google cuando se habilita OAuth.                                                                                   |
+| Processing Service (`processing-service`)         | Guarda metadatos en Metadata DB y originales en Videos DB. Registra trabajos de transcodificación y envía una copia de los metadatos a Embeddings.                                                     |
+| Job Dispatcher (`job-dispatcher`)                 | Recupera trabajos pendientes de Metadata DB, los publica en el canal de transcodificación y recupera trabajos cuyo plazo de ejecución venció.                                                          |
+| Encoder Worker (`encoder-worker`)                 | Consume trabajos de transcodificación, genera HLS y miniaturas con FFmpeg, guarda archivos en Videos DB y actualiza el estado en Metadata DB.                                                          |
+| Embeddings Dispatcher (`embeddings-dispatcher`)   | Recupera de Metadata DB las notificaciones pendientes y reintenta su entrega HTTP a Embeddings.                                                                                                        |
+| Streaming Service (`streaming-service`)           | Consulta Metadata DB para servir el catálogo, recupera HLS y miniaturas de Videos DB y utiliza Streaming Cache para las listas de reproducción.                                                        |
+| Interactions Service (`interactions-service`)     | Recibe reproducciones, likes y comentarios, valida el video en Metadata DB y publica eventos en Interaction Broker. Consulta Interactions DB para mostrar likes y comentarios.                         |
+| Interaction Worker (`interaction-worker`)         | Consume eventos, los conserva en Interactions DB y envía a Embeddings el resumen acumulado del usuario al completar diez eventos nuevos desde la última actualización confirmada.                      |
+| Embeddings API (`embeddings-service`)             | Genera vectores de videos y perfiles de usuarios, los guarda en Qdrant y conserva estado de recuperación en diarios SQLite locales. Recibe metadatos de Processing y resúmenes del Interaction Worker. |
+| Recommendation Service (`recommendation-service`) | Consulta los vectores de usuario y video en Qdrant, verifica disponibilidad en Metadata DB y devuelve recomendaciones ordenadas al Gateway.                                                            |
+| Transcoding Broker                                | Canal de RabbitMQ que entrega trabajos al Encoder Worker. Comparte el servidor `transcoding-broker` con el canal de interacciones.                                                                     |
+| Interaction Broker                                | Canal de RabbitMQ que entrega eventos de Interactions Service al Interaction Worker, mediante exchanges y colas separados del flujo de transcodificación.                                              |
+| Metadata DB (`metadataba-db`)                     | PostgreSQL para metadatos, estados de procesamiento, trabajos y notificaciones pendientes de embeddings. Lo utilizan Processing, dispatchers, Encoder, Streaming, Interactions y Recommendation.       |
+| Users DB (`users-db`)                             | PostgreSQL para cuentas y credenciales, utilizado por Auth Service.                                                                                                                                    |
+| Videos DB (`videos-db`)                           | MinIO para originales, segmentos HLS y miniaturas. Processing y Encoder escriben objetos; Streaming los recupera para entregarlos al navegador.                                                        |
+| Streaming Cache (`redis`)                         | Conserva listas de reproducción en caché para reducir lecturas repetidas desde Streaming.                                                                                                              |
+| Interactions DB (`interactions-db`)               | MongoDB para eventos, likes, comentarios y estado de actualización de perfiles. El Worker persiste la actividad y el servicio de interacciones consulta sus resultados.                                |
+| Metadata Embeddings DB (`video_embeddings`)       | Colección de Qdrant que asocia cada UUID de video con su vector y datos adicionales. Embeddings la actualiza y Recommendation la consulta.                                                             |
+| User Embeddings DB (`user_embeddings`)            | Colección de Qdrant con los perfiles vectoriales de usuarios. Embeddings la actualiza y Recommendation la consulta; comparte la instancia `qdrant` y el endpoint REST con `video_embeddings`.          |
+| Google Identity                                   | Proveedor externo de identidad que se comunica con Auth Service mediante OAuth 2.0 cuando se habilita el acceso con Google.                                                                            |
 
 ##### Description of architectural styles and patterns used
 
@@ -105,7 +102,6 @@ La propuesta sitúa el sistema en una máquina local con Docker y organiza prese
 - Un host local como alcance de demostración.
 - Réplicas estáticas de Workers como mecanismo de ampliación, sin prometer autoscaling ni alta disponibilidad.
 
-
 #### Layered Structure
 
 ##### Layered View
@@ -114,14 +110,14 @@ La propuesta sitúa el sistema en una máquina local con Docker y organiza prese
 
 ##### Description of architectural elements and relations
 
-| Capa | Responsabilidad |
-| --- | --- |
-| L1 — Presentation | Experiencia del usuario |
-| L2 — Orchestration | Entrada y enrutamiento de solicitudes |
-| L3 — Business Logic | Funciones de acceso, videos, interacciones y personalización |
-| L4 — Async communication | Transporte de tareas y eventos |
-| L5 — Async Logic | Ejecución de trabajo en segundo plano |
-| L6 — Data | Datos originales, eventos, caché, objetos y vectores |
+| Capa                     | Responsabilidad                                              |
+| ------------------------ | ------------------------------------------------------------ |
+| L1 — Presentation        | Experiencia del usuario                                      |
+| L2 — Orchestration       | Entrada y enrutamiento de solicitudes                        |
+| L3 — Business Logic      | Funciones de acceso, videos, interacciones y personalización |
+| L4 — Async communication | Transporte de tareas y eventos                               |
+| L5 — Async Logic         | Ejecución de trabajo en segundo plano                        |
+| L6 — Data                | Datos originales, eventos, caché, objetos y vectores         |
 
 Google aparece como proveedor externo. El acceso directo del navegador a Streaming y la llamada del Worker a Embeddings están permitidos.
 
@@ -137,14 +133,14 @@ El sistema organiza las responsabilidades en capas que colaboran mediante servic
 
 ##### Description of architectural elements and relations
 
-| Subsistema | Aporte a la entrega |
-| --- | --- |
-| UI | Carga, catálogo, reproductor e interacción visible |
-| Identity and Access | Cuentas, JWT y acceso Google opcional |
-| Video Management | Ingesta, transformación, catálogo y entrega |
-| Interaction Management | Recibir, persistir y consultar actividad |
-| Recommendation | Generar representaciones, perfilar y recuperar similitud |
-| Infrastructure | Datos, caché, mensajería y entrada de solicitudes |
+| Subsistema             | Aporte a la entrega                                      |
+| ---------------------- | -------------------------------------------------------- |
+| UI                     | Carga, catálogo, reproductor e interacción visible       |
+| Identity and Access    | Cuentas, JWT y acceso Google opcional                    |
+| Video Management       | Ingesta, transformación, catálogo y entrega              |
+| Interaction Management | Recibir, persistir y consultar actividad                 |
+| Recommendation         | Generar representaciones, perfilar y recuperar similitud |
+| Infrastructure         | Datos, caché, mensajería y entrada de solicitudes        |
 
 Los seis subsistemas tienen correspondencia identificable en el repositorio. Un subsistema funcional puede repartirse entre servicios; el dibujo no exige una carpeta o contenedor por cada caja.
 
@@ -206,3 +202,13 @@ docker compose config --quiet
 docker compose build
 docker compose up -d --no-build
 ```
+
+## Laboratorio 5 — Throttling de recomendaciones
+
+El API Gateway aplica un throttle por capacidad a `/api/recommendations`
+(token bucket de 300 req/s, ráfaga 50, máximo 64 peticiones en curso, `429` con
+`Retry-After`). Consultar [lab05_throttling/README.md](lab05_throttling/README.md)
+para el escenario, los diagramas, la configuración y los resultados, y
+[lab05_throttling/VALIDATION.md](lab05_throttling/VALIDATION.md) para la
+validación. Datos, análisis y gráficas en
+[performance_lab05_throttling/](performance_lab05_throttling/).

@@ -1,0 +1,9 @@
+# T2 — catalog → mongo:27017 (otra base de dominio, otra red)
+# fecha: 2026-11-30T06:16:23Z  modo: baseline
+# origen: namespace de red del servicio 'catalog'  destino: mongo:27017
+# comando: docker run --rm -i --network container:<catalog> --entrypoint bash <imagen postgres del proyecto> -s  (HOST=mongo PORT=27017; getent + /dev/tcp, timeout 5 s)
+ATTEMPT 1 rc=2 class=DNS_FAIL t=0.217
+ATTEMPT 2 rc=2 class=DNS_FAIL t=0.107
+ATTEMPT 3 rc=2 class=DNS_FAIL t=0.196
+ATTEMPT 4 rc=2 class=DNS_FAIL t=0.204
+ATTEMPT 5 rc=2 class=DNS_FAIL t=0.100

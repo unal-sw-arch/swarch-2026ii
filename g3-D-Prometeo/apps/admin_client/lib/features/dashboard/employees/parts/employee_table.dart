@@ -41,7 +41,7 @@ class _EmployeeTable extends StatelessWidget {
             _EmployeeRow(
               spanish: spanish,
               employee: employee,
-              onTap: () => onTap(employee),
+              onTap: employee.active ? () => onTap(employee) : null,
             ),
         ],
       ),
@@ -63,6 +63,7 @@ class _EmployeeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final active = employee?.active ?? true;
     final row = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 17),
       child: Row(
@@ -111,20 +112,37 @@ class _EmployeeRow extends StatelessWidget {
                   : _RoleChip(role: employee!.role),
             ),
           ),
-          if (!header)
+          Expanded(
+            flex: 3,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: header
+                  ? Text(spanish ? 'Estado' : 'Status', style: _headerStyle)
+                  : _StatusChip(
+                      key: ValueKey('employee-status-${employee!.id}'),
+                      spanish: spanish,
+                      active: active,
+                    ),
+            ),
+          ),
+          if (!header && active)
             const Icon(Icons.chevron_right_rounded, color: _muted, size: 19),
         ],
       ),
     );
     return Material(
+      key: employee == null ? null : ValueKey('employee-row-${employee!.id}'),
       color: header ? const Color(0xFFFAFAF9) : Colors.white,
       child: InkWell(
         onTap: onTap,
-        child: Column(
-          children: [
-            row,
-            const Divider(height: 1, color: Color(0xFFE4E6E8)),
-          ],
+        child: Opacity(
+          opacity: active ? 1 : .55,
+          child: Column(
+            children: [
+              row,
+              const Divider(height: 1, color: Color(0xFFE4E6E8)),
+            ],
+          ),
         ),
       ),
     );
@@ -157,6 +175,31 @@ class _RoleChip extends StatelessWidget {
     child: Text(
       role,
       style: const TextStyle(color: Color(0xFF59634D), fontSize: 11),
+    ),
+  );
+}
+
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({super.key, required this.spanish, required this.active});
+  final bool spanish;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    decoration: BoxDecoration(
+      color: active ? const Color(0xFFE4EED8) : const Color(0xFFF0E1E1),
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(
+      active
+          ? (spanish ? 'Activo' : 'Active')
+          : (spanish ? 'Inactivo' : 'Inactive'),
+      style: TextStyle(
+        color: active ? const Color(0xFF59634D) : const Color(0xFF8A4B4B),
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+      ),
     ),
   );
 }

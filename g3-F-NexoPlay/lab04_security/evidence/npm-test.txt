@@ -1,0 +1,17 @@
+ok 1 - real HTTP traffic is filtered before proxying; authentication, CORS and metrics remain intact
+ok 2 - invalid WAF configuration prevents Gateway startup
+ok 3 - the deployment validator obtains metrics over HTTP and checks concurrent business responses
+ok 4 - allows the limit, blocks the excess before next(), and isolates another IP
+ok 5 - Retry-After decreases, repeated blocks do not extend the penalty, and access recovers
+ok 6 - a block survives a window reset until the full penalty has elapsed
+ok 7 - an elapsed window replenishes the quota without requiring a block
+ok 8 - forwarded headers cannot evade a block and IPv4 mapped addresses share a quota
+ok 9 - client state is bounded, known clients continue, and expired entries free capacity
+ok 10 - all rate settings fail closed at construction for invalid numbers and empty values
+ok 11 - resource settings reject invalid budgets, intervals and inverted thresholds
+ok 12 - CPU uses interval deltas and the configured CPU budget; alerts transition and recover
+ok 13 - the validator counts only timely successful business responses
+ok 14 - acceptance fails for lost legitimate traffic, critical resources, missing alerts or samples
+# tests 14
+# pass 14
+# fail 0

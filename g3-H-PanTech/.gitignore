@@ -12,6 +12,7 @@ dist/
 # Entorno
 .env
 .env.p2
+.env.lab5
 
 # Prototipo 2
 .next/
@@ -19,3 +20,15 @@ dist/
 bin/
 obj/
 *.pem
+
+# Log local de JMeter
+jmeter.log
+
+# Resultados JMeter del Laboratorio 5 (evidencia pesada).
+# Se versionan el resumen (summary.csv) y las gráficas; los .jtl crudos y los
+# reportes HTML se conservan fuera del repositorio o como adjuntos del PDF.
+results/*.jtl
+results/html/
+
+# CSV de usuarios generado por setup-data.py
+tests/performance/data/users-bulk.csv

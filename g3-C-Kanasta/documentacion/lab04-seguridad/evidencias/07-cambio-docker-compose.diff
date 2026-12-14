@@ -1,0 +1,149 @@
+--- a/codigo/docker-compose.yml (antes)
++++ b/codigo/docker-compose.yml (después)
+@@ -1,10 +1,26 @@
+ name: kanasta
+ 
+-# Two networks: the front-ends can only reach the API Gateway;
+-# the services, the broker and the databases live behind it.
++# Network segmentation (security pattern):
++# - public: the only zone with published ports (front-ends and API Gateway).
++# - services: the gateway and the logic services, no Internet access.
++# - messaging: only the services that publish or consume events.
++# - data-*: one private network per database, shared only with its owner service.
++# - egress: Internet access, only for the Notifications Service (Resend API).
+ networks:
+-  frontend:
+-  backend:
++  public:
++  services:
++    internal: true
++  messaging:
++    internal: true
++  data-catalog:
++    internal: true
++  data-accounts:
++    internal: true
++  data-orders:
++    internal: true
++  data-notifications:
++    internal: true
++  egress:
+ 
+ volumes:
+   catalog-data:
+@@ -22,7 +38,7 @@
+       TZ: America/Bogota
+     ports:
+       - "8080:8080"
+-    networks: [frontend]
++    networks: [public]
+     depends_on: [api-gateway]
+ 
+   admin-desktop:
+@@ -32,7 +48,7 @@
+       TZ: America/Bogota
+     ports:
+       - "6080:6080"
+-    networks: [frontend]
++    networks: [public]
+     depends_on: [api-gateway]
+ 
+   # ---------- communication ----------
+@@ -46,14 +62,12 @@
+       NOTIFICATIONS_URL: http://notifications-service:8005
+     ports:
+       - "8000:8000"
+-    networks: [frontend, backend]
++    networks: [public, services]
+     depends_on: [catalog-service, orders-service, image-provider, accounts-service, notifications-service]
+ 
+   message-broker:
+     image: rabbitmq:3-management
+-    ports:
+-      - "15672:15672"
+-    networks: [backend]
++    networks: [messaging]
+     healthcheck:
+       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+       interval: 10s
+@@ -64,7 +78,7 @@
+     build: ./catalog-service
+     environment:
+       DATABASE_URL: postgresql://kanasta:kanasta@catalog-db:5432/catalog
+-    networks: [backend]
++    networks: [services, data-catalog]
+     depends_on:
+       catalog-db:
+         condition: service_healthy
+@@ -76,7 +90,7 @@
+       MONGO_DB: orders
+       CATALOG_URL: http://catalog-service:8001/api/catalog
+       RABBITMQ_URL: amqp://guest:guest@message-broker:5672
+-    networks: [backend]
++    networks: [services, messaging, data-orders]
+     depends_on:
+       orders-db:
+         condition: service_healthy
+@@ -92,7 +106,7 @@
+       DATABASE_USER: kanasta
+       DATABASE_PASSWORD: kanasta
+       RABBITMQ_HOST: message-broker
+-    networks: [backend]
++    networks: [services, messaging, data-accounts]
+     depends_on:
+       accounts-db:
+         condition: service_healthy
+@@ -106,7 +120,7 @@
+       MONGO_DB: notifications
+       RABBITMQ_URL: amqp://guest:guest@message-broker:5672/
+       CATALOG_URL: http://catalog-service:8001
+-    networks: [backend]
++    networks: [services, messaging, data-notifications, egress]
+     depends_on:
+       notifications-db:
+         condition: service_healthy
+@@ -119,7 +133,7 @@
+       IMAGES_DIR: /app/images
+     volumes:
+       - images-data:/app/images
+-    networks: [backend]
++    networks: [services]
+ 
+   # ---------- data ----------
+   catalog-db:
+@@ -131,7 +145,7 @@
+     volumes:
+       - ./catalog-service/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+       - catalog-data:/var/lib/postgresql/data
+-    networks: [backend]
++    networks: [data-catalog]
+     healthcheck:
+       test: ["CMD-SHELL", "pg_isready -U kanasta -d catalog"]
+       interval: 5s
+@@ -146,7 +160,7 @@
+     volumes:
+       - ./accounts-service/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+       - accounts-data:/var/lib/postgresql/data
+-    networks: [backend]
++    networks: [data-accounts]
+     healthcheck:
+       test: ["CMD-SHELL", "pg_isready -U kanasta -d accounts"]
+       interval: 5s
+@@ -157,7 +171,7 @@
+     volumes:
+       - ./orders-service/db/seed.js:/docker-entrypoint-initdb.d/seed.js:ro
+       - orders-data:/data/db
+-    networks: [backend]
++    networks: [data-orders]
+     healthcheck:
+       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+       interval: 5s
+@@ -167,7 +181,7 @@
+     image: mongo:7
+     volumes:
+       - notifications-data:/data/db
+-    networks: [backend]
++    networks: [data-notifications]
+     healthcheck:
+       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+       interval: 5s

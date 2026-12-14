@@ -1,0 +1,7 @@
+# Resource normalization for the REAL main application (no throttle).
+# Supply after the main checkout's compose.yaml: main does not limit the
+# Recommendation Service, and the after deployment gives it 1 CPU. Without
+# this overlay the before/after pair would not run on equal resources.
+services:
+  recommendation-service:
+    cpus: ${RECOMMENDATION_CPU_CORES:-1}

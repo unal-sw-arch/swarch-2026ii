@@ -102,7 +102,7 @@ Estos son los diez requisitos del documento del proyecto y la forma en que Panad
 
 | # | Requisito del documento | Cómo se cumple en Panadería Express |
 |---:|---|---|
-| 1 | Arquitectura distribuida | 12 contenedores independientes orquestados con Docker Compose y comunicados por la red `panaderia-net`; además, un cliente de escritorio KDS/POS. |
+| 1 | Arquitectura distribuida | 12 contenedores independientes orquestados con Docker Compose y comunicados por redes segmentadas por zona (`edge-net`, `app-net`, `data-net`, `cache-net`, `mq-net`); además, un cliente de escritorio KDS/POS. |
 | 2 | Al menos dos componentes de presentación, uno web | **Web SSR** (Next.js) para clientes y personal, y **KDS/POS** (Flutter) para cocina y despacho. |
 | 3 | El front-end web debe usar SSR | **Web SSR** se ejecuta con Node.js y renderiza en el servidor con Next.js; no es una SPA estática. |
 | 4 | Al menos cuatro componentes de lógica | **Identity Service**, **Order Service**, **Kitchen Service** y **Reporting Service** (más el **Worker** asíncrono). |
@@ -269,9 +269,13 @@ La vista C&C del Prototipo 2 muestra dos actores externos, dos componentes de pr
 
 ![Vista de despliegue - Prototipo 2](docs/tiers_despliegue%20P2.png)
 
-El despliegue del Prototipo 2 usa **12 contenedores** sobre Docker Compose y un **cliente de escritorio KDS/POS** que no se containeriza. Los contenedores comparten la red interna `panaderia-net`. `web-ssr` (:3000) y `api-gateway` (:8080) son las entradas de usuario; también se publican RabbitMQ (:15672) y RustFS (:9000 para S3 y :9001 para la consola). Los servicios de lógica y las bases de datos no se publican. El Compose local usa HTTP sin TLS; HTTPS requiere terminación TLS externa.
+El despliegue del Prototipo 2 usa **12 contenedores** sobre Docker Compose y un **cliente de escritorio KDS/POS** que no se containeriza. Los contenedores se distribuyen en redes segmentadas por zona: `edge-net` (presentación y borde), `app-net` (lógica), `data-net` (bases de datos y objetos), `cache-net` (Redis) y `mq-net` (RabbitMQ). `web-ssr` (:3000) y `api-gateway` (:8080) son las entradas de usuario; también se publican RabbitMQ (:15672) y RustFS (:9000 para S3 y :9001 para la consola). Los servicios de lógica y las bases de datos no se publican. El Compose local usa HTTP sin TLS; HTTPS requiere terminación TLS externa.
 
-**Elementos:** un host Docker, la red `panaderia-net`, 12 contenedores, siete volúmenes persistentes y dos clientes externos (navegador y KDS/POS de escritorio).
+> **Laboratorio 4:** la red única original fue reemplazada por segmentación por zonas para impedir el acceso lateral desde `web-ssr` a las bases de datos. Ver la guía y la evidencia en [`docs/lab4-seguridad/README.md`](docs/lab4-seguridad/README.md).
+
+> **Laboratorio 5 (rendimiento y escalabilidad):** se agregó el patrón **Load Balancer** con HAProxy delante de tres réplicas de `order-service`, más un experimento JMeter antes/después sobre el flujo real de pedidos. Ver la guía, el método y las evidencias en [`docs/lab5-performance/README.md`](docs/lab5-performance/README.md).
+
+**Elementos:** un host Docker, cinco redes por zona, 12 contenedores, siete volúmenes persistentes y dos clientes externos (navegador y KDS/POS de escritorio).
 
 **Relaciones:** el navegador accede a `web-ssr`; el KDS/POS accede al Gateway; `web-ssr` accede al Gateway por la red interna; el Gateway enruta a los servicios de lógica; los servicios acceden a los almacenes y a RabbitMQ; RustFS publica el endpoint S3 para descargas firmadas; los volúmenes se montan en PostgreSQL, MongoDB, Redis, RustFS y RabbitMQ.
 
@@ -462,7 +466,7 @@ El cliente crea, consulta y cancela sus propias reservas. La reserva queda asoci
 
 | # | Requisito | Evidencia en el diseño |
 |---:|---|---|
-| 1 | Arquitectura distribuida | 12 contenedores independientes en Docker Compose, red `panaderia-net` y un cliente de escritorio. |
+| 1 | Arquitectura distribuida | 12 contenedores independientes en Docker Compose, redes segmentadas por zona y un cliente de escritorio. |
 | 2 | Al menos dos componentes de presentación, uno web | `web-ssr` (Next.js) y `kds-pos` (Flutter). |
 | 3 | Front-end web con SSR | `web-ssr` ejecuta Next.js en Node.js y renderiza en el servidor. |
 | 4 | Al menos cuatro componentes de lógica | `identity-service`, `order-service`, `kitchen-service` y `reporting-service`; además, `worker`. |
