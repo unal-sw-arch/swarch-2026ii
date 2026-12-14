@@ -1,0 +1,23 @@
+WARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release
+WARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release
+WARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release
+WARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release
+Dec 07, 2026 2:52:06 PM java.util.prefs.FileSystemPreferences$1 run
+INFO: Created user preferences directory.
+Creating summariser <summary>
+Created the tree successfully using lab05_throttling/jmeter/recommendations.jmx
+Starting standalone test @ 2026 Dec 7 14:52:06 UTC (1796655126845)
+Waiting for possible Shutdown/StopTestNow/HeapDump/ThreadDump message on port 4445
+summary +   3696 in 00:00:23 =  160.5/s Avg:     9 Min:     4 Max:    90 Err:     0 (0.00%) Active: 307 Started: 307 Finished: 0
+summary +  10424 in 00:00:30 =  347.5/s Avg:   883 Min:     3 Max:  1582 Err:     0 (0.00%) Active: 400 Started: 400 Finished: 0
+summary =  14120 in 00:00:53 =  266.2/s Avg:   654 Min:     3 Max:  1582 Err:     0 (0.00%)
+summary +  10730 in 00:00:30 =  357.3/s Avg:  1117 Min:   925 Max:  1581 Err:     0 (0.00%) Active: 400 Started: 400 Finished: 0
+summary =  24850 in 00:01:23 =  299.2/s Avg:   854 Min:     3 Max:  1582 Err:     0 (0.00%)
+summary +  11007 in 00:00:30 =  367.0/s Avg:  1084 Min:   908 Max:  1447 Err:     0 (0.00%) Active: 400 Started: 400 Finished: 0
+summary =  35857 in 00:01:53 =  317.1/s Avg:   925 Min:     3 Max:  1582 Err:     0 (0.00%)
+summary +  11114 in 00:00:30 =  370.5/s Avg:  1074 Min:   914 Max:  1446 Err:     0 (0.00%) Active: 400 Started: 400 Finished: 0
+summary =  46971 in 00:02:23 =  328.3/s Avg:   960 Min:     3 Max:  1582 Err:     0 (0.00%)
+summary +   2990 in 00:00:08 =  373.5/s Avg:  1104 Min:   857 Max:  1297 Err:     0 (0.00%) Active: 0 Started: 400 Finished: 400
+summary =  49961 in 00:02:31 =  330.7/s Avg:   968 Min:     3 Max:  1582 Err:     0 (0.00%)
+Tidying up ...    @ 2026 Dec 7 14:54:38 UTC (1796655278031)
+... end of run

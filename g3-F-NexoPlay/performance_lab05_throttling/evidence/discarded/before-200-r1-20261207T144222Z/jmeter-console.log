@@ -1,0 +1,17 @@
+WARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release
+WARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release
+WARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release
+WARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release
+Dec 07, 2026 2:42:23 PM java.util.prefs.FileSystemPreferences$1 run
+INFO: Created user preferences directory.
+Creating summariser <summary>
+Created the tree successfully using lab05_throttling/jmeter/recommendations.jmx
+Starting standalone test @ 2026 Dec 7 14:42:23 UTC (1796654543676)
+Waiting for possible Shutdown/StopTestNow/HeapDump/ThreadDump message on port 4445
+summary +    153 in 00:00:06 =   24.5/s Avg:    10 Min:     4 Max:    76 Err:     0 (0.00%) Active: 42 Started: 42 Finished: 0
+summary +   3080 in 00:00:30 =  101.3/s Avg:   196 Min:     3 Max:  4684 Err:     0 (0.00%) Active: 200 Started: 200 Finished: 0
+summary =   3233 in 00:00:37 =   88.2/s Avg:   188 Min:     3 Max:  4684 Err:     0 (0.00%)
+summary +    822 in 00:05:29 =    2.5/s Avg:  2345 Min:   462 Max:  7597 Err:     0 (0.00%) Active: 0 Started: 200 Finished: 200
+summary =   4055 in 00:06:05 =   11.1/s Avg:   625 Min:     3 Max:  7597 Err:     0 (0.00%)
+Tidying up ...    @ 2026 Dec 7 14:48:29 UTC (1796654909015)
+... end of run

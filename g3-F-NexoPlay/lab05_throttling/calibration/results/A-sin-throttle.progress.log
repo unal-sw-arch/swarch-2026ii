@@ -1,0 +1,17 @@
+t=10s stage=0 sent=999 done=998 inFlight=1
+t=20s stage=0 sent=1999 done=1999 inFlight=0
+t=30s stage=1 sent=3000 done=2997 inFlight=4
+t=40s stage=1 sent=8999 done=6059 inFlight=2940
+t=50s stage=1 sent=15002 done=8999 inFlight=6004
+t=60s stage=1 sent=21008 done=15002 inFlight=6007
+t=70s stage=1 sent=27014 done=21008 inFlight=6006
+t=80s stage=1 sent=33036 done=27014 inFlight=6022
+t=91s stage=1 sent=38464 done=33036 inFlight=5433
+t=102s stage=1 sent=45910 done=38464 inFlight=7481
+t=114s stage=1 sent=52943 done=45925 inFlight=7077
+t=124s stage=2 sent=57433 done=52943 inFlight=4498
+t=134s stage=2 sent=58436 done=57773 inFlight=663
+t=144s stage=2 sent=59436 done=59436 inFlight=0
+t=154s stage=2 sent=60436 done=60436 inFlight=0
+t=164s stage=2 sent=61436 done=61420 inFlight=16
+t=174s stage=2 sent=62436 done=62436 inFlight=0

@@ -1,0 +1,73 @@
+{
+  "run_id": "after-300-r1-20261207T151157Z",
+  "phase": "after",
+  "condition": "throttle",
+  "users_target": 300,
+  "ramp_seconds": 30,
+  "steady_seconds": 120,
+  "repeat": 1,
+  "pacing_requests_per_minute_per_user": 60,
+  "created_utc": "2026-12-07T15:11:58.173Z",
+  "throttle_state": "enabled",
+  "deployment": {
+    "api_gateway": {
+      "image_id": "sha256:6735697f12ea565e9906b1442f4d555f86b637c7417902644e4888113f11da93",
+      "cpus": 1
+    },
+    "recommendation_service": {
+      "image_id": "sha256:27c990a1c85f99bfc2cdbe7b9542e2adaa1ccd596975dd7620da5b41a1a31bc2",
+      "cpus": 1
+    }
+  },
+  "git": {
+    "checkout_head": "4b92cf78ce38668f709124cb2bb793f53e4b4446",
+    "main_head": "c4a912d48f05ee4ad9e0e95e9663f9c5065e74f4",
+    "working_tree_status": [
+      " M README.md",
+      "R  lab05_throttling/scripts/loadgen.mjs -> lab05_throttling/calibration/loadgen.mjs",
+      "R  lab05_throttling/results/A-sin-throttle.progress.log -> lab05_throttling/calibration/results/A-sin-throttle.progress.log",
+      "R  lab05_throttling/results/A-sin-throttle.report.json -> lab05_throttling/calibration/results/A-sin-throttle.report.json",
+      "R  lab05_throttling/results/A-sin-throttle.stats.csv -> lab05_throttling/calibration/results/A-sin-throttle.stats.csv",
+      "R  lab05_throttling/results/A-sin-throttle.summary.md -> lab05_throttling/calibration/results/A-sin-throttle.summary.md",
+      "R  lab05_throttling/results/B-con-throttle.gateway-health.json -> lab05_throttling/calibration/results/B-con-throttle.gateway-health.json",
+      "R  lab05_throttling/results/B-con-throttle.progress.log -> lab05_throttling/calibration/results/B-con-throttle.progress.log",
+      "R  lab05_throttling/results/B-con-throttle.report.json -> lab05_throttling/calibration/results/B-con-throttle.report.json",
+      "R  lab05_throttling/results/B-con-throttle.stats.csv -> lab05_throttling/calibration/results/B-con-throttle.stats.csv",
+      "R  lab05_throttling/results/B-con-throttle.summary.md -> lab05_throttling/calibration/results/B-con-throttle.summary.md",
+      "R  lab05_throttling/results/calibracion.progress.log -> lab05_throttling/calibration/results/calibracion.progress.log",
+      "R  lab05_throttling/results/calibracion.report.json -> lab05_throttling/calibration/results/calibracion.report.json",
+      "R  lab05_throttling/results/calibracion.stats.csv -> lab05_throttling/calibration/results/calibracion.stats.csv",
+      "R  lab05_throttling/results/calibracion.summary.md -> lab05_throttling/calibration/results/calibracion.summary.md",
+      "RM lab05_throttling/scripts/run.sh -> lab05_throttling/calibration/run.sh",
+      "R  lab05_throttling/scripts/summarize.mjs -> lab05_throttling/calibration/summarize.mjs",
+      " M lab05_throttling/scripts/prepare.sh",
+      "?? .env.backup",
+      "?? Lab_05_Performance_Scalability_2026-II.pdf",
+      "?? docker/",
+      "?? lab05_throttling/README.md",
+      "?? lab05_throttling/VALIDATION.md",
+      "?? lab05_throttling/baseline.json",
+      "?? lab05_throttling/compose.baseline-resources.yaml",
+      "?? lab05_throttling/jmeter/",
+      "?? lab05_throttling/scripts/run-load-test.sh",
+      "?? lab05_throttling/scripts/run-series.sh",
+      "?? performance_lab05_throttling/",
+      "?? workshop_2/"
+    ]
+  },
+  "generator": "nexoplay-lab05-jmeter:local (JMeter 5.6.3), docker --cpus 2 --memory 2g, Docker network metadataba_public_zone, same host as the stack",
+  "plan_files": [
+    {
+      "file": "Dockerfile",
+      "sha256": "467584ce99cf71f008db0b6c97ffc079cd7592345ee1f94d858d63cbfdb8448a"
+    },
+    {
+      "file": "lab05.properties",
+      "sha256": "1894e6ca6e76c079671307291b41cdc743ccc25c9552310327e7b81750047abd"
+    },
+    {
+      "file": "recommendations.jmx",
+      "sha256": "083548f51b922a4a7eac914f56ebeebd13ca2d91fa1700ccc63b8c0bae411e45"
+    }
+  ]
+}
