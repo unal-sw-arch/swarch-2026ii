@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 from . import catalog
 from .config import Settings
-from .mailer import Mailer, OutgoingEmail, TransientEmailError
+from .mailer import DeferredEmailError, Mailer, OutgoingEmail, TransientEmailError
 from .rendering import render_email
 from .schemas import NotificationMessage
 
@@ -20,9 +20,11 @@ EXCHANGE = "notifications"
 DLX = "notifications.dlx"
 QUEUE = "notifications.email"
 RETRY_QUEUE = "notifications.email.retry"
+WAIT_QUEUE = "notifications.email.wait"
 DEAD_QUEUE = "notifications.email.dead"
 SEND_KEY = "email.send"
 RETRY_KEY = "email.retry"
+WAIT_KEY = "email.wait"
 DEAD_KEY = "email.dead"
 
 
@@ -67,21 +69,26 @@ class NotificationConsumer:
         await channel.set_qos(prefetch_count=self._s.prefetch)
 
         self._exchange = await channel.declare_exchange(EXCHANGE, ExchangeType.DIRECT, durable=True)
-        dlx = await channel.declare_exchange(DLX, ExchangeType.DIRECT, durable=True)
-        self._dlx = dlx
+        self._dlx = await channel.declare_exchange(DLX, ExchangeType.DIRECT, durable=True)
 
         queue = await channel.declare_queue(QUEUE, durable=True, arguments={
             "x-dead-letter-exchange": DLX, "x-dead-letter-routing-key": DEAD_KEY})
         await queue.bind(self._exchange, SEND_KEY)
 
-        # Cola de espera: el mensaje reposa RETRY_DELAY_MS y vuelve solo a la cola principal.
+        # Cola de espera por reintento: el mensaje reposa RETRY_DELAY_MS y vuelve a la cola principal.
         retry = await channel.declare_queue(RETRY_QUEUE, durable=True, arguments={
             "x-message-ttl": self._s.retry_delay_ms,
             "x-dead-letter-exchange": EXCHANGE, "x-dead-letter-routing-key": SEND_KEY})
         await retry.bind(self._exchange, RETRY_KEY)
 
+        # Cola de espera por breaker abierto: reposa lo que dure el cooldown, sin contar como reintento.
+        wait = await channel.declare_queue(WAIT_QUEUE, durable=True, arguments={
+            "x-message-ttl": int(self._s.breaker_cooldown_s * 1000),
+            "x-dead-letter-exchange": EXCHANGE, "x-dead-letter-routing-key": SEND_KEY})
+        await wait.bind(self._exchange, WAIT_KEY)
+
         dead = await channel.declare_queue(DEAD_QUEUE, durable=True)
-        await dead.bind(dlx, DEAD_KEY)
+        await dead.bind(self._dlx, DEAD_KEY)
 
         await queue.consume(self._on_message)
         self._ready = True
@@ -118,16 +125,20 @@ class NotificationConsumer:
         except Exception as exc:
             logger.exception("Error inesperado procesando %s", message.message_id)
             await self._retry_or_dead(message, retries, exc)
+            await message.ack()
             return
 
-        # Resultado por destinatario: solo se reintenta a quienes fallaron (SMTP/Brevo no tienen idempotencia)
         pairs = list(zip(notification.recipients, errors))
+        deferred = [(r, e) for r, e in pairs if isinstance(e, DeferredEmailError)]
         transient = [(r, e) for r, e in pairs if isinstance(e, TransientEmailError)]
-        permanent = [(r, e) for r, e in pairs if e is not None and not isinstance(e, TransientEmailError)]
-        logger.info("Procesado %s type=%s enviados=%d fallas_temporales=%d fallas_permanentes=%d",
+        permanent = [(r, e) for r, e in pairs
+                     if e is not None and not isinstance(e, (DeferredEmailError, TransientEmailError))]
+        logger.info("Procesado %s type=%s enviados=%d diferidos=%d fallas_temporales=%d fallas_permanentes=%d",
                     notification.message_id, notification.type,
-                    len(pairs) - len(transient) - len(permanent), len(transient), len(permanent))
+                    len(pairs) - len(deferred) - len(transient) - len(permanent),
+                    len(deferred), len(transient), len(permanent))
 
+        # Cada subconjunto de destinatarios sale por su propio camino; ninguno se duplica.
         if permanent:
             for r, e in permanent:
                 logger.error("Falla permanente para %s: %s", r.email, e)
@@ -136,7 +147,11 @@ class NotificationConsumer:
         if transient:
             await self._retry_or_dead(message, retries, "; ".join(f"{r.email}: {e}" for r, e in transient),
                                       body=self._subset(notification, [r for r, _ in transient]))
-            return
+        if deferred:
+            logger.warning("Brevo no disponible: %d correos diferidos %d s sin contar como reintento",
+                           len(deferred), self._s.breaker_cooldown_s)
+            await self._defer(message, self._subset(notification, [r for r, _ in deferred]))
+
         await message.ack()
 
     @staticmethod
@@ -153,11 +168,11 @@ class NotificationConsumer:
 
     async def _retry_or_dead(self, message: AbstractIncomingMessage, retries: int, reason,
                              body: bytes | None = None) -> None:
+        """Reintento con contador. No confirma el mensaje: lo hace quien llama."""
         body = body or message.body
         if retries >= self._s.max_retries:
             logger.error("Reintentos agotados (%d) -> DLQ (%s): %s", retries, message.message_id, reason)
             await self._publish_dead(body, message, reason)
-            await message.ack()
             return
         logger.warning("Falla temporal (%s). Reintento %d/%d en %d ms",
                        reason, retries + 1, self._s.max_retries, self._s.retry_delay_ms)
@@ -167,4 +182,12 @@ class NotificationConsumer:
                              delivery_mode=DeliveryMode.PERSISTENT, message_id=message.message_id,
                              headers={**(message.headers or {}), "x-retry-count": retries + 1}),
             routing_key=RETRY_KEY)
-        await message.ack()
+
+    async def _defer(self, message: AbstractIncomingMessage, body: bytes) -> None:
+        """Breaker abierto: reencola sin tocar x-retry-count. No confirma el mensaje."""
+        assert self._exchange is not None
+        await self._exchange.publish(
+            aio_pika.Message(body=body, content_type="application/json",
+                             delivery_mode=DeliveryMode.PERSISTENT, message_id=message.message_id,
+                             headers={**(message.headers or {})}),
+            routing_key=WAIT_KEY)
