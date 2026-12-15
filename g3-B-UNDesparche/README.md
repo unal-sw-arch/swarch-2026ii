@@ -70,6 +70,7 @@ Departamento de Ingeniería de Sistemas e Industrial\
         -   [Descripción de subsistemas y módulos](#descripción-de-subsistemas-y-módulos)
         -   [Responsabilidades de los módulos](#responsabilidades-de-los-módulos)
         -   [Dependencias entre módulos](#dependencias-entre-módulos)
+    -   [Tácticas y patrones aplicados por atributo de calidad](#tácticas-y-patrones-aplicados-por-atributo-de-calidad)
 -   [Guía de Despliegue y Ejecución](#guía-de-despliegue-y-ejecución)
     -   [Requisitos previos](#requisitos-previos)
     -   [Configuración de variables de entorno](#configuración-de-variables-de-entorno)
@@ -1066,7 +1067,7 @@ Solo se publican al host los puertos `5172` y `8000`. El servicio `brevo_fault` 
 
 ## Poblado y sembrado de la base de datos
 
-Antes de sembrar, las cinco cuentas institucionales de la tabla deben existir en el proyecto de Firebase Authentication. Cada persona puede iniciar sesión una vez con Google para crear su cuenta. Con los contenedores arriba y saludables, ejecuta el script para asignar roles y cargar eventos e implementos:
+Antes de sembrar, **las cinco cuentas institucionales de la tabla deben existir en el proyecto de Firebase Authentication**. Cada persona puede iniciar sesión una vez con Google para crear su cuenta. Con los contenedores arriba y saludables, ejecuta el script para asignar roles y cargar eventos e implementos:
 
 ```bash
 python seed_real_stack.py
