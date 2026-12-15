@@ -244,7 +244,7 @@ vuelta manual al activo original.
 | :--- | :--- |
 | **Source** | Falla de software: el proceso de reportes termina de forma inesperada. |
 | **Stimulus** | El servicio `reports` activo se cae mientras los meseros cierran pedidos y el administrador consulta métricas. |
-| **Artifact** | El servicio `reports`, su consumidor de `order.closed` y la ruta `/api/v1/reports` del gateway. |
+| **Artifact** | El servicio de reportes (`reports`). |
 | **Environment** | Operación normal con cobros continuos (150 ciclos de pedido y cobro con 2 clientes concurrentes). |
 | **Response** | Un monitor consulta `/api/v1/reports/health` cada 2 s. Tras 3 fallos seguidos arranca `reports-spare`, que estaba creado pero apagado, con el mismo alias de red `reports` y el mismo certificado. El gateway vuelve a resolver el nombre y le envía el tráfico. Al arrancar, el repuesto consume los `order.closed` acumulados en la cola durable. |
 | **Response measure** | Reportes disponibles otra vez en **≤ 30 s** desde la caída. **0 cobros fallidos** durante el incidente. **0 ventas perdidas**: los pedidos cerrados en PostgreSQL y las ventas en MongoDB coinciden en **≤ 60 s** después de restaurar el servicio. |
