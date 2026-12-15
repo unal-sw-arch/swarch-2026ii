@@ -218,6 +218,13 @@ siguió respondiendo, y el Deployment repuso la segunda réplica sin intervenci�
 manual. La prueba de continuidad cubre peticiones a `/health`, que consulta
 PostgreSQL. No mide pedidos, cobros ni la caída de un nodo.
 
+La liveness y la readiness de `operation` usan `/health`, que también consulta
+PostgreSQL. Si PostgreSQL cae, la readiness saca los Pods del Service, que es
+lo esperado, pero la liveness también falla y Kubernetes reinicia los Pods en
+bucle aunque el proceso esté sano. En estas pruebas PostgreSQL nunca cayó. La
+corrección recomendada es una liveness `tcpSocket` al puerto `8080`, dejando
+`/health` solo para la readiness.
+
 PostgreSQL tiene una sola réplica y usa `emptyDir`: si se recrea su Pod, se
 pierden los datos y se repite la inicialización. Ambos Pods de `operation`
 dependen de esa instancia. Los tres nodos de `kind` comparten un host y en

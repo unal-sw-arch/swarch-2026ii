@@ -23,7 +23,6 @@ date: Tue, 15 Dec 2026 00:08:17 GMT
 {"database":"ok","status":"ok"}=== Scale down to 2 replicas ===
 deployment.apps/operation scaled
 deployment "operation" successfully rolled out
-elapsed to scale down to 2 ready replicas: 0.097 s
 NAME        READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS   IMAGES                     SELECTOR
 operation   2/2     2            2           3m26s   operation    prometeo-operation:lab06   app.kubernetes.io/name=operation
 NAME                         READY   STATUS        RESTARTS   AGE   IP           NODE                     NOMINATED NODE   READINESS GATES
