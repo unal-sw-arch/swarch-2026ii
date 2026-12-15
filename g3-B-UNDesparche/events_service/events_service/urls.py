@@ -16,8 +16,11 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import include, path
+from events.health import health_live, health_ready
 
 urlpatterns = [
     # path("admin/", admin.site.urls),
+    path("health/live/", health_live, name="health-live"),
+    path("health/ready/", health_ready, name="health-ready"),
     path("events/", include("events.urls", namespace="events")),
 ]

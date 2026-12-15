@@ -17,6 +17,7 @@ import logging
 import math
 
 from django.utils import timezone
+from django.db import transaction
 
 from core.redis_client import get_client
 
@@ -42,6 +43,38 @@ def _ttl_until(moment) -> int | None:
     return ttl if ttl >= 1 else None
 
 
+def _replace_keys(event_id, event, client) -> None:
+    """Atomically replace an event's expiry keys in shared Redis."""
+    with client.pipeline(transaction=True) as pipe:
+        pipe.delete(_start_key(event_id), _end_key(event_id))
+        if event is not None and event.published and event.status not in _TERMINAL:
+            ttl_start = _ttl_until(event.datetime_start)
+            ttl_end = _ttl_until(event.datetime_end)
+            if ttl_start is not None:
+                pipe.set(_start_key(event_id), "1", ex=ttl_start)
+            if ttl_end is not None:
+                pipe.set(_end_key(event_id), "1", ex=ttl_end)
+        pipe.execute()
+
+
+def refresh_event(event_id, client=None) -> bool:
+    """Read the committed database state under a row lock before scheduling.
+
+    Views call this after commit. The lock serializes concurrent modifications
+    across both Events replicas until their Redis transaction has completed.
+    Return False on failure so the worker can defer the rest of the batch.
+    """
+    try:
+        client = client or get_client()
+        with transaction.atomic():
+            event = Event.objects.select_for_update().filter(pk=event_id).first()
+            _replace_keys(event_id, event, client)
+        return True
+    except Exception:
+        logger.exception("No se pudo actualizar la programación Redis del evento id=%s", event_id)
+        return False
+
+
 def reschedule_event(event, client=None) -> None:
     """Reescribe las claves de inicio y de fin según el estado actual del evento.
 
@@ -51,18 +84,7 @@ def reschedule_event(event, client=None) -> None:
     """
     client = client or get_client()
     try:
-        client.delete(_start_key(event.id), _end_key(event.id))
-
-        if not event.published or event.status in _TERMINAL:
-            return
-
-        ttl_start = _ttl_until(event.datetime_start)
-        if ttl_start is not None:
-            client.set(_start_key(event.id), "1", ex=ttl_start)
-
-        ttl_end = _ttl_until(event.datetime_end)
-        if ttl_end is not None:
-            client.set(_end_key(event.id), "1", ex=ttl_end)
+        _replace_keys(event.id, event, client)
     except Exception:
         logger.exception("No se pudo reprogramar el evento id=%s", event.id)
 
@@ -71,6 +93,8 @@ def clear_event(event_id, client=None) -> None:
     """Borra las claves de inicio y de fin de un evento (p. ej. al eliminarlo)."""
     client = client or get_client()
     try:
-        client.delete(_start_key(event_id), _end_key(event_id))
+        with client.pipeline(transaction=True) as pipe:
+            pipe.delete(_start_key(event_id), _end_key(event_id))
+            pipe.execute()
     except Exception:
         logger.exception("No se pudieron borrar las claves del evento id=%s", event_id)

@@ -76,7 +76,9 @@ services:
       - data
     volumes:
       - ./users_service:/app
-      - ./certs:/certs:ro
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/users.crt:/certs/users.crt:ro
+      - ./certs/users.key:/certs/users.key:ro
     healthcheck:
       # Handshake TLS completo presentando el propio cert del servicio como cert
       # de cliente (firmado por la CA, lo acepta --ssl-cert-reqs 2). Valida que el
@@ -88,13 +90,36 @@ services:
       start_period: 40s
     command: ["sh", "-c", "python manage.py migrate --noinput && exec uvicorn users_service.asgi:application --host 0.0.0.0 --port 8001 --ssl-certfile /certs/users.crt --ssl-keyfile /certs/users.key --ssl-ca-certs /certs/ca.crt --ssl-cert-reqs 2"]
 
-  events:
+  events-migrate:
     build: ./events_service
-    container_name: undesparche_events_service
-    restart: unless-stopped
+    container_name: undesparche_events_migrate
+    restart: "no"
     depends_on:
       db:
         condition: service_healthy
+    env_file:
+      - ./events_service/events_service/.env
+    environment:
+      DB_NAME: undesparche_events
+      DB_USER: undesparche
+      DB_PASSWORD: undesparche_pass
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_CONNECT_TIMEOUT_SECONDS: ${DB_CONNECT_TIMEOUT_SECONDS:-2}
+      ENABLE_BACKGROUND_TASKS: "0"
+    networks:
+      - data
+    volumes:
+      - ./events_service:/app
+    command: ["python", "manage.py", "migrate", "--noinput"]
+
+  events:
+    build: ./events_service
+    container_name: undesparche_events_1
+    restart: unless-stopped
+    depends_on:
+      events-migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
       certs-init:
@@ -107,6 +132,14 @@ services:
       DB_PASSWORD: undesparche_pass
       DB_HOST: db
       DB_PORT: "5432"
+      DB_CONNECT_TIMEOUT_SECONDS: ${DB_CONNECT_TIMEOUT_SECONDS:-2}
+      HEALTHCHECK_DB_TIMEOUT_MS: ${HEALTHCHECK_DB_TIMEOUT_MS:-1000}
+      EVENTS_INSTANCE_NAME: events-1
+      EVENTS_GUNICORN_WORKERS: ${EVENTS_GUNICORN_WORKERS:-2}
+      EVENTS_GUNICORN_WORKER_CLASS: ${EVENTS_GUNICORN_WORKER_CLASS:-gthread}
+      EVENTS_GUNICORN_THREADS: ${EVENTS_GUNICORN_THREADS:-4}
+      EVENTS_GUNICORN_TIMEOUT: ${EVENTS_GUNICORN_TIMEOUT:-30}
+      ENABLE_BACKGROUND_TASKS: "0"
       RABBITMQ_URL: amqp://undesparche:undesparche@rabbitmq:5672/%2F
       REDIS_URL: redis://redis:6379/0
       NOTIFICATIONS_ENABLED: ${NOTIFICATIONS_ENABLED:-true}
@@ -114,7 +147,7 @@ services:
     expose:
       - "8002"
     networks:
-      - backend
+      - events_backend
       - data
       - messaging
       - egress_events
@@ -122,16 +155,151 @@ services:
     volumes:
       - ./events_service:/app
       - ./events_service/firebase_credentials.json:/app/firebase_credentials.json:ro
-      - ./certs:/certs:ro
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/events.crt:/certs/events.crt:ro
+      - ./certs/events.key:/certs/events.key:ro
     healthcheck:
-      test: ["CMD", "python", "-c", "import ssl,socket; ctx=ssl.create_default_context(cafile='/certs/ca.crt'); ctx.load_cert_chain('/certs/events.crt','/certs/events.key'); s=ctx.wrap_socket(socket.create_connection(('events',8002),3), server_hostname='events'); s.close()"]
+      test: ["CMD", "python", "-c", "import ssl,socket; ctx=ssl.create_default_context(cafile='/certs/ca.crt'); ctx.load_cert_chain('/certs/events.crt','/certs/events.key'); s=ctx.wrap_socket(socket.create_connection(('127.0.0.1',8002),3), server_hostname='events'); s.close()"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 40s
-    # ENABLE_BACKGROUND_TASKS se exporta después de migrate, solo para el servidor:
-    # activa el hilo que avanza los estados de los eventos según la hora.
-    command: ["sh", "-c", "python manage.py migrate --noinput && export ENABLE_BACKGROUND_TASKS=1 && exec uvicorn events_service.asgi:application --host 0.0.0.0 --port 8002 --ssl-certfile /certs/events.crt --ssl-keyfile /certs/events.key --ssl-ca-certs /certs/ca.crt --ssl-cert-reqs 2"]
+    command:
+      - sh
+      - -c
+      - >-
+        exec gunicorn events_service.wsgi:application --bind 0.0.0.0:8002
+        --workers "${EVENTS_GUNICORN_WORKERS:-2}"
+        --worker-class "${EVENTS_GUNICORN_WORKER_CLASS:-gthread}"
+        --threads "${EVENTS_GUNICORN_THREADS:-4}"
+        --timeout "${EVENTS_GUNICORN_TIMEOUT:-30}"
+        --access-logfile - --error-logfile -
+        --certfile /certs/events.crt --keyfile /certs/events.key
+        --ca-certs /certs/ca.crt --cert-reqs 2
+
+  events-replica:
+    build: ./events_service
+    container_name: undesparche_events_2
+    restart: unless-stopped
+    depends_on:
+      events-migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      certs-init:
+        condition: service_completed_successfully
+    env_file:
+      - ./events_service/events_service/.env
+    environment:
+      DB_NAME: undesparche_events
+      DB_USER: undesparche
+      DB_PASSWORD: undesparche_pass
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_CONNECT_TIMEOUT_SECONDS: ${DB_CONNECT_TIMEOUT_SECONDS:-2}
+      HEALTHCHECK_DB_TIMEOUT_MS: ${HEALTHCHECK_DB_TIMEOUT_MS:-1000}
+      EVENTS_INSTANCE_NAME: events-2
+      EVENTS_GUNICORN_WORKERS: ${EVENTS_GUNICORN_WORKERS:-2}
+      EVENTS_GUNICORN_WORKER_CLASS: ${EVENTS_GUNICORN_WORKER_CLASS:-gthread}
+      EVENTS_GUNICORN_THREADS: ${EVENTS_GUNICORN_THREADS:-4}
+      EVENTS_GUNICORN_TIMEOUT: ${EVENTS_GUNICORN_TIMEOUT:-30}
+      ENABLE_BACKGROUND_TASKS: "0"
+      RABBITMQ_URL: amqp://undesparche:undesparche@rabbitmq:5672/%2F
+      REDIS_URL: redis://redis:6379/0
+      NOTIFICATIONS_ENABLED: ${NOTIFICATIONS_ENABLED:-true}
+      FIREBASE_STORAGE_BUCKET: ${FIREBASE_STORAGE_BUCKET:-undesparche.firebasestorage.app}
+    expose:
+      - "8002"
+    networks:
+      - events_backend
+      - data
+      - messaging
+      - egress_events
+      - cache
+    volumes:
+      - ./events_service:/app
+      - ./events_service/firebase_credentials.json:/app/firebase_credentials.json:ro
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/events.crt:/certs/events.crt:ro
+      - ./certs/events.key:/certs/events.key:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import ssl,socket; ctx=ssl.create_default_context(cafile='/certs/ca.crt'); ctx.load_cert_chain('/certs/events.crt','/certs/events.key'); s=ctx.wrap_socket(socket.create_connection(('127.0.0.1',8002),3), server_hostname='events'); s.close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    command:
+      - sh
+      - -c
+      - >-
+        exec gunicorn events_service.wsgi:application --bind 0.0.0.0:8002
+        --workers "${EVENTS_GUNICORN_WORKERS:-2}"
+        --worker-class "${EVENTS_GUNICORN_WORKER_CLASS:-gthread}"
+        --threads "${EVENTS_GUNICORN_THREADS:-4}"
+        --timeout "${EVENTS_GUNICORN_TIMEOUT:-30}"
+        --access-logfile - --error-logfile -
+        --certfile /certs/events.crt --keyfile /certs/events.key
+        --ca-certs /certs/ca.crt --cert-reqs 2
+
+  events-worker:
+    build: ./events_service
+    container_name: undesparche_events_worker
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      events-migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    env_file:
+      - ./events_service/events_service/.env
+    environment:
+      DB_NAME: undesparche_events
+      DB_USER: undesparche
+      DB_PASSWORD: undesparche_pass
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_CONNECT_TIMEOUT_SECONDS: ${DB_CONNECT_TIMEOUT_SECONDS:-2}
+      ENABLE_BACKGROUND_TASKS: "0"
+      RABBITMQ_URL: amqp://undesparche:undesparche@rabbitmq:5672/%2F
+      REDIS_URL: redis://redis:6379/0
+      NOTIFICATIONS_ENABLED: ${NOTIFICATIONS_ENABLED:-true}
+      FIREBASE_STORAGE_BUCKET: ${FIREBASE_STORAGE_BUCKET:-undesparche.firebasestorage.app}
+    networks:
+      - data
+      - messaging
+      - cache
+    volumes:
+      - ./events_service:/app
+    command: ["python", "manage.py", "run_event_state_worker"]
+
+  events-lb:
+    image: haproxy:3.2-alpine@sha256:7c37838c41c055e5105217cd118c26274a698c00d4a68c0b26271277f25c6b61
+    container_name: undesparche_events_lb
+    restart: unless-stopped
+    depends_on:
+      certs-init:
+        condition: service_completed_successfully
+    expose:
+      - "8080"
+    networks:
+      - backend
+      - events_backend
+    volumes:
+      - ./infra/load-balancer/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+      - ./infra/load-balancer/errors:/usr/local/etc/haproxy/errors:ro
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/events-lb.pem:/certs/events-lb.pem:ro
+      - ./certs/events-lb-client.pem:/certs/events-lb-client.pem:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8404/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
 
   inventory:
     build: ./inventory_service
@@ -167,7 +335,9 @@ services:
     volumes:
       - ./inventory_service:/app
       - ./inventory_service/firebase_credentials.json:/app/firebase_credentials.json:ro
-      - ./certs:/certs:ro
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/inventory.crt:/certs/inventory.crt:ro
+      - ./certs/inventory.key:/certs/inventory.key:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import ssl,socket; ctx=ssl.create_default_context(cafile='/certs/ca.crt'); ctx.load_cert_chain('/certs/inventory.crt','/certs/inventory.key'); s=ctx.wrap_socket(socket.create_connection(('inventory',8003),3), server_hostname='inventory'); s.close()"]
       interval: 10s
@@ -185,17 +355,17 @@ services:
     depends_on:
       users:
         condition: service_healthy
-      events:
-        condition: service_healthy
       inventory:
         condition: service_healthy
+      events-lb:
+        condition: service_started
       certs-init:
         condition: service_completed_successfully
     env_file:
       - ./gateway/.env
     environment:
       USERS_SERVICE_URL: https://users:8001
-      EVENTS_SERVICE_URL: https://events:8002
+      EVENTS_SERVICE_URL: https://events-lb:8080
       INVENTORY_SERVICE_URL: https://inventory:8003
       INTERNAL_TLS_ENABLED: ${INTERNAL_TLS_ENABLED:-true}
       INTERNAL_CA_PATH: /certs/ca.crt
@@ -212,7 +382,9 @@ services:
     volumes:
       - ./gateway/app:/app/app
       - ./gateway/firebase_credentials.json:/app/firebase_credentials.json:ro
-      - ./certs:/certs:ro
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/gateway-client.crt:/certs/gateway-client.crt:ro
+      - ./certs/gateway-client.key:/certs/gateway-client.key:ro
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/', timeout=3)"]
       interval: 10s
@@ -294,11 +466,14 @@ services:
       - egress_notifications
     ports:
       - "127.0.0.1:8099:8099"
-      
+
 networks:
   public:
     driver: bridge
   backend:
+    driver: bridge
+    internal: true
+  events_backend:
     driver: bridge
     internal: true
   data:

@@ -18,12 +18,43 @@ import verify_network_segmentation as vns  # noqa: E402
 
 
 class VerifierUnitTests(unittest.TestCase):
+    def test_only_balanced_topology_runs_gateway_route_checks(self):
+        for profile in ("lab4", "load-balancer"):
+            with self.subTest(profile=profile):
+                verifier = vns.Verifier(
+                    mode="local", target_host="localhost", compose_file="docker-compose.yml",
+                    attempts=1, timeout=1, firebase_token=None, source_label=None, profile=profile,
+                )
+                failed = subprocess.CompletedProcess([], 1, "", "offline")
+                with patch.object(vns, "_run_cmd", return_value=failed), patch.object(
+                    verifier, "_collect_internal_ip_targets", return_value=[]
+                ), patch.object(verifier, "run_gateway_events_route_checks") as checks:
+                    verifier.run_cross_network_and_gateway_checks({})
+                self.assertEqual(checks.call_count, int(profile == "load-balancer"))
+                self.assertEqual(("events-lb", 8080, "http") in verifier.internal_ports,
+                                 profile == "load-balancer")
+                if profile == "lab4":
+                    self.assertEqual(len(verifier.expected_networks), 7)
+                    self.assertIn("events", verifier.expected_networks["backend"]["members"])
+                    self.assertNotIn("cache", verifier.expected_networks)
+                else:
+                    self.assertEqual(len(verifier.expected_networks), 9)
+                    self.assertTrue(verifier.expected_networks["cache"]["internal"])
+                    self.assertEqual(
+                        verifier.expected_networks["cache"]["members"],
+                        {"redis", "events", "events-replica", "events-worker", "inventory"},
+                    )
+                    self.assertIn("events-migrate", verifier.expected_networks["data"]["members"])
+
     def test_parse_args_modes(self):
         local_args = vns.parse_args(["--mode", "local"])
         self.assertEqual(local_args.target_host, "127.0.0.1")
 
         remote_args = vns.parse_args(["--mode", "remote", "--target-host", "192.168.1.50"])
         self.assertEqual(remote_args.target_host, "192.168.1.50")
+        self.assertEqual(remote_args.profile, "load-balancer")
+        historical = vns.parse_args(["--mode", "remote", "--target-host", "localhost", "--profile", "lab4"])
+        self.assertEqual(historical.profile, "lab4")
 
         with self.assertRaises(SystemExit):
             vns.parse_args(["--mode", "remote"])

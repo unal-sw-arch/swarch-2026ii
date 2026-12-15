@@ -1,17 +1,182 @@
-"""Pruebas del asincronismo basado en Redis para Events.
-
-No usan ni `fakeredis` ni librerías de mock: el scheduler recibe el cliente por
-parámetro y aquí se le pasa `FakeRedis`, un doble en memoria escrito a mano.
-"""
-
+from concurrent.futures import ThreadPoolExecutor
 import random
-from datetime import timedelta
-
+from contextlib import AbstractContextManager
+from unittest.mock import patch
+from threading import Barrier, Lock, local
+from django.db import close_old_connections, connection, transaction
 from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
+from datetime import timedelta
+from rest_framework.test import APIClient
+from redis.exceptions import ConnectionError as RedisConnectionError
 
-from .models import Event
-from . import scheduler
+from events.models import Event, Subscription
+from events.views import _anonymous_subscription_exists
+from . import listener, scheduler
+
+
+class AnonymousSubscriptionConcurrencyTests(TransactionTestCase):
+    reset_sequences = True
+
+    def setUp(self):
+        start = timezone.now() + timedelta(days=2)
+        self.event = Event.objects.create(
+            name="Concurrent subscription test",
+            description="Synthetic test event",
+            published=True,
+            place="Test location",
+            latitude=4.7110,
+            longitude=-74.0721,
+            datetime_start=start,
+            datetime_end=start + timedelta(hours=1),
+            organizer_id="concurrency-test-owner",
+            organizer_email="owner@example.test",
+            status=Event.Status.PRO,
+            category=Event.Category.ACA,
+        )
+
+    @patch("events.views.notifications.notify_subscribed")
+    def test_reserved_domain_rejected_only_for_new_subscriptions(self, notify):
+        client = APIClient()
+        url = f"/events/{self.event.pk}/"
+        for domain in ("example.TEST", "a.invalid", "a.local", "localhost", "a.onion", "a.arpa"):
+            with self.subTest(domain=domain):
+                response = client.post(
+                    url + "subscribe/", {"email": "alice@" + domain},
+                    format="json", HTTP_X_FROM_GATEWAY="true",
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("email", response.json())
+        self.assertFalse(Subscription.objects.exists())
+        notify.assert_not_called()
+        email = "old@example.test"
+        Subscription.objects.create(event=self.event, notification_email=email)
+        response = client.post(
+            url + "unsubscribe/", {"email": email}, format="json", HTTP_X_FROM_GATEWAY="true",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Subscription.objects.exists())
+
+    @patch("events.views.notifications.notify_subscribed")
+    def test_duplicate_anonymous_posts_return_json_validation_errors(self, notify):
+        request_count = 12
+        email = "duplicate@example.com"
+        barrier = Barrier(request_count)
+        thread_state = local()
+
+        def synchronized_exists(event, candidate_email):
+            exists = _anonymous_subscription_exists(event, candidate_email)
+            if not getattr(thread_state, "passed_initial_check", False):
+                thread_state.passed_initial_check = True
+                barrier.wait(timeout=15)
+            return exists
+
+        def subscribe_once(_):
+            close_old_connections()
+            try:
+                client = APIClient()
+                response = client.post(
+                    f"/events/{self.event.pk}/subscribe/",
+                    {"email": email},
+                    format="json",
+                    HTTP_X_FROM_GATEWAY="true",
+                )
+                return response.status_code, response["Content-Type"], response.json()
+            finally:
+                close_old_connections()
+
+        with patch(
+            "events.views._anonymous_subscription_exists",
+            side_effect=synchronized_exists,
+        ):
+            with ThreadPoolExecutor(max_workers=request_count) as pool:
+                responses = list(pool.map(subscribe_once, range(request_count)))
+
+        statuses = [status for status, _, _ in responses]
+        self.assertEqual(statuses.count(201), 1, responses)
+        self.assertEqual(statuses.count(400), request_count - 1, responses)
+        self.assertTrue(all(content_type.startswith("application/json") for _, content_type, _ in responses))
+        self.assertEqual(Subscription.objects.filter(event=self.event).count(), 1)
+        notify.assert_called_once()
+
+
+class ConcurrentPartialEventUpdateTests(TransactionTestCase):
+    reset_sequences = True
+
+    def setUp(self):
+        start = timezone.now() + timedelta(days=2)
+        self.event = Event.objects.create(
+            name="Original name",
+            description="Synthetic test event",
+            published=True,
+            place="Test location",
+            latitude=4.7110,
+            longitude=-74.0721,
+            datetime_start=start,
+            datetime_end=start + timedelta(hours=1),
+            organizer_id="concurrent-edit-owner",
+            organizer_email="owner@example.com",
+            status=Event.Status.PRO,
+            category=Event.Category.ACA,
+        )
+
+    def patch_event(self, pk, fields):
+        return APIClient().patch(
+            f"/events/{pk}/", fields, format="json",
+            HTTP_X_FROM_GATEWAY="true",
+            HTTP_X_USER_ID=self.event.organizer_id,
+            HTTP_X_USER_ROLE="EVENT_ADMIN",
+        )
+
+    def test_invalid_event_id_returns_404(self):
+        response = self.patch_event("bad-id", {"name": "Test"})
+        self.assertEqual(response.status_code, 404)
+
+    def test_overlapping_partial_updates_preserve_both_changes(self):
+        new_start = timezone.now() + timedelta(days=4)
+        new_end = new_start + timedelta(hours=1)
+        before_read = Barrier(2)
+        fake = FakeRedis()
+
+        def edit(fields):
+            # Pause both requests at their first event query, before either can save.
+            first_read = True
+
+            def synchronize(execute, sql, params, many, context):
+                nonlocal first_read
+                if first_read and sql.startswith("SELECT") and Event._meta.db_table in sql:
+                    first_read = False
+                    self.assertIn("FOR UPDATE", sql)
+                    before_read.wait(timeout=10)
+                return execute(sql, params, many, context)
+
+            close_old_connections()
+            try:
+                with connection.execute_wrapper(synchronize):
+                    response = self.patch_event(self.event.pk, fields)
+                self.assertFalse(first_read)
+                return response.status_code
+            finally:
+                connection.close()
+
+        with patch("events.views.notifications.notify_event_update"), patch.object(
+            scheduler, "get_client", return_value=fake
+        ), ThreadPoolExecutor(max_workers=2) as pool:
+            statuses = list(pool.map(edit, [
+                {"name": "Updated name"},
+                {"datetime_start": new_start.isoformat(), "datetime_end": new_end.isoformat()},
+            ]))
+
+        self.assertEqual(statuses, [200, 200])
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.name, "Updated name")
+        self.assertEqual(self.event.datetime_start, new_start)
+        self.assertEqual(self.event.datetime_end, new_end)
+        self.assertEqual(self.event.status, Event.Status.PRO)
+        for phase, moment in (("start", new_start), ("end", new_end)):
+            self.assertAlmostEqual(
+                fake.ttl(f"evt:{phase}:{self.event.pk}"), scheduler._ttl_until(moment), delta=1
+            )
 
 
 class FakeRedis:
@@ -19,6 +184,7 @@ class FakeRedis:
 
     def __init__(self):
         self.store = {}  # key -> {"value": str, "ttl": int}
+        self._lock = Lock()
 
     def set(self, key, value, ex=None):
         self.store[key] = {"value": value, "ttl": ex}
@@ -33,6 +199,43 @@ class FakeRedis:
     def ttl(self, key):
         entry = self.store.get(key)
         return entry["ttl"] if entry else None
+
+    def pipeline(self, transaction=True):
+        return FakePipeline(self)
+
+    def ping(self):
+        return True
+
+
+class FakePipeline(AbstractContextManager):
+    def __init__(self, client):
+        self.client = client
+        self.operations = []
+
+    def __enter__(self):
+        self.client._lock.acquire()
+        return self
+
+    def delete(self, *keys):
+        self.operations.append(("delete", keys))
+        return self
+
+    def set(self, key, value, ex=None):
+        self.operations.append(("set", key, value, ex))
+        return self
+
+    def execute(self):
+        for operation in self.operations:
+            if operation[0] == "delete":
+                self.client.delete(*operation[1])
+            else:
+                _, key, value, ttl = operation
+                self.client.set(key, value, ex=ttl)
+        return []
+
+    def __exit__(self, *_exc):
+        self.client._lock.release()
+        return False
 
 
 def _event(published=True, status=Event.Status.PRO, starts_in=3600, ends_in=7200):
@@ -92,16 +295,50 @@ class SchedulerKeyExampleTests(TestCase):
         self.assertFalse(self.fake.exists(f"evt:end:{event.id}"))
 
     def test_redis_failure_does_not_raise(self):
-        class Boom:
-            def set(self, *a, **k):
-                raise RuntimeError("redis down")
-
-            def delete(self, *a, **k):
-                raise RuntimeError("redis down")
-
         event = _event()
-        scheduler.reschedule_event(event, client=Boom())
-        scheduler.clear_event(event.id, client=Boom())
+        failure = RedisConnectionError("redis connection lost")
+        with patch.object(FakePipeline, "execute", side_effect=failure) as execute, self.assertLogs(
+            scheduler.logger, level="ERROR"
+        ) as logs:
+            self.assertFalse(scheduler.refresh_event(event.pk, client=self.fake))
+            scheduler.reschedule_event(event, client=self.fake)
+            scheduler.clear_event(event.pk, client=self.fake)
+        self.assertEqual(execute.call_count, 3)
+        self.assertEqual([record.exc_info[1] for record in logs.records], [failure] * 3)
+
+
+class ConcurrentScheduleRefreshTests(TransactionTestCase):
+    reset_sequences = True
+
+    def test_concurrent_committed_edits_leave_keys_matching_latest_database_state(self):
+        event = _event(starts_in=3600, ends_in=7200)
+        fake = FakeRedis()
+        workers = 2
+        after_commit = Barrier(workers)
+        starts = [timezone.now() + timedelta(seconds=120), timezone.now() + timedelta(seconds=240)]
+
+        def concurrent_edit(index):
+            close_old_connections()
+            try:
+                with transaction.atomic():
+                    row = Event.objects.get(pk=event.pk)
+                    row.datetime_start = starts[index]
+                    row.datetime_end = starts[index] + timedelta(hours=1)
+                    row.save(update_fields=["datetime_start", "datetime_end"])
+                    transaction.on_commit(
+                        lambda: (after_commit.wait(timeout=15), scheduler.refresh_event(event.pk, client=fake))
+                    )
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            list(pool.map(concurrent_edit, range(workers)))
+
+        current = Event.objects.get(pk=event.pk)
+        expected_start = scheduler._ttl_until(current.datetime_start)
+        expected_end = scheduler._ttl_until(current.datetime_end)
+        self.assertAlmostEqual(fake.ttl(f"evt:start:{event.pk}"), expected_start, delta=1)
+        self.assertAlmostEqual(fake.ttl(f"evt:end:{event.pk}"), expected_end, delta=1)
 
 
 class SchedulerTtlPropertyTests(TestCase):
@@ -302,3 +539,41 @@ class ReconcileTests(TransactionTestCase):
         self.assertTrue(fake.exists(f"evt:end:{future.id}"))
         self.assertFalse(fake.exists(f"evt:start:{due.id}"))
         self.assertFalse(fake.exists(f"evt:end:{due.id}"))
+
+    def test_redis_outage_advances_due_events_and_skips_key_refresh(self):
+        due = _due_event(started_ago=60, ends_in=3600)
+
+        class UnavailableRedis:
+            ping_calls = 0
+
+            def ping(self):
+                self.ping_calls += 1
+                raise RedisConnectionError("redis down")
+
+        redis = UnavailableRedis()
+        with patch.object(listener, "get_client", return_value=redis), patch.object(
+            listener.services.notifications, "notify_event_update"
+        ), patch.object(listener.scheduler, "refresh_event") as refresh, self.assertLogs(listener.logger, level="ERROR"):
+            result = listener.reconcile()
+
+        due.refresh_from_db()
+        self.assertEqual(due.status, Event.Status.ECU)
+        self.assertEqual(result, {"started": 1, "finished": 0})
+        self.assertEqual(redis.ping_calls, 1)
+        refresh.assert_not_called()
+
+    def test_outage_after_ping_stops_batch_and_next_cycle_recovers(self):
+        events = [_event() for _ in range(5)]
+        fake = FakeRedis()
+        with patch.object(listener, "get_client", return_value=fake):
+            with patch.object(
+                FakePipeline, "execute", side_effect=RedisConnectionError("redis down")
+            ) as execute, self.assertLogs(scheduler.logger, level="ERROR"):
+                listener.reconcile()
+            execute.assert_called_once()
+            self.assertFalse(fake.store)
+            listener.reconcile()
+
+        for event in events:
+            self.assertTrue(fake.exists(f"evt:start:{event.pk}"))
+            self.assertTrue(fake.exists(f"evt:end:{event.pk}"))

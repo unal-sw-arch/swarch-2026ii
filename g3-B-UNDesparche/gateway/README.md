@@ -506,7 +506,7 @@ La generación y rotación de certificados, y la evidencia de funcionamiento, es
 ```
 FIREBASE_CREDENTIALS_PATH=firebase_credentials.json
 USERS_SERVICE_URL=https://users:8001
-EVENTS_SERVICE_URL=https://events:8002
+EVENTS_SERVICE_URL=https://events-lb:8080
 INVENTORY_SERVICE_URL=https://inventory:8003
 INTERNAL_TLS_ENABLED=true
 INTERNAL_CA_PATH=/certs/ca.crt

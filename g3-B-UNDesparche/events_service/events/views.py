@@ -11,7 +11,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.decorators import action, api_view, permission_classes
 
 from .models import Event, Subscription
-from .serializers import EmailSubscriptionSerializer, EventSerializer
+from .serializers import EmailSubscriptionSerializer, EventSerializer, NewEmailSubscriptionSerializer
 from .permissions import (
     SYS_ADMIN,
     IsEventOwner,
@@ -35,6 +35,12 @@ def _delete_event_image(image_url):
     """Elimina la imagen de un evento de Firebase Storage."""
     init_firebase()
     delete_image(image_url)
+
+
+def _anonymous_subscription_exists(event, email):
+    return Subscription.objects.filter(
+        event=event, notification_email=email
+    ).exists()
 
 
 @api_view(["POST"])
@@ -107,6 +113,9 @@ class EventViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = Event.objects.all()
+        if self.action == "partial_update":
+            # DRF loads this row once, before validating the partial edit.
+            queryset = queryset.select_for_update()
         user = self.request.user
 
         if not user.is_authenticated:
@@ -114,6 +123,10 @@ class EventViewSet(viewsets.ModelViewSet):
 
         # Publicados, más los propios (incluidos los borradores del organizador)
         return queryset.filter(Q(published=True) | Q(organizer_id=user.uid))
+
+    @transaction.atomic
+    def partial_update(self, request, *args, **kwargs):
+        return super().partial_update(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         image_file = self.request.FILES.get("image_file")
@@ -124,10 +137,10 @@ class EventViewSet(viewsets.ModelViewSet):
             organizer_email=user.email,
             image=image_url,
         )
-        transaction.on_commit(lambda: scheduler.reschedule_event(event))
+        transaction.on_commit(lambda: scheduler.refresh_event(event.pk))
 
     def perform_update(self, serializer):
-        event = self.get_object()
+        event = serializer.instance
         if not event.is_editable():
             raise PermissionDenied(
                 "No es posible modificar un evento publicado que este cancelado o finalizado."
@@ -146,7 +159,7 @@ class EventViewSet(viewsets.ModelViewSet):
         transaction.on_commit(
             lambda: notifications.notify_event_update(previous, updated_event)
         )
-        transaction.on_commit(lambda: scheduler.reschedule_event(updated_event))
+        transaction.on_commit(lambda: scheduler.refresh_event(updated_event.pk))
 
     def perform_destroy(self, instance):
         is_system_admin = self.request.user.role == SYS_ADMIN
@@ -160,7 +173,7 @@ class EventViewSet(viewsets.ModelViewSet):
             _delete_event_image(instance.image)
         event_id = instance.id
         super().perform_destroy(instance)
-        transaction.on_commit(lambda: scheduler.clear_event(event_id))
+        transaction.on_commit(lambda: scheduler.refresh_event(event_id))
 
     @action(detail=True, methods=["post"])
     def publish(self, request, pk=None):
@@ -176,7 +189,7 @@ class EventViewSet(viewsets.ModelViewSet):
 
         event.published = True
         event.save(update_fields=["published"])
-        transaction.on_commit(lambda: scheduler.reschedule_event(event))
+        transaction.on_commit(lambda: scheduler.refresh_event(event.pk))
         serializer = self.get_serializer(event)
 
         return Response(serializer.data)
@@ -215,19 +228,25 @@ class EventViewSet(viewsets.ModelViewSet):
                     {"detail": "Este usuario o correo ya está suscrito a este evento."}
                 )
         else:
-            serializer = EmailSubscriptionSerializer(data=request.data)
+            serializer = NewEmailSubscriptionSerializer(data=request.data)
             serializer.is_valid(raise_exception=True)
             email = serializer.validated_data["email"]
 
-            if Subscription.objects.filter(
-                event=event, notification_email=email
-            ).exists():
+            if _anonymous_subscription_exists(event, email):
                 raise ValidationError(
                     {"detail": "Ese correo ya está suscrito a este evento."}
                 )
-            subscription = Subscription.objects.create(
-                event=event, notification_email=email
-            )
+            try:
+                with transaction.atomic():
+                    subscription = Subscription.objects.create(
+                        event=event, notification_email=email
+                    )
+            except IntegrityError:
+                if _anonymous_subscription_exists(event, email):
+                    raise ValidationError(
+                        {"detail": "Ese correo ya está suscrito a este evento."}
+                    )
+                raise
 
         transaction.on_commit(lambda: notifications.notify_subscribed(subscription))
 

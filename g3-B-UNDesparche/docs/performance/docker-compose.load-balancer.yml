@@ -1,0 +1,114 @@
+# Resource-bounded profile for the reproducible load scenario and its JMeter generator.
+# JMeter is excluded unless --profile performance is used.
+services:
+  frontend:
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+  gateway:
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+  users:
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 384M
+
+  events:
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
+
+  events-replica:
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
+
+  events-worker:
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 384M
+
+  events-migrate:
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 384M
+
+  events-lb:
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+
+  inventory:
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 384M
+
+  db:
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
+
+  rabbitmq:
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 384M
+
+  notifications_service:
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 384M
+
+  jmeter-load-balancer:
+    image: justb4/jmeter:5.5
+    profiles: ["performance"]
+    environment:
+      JVM_XMS: 256
+      JVM_XMX: 1024
+      JVM_XMN: 128
+    volumes:
+      - ./gateway/tests/load-balancer-events.jmx:/tests/load-balancer-events.jmx:ro
+      - ./docs/performance/evidence/load-balancer:/results
+    command:
+      - -n
+      - -t
+      - /tests/load-balancer-events.jmx
+      - -JHOST=gateway
+      - -JPORT=8000
+      - -JTHREADS=100
+      - -JRAMP_SECONDS=15
+      - -JDURATION_SECONDS=330
+      - -JRESULTS_FILE=${LB_RESULTS_FILE:-/results/load-balancer-events.jtl}
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+    networks:
+      - backend

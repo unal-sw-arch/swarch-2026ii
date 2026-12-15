@@ -21,7 +21,7 @@ class EmailError(Exception):
 
 
 class TransientEmailError(EmailError):
-    """Vale la pena reintentar (429, 5xx, red, SMTP 4xx)."""
+    """Vale la pena reintentar (408, 425, 429, 5xx, red, SMTP 4xx)."""
 
 
 class PermanentEmailError(EmailError):
@@ -108,11 +108,14 @@ class Mailer:
                 json=payload,
                 headers={"api-key": self._s.brevo_api_key or "", "accept": "application/json"},
             )
+        except asyncio.CancelledError:
+            self.breaker.abandon(ticket)
+            raise
         except httpx.HTTPError as exc:
             self.breaker.record_failure(ticket)
             raise TransientEmailError(f"Error de red hacia Brevo: {exc}") from exc
-        except BaseException:
-            # Cancelación u otro imprevisto: la prueba no concluyó, pero no debe dejar el breaker trabado
+        except Exception:
+            # Error imprevisto de transporte: contabilizarlo sin absorber excepciones de control.
             self.breaker.record_failure(ticket)
             raise
 
@@ -120,7 +123,7 @@ class Mailer:
             self.breaker.record_success(ticket)
             return
         detail = f"Brevo respondió {resp.status_code}: {resp.text[:300]}"
-        if resp.status_code == 429 or resp.status_code >= 500:
+        if resp.status_code in (408, 425, 429) or resp.status_code >= 500:
             self.breaker.record_failure(ticket)
             raise TransientEmailError(detail)
         # Un 4xx significa que Brevo respondió: el servicio está vivo, no cuenta como falla del breaker

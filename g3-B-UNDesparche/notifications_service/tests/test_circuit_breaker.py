@@ -86,6 +86,17 @@ def test_stuck_probe_expires_after_cooldown():
     assert cb.allow_request() is not None
 
 
+def test_abandoning_half_open_probe_releases_slot_without_reopening():
+    cb, clk = make(1, 10)
+    cb.record_failure(cb.allow_request())
+    clk.t = 10
+    first_probe = cb.allow_request()
+    assert cb.state == HALF_OPEN
+    cb.abandon(first_probe)
+    assert cb.state == HALF_OPEN
+    assert cb.allow_request() is not None
+
+
 if __name__ == "__main__":
     for _name, _fn in list(globals().items()):
         if _name.startswith("test_") and callable(_fn):

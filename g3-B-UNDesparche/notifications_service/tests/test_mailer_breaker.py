@@ -53,6 +53,52 @@ def test_breaker_opens_and_stops_calling_brevo():
     asyncio.run(scenario())
 
 
+def test_http_408_is_transient_and_opens_breaker():
+    async def scenario():
+        m = Mailer(settings(threshold=1))
+        fake = FakeBrevo(408)
+        m._client = fake
+        result = (await m.send_all([OutgoingEmail("u@example.test", "s", "<p/>")]))[0]
+        assert isinstance(result, TransientEmailError)
+        assert m.breaker.state == "open"
+        assert fake.calls == 1
+        await m.close()
+
+    asyncio.run(scenario())
+
+
+def test_cancelling_brevo_request_does_not_count_as_provider_failure():
+    async def scenario():
+        m = Mailer(settings(threshold=1))
+
+        class HangingBrevo:
+            def __init__(self):
+                self.started = asyncio.Event()
+
+            async def post(self, *args, **kwargs):
+                self.started.set()
+                await asyncio.Future()
+
+            async def aclose(self):
+                pass
+
+        fake = HangingBrevo()
+        m._client = fake
+        task = asyncio.create_task(m.send_all([OutgoingEmail("u@example.test", "s", "<p/>")]))
+        await fake.started.wait()
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        else:
+            raise AssertionError("la cancelación debe propagarse")
+        assert m.breaker.state == "closed"
+        await m.close()
+
+    asyncio.run(scenario())
+
+
 if __name__ == "__main__":
     test_breaker_opens_and_stops_calling_brevo()
     print("ok test_breaker_opens_and_stops_calling_brevo")

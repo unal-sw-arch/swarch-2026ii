@@ -1,0 +1,47 @@
+{
+  "status": "PASS",
+  "mode": "two",
+  "test_start_utc": "2026-12-12T18:07:58.975000+00:00",
+  "ramp_seconds": 15,
+  "stabilization_seconds": 5,
+  "measurement_start_offset_seconds": 20,
+  "virtual_users_minimum": 100,
+  "measurement_seconds": 300,
+  "requests": 9091,
+  "requests_per_second": 30.303,
+  "p95_response_ms": 20,
+  "unexpected_errors": 0,
+  "unexpected_error_percent": 0.0,
+  "haproxy_routed_requests": 9089,
+  "haproxy_log_coverage_percent": 99.978,
+  "minimum_haproxy_log_coverage_percent": 95.0,
+  "unmatched_measured_requests": 2,
+  "duplicate_jmeter_request_ids": 0,
+  "duplicate_haproxy_log_request_ids": 0,
+  "response_code_mismatches": 0,
+  "server_requests": {
+    "events-1": 4544,
+    "events-2": 4545
+  },
+  "server_percent": {
+    "events-1": 49.994,
+    "events-2": 50.006
+  },
+  "criteria": {
+    "100 virtual users active during measurement": true,
+    "target rate within 29-31 requests/second": true,
+    "p95 at or below 2000 ms": true,
+    "unexpected errors below 1 percent": true,
+    "JMeter samples have unique correlation IDs": true,
+    "HAProxy logs cover the required share of measured samples": true,
+    "each matched request has exactly one HAProxy access log": true,
+    "HAProxy and JMeter response codes agree": true,
+    "expected backends served requests": true,
+    "server split within 40/60 to 60/40": true
+  },
+  "files": {
+    "jtl": "20261212T180800Z.jtl",
+    "jmeter_log": "20261212T180800Z-jmeter.log",
+    "haproxy_log": "20261212T180800Z-haproxy.log"
+  }
+}

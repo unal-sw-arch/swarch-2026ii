@@ -1,0 +1,107 @@
+﻿{
+    "run_id":  "20261212T181500Z",
+    "mode":  "one",
+    "recorded_at":  "2026-12-12T18:20:40Z",
+    "git_commit":  "d06ef259ca33971dd4608f243dafbc325fdc0271",
+    "git_worktree_dirty":  true,
+    "git_tracked_status_lines":  [
+                                     " M g3-B-UNDesparche/.gitignore",
+                                     " M g3-B-UNDesparche/README.md",
+                                     " M g3-B-UNDesparche/docker-compose.yml",
+                                     " M g3-B-UNDesparche/docs/performance/README.md",
+                                     " M g3-B-UNDesparche/docs/performance/docker-compose.lab5.yml",
+                                     " M g3-B-UNDesparche/docs/security/network-segmentation/README.md",
+                                     " M g3-B-UNDesparche/events_service/Dockerfile",
+                                     " M g3-B-UNDesparche/events_service/events/tests.py",
+                                     " M g3-B-UNDesparche/events_service/events/views.py",
+                                     " M g3-B-UNDesparche/events_service/events_service/settings.py",
+                                     " M g3-B-UNDesparche/events_service/events_service/urls.py",
+                                     " M g3-B-UNDesparche/events_service/requirements.txt",
+                                     " M g3-B-UNDesparche/tests/security/verify_network_segmentation.py"
+                                 ],
+    "git_status_and_tracked_diff_sha256":  "18d75dc03f9c4c2d3cab8fd160079eada23bb7af1b45af082716a26c07983a4c",
+    "git_status_hash_scope":  "SHA-256 over full porcelain status and tracked diff; full untracked path names are omitted from this manifest.",
+    "docker_client_and_engine":  "29.8.0 / 29.8.0",
+    "docker_compose":  "5.5.1",
+    "postgres_runtime":  "postgres (PostgreSQL) 15.19",
+    "postgres_image":  "sha256:aae6554de426ae1990f1a939ff183a0299146cf7142a6f4c379c3357af9cc2d8 [\"postgres@sha256:aae6554de426ae1990f1a939ff183a0299146cf7142a6f4c379c3357af9cc2d8\"]",
+    "haproxy_runtime":  "HAProxy version 3.2.28-4a1fa39 2026/11/26 - https://haproxy.org/ Status: long-term supported branch - will stop receiving fixes around Q2 2030. Known bugs: http://www.haproxy.org/bugs/bugs-3.2.28.html Running on: Linux 6.18.33.2-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Thu Jun 18 21:54:43 UTC 2026 x86_64",
+    "haproxy_image":  "sha256:7c37838c41c055e5105217cd118c26274a698c00d4a68c0b26271277f25c6b61 [\"haproxy@sha256:7c37838c41c055e5105217cd118c26274a698c00d4a68c0b26271277f25c6b61\"]",
+    "jmeter_runtime":  "Apache JMeter 5.5",
+    "jmeter_image":  "sha256:088ac52b759a198a5afa5ae13d0a6306e9f2017d71ad140ff57427f6930406f7 [\"justb4/jmeter@sha256:088ac52b759a198a5afa5ae13d0a6306e9f2017d71ad140ff57427f6930406f7\"]",
+    "effective_container_resources":  {
+                                          "frontend_web":  {
+                                                               "cpu_nano_cpus":  500000000,
+                                                               "memory_bytes":  268435456,
+                                                               "cpu_quota":  0,
+                                                               "cpu_period":  0
+                                                           },
+                                          "undesparche_gateway":  {
+                                                                      "cpu_nano_cpus":  1000000000,
+                                                                      "memory_bytes":  536870912,
+                                                                      "cpu_quota":  0,
+                                                                      "cpu_period":  0
+                                                                  },
+                                          "undesparche_users_service":  {
+                                                                            "cpu_nano_cpus":  500000000,
+                                                                            "memory_bytes":  402653184,
+                                                                            "cpu_quota":  0,
+                                                                            "cpu_period":  0
+                                                                        },
+                                          "undesparche_events_1":  {
+                                                                       "cpu_nano_cpus":  2000000000,
+                                                                       "memory_bytes":  1610612736,
+                                                                       "cpu_quota":  0,
+                                                                       "cpu_period":  0
+                                                                   },
+                                          "undesparche_events_lb":  {
+                                                                        "cpu_nano_cpus":  250000000,
+                                                                        "memory_bytes":  134217728,
+                                                                        "cpu_quota":  0,
+                                                                        "cpu_period":  0
+                                                                    },
+                                          "undesparche_events_worker":  {
+                                                                            "cpu_nano_cpus":  500000000,
+                                                                            "memory_bytes":  402653184,
+                                                                            "cpu_quota":  0,
+                                                                            "cpu_period":  0
+                                                                        },
+                                          "undesparche_events_migrate":  {
+                                                                             "cpu_nano_cpus":  500000000,
+                                                                             "memory_bytes":  402653184,
+                                                                             "cpu_quota":  0,
+                                                                             "cpu_period":  0
+                                                                         },
+                                          "undesparche_inventory_service":  {
+                                                                                "cpu_nano_cpus":  500000000,
+                                                                                "memory_bytes":  402653184,
+                                                                                "cpu_quota":  0,
+                                                                                "cpu_period":  0
+                                                                            },
+                                          "undesparche_db":  {
+                                                                 "cpu_nano_cpus":  1000000000,
+                                                                 "memory_bytes":  805306368,
+                                                                 "cpu_quota":  0,
+                                                                 "cpu_period":  0
+                                                             },
+                                          "rabbitmq":  {
+                                                           "cpu_nano_cpus":  500000000,
+                                                           "memory_bytes":  402653184,
+                                                           "cpu_quota":  0,
+                                                           "cpu_period":  0
+                                                       },
+                                          "notifications_service":  {
+                                                                        "cpu_nano_cpus":  500000000,
+                                                                        "memory_bytes":  402653184,
+                                                                        "cpu_quota":  0,
+                                                                        "cpu_period":  0
+                                                                    },
+                                          "undesparche_jmeter_20261212T181500Z":  {
+                                                                                      "cpu_nano_cpus":  2000000000,
+                                                                                      "memory_bytes":  2147483648,
+                                                                                      "cpu_quota":  0,
+                                                                                      "cpu_period":  0
+                                                                                  }
+                                      },
+    "html_report":  "20261212T181500Z-html/index.html"
+}

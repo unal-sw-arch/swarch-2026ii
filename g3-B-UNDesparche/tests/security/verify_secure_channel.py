@@ -2,7 +2,7 @@
 """Verificador reproducible del Canal Seguro interno (TLS/mTLS) de UNDesparche.
 
 Comprueba el escenario de atributo de calidad "Secure Channel" entre el API
-Gateway y los servicios de negocio (Users, Events, Inventory):
+Gateway, HAProxy y los servicios de negocio (Users, Events, Inventory):
 
   6.1  Captura de tráfico: el payload gateway <-> servicio viaja cifrado (TLS),
        sin exponer en claro cabeceras de confianza ni datos sensibles.
@@ -11,8 +11,8 @@ Gateway y los servicios de negocio (Users, Events, Inventory):
   7.1  Regresión funcional de rutas existentes a través del canal cifrado.
   7.2  Regresión de subida multipart (crear evento con imagen) por el canal.
 
-Todas las comprobaciones de red se ejecutan dentro de contenedores efímeros en la
-red interna `backend` de Docker Compose, de modo que no dependen de que el host
+Todas las comprobaciones de red se ejecutan dentro de contenedores efímeros en las
+redes internas `backend` y `events_backend` de Docker Compose, de modo que no dependen de que el host
 tenga openssl, curl o tcpdump instalados. Solo requiere Docker y la stdlib de
 Python.
 
@@ -37,11 +37,17 @@ import urllib.request
 from typing import Any
 
 
-# Servicios de negocio detrás del canal seguro: (nombre_dns, puerto).
+# Endpoints del Gateway en la red backend: (nombre_dns, puerto).
 SERVICES: list[tuple[str, int]] = [
     ("users", 8001),
-    ("events", 8002),
+    ("events-lb", 8080),
     ("inventory", 8003),
+]
+
+# Réplicas de Events detrás de HAProxy en la red interna events_backend.
+EVENTS_BACKENDS: list[tuple[str, int]] = [
+    ("events", 8002),
+    ("events-replica", 8002),
 ]
 
 # Marcadores sensibles que NO deben aparecer en claro en una captura de tráfico.
@@ -88,6 +94,20 @@ def _network_name(project: str) -> str:
     return f"{project}_backend"
 
 
+def _events_network_name(project: str) -> str:
+    return f"{project}_events_backend"
+
+
+def _secure_targets(project: str) -> list[tuple[str, str, int, str]]:
+    """Red, host, puerto y certificado cliente esperado para cada endpoint."""
+    return [
+        *[( _network_name(project), host, port, "gateway-client")
+          for host, port in SERVICES],
+        *[( _events_network_name(project), host, port, "events-lb-client")
+          for host, port in EVENTS_BACKENDS],
+    ]
+
+
 def _certs_mount(repo_root: Path) -> list[str]:
     certs = (repo_root / "certs").as_posix()
     return ["-v", f"{certs}:/certs:ro"]
@@ -97,12 +117,12 @@ def _certs_mount(repo_root: Path) -> list[str]:
 # 6.2 / 6.3  Rechazos de seguridad en el canal                                 #
 # --------------------------------------------------------------------------- #
 
-def _curl_in_backend(
-    project: str, repo_root: Path, curl_args: list[str], timeout: float = 60.0
+def _curl_in_network(
+    network: str, repo_root: Path, curl_args: list[str], timeout: float = 60.0
 ) -> subprocess.CompletedProcess[str]:
     cmd = [
         "docker", "run", "--rm",
-        "--network", _network_name(project),
+        "--network", network,
         *_certs_mount(repo_root),
         CURL_IMAGE,
         *curl_args,
@@ -110,11 +130,17 @@ def _curl_in_backend(
     return _run(cmd, timeout=timeout)
 
 
+def _curl_in_backend(
+    project: str, repo_root: Path, curl_args: list[str], timeout: float = 60.0
+) -> subprocess.CompletedProcess[str]:
+    return _curl_in_network(_network_name(project), repo_root, curl_args, timeout)
+
+
 def check_plaintext_rejected(project: str, repo_root: Path) -> list[CheckResult]:
     results: list[CheckResult] = []
-    for host, port in SERVICES:
-        proc = _curl_in_backend(
-            project, repo_root,
+    for network, host, port, _client_name in _secure_targets(project):
+        proc = _curl_in_network(
+            network, repo_root,
             ["-s", "-o", "/dev/null", "-w", "%{http_code}", f"http://{host}:{port}/"],
         )
         code = (proc.stdout or "").strip()
@@ -135,9 +161,9 @@ def check_plaintext_rejected(project: str, repo_root: Path) -> list[CheckResult]
 
 def check_mtls_without_client_cert(project: str, repo_root: Path) -> list[CheckResult]:
     results: list[CheckResult] = []
-    for host, port in SERVICES:
-        proc = _curl_in_backend(
-            project, repo_root,
+    for network, host, port, _client_name in _secure_targets(project):
+        proc = _curl_in_network(
+            network, repo_root,
             ["-s", "-o", "/dev/null", "-w", "%{http_code}",
              "--cacert", "/certs/ca.crt", f"https://{host}:{port}/"],
         )
@@ -159,13 +185,13 @@ def check_mtls_without_client_cert(project: str, repo_root: Path) -> list[CheckR
 def check_mtls_with_client_cert(project: str, repo_root: Path) -> list[CheckResult]:
     """Control positivo: con cert de cliente válido el canal responde a nivel HTTP."""
     results: list[CheckResult] = []
-    for host, port in SERVICES:
-        proc = _curl_in_backend(
-            project, repo_root,
+    for network, host, port, client_name in _secure_targets(project):
+        proc = _curl_in_network(
+            network, repo_root,
             ["-s", "-o", "/dev/null", "-w", "%{http_code}",
              "--cacert", "/certs/ca.crt",
-             "--cert", "/certs/gateway-client.crt",
-             "--key", "/certs/gateway-client.key",
+             "--cert", f"/certs/{client_name}.crt",
+             "--key", f"/certs/{client_name}.key",
              f"https://{host}:{port}/"],
         )
         code = (proc.stdout or "").strip()
@@ -187,15 +213,23 @@ def check_mtls_with_client_cert(project: str, repo_root: Path) -> list[CheckResu
 # 6.1  Captura de tráfico cifrado                                              #
 # --------------------------------------------------------------------------- #
 
-def _gateway_container_name(project: str) -> str:
-    """Resuelve el nombre real del contenedor gateway del proyecto Compose."""
+def _service_container_name(project: str, service: str, fallback: str) -> str:
+    """Resuelve el nombre real de un contenedor Compose por etiqueta de servicio."""
     proc = _run([
         "docker", "ps", "--filter", f"label=com.docker.compose.project={project}",
-        "--filter", "label=com.docker.compose.service=gateway",
+        "--filter", f"label=com.docker.compose.service={service}",
         "--format", "{{.Names}}",
     ], timeout=30.0)
     name = (proc.stdout or "").strip().splitlines()
-    return name[0] if name else "undesparche_gateway"
+    return name[0] if name else fallback
+
+
+def _gateway_container_name(project: str) -> str:
+    return _service_container_name(project, "gateway", "undesparche_gateway")
+
+
+def _load_balancer_container_name(project: str) -> str:
+    return _service_container_name(project, "events-lb", "undesparche_events_lb")
 
 
 def check_traffic_encrypted(
@@ -208,17 +242,19 @@ def check_traffic_encrypted(
     con los servicios. Luego verifica que en los bytes capturados no aparezcan en
     claro las cabeceras de confianza ni datos institucionales.
     """
-    host_pcap = evidence_dir / "secure-channel.pcap"
+    gateway_pcap = evidence_dir / "secure-channel-gateway.pcap"
+    events_pcap = evidence_dir / "secure-channel-events-backends.pcap"
     evidence_dir.mkdir(parents=True, exist_ok=True)
     cap_mount = evidence_dir.as_posix()
     gw_container = _gateway_container_name(project)
+    lb_container = _load_balancer_container_name(project)
 
     # 1) Lanzar tcpdump en segundo plano en el namespace de red del gateway,
     #    capturando el tráfico hacia los puertos de los tres servicios.
     tcpdump_cmd = (
-        "tcpdump -i any -U -w /cap/secure-channel.pcap "
-        "'tcp port 8001 or tcp port 8002 or tcp port 8003' "
-        ">/cap/_tcpdump.log 2>&1 & "
+        "tcpdump -i any -U -w /cap/secure-channel-gateway.pcap "
+        "'tcp port 8001 or tcp port 8080 or tcp port 8003' "
+        ">/cap/_tcpdump-gateway.log 2>&1 & "
         "TPID=$!; sleep 2; echo started; "
         # Señal al host para generar carga durante la ventana de captura.
         "sleep 6; "
@@ -237,9 +273,24 @@ def check_traffic_encrypted(
         ],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )
+    events_tcpdump_cmd = (
+        "tcpdump -i any -U -w /cap/secure-channel-events-backends.pcap "
+        "'tcp port 8002' >/cap/_tcpdump-events-backends.log 2>&1 & "
+        "TPID=$!; sleep 2; echo started; sleep 6; "
+        "kill -INT $TPID 2>/dev/null; wait $TPID 2>/dev/null; echo captured"
+    )
+    events_cap_proc = subprocess.Popen(
+        [
+            "docker", "run", "--rm",
+            "--network", f"container:{lb_container}",
+            "-v", f"{cap_mount}:/cap",
+            "--entrypoint", "sh",
+            TCPDUMP_IMAGE, "-c", events_tcpdump_cmd,
+        ],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+    )
 
-    # 2) Generar tráfico real atravesando el gateway -> servicios (mTLS) desde el
-    #    host, mientras tcpdump captura (ventana ~6 s).
+    # Generar tráfico real desde el host mientras tcpdump captura ambos saltos TLS.
     import time as _time
     _time.sleep(2.5)
     for _ in range(8):
@@ -248,51 +299,51 @@ def check_traffic_encrypted(
                 urllib.request.urlopen(gateway_url + path, timeout=5).read(64)
             except Exception:  # noqa: BLE001
                 pass
-    try:
-        cap_out, _ = cap_proc.communicate(timeout=60)
-    except subprocess.TimeoutExpired:
-        cap_proc.kill()
-        cap_out = ""
-
-    class _Cap:  # adaptador mínimo para reutilizar la lógica de abajo
-        returncode = cap_proc.returncode if cap_proc.returncode is not None else 0
-        stderr = cap_out or ""
-
-    cap = _Cap()
-
     results: list[CheckResult] = []
-
-    if cap.returncode != 0 or not host_pcap.exists():
+    capture_errors = []
+    raw_captures = []
+    for name, pcap, process in (
+        ("gateway_to_haproxy", gateway_pcap, cap_proc),
+        ("haproxy_to_events", events_pcap, events_cap_proc),
+    ):
+        try:
+            cap_out, _ = process.communicate(timeout=60)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            cap_out = ""
+        returncode = process.returncode if process.returncode is not None else 0
+        exists = pcap.exists()
+        size = pcap.stat().st_size if exists else 0
+        ok = returncode == 0 and exists and size > 200
         results.append(CheckResult(
-            id="capture_generated",
+            id=f"capture_generated_{name}",
             group="Captura de tráfico",
-            name="Captura de tráfico generada en la red backend",
+            name=f"Captura TLS generada para {name}",
             mandatory=True,
-            expected="archivo pcap creado con tráfico de los servicios",
-            observed=f"rc={cap.returncode} pcap_exists={host_pcap.exists()} "
-                     f"stderr={(cap.stderr or '').strip()[:200]}",
+            expected="pcap con tráfico capturado (> 200 bytes)",
+            observed=f"pcap={pcap.name} size={size} bytes rc={returncode}",
+            status="PASS" if ok else "ERROR",
+            requirements=["1.1"],
+        ))
+        if ok:
+            raw_captures.append(pcap.read_bytes())
+        else:
+            capture_errors.append(f"{name}: rc={returncode}, exists={exists}, {cap_out[:200]}")
+    if capture_errors:
+        results.append(CheckResult(
+            id="capture_status",
+            group="Captura de tráfico",
+            name="Ambos saltos TLS tienen tráfico capturado",
+            mandatory=True,
+            expected="Gateway->HAProxy y HAProxy->Events",
+            observed="; ".join(capture_errors),
             status="ERROR",
             requirements=["1.1"],
         ))
         return results
 
-    # Un pcap "vacío" trae solo la cabecera global (24 bytes) + a veces una
-    # cabecera de enlace; exigimos tráfico real capturado (umbral conservador).
-    pcap_size = host_pcap.stat().st_size
-    captured_traffic = pcap_size > 200
-    results.append(CheckResult(
-        id="capture_generated",
-        group="Captura de tráfico",
-        name="Captura de tráfico real generada en el namespace del gateway",
-        mandatory=True,
-        expected="archivo pcap con paquetes capturados (> cabecera vacía)",
-        observed=f"pcap={host_pcap.name} size={pcap_size} bytes",
-        status="PASS" if captured_traffic else "FAIL",
-        requirements=["1.1"],
-    ))
-
-    # 3) Inspeccionar los bytes del pcap: no debe haber marcadores en claro.
-    raw = host_pcap.read_bytes()
+    # No debe haber marcadores sensibles en claro en ninguno de los dos pcaps.
+    raw = b"".join(raw_captures)
     found: list[str] = []
     for marker in PLAINTEXT_MARKERS:
         if marker.encode("ascii", "ignore") in raw:
