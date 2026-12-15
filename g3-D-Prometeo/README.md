@@ -144,8 +144,6 @@ la evidencia:
 
 ![Deployment view](diagrams/DeploymentV2.png)
 
-> **TODO:** diagrama en actualización para reflejar la arquitectura actual.
-
 ### Description of architectural elements and relations
 
 - **Dispositivos cliente:** tablets o PC con los clientes Flutter. Encuentran
@@ -184,8 +182,6 @@ la evidencia:
 **Clientes (Flutter)**
 
 ![Layered view - clients](diagrams/Layered_View_Clients.png)
-
-> **TODO:** diagrama en actualización para reflejar la arquitectura actual.
 
 ### Description of architectural elements and relations
 
@@ -230,8 +226,6 @@ la evidencia:
 **Cliente administrativo**
 
 ![Decomposition view - admin client](diagrams/Decomposition_View_Admin_Client.png)
-
-> **TODO:** diagrama en actualización para reflejar la arquitectura actual.
 
 ### Description of architectural elements and relations
 
