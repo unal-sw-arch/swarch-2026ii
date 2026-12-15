@@ -81,6 +81,12 @@ No se crea un contenedor para el limitador. Reiniciar el Gateway vacía el
 contador. Si se ejecutaran varias réplicas o procesos, sería necesario un
 almacén compartido para mantener el límite global.
 
+> **Nota.** Estos diagramas simplifican el camino hacia Events para centrarse en
+> el throttling. En la topología actual el Gateway no alcanza Events
+> directamente: envía a `events-lb` (HAProxy), que reparte entre dos instancias
+> por un canal mTLS. El `429` se sigue produciendo en el Gateway antes de invocar
+> al balanceador. El detalle está en la [guía de Load Balancer](load-balancer.md).
+
 ## Validación del escenario
 
 1. Levantar la pila con un evento publicado y `EMAIL_DRY_RUN=true` en

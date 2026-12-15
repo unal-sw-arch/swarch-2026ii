@@ -19,15 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 def _build_http_client() -> httpx.AsyncClient:
-    """
-    Crea el cliente HTTP compartido hacia los microservicios.
-
-    Con el canal seguro activo (INTERNAL_TLS_ENABLED), el cliente:
-      - valida el certificado de servidor contra la CA interna,
-      - exige que coincida el hostname con el SAN del certificado,
-      - presenta el certificado de cliente del gateway (mTLS).
-    Con el canal desactivado (solo pruebas), devuelve un cliente sin TLS.
-    """
+    """Crea el cliente HTTP compartido hacia los microservicios (mTLS si está activo)."""
     if not INTERNAL_TLS_ENABLED:
         return httpx.AsyncClient(timeout=HTTP_TIMEOUT_SECONDS)
 
@@ -41,7 +33,6 @@ def _build_http_client() -> httpx.AsyncClient:
     return httpx.AsyncClient(timeout=HTTP_TIMEOUT_SECONDS, verify=ctx)
 
 
-# Cliente HTTP compartido (reutiliza conexiones) para hablar con los microservicios.
 _http_client = _build_http_client()
 
 

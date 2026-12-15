@@ -11,10 +11,10 @@ flowchart TB
   WEB[React Web] --> GW[API Gateway :8000]
   MOBILE[Flutter Mobile] --> GW
   GW --> USERS[Users :8001]
-  GW --> LB[HAProxy :8080]
+  GW -->|mTLS| LB[HAProxy :8080]
   GW --> INV[Inventory :8003]
-  LB -->|Round Robin| E1[Events 1 :8002]
-  LB -->|Round Robin| E2[Events 2 :8002]
+  LB -->|Round Robin + mTLS| E1[Events 1 :8002]
+  LB -->|Round Robin + mTLS| E2[Events 2 :8002]
   E1 --> DB[(EventsDB)]
   E2 --> DB
   E1 --> MQ[RabbitMQ]
@@ -135,9 +135,12 @@ confirmó Gateway saludable y HAProxy no saludable durante la ausencia de Events
 un `503` JSON en el listado, un `200` con evento publicado al arrancar Events 1 y
 la restauración saludable de ambas réplicas.
 
-La imagen oficial `haproxy:3.2-alpine` se fija por digest en Compose. No se
-montan certificados ni se termina TLS en esta fase; el tráfico interno conserva
-HTTP para coordinarlo después con Secure Channel.
+La imagen oficial `haproxy:3.2-alpine` se fija por digest en Compose. HAProxy
+termina TLS en el frontend y vuelve a abrir TLS hacia cada instancia de Events,
+de modo que el tráfico interno viaja cifrado con autenticación mutua (mTLS) en
+los dos tramos. El generador de certificados crea el PEM de servidor `events-lb`
+y el PEM de cliente `events-lb-client`; ejecuta `bash certs/generate_certs.sh`
+antes de iniciar Compose.
 
 ## Escenario de calidad y aceptación
 
@@ -272,7 +275,18 @@ el exceso antes de invocar HAProxy. El límite sigue siendo 15 admisiones/s para
 `POST /events/{id}/subscribe/`; el listado `GET /events/` no coincide con esa
 regla.
 
-La configuración actual usa HTTP dentro de Docker. Para una fase posterior de
-Secure Channel, el punto de entrada TLS se puede terminar en HAProxy y las
-conexiones de HAProxy a Events se pueden cambiar a TLS verificado, coordinando
-certificados y confianza con el responsable de ese trabajo.
+El camino del Gateway a Events va cifrado con autenticación mutua (mTLS) en los
+dos tramos, integrado con Secure Channel. HAProxy no hace *passthrough*: termina
+el TLS del Gateway y reabre una conexión TLS nueva hacia cada instancia de
+Events, porque necesita el tráfico en claro dentro del proceso para balancear
+por HTTP y ejecutar las comprobaciones de capa 7 sobre `/health/ready/`. El
+tráfico nunca viaja sin cifrar por la red; solo se descifra en memoria dentro
+del contenedor de HAProxy.
+
+- **Frontend (Gateway → HAProxy):** `bind :8080 ssl crt events-lb.pem ca-file ca.crt verify required`. HAProxy presenta su certificado de servidor y exige el certificado de cliente del Gateway, firmado por la CA interna.
+- **Backend (HAProxy → Events):** cada `server` usa `ssl verify required ca-file ca.crt verifyhost <nombre> sni ... crt events-lb-client.pem`. HAProxy verifica el certificado de servidor de cada instancia de Events y presenta su propio certificado de cliente `events-lb-client`.
+
+Como consecuencia, el par de cliente que Events autentica dejó de ser el Gateway
+y pasó a ser `events-lb`. Los encabezados `X-From-Gateway` y `X-User-*` siguen
+protegidos frente a interceptación y falsificación, porque ambos saltos están
+cifrados y mutuamente autenticados.

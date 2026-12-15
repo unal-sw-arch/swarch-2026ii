@@ -1,8 +1,5 @@
 services:
 
-  # Genera el material criptográfico del Canal Seguro (CA interna y certificados)
-  # si falta, antes de que arranquen los servicios. Si los certs
-  # ya existen en ./certs no regenera nada. Termina al completar.
   certs-init:
     image: alpine:3.20
     container_name: undesparche_certs_init
@@ -76,13 +73,8 @@ services:
       - data
     volumes:
       - ./users_service:/app
-      - ./certs/ca.crt:/certs/ca.crt:ro
-      - ./certs/users.crt:/certs/users.crt:ro
-      - ./certs/users.key:/certs/users.key:ro
+      - ./certs:/certs:ro
     healthcheck:
-      # Handshake TLS completo presentando el propio cert del servicio como cert
-      # de cliente (firmado por la CA, lo acepta --ssl-cert-reqs 2). Valida que el
-      # canal mTLS está vivo; una conexión plana aquí fallaría, que es lo esperado.
       test: ["CMD", "python", "-c", "import ssl,socket; ctx=ssl.create_default_context(cafile='/certs/ca.crt'); ctx.load_cert_chain('/certs/users.crt','/certs/users.key'); s=ctx.wrap_socket(socket.create_connection(('users',8001),3), server_hostname='users'); s.close()"]
       interval: 10s
       timeout: 5s
@@ -155,9 +147,7 @@ services:
     volumes:
       - ./events_service:/app
       - ./events_service/firebase_credentials.json:/app/firebase_credentials.json:ro
-      - ./certs/ca.crt:/certs/ca.crt:ro
-      - ./certs/events.crt:/certs/events.crt:ro
-      - ./certs/events.key:/certs/events.key:ro
+      - ./certs:/certs:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import ssl,socket; ctx=ssl.create_default_context(cafile='/certs/ca.crt'); ctx.load_cert_chain('/certs/events.crt','/certs/events.key'); s=ctx.wrap_socket(socket.create_connection(('127.0.0.1',8002),3), server_hostname='events'); s.close()"]
       interval: 10s
@@ -219,9 +209,7 @@ services:
     volumes:
       - ./events_service:/app
       - ./events_service/firebase_credentials.json:/app/firebase_credentials.json:ro
-      - ./certs/ca.crt:/certs/ca.crt:ro
-      - ./certs/events.crt:/certs/events.crt:ro
-      - ./certs/events.key:/certs/events.key:ro
+      - ./certs:/certs:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import ssl,socket; ctx=ssl.create_default_context(cafile='/certs/ca.crt'); ctx.load_cert_chain('/certs/events.crt','/certs/events.key'); s=ctx.wrap_socket(socket.create_connection(('127.0.0.1',8002),3), server_hostname='events'); s.close()"]
       interval: 10s
@@ -291,9 +279,7 @@ services:
     volumes:
       - ./infra/load-balancer/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
       - ./infra/load-balancer/errors:/usr/local/etc/haproxy/errors:ro
-      - ./certs/ca.crt:/certs/ca.crt:ro
-      - ./certs/events-lb.pem:/certs/events-lb.pem:ro
-      - ./certs/events-lb-client.pem:/certs/events-lb-client.pem:ro
+      - ./certs:/certs:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8404/healthz"]
       interval: 5s
@@ -335,9 +321,7 @@ services:
     volumes:
       - ./inventory_service:/app
       - ./inventory_service/firebase_credentials.json:/app/firebase_credentials.json:ro
-      - ./certs/ca.crt:/certs/ca.crt:ro
-      - ./certs/inventory.crt:/certs/inventory.crt:ro
-      - ./certs/inventory.key:/certs/inventory.key:ro
+      - ./certs:/certs:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import ssl,socket; ctx=ssl.create_default_context(cafile='/certs/ca.crt'); ctx.load_cert_chain('/certs/inventory.crt','/certs/inventory.key'); s=ctx.wrap_socket(socket.create_connection(('inventory',8003),3), server_hostname='inventory'); s.close()"]
       interval: 10s
@@ -382,9 +366,7 @@ services:
     volumes:
       - ./gateway/app:/app/app
       - ./gateway/firebase_credentials.json:/app/firebase_credentials.json:ro
-      - ./certs/ca.crt:/certs/ca.crt:ro
-      - ./certs/gateway-client.crt:/certs/gateway-client.crt:ro
-      - ./certs/gateway-client.key:/certs/gateway-client.key:ro
+      - ./certs:/certs:ro
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/', timeout=3)"]
       interval: 10s

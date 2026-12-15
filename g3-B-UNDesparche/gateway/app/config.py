@@ -4,17 +4,12 @@ from dotenv import load_dotenv
 # Carga las variables de entorno del archivo .env
 load_dotenv()
 
-# URLs de los microservicios existentes (para el proxy).
-# En producción/Compose el canal es HTTPS (TLS/mTLS); los defaults locales usan
-# https para reflejar el canal seguro.
+# URLs de los microservicios existentes (para el proxy)
 USERS_SERVICE_URL = os.getenv("USERS_SERVICE_URL", "https://localhost:8001")
 EVENTS_SERVICE_URL = os.getenv("EVENTS_SERVICE_URL", "https://localhost:8002")
 INVENTORY_SERVICE_URL = os.getenv("INVENTORY_SERVICE_URL", "https://localhost:8003")
 
-# --- Canal seguro interno (TLS/mTLS) hacia los microservicios ---
-# Cuando está activo, el gateway valida el cert de servidor contra la CA interna y
-# presenta su cert de cliente (mTLS). Se puede desactivar en pruebas unitarias que
-# no levantan el stack TLS.
+# Canal seguro interno (TLS/mTLS) hacia los microservicios
 INTERNAL_TLS_ENABLED = os.getenv("INTERNAL_TLS_ENABLED", "true").strip().lower() in {
     "1",
     "true",
@@ -73,8 +68,7 @@ def validate_config():
     if SUBSCRIPTION_RATE_LIMIT <= 0:
         raise ValueError("SUBSCRIPTION_RATE_LIMIT debe ser mayor que cero")
 
-    # Canal seguro interno: si está activo, deben existir la CA y el par de
-    # certificado/clave de cliente para poder hablar mTLS con los microservicios.
+    # Canal seguro interno: la CA y el par de cert/clave de cliente deben existir.
     if INTERNAL_TLS_ENABLED:
         required = {
             "INTERNAL_CA_PATH": INTERNAL_CA_PATH,

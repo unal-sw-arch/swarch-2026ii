@@ -34,11 +34,18 @@ Events' database, notification, and external-storage connections.
 ## Image and configuration
 
 Compose pins the official `haproxy:3.2-alpine` multi-platform manifest by
-digest. The configuration is mounted read-only from `haproxy.cfg`. The
-certificate generator creates the `events-lb` server PEM and the
-`events-lb-client` PEM used by HAProxy for mutual TLS. Run
-`bash certs/generate_certs.sh` before starting Compose. To record the resolved
-image for a run:
+digest. The configuration is mounted read-only from `haproxy.cfg`. HAProxy uses
+the `events-lb` server PEM and the `events-lb-client` PEM for mutual TLS. These
+certificates are generated automatically: the `certs-init` service creates any
+missing material in `certs/` before the services start, so **no manual step is
+required**. Just run:
+
+```powershell
+docker compose up
+```
+
+(If you prefer to generate them by hand, `bash certs/generate_certs.sh` also
+produces both PEMs, but it is optional.) To record the resolved image for a run:
 
 ```powershell
 docker image inspect haproxy:3.2-alpine@sha256:7c37838c41c055e5105217cd118c26274a698c00d4a68c0b26271277f25c6b61 `

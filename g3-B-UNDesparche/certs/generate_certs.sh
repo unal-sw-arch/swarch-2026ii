@@ -1,83 +1,77 @@
 #!/usr/bin/env bash
 #
-# Genera el material criptográfico del Canal Seguro interno de UNDesparche:
-#   - Una CA interna de un solo nivel (ca.crt / ca.key)
-#   - Certificados de servidor para Users, Events, Inventory y HAProxy
-#   - Certificados de cliente para el Gateway y HAProxy hacia Events
+# Genera manualmente el material criptográfico del Canal Seguro interno. En
+# despliegue con Docker Compose no hace falta ejecutarlo: el servicio certs-init
+# genera lo que falte al hacer `docker compose up`.
 #
-# Reproducible: borrar certs/*.crt y certs/*.key y volver a ejecutar regenera todo.
-# Requiere openssl. En Windows puede usarse el de Git:
-#   "C:\Program Files\Git\usr\bin\openssl.exe"
-#
-# Uso:
 #   bash certs/generate_certs.sh
 #
 set -euo pipefail
 
-# En Git Bash / MSYS (Windows), evita que los argumentos que empiezan por "/"
-# (como -subj "/CN=...") se reescriban como rutas Windows.
+# En Git Bash / MSYS (Windows), evita que -subj "/CN=..." se reescriba como ruta.
 export MSYS_NO_PATHCONV=1
 export MSYS2_ARG_CONV_EXCL="*"
 
-# Directorio donde vive este script (y donde se dejan los certificados).
 CERT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$CERT_DIR"
 
 DAYS=825
 CA_SUBJECT="/CN=UNDesparche Internal CA"
 
-# Servicios de negocio: "nombre_archivo:nombre_dns_SAN"
-SERVICES=("users:users" "events:events,events-replica" "inventory:inventory" "events-lb:events-lb")
+# "nombre_archivo:SAN_separado_por_comas"; events incluye events-replica porque
+# ambas réplicas comparten el certificado.
+SERVICES=("users:users" "events:events,events-replica" "inventory:inventory")
 
 echo "==> Generando CA interna"
 openssl genrsa -out ca.key 4096
 openssl req -x509 -new -nodes -key ca.key -sha256 -days "$DAYS" \
   -subj "$CA_SUBJECT" -out ca.crt
 
-# --- Certificados de servidor (uno por servicio de negocio) ---
 for entry in "${SERVICES[@]}"; do
   name="${entry%%:*}"
-  dns="${entry##*:}"
-  echo "==> Generando certificado de servidor: $name (SAN=DNS:$dns)"
-
-  # Archivo de extensión con el SAN. Se crea dentro de CERT_DIR (no en /tmp) para
-  # que openssl lo abra correctamente también bajo Git Bash / MSYS en Windows.
-  ext_file="${name}.ext"
-  IFS=, read -r -a dns_names <<< "$dns"
-  san_names=""
-  for dns_name in "${dns_names[@]}"; do
-    san_names="${san_names:+${san_names},}DNS:${dns_name}"
+  sans="${entry##*:}"
+  echo "==> Generando certificado de servidor: $name (SAN=$sans)"
+  san_line="subjectAltName="
+  first=1
+  IFS=',' read -ra parts <<< "$sans"
+  for d in "${parts[@]}"; do
+    if [ "$first" -eq 1 ]; then san_line="${san_line}DNS:${d}"; first=0
+    else san_line="${san_line},DNS:${d}"; fi
   done
-  printf 'subjectAltName=%s\n' "$san_names" >"$ext_file"
-
+  cn="${parts[0]}"
+  ext_file="${name}.ext"
+  printf "%s\n" "$san_line" > "$ext_file"
   openssl genrsa -out "${name}.key" 2048
-  openssl req -new -key "${name}.key" -subj "/CN=${dns}" -out "${name}.csr"
+  openssl req -new -key "${name}.key" -subj "/CN=${cn}" -out "${name}.csr"
   openssl x509 -req -in "${name}.csr" -CA ca.crt -CAkey ca.key -CAcreateserial \
     -sha256 -days "$DAYS" -extfile "$ext_file" -out "${name}.crt"
-
   rm -f "${name}.csr" "$ext_file"
 done
 
-# --- Certificados de cliente del Gateway y de HAProxy hacia Events ---
-for name in gateway-client events-lb-client; do
-  if [[ "$name" == "gateway-client" ]]; then
-    common_name="gateway"
-  else
-    common_name="$name"
-  fi
-  echo "==> Generando certificado de cliente: $name (CN=$common_name)"
-  openssl genrsa -out "${name}.key" 2048
-  openssl req -new -key "${name}.key" -subj "/CN=${common_name}" -out "${name}.csr"
-  openssl x509 -req -in "${name}.csr" -CA ca.crt -CAkey ca.key -CAcreateserial \
-    -sha256 -days "$DAYS" -out "${name}.crt"
-  rm -f "${name}.csr"
-done
+echo "==> Generando certificado de cliente: gateway"
+openssl genrsa -out gateway-client.key 2048
+openssl req -new -key gateway-client.key -subj "/CN=gateway" -out gateway-client.csr
+openssl x509 -req -in gateway-client.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+  -sha256 -days "$DAYS" -out gateway-client.crt
+rm -f gateway-client.csr
 
-# HAProxy requiere el certificado y la clave en un único PEM para cada rol TLS.
+echo "==> Generando certificado de servidor del balanceador: events-lb (SAN=events-lb)"
+printf "subjectAltName=DNS:events-lb\n" > events-lb.ext
+openssl genrsa -out events-lb.key 2048
+openssl req -new -key events-lb.key -subj "/CN=events-lb" -out events-lb.csr
+openssl x509 -req -in events-lb.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+  -sha256 -days "$DAYS" -extfile events-lb.ext -out events-lb.crt
 cat events-lb.crt events-lb.key > events-lb.pem
-cat events-lb-client.crt events-lb-client.key > events-lb-client.pem
+rm -f events-lb.csr events-lb.ext events-lb.crt events-lb.key
 
-# Limpia el archivo de número de serie de la CA.
+echo "==> Generando certificado de cliente del balanceador: events-lb-client"
+openssl genrsa -out events-lb-client.key 2048
+openssl req -new -key events-lb-client.key -subj "/CN=events-lb-client" -out events-lb-client.csr
+openssl x509 -req -in events-lb-client.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+  -sha256 -days "$DAYS" -out events-lb-client.crt
+cat events-lb-client.crt events-lb-client.key > events-lb-client.pem
+rm -f events-lb-client.csr
+
 rm -f ca.srl
 
 echo

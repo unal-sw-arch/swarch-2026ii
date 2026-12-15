@@ -514,7 +514,7 @@ Consejo Universitario.
 
 ### Diagrama C&C
 
-El diagrama muestra dos clientes, un gateway, tres servicios de dominio, una base de datos relacional, un almacén clave-valor, un sistema de mensajería y los servicios externos de autenticación, mapas, almacenamiento y correo.
+El diagrama muestra dos clientes, un gateway, un balanceador de carga para `Events`, tres servicios de dominio, una base de datos relacional, un almacén clave-valor, un sistema de mensajería y los servicios externos de autenticación, mapas, almacenamiento y correo.
 
 ![C&C diagram](images/diagrama_c&c.png)
 
@@ -526,6 +526,7 @@ El diagrama muestra dos clientes, un gateway, tres servicios de dominio, una bas
 | **ReactWebPage** | Interfaz web desarrollada en React. Se comunica con el Gateway, Firebase Authentication y Google Maps. |
 | **FlutterMobileApp** | Aplicación móvil desarrollada en Flutter. Utiliza las mismas integraciones que el cliente web. |
 | **APIGateway** | API desarrollada con FastAPI. Valida los ID Tokens de Firebase y encamina las solicitudes a los servicios de dominio por un canal cifrado con autenticación mutua (mTLS), presentando su certificado de cliente. Añade a las solicitudes internas el contexto del usuario mediante encabezados. No contiene lógica de negocio ni sustituye la autorización de cada servicio. Mantiene en memoria una caché de datos de usuario con TTL de 60 segundos y limita a 15 por segundo las solicitudes de suscripción a eventos; la validación del token se realiza en cada solicitud protegida. |
+| **LoadBalancer** | Balanceador de carga interno implementado con HAProxy 3.2. Se interpone entre el Gateway y las instancias de `Events`: recibe por `inlBalPt` las solicitudes de `Events` que envía el Gateway y las distribuye por `outlBalPt` entre las réplicas HTTP mediante Round Robin, sin afinidad de sesión. Comprueba la salud de cada instancia con `GET /health/ready/` y retira o reincorpora réplicas según el resultado, sin reiniciarse. Acepta solo conexiones del Gateway autenticadas por certificado de cliente y presenta su propio certificado de cliente hacia `Events`, por un canal cifrado con autenticación mutua (mTLS). No contiene lógica de negocio: la autenticación, la caché y el throttling permanecen en el Gateway. |
 | **Users** | Servicio desarrollado con Django REST Framework, servido con uvicorn sobre TLS/mTLS. Gestiona usuarios, roles y estados. Acepta solo conexiones del Gateway autenticadas por certificado de cliente y comprueba la identidad recibida consultando su propia base de datos. |
 | **Events** | Servicio desarrollado con Django REST Framework, servido con uvicorn sobre TLS/mTLS. Gestiona eventos y suscripciones. Acepta solo conexiones del Gateway autenticadas por certificado de cliente. Persiste los datos en su base de datos de `PostgreSQL` y utiliza Firebase Storage para las imágenes. Aplica los permisos de las operaciones sobre eventos. Programa en `RedisCache` el inicio y el fin de los eventos publicados para actualizar su estado al llegar la hora. |
 | **Inventory** | Servicio desarrollado con Django REST Framework, servido con uvicorn sobre TLS/mTLS. Gestiona implementos, disponibilidad, reservas y préstamos. Acepta solo conexiones del Gateway autenticadas por certificado de cliente. Persiste los datos en su base de datos de `PostgreSQL` y utiliza Firebase Storage para las imágenes. Aplica las reglas de autorización del inventario. Programa en `RedisCache` el vencimiento de cada reserva para liberarla cuando se cumple el plazo de diez minutos. |
@@ -551,7 +552,8 @@ Cada conexión del diagrama enlaza los puertos indicados en la tabla. Los mecani
 | `ReactWebPage` | `mapsPt` | `GoogleMapsAPI` | `apiPt` | API de Google Maps sobre HTTPS |
 | `FlutterMobileApp` | `mapsPt` | `GoogleMapsAPI` | `apiPt` | API de Google Maps sobre HTTPS |
 | `APIGateway` | `usersPt` | `Users` | `apiPt` | HTTPS con mTLS |
-| `APIGateway` | `eventsPt` | `Events` | `apiPt` | HTTPS con mTLS |
+| `APIGateway` | `eventsPt` | `LoadBalancer` | `inlBalPt` | HTTPS con mTLS |
+| `LoadBalancer` | `outlBalPt` | `Events` | `apiPt` | HTTPS con mTLS, Round Robin entre réplicas |
 | `APIGateway` | `invPt` | `Inventory` | `apiPt` | HTTPS con mTLS |
 | `Users` | `dbPt` | `PostgreSQL` | `queryPt` | Django ORM / conexión PostgreSQL |
 | `Events` | `dbPt` | `PostgreSQL` | `queryPt` | Django ORM / conexión PostgreSQL |
@@ -569,11 +571,15 @@ En las solicitudes protegidas, los clientes envían el ID Token en `Authorizatio
 
 El Gateway reenvía cada solicitud por un canal cifrado con autenticación mutua (TLS/mTLS), y cada servicio aplica sus propios permisos. `Users` reconstruye el usuario consultando su base de datos; `Events` e `Inventory` utilizan el contexto recibido para evaluar sus reglas de acceso.
 
+Las solicitudes dirigidas a `Events` no llegan directamente al servicio: el Gateway las envía al `LoadBalancer` (`eventsPt` → `inlBalPt`), que las reparte por `outlBalPt` entre las instancias HTTP de `Events` mediante Round Robin, sin afinidad de sesión. El `LoadBalancer` es el único camino del Gateway hacia `Events`; comprueba la salud de cada réplica y retira o reincorpora instancias según el resultado, sin reiniciarse. El Gateway conserva la autenticación, la caché de usuario y el throttling de suscripciones, que se aplican antes de invocar al balanceador. El detalle de la configuración, las pruebas y los resultados de rendimiento está en [Load Balancer — HAProxy para Events](docs/performance/load-balancer.md).
+
 Para `POST /events/{id}/subscribe/`, el Gateway controla la admisión antes de reenviar: acepta hasta 15 solicitudes en cualquier segundo móvil para todos los eventos y devuelve `429` con `Retry-After` al exceso. Las solicitudes rechazadas no llegan a `PostgreSQL` ni a `NotificationsQueue`. El flujo y las vistas arquitectónicas actualizadas se detallan en [Throttling de suscripciones](docs/performance/subscription-throttling.md).
 
 Los cambios de estado que dependen del tiempo se programan en `RedisCache`. `Events` escribe las claves de inicio y fin desde cualquiera de sus réplicas, siempre en la base lógica 0. Un único `events-worker` escucha expiraciones y actualiza EventsDB. Cada 30 segundos reconcilia el estado y vuelve a programar claves pendientes, cubriendo expiraciones perdidas o interrupciones de Redis. La escritura de ambas claves es atómica en Redis y las modificaciones se serializan por fila de PostgreSQL entre las réplicas. `Inventory` mantiene su base lógica 1 y su listener propio. `Notifications` consume los mensajes de forma continua y solicita el envío del correo a Brevo.
 
 **Consideración de seguridad:** la comunicación interna viaja cifrada sobre TLS con autenticación mutua (mTLS). Cada servicio exige el certificado de cliente del Gateway, firmado por una CA interna, y rechaza cualquier conexión en texto plano o sin ese certificado. Así los encabezados `X-From-Gateway` y `X-User-*` quedan protegidos frente a interceptación y falsificación por un par en la misma red. El detalle está en [Secure Channel (TLS/mTLS)](docs/security/secure-channel/README.md).
+
+El camino hacia `Events` atraviesa el `LoadBalancer`, por lo que no es un único túnel sino **dos tramos mTLS encadenados**: Gateway→`LoadBalancer` y `LoadBalancer`→`Events`. HAProxy no reenvía el tráfico cifrado (*passthrough*): termina el TLS del Gateway y reabre una conexión TLS nueva hacia la instancia de `Events` elegida, porque necesita el tráfico en claro dentro del proceso para balancear por HTTP y ejecutar las comprobaciones de salud. El tráfico nunca viaja sin cifrar por la red; solo se descifra en memoria dentro del contenedor de HAProxy. Como el `LoadBalancer` presenta su propio certificado de cliente (`events-lb-client`), el par que `Events` autentica es el balanceador, no el Gateway, y el Gateway autentica al balanceador en lugar de a `Events`.
 
 ### Escenarios de interacción
 
@@ -620,13 +626,14 @@ Los cambios de estado que dependen del tiempo se programan en `RedisCache`. `Eve
 
 ### Estilos y patrones
 
-La vista C&C combina cinco estilos y patrones. La tabla resume dónde se aplica cada uno; las subsecciones explican cómo se aplican y qué limitaciones tienen en esta implementación.
+La vista C&C combina seis estilos y patrones. La tabla resume dónde se aplica cada uno; las subsecciones explican cómo se aplican y qué limitaciones tienen en esta implementación.
 
 | Estilo o patrón | Componentes | Conectores |
 |---|---|---|
-| Cliente-servidor | Clientes, `APIGateway`, servicios de dominio, `PostgreSQL`, `RedisCache` y servicios externos | HTTP (clientes↔Gateway), HTTPS con mTLS (Gateway↔servicios), Django ORM, RESP, HTTPS |
+| Cliente-servidor | Clientes, `APIGateway`, `LoadBalancer`, servicios de dominio, `PostgreSQL`, `RedisCache` y servicios externos | HTTP (clientes↔Gateway), HTTPS con mTLS (Gateway↔servicios y Gateway↔`LoadBalancer`↔`Events`), Django ORM, RESP, HTTPS |
 | Microservicios | `Users`, `Events`, `Inventory`, `Notifications` | HTTPS con mTLS a través del Gateway, AMQP |
 | API Gateway | `APIGateway` | HTTP desde los clientes y HTTPS con mTLS hacia los servicios |
+| Balanceo de carga | `APIGateway`, `LoadBalancer`, instancias de `Events` | HTTPS con mTLS, Round Robin con comprobaciones de salud |
 | Publicación/suscripción | `Events`, `Inventory`, `NotificationsQueue`, `Notifications`, `RedisCache` | AMQP, RESP |
 | Base de datos por servicio | `Users`, `Events`, `Inventory`, `PostgreSQL`, `RedisCache` | Django ORM, RESP |
 
@@ -635,7 +642,7 @@ La vista C&C combina cinco estilos y patrones. La tabla resume dónde se aplica 
 Un componente cliente inicia una solicitud y un componente servidor la atiende y responde. Es el estilo de la mayoría de los conectores del diagrama, y en todos ellos la comunicación es síncrona:
 
 - `ReactWebPage` y `FlutterMobileApp` son clientes del `APIGateway` por HTTP. Solo presentan la información; no contienen reglas de negocio.
-- El `APIGateway` es, a su vez, cliente de `Users`, `Events` e `Inventory`, sobre un canal HTTPS con autenticación mutua (mTLS).
+- El `APIGateway` es, a su vez, cliente de `Users` e `Inventory`, y del `LoadBalancer` para alcanzar `Events`, sobre un canal HTTPS con autenticación mutua (mTLS). El `LoadBalancer` actúa como servidor frente al Gateway y como cliente frente a las instancias de `Events`.
 - Los servicios de dominio son clientes de `PostgreSQL` mediante Django ORM, y `Events` e `Inventory` son clientes de `RedisCache` mediante RESP cuando escriben o borran claves.
 - Los clientes usan `FirebaseAuth` y `GoogleMapsAPI`; `Events` e `Inventory` usan Firebase Storage, y `Notifications` usa Brevo. En estos casos el servidor es un servicio externo.
 
@@ -659,6 +666,17 @@ El `APIGateway` es el único punto de entrada al backend. Los clientes no conoce
 - limita a 15 por segundo las solicitudes de suscripción a eventos.
 
 No contiene lógica de negocio ni decide permisos: cada servicio aplica su propia autorización con el contexto recibido. Como concentra todo el tráfico, si el Gateway falla los clientes pierden el acceso al backend.
+
+#### Balanceo de carga
+
+`Events` se despliega con varias instancias HTTP idénticas, y el `LoadBalancer` (HAProxy) reparte entre ellas las solicitudes que recibe del Gateway. El patrón aplica la táctica *Maintain Multiple Copies of Computations* del atributo de rendimiento y escalabilidad: varias copias del mismo servicio atienden la carga en paralelo.
+
+- El reparto es Round Robin con peso igual y sin afinidad de sesión, porque las instancias no guardan estado entre solicitudes.
+- El `LoadBalancer` comprueba la salud de cada réplica con `GET /health/ready/` y la retira tras fallos consecutivos o la reincorpora tras éxitos, sin reiniciarse.
+- El Gateway no pertenece a la red interna de `Events`, por lo que el `LoadBalancer` es el único camino hacia el servicio. Si todas las réplicas están caídas, devuelve `503`; un tiempo de espera del servidor devuelve `504`. `Users` e `Inventory` siguen disponibles durante una caída total de `Events`.
+- El balanceador no participa en la autenticación, la caché ni el throttling: esas responsabilidades permanecen en el Gateway, que rechaza el exceso antes de invocarlo.
+
+El detalle de la configuración, las pruebas de reparto, failover y arranque degradado, y los resultados de rendimiento están en [Load Balancer — HAProxy para Events](docs/performance/load-balancer.md).
 
 #### Publicación/suscripción
 
@@ -802,6 +820,7 @@ PostgreSQL, Redis, RabbitMQ, Firebase Storage, `FirebaseAuth`, `GoogleMapsAPI` y
 - La gestión de perfiles e historial está implementada en Users, pero **el historial de préstamos todavía no tiene código asociado**.
 - La sanción de usuarios (pasar de «Activo» a «Sancionado») la realiza un administrador a través de la API de Users. No es una llamada entre servicios.
 - `NotificationsQueue` es infraestructura en tiempo de ejecución. Su código de publicación y consumo está en los módulos Publicador y Consumidor AMQP.
+- El `LoadBalancer` (`events-lb`, HAProxy) es infraestructura en tiempo de ejecución en el camino de la API & Gateway Layer hacia `Events`, no un módulo del sistema: reparte las solicitudes entre las instancias de `Events` sin aportar código de negocio. No altera las reglas de dependencia entre capas, porque el enrutamiento del Gateway hacia `Events` sigue siendo una dependencia descendente de la capa 2 a la capa 3.
 - `undesparche_users`, `undesparche_events` y `undesparche_inventory` son bases de datos independientes dentro del mismo servidor PostgreSQL, accedidas solo por sus módulos propietarios.
 - Redis es infraestructura en tiempo de ejecución. Events usa su base de datos lógica `0` e Inventory la `1`; cada servicio solo lee y escribe sus propias claves.
 - `FirebaseAuth`, `GoogleMapsAPI`, Firebase Storage y Brevo son servicios externos y no forman una capa.
@@ -972,7 +991,7 @@ Los laboratorios de seguridad, rendimiento y confiabilidad incorporan tácticas 
 | Seguridad | Limitar conectividad lateral y proteger datos en tránsito entre servicios. | **Network Segmentation** en redes Docker internas y **Secure Channel** TLS/mTLS. Gateway se conecta a HAProxy con mTLS y HAProxy valida Events en TLS/mTLS. | **Lab 4 — Seguridad**, ampliado por Load Balancer, Redis y Secure Channel. |
 | Rendimiento | Controlar la tasa de trabajo que alcanza los servicios aguas abajo y rechazar el exceso en el punto de entrada. | **Throttling** en Gateway, con ventana móvil de un segundo y límite configurable de 15 POST de suscripción por proceso; el exceso recibe `429` y `Retry-After`. | **Lab 5 — Rendimiento y escalabilidad.** Protege Events, EventsDB y RabbitMQ ante ráfagas; las mediciones comparativas y sus límites están en la [guía del laboratorio](docs/performance/README.md). |
 | Rendimiento y escalabilidad | Mantener múltiples copias de la computación y distribuir solicitudes entre ellas. | **Load Balancer** con HAProxy 3.2 Round Robin, dos instancias Events con Gunicorn y EventsDB compartida. | La guía de [Load Balancer](docs/performance/load-balancer.md) documenta health checks, recursos, el escenario JMeter y las condiciones de aceptación. |
-| Confiabilidad | Detectar fallos consecutivos de una dependencia, limitar el tiempo de espera y diferir el trabajo hasta su recuperación. | **Circuit Breaker** para Brevo, con estados Closed, Open y Half-Open; los mensajes diferidos esperan sin incrementar el contador de reintentos. | Implementado en `notifications_service`; existen pruebas y un simulador de fallos. |
+| Confiabilidad | Detectar fallos consecutivos de una dependencia, limitar el tiempo de espera y diferir el trabajo hasta su recuperación. | **Circuit Breaker** para Brevo (`notifications_service/app/circuit_breaker.py`), con estados Closed, Open y Half-Open; los mensajes diferidos esperan sin incrementar el contador de reintentos. | Implementado en `notifications_service`, con timeout de lectura de 5 s, umbral y cooldown configurables y el simulador `brevo_fault` (perfil `fault`) para inyectar `503`. |
 | Confiabilidad | Detectar la caída del proceso activo mediante heartbeat y expiración de lease, y recuperar el procesamiento desde un checkpoint. | **Passive Redundancy (Warm Spare)**: una instancia de respaldo adquiere el liderazgo y reanuda el consumo de RabbitMQ. | El [laboratorio de confiabilidad](docs/Reliability/README.md) configura dos instancias; el Compose principal tiene una sola. La evidencia reporta un failover de 6,082 s con seis mensajes y envío simulado. |
 ---
 
@@ -1010,7 +1029,10 @@ cp notifications_service/.env.example notifications_service/.env
 ```
 
 > [!NOTE]
-> En `gateway/`, debe colocarse el archivo `firebase_credentials.json` con la clave privada de servicio de Firebase Admin SDK para validar los tokens de autenticación institucional.
+> El archivo `firebase_credentials.json` con la clave privada de servicio de Firebase Admin SDK debe colocarse en **tres** directorios, porque el Compose lo monta en cada uno: `gateway/`, `events_service/` e `inventory_service/`. El Gateway lo usa para validar los tokens de autenticación institucional; Events e Inventory lo usan para su integración con Firebase.
+
+> [!NOTE]
+> No hace falta generar certificados a mano: el servicio `certs-init` crea la CA interna y los certificados TLS/mTLS en `./certs` al ejecutar `docker compose up`, antes de que arranquen los demás servicios.
 
 ## Ejecución de la infraestructura con Docker Compose
 
@@ -1020,7 +1042,13 @@ Para construir y levantar todos los contenedores en segundo plano:
 docker compose up -d --build
 ```
 
-Esto levanta **12 servicios permanentes** en nueve redes segmentadas y ejecuta `events-migrate` como trabajo temporal de inicio:
+Esto levanta **12 servicios permanentes** en nueve redes segmentadas y ejecuta dos trabajos temporales de inicio (`certs-init` y `events-migrate`), que terminan tras completar su tarea:
+
+Trabajos de inicio (se ejecutan una vez y terminan):
+- `certs-init`: genera en `./certs` la CA interna y los certificados TLS/mTLS si faltan, antes de que arranquen los demás servicios. Es idempotente: no regenera nada si ya existen.
+- `events-migrate`: ejecuta las migraciones de Events antes de levantar sus instancias.
+
+Servicios permanentes:
 1. `db`: PostgreSQL 15 con las 3 bases (`undesparche_users`, `undesparche_events`, `undesparche_inventory`).
 2. `users`: Microservicio de usuarios (Django REST en puerto interno 8001).
 3. `events`: Primera instancia de Events (Gunicorn en puerto interno 8002).
@@ -1033,9 +1061,8 @@ Esto levanta **12 servicios permanentes** en nueve redes segmentadas y ejecuta `
 10. `gateway`: API Gateway centralizado (FastAPI / Uvicorn en el puerto publicado 8000).
 11. `frontend`: Aplicación web React (Vite / Node en el puerto publicado 5172).
 12. `redis`: Redis 7 con notificaciones de expiración y bases lógicas separadas para Events e Inventory.
-13. `events-migrate`: ejecuta migraciones antes de Events y termina con código de salida.
 
-Solo se publican al host los puertos `5172` y `8000`. La guía de [Load Balancer](docs/performance/load-balancer.md) incluye el diagrama actual y la verificación con JMeter.
+Solo se publican al host los puertos `5172` y `8000`. El servicio `brevo_fault` no arranca por defecto: solo se levanta con el perfil `fault` (`docker compose --profile fault up`) para inyectar fallos de Brevo en las pruebas del Circuit Breaker, y publica `127.0.0.1:8099`. La guía de [Load Balancer](docs/performance/load-balancer.md) incluye el diagrama actual y la verificación con JMeter.
 
 ## Poblado y sembrado de la base de datos
 

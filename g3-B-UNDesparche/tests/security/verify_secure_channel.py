@@ -122,6 +122,8 @@ def _curl_in_network(
 ) -> subprocess.CompletedProcess[str]:
     cmd = [
         "docker", "run", "--rm",
+        # root para poder leer las claves privadas montadas (evita curl error 43/58).
+        "--user", "root",
         "--network", network,
         *_certs_mount(repo_root),
         CURL_IMAGE,
@@ -453,6 +455,9 @@ def check_functional_regression(base_url: str) -> list[CheckResult]:
 
 def emit_evidence(results: list[CheckResult], evidence_dir: Path) -> tuple[Path, Path]:
     evidence_dir.mkdir(parents=True, exist_ok=True)
+    # Elimina los logs temporales de tcpdump para no dejar residuos en la evidencia.
+    for tmp in evidence_dir.glob("_tcpdump-*.log"):
+        tmp.unlink(missing_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     json_path = evidence_dir / f"verification-{stamp}.json"
     txt_path = evidence_dir / f"verification-{stamp}.txt"

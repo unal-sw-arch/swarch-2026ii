@@ -1,9 +1,4 @@
-"""Pruebas del cliente mTLS interno del gateway (canal seguro).
-
-Cubren la tarea 7.3: con INTERNAL_TLS_ENABLED=false el cliente HTTP se construye
-sin contexto TLS; y la validación de configuración (R5.1) aborta el arranque si
-faltan certificados cuando el canal seguro está activo.
-"""
+"""Pruebas del cliente mTLS interno del gateway (canal seguro)."""
 
 import importlib
 import os
@@ -17,9 +12,8 @@ GATEWAY_ROOT = Path(__file__).resolve().parents[1]
 if str(GATEWAY_ROOT) not in sys.path:
     sys.path.insert(0, str(GATEWAY_ROOT))
 
-# Importing app.clients creates the shared HTTP client immediately. Keep test
-# collection independent of locally generated deployment certificates; the TLS
-# enabled test supplies certificate paths explicitly when those certs exist.
+# Importar app.clients construye el cliente compartido de inmediato; se hace con
+# TLS desactivado para no depender de certificados al recolectar los tests.
 with patch.dict(os.environ, {"INTERNAL_TLS_ENABLED": "false"}, clear=False):
     from app import clients, config  # noqa: E402
 
