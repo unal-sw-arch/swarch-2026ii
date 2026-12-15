@@ -421,13 +421,17 @@ services:
     networks:
       - messaging
       - egress_notifications
+      - data
     env_file:
       - path: ./notifications_service/.env
         required: false
     environment:
       RABBITMQ_URL: amqp://undesparche:undesparche@rabbitmq:5672/
+      DATABASE_URL: postgresql://undesparche:undesparche_pass@db:5432/undesparche_users
     depends_on:
       rabbitmq:
+        condition: service_healthy
+      db:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8090/health', timeout=3)"]

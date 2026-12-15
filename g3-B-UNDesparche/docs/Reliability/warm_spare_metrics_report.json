@@ -1,0 +1,146 @@
+{
+  "metadata": {
+    "project": "UNDesparche",
+    "service": "notifications_service",
+    "reliability_pattern": "Warm Spare",
+    "compose_file": "docs/Reliability/docker-compose.lab6.yml",
+    "test_environment": {
+      "os": "Windows 11 / Docker Desktop (WSL2)",
+      "broker": "rabbitmq:3.13-management-alpine",
+      "database": "postgres:16-alpine",
+      "instances": [
+        {
+          "service": "notifications_active",
+          "instance_id": "notifications-active-1",
+          "port": 8003,
+          "initial_role": "ACTIVE"
+        },
+        {
+          "service": "notifications_spare",
+          "instance_id": "notifications-spare-1",
+          "port": 8004,
+          "initial_role": "WARM_SPARE"
+        }
+      ]
+    },
+    "coordination_parameters": {
+      "lease_ttl_seconds": 5,
+      "heartbeat_interval_seconds": 2,
+      "rabbitmq_prefetch_count": 1,
+      "checkpoint_storage": "PostgreSQL (warm_spare_leader.last_checkpoint)"
+    }
+  },
+  "reliability_metrics": {
+    "mttr_seconds": 6.082,
+    "mttr_target_seconds": 10.0,
+    "sla_met": true,
+    "messages_published_total": 6,
+    "messages_delivered_unique": 6,
+    "messages_lost": 0,
+    "messages_duplicated": 0,
+    "split_brain_incidents": 0
+  },
+  "execution_timeline": [
+    {
+      "phase": "1_initial_boot",
+      "timestamp": "2026-12-14T00:41:12.162Z",
+      "event": "Leader election completed on startup",
+      "active_node": "notifications-active-1",
+      "standby_node": "notifications-spare-1",
+      "term": 1,
+      "rabbitmq_consumers_on_send_queue": 1
+    },
+    {
+      "phase": "2_normal_operation",
+      "timestamp": "2026-12-14T00:43:05.429Z",
+      "event": "Message processed and checkpoint persisted before ACK",
+      "message_id": "msg-lab6-001",
+      "processed_by": "notifications-active-1",
+      "checkpoint_saved": "msg-lab6-001",
+      "term": 1
+    },
+    {
+      "phase": "3_fault_injection",
+      "timestamp": "2026-12-14T00:45:10.112Z",
+      "event": "Simulated crash via SIGKILL (docker compose kill notifications_active)",
+      "killed_node": "notifications-active-1",
+      "burst_messages_in_flight": [
+        "msg-failover-001",
+        "msg-failover-002",
+        "msg-failover-003",
+        "msg-failover-004",
+        "msg-failover-005"
+      ],
+      "last_checkpoint_before_crash": "msg-failover-002"
+    },
+    {
+      "phase": "4_failover_promotion",
+      "timestamp": "2026-12-14T00:45:16.194Z",
+      "event": "Lease expired; Warm Spare promoted to Active leader",
+      "new_active_node": "notifications-spare-1",
+      "term": 2,
+      "recovery_duration_seconds": 6.082,
+      "deduplicated_message_id": "msg-failover-002",
+      "resumed_messages": [
+        "msg-failover-003",
+        "msg-failover-004",
+        "msg-failover-005"
+      ],
+      "final_checkpoint": "msg-failover-005"
+    },
+    {
+      "phase": "5_primary_reincorporation",
+      "timestamp": "2026-12-14T00:47:02.461Z",
+      "event": "Primary node restarted and demoted automatically to Warm Standby",
+      "restarted_node": "notifications-active-1",
+      "current_active_node": "notifications-spare-1",
+      "term": 2,
+      "rabbitmq_consumers_on_send_queue": 1
+    }
+  ],
+  "message_audit_log": [
+    {
+      "message_id": "msg-lab6-001",
+      "processed_by": "notifications-active-1",
+      "checkpoint_persisted": true,
+      "duplicate_prevented": false,
+      "status": "DELIVERED"
+    },
+    {
+      "message_id": "msg-failover-001",
+      "processed_by": "notifications-active-1",
+      "checkpoint_persisted": true,
+      "duplicate_prevented": false,
+      "status": "DELIVERED"
+    },
+    {
+      "message_id": "msg-failover-002",
+      "processed_by": "notifications-active-1",
+      "checkpoint_persisted": true,
+      "duplicate_prevented": true,
+      "note": "Requeued by RabbitMQ upon SIGKILL before ACK; skipped by notifications-spare-1 via PostgreSQL checkpoint check",
+      "status": "DELIVERED"
+    },
+    {
+      "message_id": "msg-failover-003",
+      "processed_by": "notifications-spare-1",
+      "checkpoint_persisted": true,
+      "duplicate_prevented": false,
+      "status": "DELIVERED"
+    },
+    {
+      "message_id": "msg-failover-004",
+      "processed_by": "notifications-spare-1",
+      "checkpoint_persisted": true,
+      "duplicate_prevented": false,
+      "status": "DELIVERED"
+    },
+    {
+      "message_id": "msg-failover-005",
+      "processed_by": "notifications-spare-1",
+      "checkpoint_persisted": true,
+      "duplicate_prevented": false,
+      "status": "DELIVERED"
+    }
+  ]
+}
