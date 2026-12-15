@@ -1,0 +1,466 @@
+**********************
+Inicio de la transcripción de Windows PowerShell
+Hora de inicio: 20261214224546
+Nombre de usuario: DESKTOP-09E225B\JaimeJaker
+Usuario RunAs: DESKTOP-09E225B\JaimeJaker
+Nombre de la configuración:
+Máquina: DESKTOP-09E225B (Microsoft Windows NT 10.0.26100.0)
+Aplicación host: C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -File scripts/capture-lab6-evidence.ps1
+Id. de proceso: 14544
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Lab 6 Part A raw evidence
+timestamp=2026-12-14T22:45:46.0857976-05:00
+kind-swarch-cluster
+context=kind-swarch-cluster
+NAME                           STATUS   ROLES           AGE     VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION                              CONTAINER-RUNTIME
+swarch-cluster-control-plane   Ready    control-plane   6m12s   v1.37.0   172.19.0.2    <none>        Debian GNU/Linux 13 (trixie)   6.18.58.1-microsoft-standard-WSL2 (amd64)   containerd://2.3.4
+Kubernetes control plane is running at https://127.0.0.1:57531
+CoreDNS is running at https://127.0.0.1:57531/api/v1/namespaces/kube-system/services/kube-dns:dns/proxy
+
+To further debug and diagnose cluster problems, use 'kubectl cluster-info dump'.
+pantech-api-gateway-7fd6f5d687-djhs6 pantech-api-gateway-7fd6f5d687-q6kmh
+2
+NAME                                  READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS    IMAGES                     SELECTOR
+deployment.apps/pantech-api-gateway   2/2     2            2           4m56s   api-gateway   pantech-api-gateway:lab6   app=pantech-api-gateway
+deployment.apps/pantech-redis         1/1     1            1           4m56s   redis         redis:7-alpine             app=pantech-redis
+
+NAME                                             DESIRED   CURRENT   READY   AGE     CONTAINERS    IMAGES                     SELECTOR
+replicaset.apps/pantech-api-gateway-7fd6f5d687   2         2         2       4m56s   api-gateway   pantech-api-gateway:lab6   app=pantech-api-gateway,pod-template-hash=7fd6f5d687
+replicaset.apps/pantech-redis-6bdb7d7cb8         1         1         1       4m56s   redis         redis:7-alpine             app=pantech-redis,pod-template-hash=6bdb7d7cb8
+
+NAME                                       READY   STATUS    RESTARTS   AGE     IP            NODE                           NOMINATED NODE   READINESS GATES
+pod/pantech-api-gateway-7fd6f5d687-djhs6   1/1     Running   0          4m56s   10.244.0.7    swarch-cluster-control-plane   <none>           <none>
+pod/pantech-api-gateway-7fd6f5d687-q6kmh   1/1     Running   0          2m10s   10.244.0.11   swarch-cluster-control-plane   <none>           <none>
+pod/pantech-redis-6bdb7d7cb8-5kswc         1/1     Running   0          4m56s   10.244.0.6    swarch-cluster-control-plane   <none>           <none>
+
+NAME                          TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE     SELECTOR
+service/kubernetes            ClusterIP   10.96.0.1       <none>        443/TCP    6m11s   <none>
+service/pantech-api-gateway   ClusterIP   10.96.231.223   <none>        80/TCP     4m56s   app=pantech-api-gateway
+service/redis                 ClusterIP   10.96.251.186   <none>        6379/TCP   4m56s   app=pantech-redis
+
+NAME                                                       ADDRESSTYPE   PORTS   ENDPOINTS                AGE
+endpointslice.discovery.k8s.io/kubernetes                  IPv4          6443    172.19.0.2               6m11s
+endpointslice.discovery.k8s.io/pantech-api-gateway-8qx22   IPv4          8080    10.244.0.7,10.244.0.11   4m56s
+endpointslice.discovery.k8s.io/redis-ft47k                 IPv4          6379    10.244.0.6               4m56s
+apiVersion: v1
+items:
+- addressType: IPv4
+  apiVersion: discovery.k8s.io/v1
+  endpoints:
+  - addresses:
+    - 10.244.0.7
+    conditions:
+      ready: true
+      serving: true
+      terminating: false
+    nodeName: swarch-cluster-control-plane
+    targetRef:
+      kind: Pod
+      name: pantech-api-gateway-7fd6f5d687-djhs6
+      namespace: default
+      uid: 722c84ea-a30f-4784-9b8a-484a5da47a7f
+  - addresses:
+    - 10.244.0.11
+    conditions:
+      ready: true
+      serving: true
+      terminating: false
+    nodeName: swarch-cluster-control-plane
+    targetRef:
+      kind: Pod
+      name: pantech-api-gateway-7fd6f5d687-q6kmh
+      namespace: default
+      uid: 74984768-6a08-4d81-a381-631a547bf971
+  kind: EndpointSlice
+  metadata:
+    annotations:
+      endpoints.kubernetes.io/last-change-trigger-time: "2026-12-15T03:43:51Z"
+    creationTimestamp: "2026-12-15T03:40:50Z"
+    generateName: pantech-api-gateway-
+    generation: 28
+    labels:
+      app: pantech-api-gateway
+      endpointslice.kubernetes.io/managed-by: endpointslice-controller.k8s.io
+      kubernetes.io/service-name: pantech-api-gateway
+    name: pantech-api-gateway-8qx22
+    namespace: default
+    ownerReferences:
+    - apiVersion: v1
+      blockOwnerDeletion: true
+      controller: true
+      kind: Service
+      name: pantech-api-gateway
+      uid: e7926b3f-7691-4892-9508-e2a1e72b9bb7
+    resourceVersion: "1122"
+    uid: 8f7aea59-2027-411b-b651-0c759fb76e19
+  ports:
+  - name: http
+    port: 8080
+    protocol: TCP
+kind: List
+metadata:
+  resourceVersion: ""
+pantech-redis-6bdb7d7cb8-5kswc
+{"status":"ok"}
+internal GET /health via ClusterIP => {"status":"ok"}
+{"status":"ready"}
+internal GET /ready via ClusterIP => {"status":"ready"}
+Request distribution sample through ClusterIP
+request=1 result=200
+request=2 result=200
+request=3 result=200
+request=4 result=200
+request=5 result=200
+request=6 result=200
+request=7 result=200
+request=8 result=200
+request=9 result=200
+request=10 result=200
+request=11 result=200
+request=12 result=200
+request=13 result=200
+request=14 result=200
+request=15 result=200
+request=16 result=200
+request=17 result=200
+request=18 result=200
+request=19 result=200
+request=20 result=200
+request=21 result=200
+request=22 result=200
+request=23 result=200
+request=24 result=200
+{"time":"2026-12-15T03:40:51.265754155Z","level":"INFO","msg":"api-gateway escuchando","service":"api-gateway","addr":":8080"}
+{"time":"2026-12-15T03:40:56.019681377Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"3e5d9b23-f598-4f7b-ad8c-4a8b5ea38b5b","method":"GET","path":"/health","status":200,"duration_ms":0}
+redis: 2026/12/15 03:40:57 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp 10.96.251.186:6379: connect: connection refused
+{"time":"2026-12-15T03:40:58.697092582Z","level":"WARN","msg":"redis no disponible","service":"api-gateway","request_id":"aad61060-8789-4b85-976e-7be8c577c5ad","error":"context deadline exceeded"}
+{"time":"2026-12-15T03:40:58.697227574Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"aad61060-8789-4b85-976e-7be8c577c5ad","method":"GET","path":"/ready","status":503,"duration_ms":2000}
+redis: 2026/12/15 03:41:00 pool.go:770: redis: connection pool: failed to dial after 5 attempts: dial tcp 10.96.251.186:6379: i/o timeout
+{"time":"2026-12-15T03:41:00.698860714Z","level":"WARN","msg":"redis no disponible","service":"api-gateway","request_id":"db86c9ff-7377-4ede-a808-61e574837709","error":"context deadline exceeded"}
+{"time":"2026-12-15T03:41:00.698993052Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"db86c9ff-7377-4ede-a808-61e574837709","method":"GET","path":"/ready","status":503,"duration_ms":2001}
+{"time":"2026-12-15T03:41:01.019736393Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"3e6a59d0-b142-4ea3-b44b-7fae929901e9","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:03.700077285Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"e18b2fb7-479c-4793-b961-e254dd7f9825","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:08.69900772Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"844d006c-6991-43af-b4a1-dd24df8d0c99","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:11.020531799Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"9d97b32e-0562-4032-8636-d904d20f4b4d","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:13.699403358Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"d7449c70-2007-4970-b48f-68c47b6d3ea4","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:18.214023339Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"2ebef964-af75-44d0-a7a0-975a1f335e42","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:18.699178335Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"893fca06-4502-4904-b0f2-5d34bd2844e5","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:21.019924584Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"c59c5877-44ac-496b-b537-8e786646bceb","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:23.699180925Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"fff632c6-c8b7-483a-a201-5d7bbdf4ac69","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:28.699456634Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"8e862ed6-2137-43ba-aafb-8602d2318d4f","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:31.019493767Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"703aae05-a348-4335-8d7f-7576d894e516","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:33.698857175Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"3b474b51-72f3-4c2a-abaa-8562c2490cfa","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:38.698523979Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"f9b4fa8c-cf6b-4c9c-9708-06394b00ee20","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:41.019338032Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"fd6b0be4-f340-4845-94dc-a08b7027f4d0","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:43.698744415Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"a4933dc8-86f4-407f-aa44-8045b64df299","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:48.698987494Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"0ea3834f-6245-44d6-bf00-fa3d1721b361","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:51.019459778Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"c55526c7-e687-4f1d-9a5c-6b91e0dc8082","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:52.062440889Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"742d0682-59c3-451d-b950-37ef0eeacd8f","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:53.148283399Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"bf4aa190-1239-4eb0-9f88-4e9aa68a78c7","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:53.284399995Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"dae7fa53-9775-48f6-b447-e2a8123a1ad1","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:53.6626576Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"27143d44-3e15-420f-913a-ecc73ed62cb5","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:53.699308019Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"ecb709c1-3fc9-4990-affc-6c19127928c9","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:53.778982122Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"12987c28-b18a-4dd1-98b2-c6db6f96a7b6","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:53.896056451Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"473b4ad0-f0f4-407f-a219-f01ef150f3d1","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:54.011457995Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"ab338dc9-2136-412e-8bcf-4c59e072a23f","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:54.249854294Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"c891dfa8-c2c6-4927-a409-8c4555a832e2","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:54.481945384Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"9bd510d0-d436-4fc4-8c28-083ae5d8faec","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:54.599881366Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"30b10aef-6050-4199-b09a-84bc26eb3d69","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:54.73164524Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"7a3278cb-cf7c-4bf7-84f9-7e56d4602460","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:54.848711271Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"2ea5bdb8-8815-41ca-b683-46176d8be97d","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:54.966556352Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"0b91b215-d8df-4d22-b7a6-f2c2a95cbcb1","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:55.393221933Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"5e9641bc-d111-4e50-bea4-feb6eebb9efe","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:56.039047787Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"7de63da7-c41d-4fe3-a1e9-f3f8ebe10c9c","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:56.625922796Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"4c0b73a8-e599-489e-a1d5-16494ee768a1","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:57.258693504Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"45ee1dc0-4a6d-457d-9677-01328c54eddc","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:57.965122786Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"4fb8fbd7-1983-49e9-8ee4-f027feac0bf6","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:58.534417216Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"718ff8ca-8352-4a02-b31c-25fc9660b6e9","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:58.698872438Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"6c3e88ef-7209-4105-8000-b09c37d55702","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:59.125589061Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"05f5fe0c-36d4-49ab-b27d-e8b9bfd76399","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:41:59.698556538Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"605c3284-699a-4206-bfa2-7da6258ba42b","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:42:00.297557091Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"2c99fb01-2f85-433a-9f47-1f4a8003dde1","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:42:00.898299066Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"8a79d455-da91-4eef-9227-02b26a8a8c66","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:42:01.019760061Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"583e99e4-0240-45bb-9767-971354874c32","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:42:03.699340867Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"a1093d6b-69be-4837-8c4e-74ec3929ae72","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:42:08.698714128Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"3aa5eeb7-6ff8-44a4-aec5-428175a87635","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:42:11.020003571Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"e9f8435f-bbce-4963-8a33-9ec58298c02c","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:42:13.699321978Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"98547964-3b35-4882-ab0f-213744138414","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:42:18.698427253Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"8a499efd-2210-4d54-adcc-e824d6de8e8d","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:42:21.019724443Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"26868960-4305-4731-bc8d-c5c002279ae3","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:42:23.699335272Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"3c3b42b7-663e-421b-b66a-439f3f5f94e5","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:42:28.699650632Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"c093f284-2000-4b67-a5de-f13a9747be49","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:42:31.019570471Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"f680515e-c1e3-44b1-ab2c-4d84608fc846","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:42:33.699571102Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"f629f483-d9a4-44f5-9245-544ab7c127c6","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:42:38.698710474Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"0821b89d-de69-4410-8e8f-da84d08c6647","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:42:41.019542206Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"438c6ff6-c7fd-4720-8fc3-b488b5b958ba","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:42:43.699134306Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"e8778115-39d9-43eb-99e6-4c5ad811d81f","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:42:48.699273355Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"ebf3d024-ca65-4150-a0f0-9302e198c783","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:42:51.019381075Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"c2d4263b-1a9c-4d2d-9843-ea1f86146615","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:42:53.699131908Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"539456eb-9fb6-494d-97b9-d0e6216308eb","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:42:58.698540347Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"90600182-dcf4-404e-9017-b6cfb8266ff6","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:01.019888337Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"f5e35f58-400c-4ad5-a001-3c80be18a42e","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:03.699252762Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"1cfc06f5-3341-475d-8ccd-35acf1f44828","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:08.699151838Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"4652d8a0-0b54-4991-9e68-cc19bbfe3313","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:11.020269873Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"215b868b-308c-41dc-b0df-ac38c2ddcac1","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:13.699202671Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"09cb4ada-8a10-414c-baa9-ccd2b019be90","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:18.698625886Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"406a5463-ba36-454b-8ea7-cc9bf4d84fba","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:21.019622213Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"8ef89d2a-a7db-4c60-a416-592174648443","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:23.69950483Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"34225ca7-5900-402c-a857-8fa25295126c","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:28.699330468Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"5d00de8b-4618-479f-99c8-4c6d92d4cb99","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:31.020307086Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"f0047138-1780-4e3c-aade-92ffa2653303","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:32.854275181Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"21127ddd-1eca-42ad-b60f-da4b677b5237","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:33.188348528Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"1420d674-5b39-4ebd-94e2-f8c2865e0a16","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:33.491039059Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"c1e137e1-dc77-4506-a0ea-41882a70667e","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:33.622634052Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"2b35ecc2-dd04-4344-aefb-160aa28ce9c9","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:33.699578576Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"92054e1e-baba-42ca-ae60-8e891c63397e","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:33.749472927Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"72a9bf2c-034b-4336-a7d4-2368d7ea7d3a","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:33.869411641Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"ca342a3b-48fd-481a-bd17-919fcbfec97f","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:34.314865748Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"ee110776-9a13-4369-9be8-48d402418013","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:34.551194592Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"3662626a-8ada-4d2a-866e-9be75bdc8355","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:35.279009402Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"22c77548-8c03-45fb-a8a1-9f2386553542","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:36.04771908Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"7ad4f65a-a269-4986-a979-64b3641f6100","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:36.442824074Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"b3a4fa13-b815-40e3-a5be-f18f93f95e47","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:37.036151956Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"41378125-f692-454b-ad23-0d844bfed5b4","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:37.664343863Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"064c57e8-fd7d-4986-92f7-a8b09d363c10","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:38.270926506Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"a741c828-e830-41d1-826c-9d645370ebd2","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:38.699395117Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"8a66cca8-a9cd-41db-8537-4dee554a4a2c","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:38.867110737Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"36457e56-4ed4-4880-98f5-917ec313f368","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:39.488342752Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"c6ebaeb9-07ec-4b03-bae3-bbe54ebcd8db","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:40.233739985Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"1efbca39-0a9a-4da4-a573-9510e5b4675c","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:40.832175412Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"b8c417ff-aae8-4baf-b6a6-65b1c58796c5","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:41.019941938Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"7a09a9fb-29a9-4ba5-b3c5-2fda33517885","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:41.422520828Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"5a3a9415-d489-4cc2-816f-1d7fe3e303f0","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:42.032802869Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"6f732619-7870-43b8-87b2-0ed8ecbd4ae8","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:42.647619329Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"3eecf47c-0b3a-4d63-a77f-74f045e6e060","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:43.266383903Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"d8fc92b5-7b22-426d-aed9-7ddb78e731fa","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:43.698551009Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"d13200ed-cb04-443c-a181-94e1ec29b179","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:48.698867253Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"caea3d2d-985c-4345-8256-b0e4e504f1cb","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:51.0192077Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"3595f310-31e0-4c51-8f0d-31d537012048","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:53.699111138Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"88eb51b9-29ce-4f16-a8ad-163a4f02068b","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:58.698819315Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"1a2826c5-ed99-4a88-803d-2d171c1f8d9c","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:01.019477526Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"0ae803b6-8b44-403b-a7af-1a59a3e3c60e","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:03.698874718Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"b1fd560e-dfa7-4d3e-850a-203e81138206","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:08.699028923Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"8d728553-dce2-479e-81c8-96ed9f2ee0dd","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:11.019755522Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"d8c8a93a-f618-48de-881b-7d771770add6","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:13.699797636Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"680e4728-268d-415c-bddc-8922019ca99c","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:18.699312775Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"f3606b45-e3f5-4ae2-9a14-e938de8d056d","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:21.019712214Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"9752b16b-605b-4ae7-ad6d-71669a631f88","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:23.69932254Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"bc94dd4a-a4c9-4b87-8444-7a95dc669a5e","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:28.698994832Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"6d9a1d32-cac0-4bed-b08b-994a7ed67f57","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:31.020070347Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"3930ff4c-a609-4f69-a932-39a2cf3283d3","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:33.699479419Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"be9d3f52-0d43-4b46-87b3-a4ee96b832a0","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:38.699896966Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"d42a373f-c81e-4aa2-bef3-bd9c86ad1cb9","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:41.01976679Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"fa6af4b7-3018-4501-8537-57bbf950c9dd","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:43.699738704Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"fbc96fbc-b4fb-4fbd-838d-d321ea9b9b2e","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:48.698743804Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"510c81d0-42e3-45c3-bfc0-5a3b268ca244","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:51.019465136Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"360cc759-a353-4b49-922e-cde2c4938bbb","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:53.698403439Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"fc492e7f-d522-435c-a798-19eb4998d7b9","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:58.69899553Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"134f8e1f-a1cc-4e4a-b9fe-470f9bf3ea24","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:01.020122282Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"c9ecf3e2-1600-4ae1-877b-0f37ccf9c871","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:03.699117202Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"2e88903d-afec-49f9-b0ac-169ea3c8578b","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:08.699509399Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"d9248c11-0594-43e7-917b-d7fbdf41bef6","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:11.019735263Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"71134e20-ff11-4ebf-bceb-6a860d0d3072","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:13.703358559Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"b487885d-7197-4543-82d8-15014d59e75d","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:18.699374653Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"975c02f4-4e8d-43a4-a1c2-b78e06663b93","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:21.020214967Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"ea5ac169-f968-4c41-a4a7-b1345d246278","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:23.699058323Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"c7f4f9d6-2db5-4fcd-8c11-e3869ee7cab8","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:28.698571303Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"84839d4b-4431-492a-b3c1-598a189fefb2","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:31.019310209Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"80add46e-2053-48f1-9e36-8a91d44de6dc","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:33.69860511Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"8f76f5c3-fccd-4a48-8d20-f12ae84f2f21","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:38.698520767Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"654770d3-8831-49b6-a869-c0dc065adbe7","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:41.019287033Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"52f1004a-0b86-4c5b-b890-e6f115a44167","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:43.69953531Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"13439c59-dc5d-497b-a4c5-13a69dde24eb","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:47.498090279Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"4f9176be-be39-4993-8899-5ae3213dbf03","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:48.043510193Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"235b278d-385c-4cc7-ba2b-ff5756f80746","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:48.190043048Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"37968233-0b9d-4c7c-baa5-64d5cbd1d149","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:48.317182276Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"b8f79681-909f-4bf4-9d83-c8c478b3bbf4","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:48.571484549Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"23c7e1ac-8ca8-446a-aa28-368dffda785e","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:48.699052781Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"ccf03dd4-6d57-43e9-a869-803a3eca6f2a","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:48.824885983Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"7c1368d4-b124-4861-a45f-bf0a99f98fd6","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:48.981684693Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"c63ba4b7-e3e2-4256-bba6-1c6c0853c238","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:49.882163734Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"5ed506fa-9faa-4de1-bd41-babb492cfa55","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:50.13522956Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"8c64af10-0ecb-4c1c-90d5-0db3c48d2fa2","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:50.261996361Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"4210a601-5373-4d55-b5d4-79c76dec4de0","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:50.510117869Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"295727b7-5492-45a1-9dc7-2f8d6d8a15f3","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:50.653715989Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"3ab08ece-3b98-4367-bfea-0519bb28dda6","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:51.020061181Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"47ad360a-d7d5-4b91-83f0-41779eb499ef","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:51.023105421Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"76a6fcb8-f300-4bc5-8632-422764ab14b5","method":"GET","path":"/health","status":200,"duration_ms":0}
+pantech-api-gateway-7fd6f5d687-djhs6 health_request_log_count=90
+{"time":"2026-12-15T03:43:37.4896893Z","level":"INFO","msg":"api-gateway escuchando","service":"api-gateway","addr":":8080"}
+{"time":"2026-12-15T03:43:42.223135481Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"fc113cf2-80eb-4ce6-952c-94707af980c4","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:43.10950185Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"a2ff24b8-f78b-4a08-8ce3-201ba0a52590","method":"GET","path":"/ready","status":200,"duration_ms":2}
+{"time":"2026-12-15T03:43:47.222477962Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"8cec2fb0-40d5-449c-90c4-aaacf8ad1ac5","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:48.108160385Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"ae9d73fb-386e-4041-937c-481a845166ba","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:53.108191382Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"433e840c-38a5-448c-8ff5-71549e7cc370","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:57.223388383Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"740cc934-86bc-40e5-982d-22a090272445","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:43:58.108756633Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"dad33968-c3fb-4fcd-abfa-be4902529a42","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:03.10844142Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"57c2a021-ebec-478b-83c9-0b09ceab10a9","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:07.222965159Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"2e25b38c-284a-4bb4-9406-483ffa132a18","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:08.108647463Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"a4473af2-b0e4-4a30-8d3d-4f467bb430df","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:13.107635553Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"61f9db65-43c9-4903-8792-b376996516d6","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:17.222621979Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"0da92b30-13ff-4ceb-8448-ef436782b81c","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:18.108603343Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"6e017325-9e9e-4724-ae39-6790d819960f","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:23.107928728Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"ecc65f08-5545-4875-9260-5055a8e10a52","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:27.223262062Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"fc1e6df6-04fe-42c6-8e5c-b856753a1b74","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:28.108355886Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"8a04f271-2cab-4ae7-9522-149a017cca21","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:33.108023113Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"803f6521-c951-48fb-9fce-19d27466bfd5","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:37.223194335Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"5c491449-6b42-4e28-bf83-5d704d71cc34","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:38.108476522Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"e510e660-96ae-413b-9aac-656a231d16db","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:43.108379535Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"2b5f0d6c-b7d9-4d10-aad5-8bde322ab487","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:47.222794538Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"9eb8178d-92b0-425a-9bcb-8369e994c193","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:48.107909858Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"db13a438-9bd8-4a53-aa37-2f8380411838","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:53.108037551Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"cd3cf70d-fc73-4abf-bd65-fd6445bc4a43","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:57.223003324Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"2bc25bdd-802b-4276-91a2-dc220b24b72a","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:44:58.108408869Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"c506ead5-aa21-410a-bd81-6abe922f189d","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:03.107842441Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"981034f8-c4b8-404a-96ec-1a90f150bcd5","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:07.22274203Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"8807fd9f-306c-4668-8cd4-8dc08f20a7a6","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:08.107586424Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"8b20c763-2397-4a32-b9f0-ca7b2c3e5660","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:13.108029086Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"4dff11f0-3cef-4a23-b76c-4f607a8a309a","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:17.223049411Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"536ffafb-a0d6-47b5-9d15-8d141651b8fc","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:18.107670827Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"c7a5d2be-a137-4595-a243-5f6f1fd9a648","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:23.107863982Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"351a057a-e5bb-47be-a722-40426af1a9f6","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:27.222471765Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"0ce2d34a-ea28-41a9-b7a3-fba6c485fecc","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:28.10808007Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"8fd7009f-b133-4a31-a9da-0b478fd72d9e","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:33.108223782Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"2f25c2ce-62e2-4dc7-a4db-ae0956d05826","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:37.223337634Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"27ca5c6b-44f2-419b-82ae-56d4027ad006","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:38.107273266Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"0a34bf3b-85fb-4c55-a15c-7bd2b9c19837","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:43.107894994Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"c9f0cd48-8198-4fe0-918e-ffde84062366","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:47.172755022Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"5fdfe498-400a-4785-b25a-003cbfe66f16","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:47.223483926Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"2625ce7f-6f82-43cb-bf76-76ed9d8d1a76","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:47.33286424Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"30aa271c-e0fa-4a80-9b90-f500585b655c","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:47.8741117Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"d94d5263-225e-49f3-b179-3d8abfc195b1","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:48.10776225Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"264611e2-a2d6-4728-bd65-178b28996625","method":"GET","path":"/ready","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:48.446728874Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"7820c7ba-c872-4309-91b0-97a474da42ee","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:48.701290661Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"2993bed7-a69d-4dba-8084-5a3c79df70e1","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:49.126814159Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"846fac5b-d6ba-45ca-af3a-479a170fea05","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:49.306550701Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"d110a998-f15d-4f3b-a341-b1923c4288db","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:49.533594639Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"38f3ec49-b64f-4eac-890f-52d4599e9173","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:49.689958543Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"bb380c2e-aecb-4f9d-a4dc-bf5ff13f7505","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:50.01182766Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"d41c1b5b-f035-44da-87b3-a43fb2505709","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:50.383833793Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"4f2d7923-b3a1-4534-a03d-88d24d344d97","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:50.77821859Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"5403e242-a4b3-44f2-8108-01594504f4c4","method":"GET","path":"/health","status":200,"duration_ms":0}
+{"time":"2026-12-15T03:45:50.901442418Z","level":"INFO","msg":"request","service":"api-gateway","request_id":"6c2c5d15-b0d2-46a1-b4a4-fa4075de8599","method":"GET","path":"/health","status":200,"duration_ms":0}
+pantech-api-gateway-7fd6f5d687-q6kmh health_request_log_count=26
+delete_requested_at=2026-12-14T22:45:51.4135605-05:00 victim=pantech-api-gateway-7fd6f5d687-djhs6
+pod "pantech-api-gateway-7fd6f5d687-djhs6" deleted from default namespace
+probe_at=2026-12-14T22:45:51.6700731-05:00 result=200
+1
+pantech-api-gateway-7fd6f5d687-djhs6 pantech-api-gateway-7fd6f5d687-k8c67 pantech-api-gateway-7fd6f5d687-q6kmh
+probe_at=2026-12-14T22:45:52.2814108-05:00 result=200
+1
+pantech-api-gateway-7fd6f5d687-djhs6 pantech-api-gateway-7fd6f5d687-k8c67 pantech-api-gateway-7fd6f5d687-q6kmh
+probe_at=2026-12-14T22:45:52.8857358-05:00 result=200
+1
+pantech-api-gateway-7fd6f5d687-k8c67 pantech-api-gateway-7fd6f5d687-q6kmh
+probe_at=2026-12-14T22:45:53.4932797-05:00 result=200
+1
+pantech-api-gateway-7fd6f5d687-k8c67 pantech-api-gateway-7fd6f5d687-q6kmh
+probe_at=2026-12-14T22:45:54.1205461-05:00 result=200
+1
+pantech-api-gateway-7fd6f5d687-k8c67 pantech-api-gateway-7fd6f5d687-q6kmh
+probe_at=2026-12-14T22:45:54.8012299-05:00 result=200
+1
+pantech-api-gateway-7fd6f5d687-k8c67 pantech-api-gateway-7fd6f5d687-q6kmh
+probe_at=2026-12-14T22:45:55.4425223-05:00 result=200
+1
+pantech-api-gateway-7fd6f5d687-k8c67 pantech-api-gateway-7fd6f5d687-q6kmh
+probe_at=2026-12-14T22:45:56.0461581-05:00 result=200
+1
+pantech-api-gateway-7fd6f5d687-k8c67 pantech-api-gateway-7fd6f5d687-q6kmh
+probe_at=2026-12-14T22:45:56.6566825-05:00 result=200
+1
+pantech-api-gateway-7fd6f5d687-k8c67 pantech-api-gateway-7fd6f5d687-q6kmh
+probe_at=2026-12-14T22:45:57.2478059-05:00 result=200
+1
+pantech-api-gateway-7fd6f5d687-k8c67 pantech-api-gateway-7fd6f5d687-q6kmh
+probe_at=2026-12-14T22:45:57.8688300-05:00 result=200
+2
+pantech-api-gateway-7fd6f5d687-k8c67 pantech-api-gateway-7fd6f5d687-q6kmh
+recovered_at=2026-12-14T22:45:58.0339289-05:00
+recovery_seconds=6.62
+service_probes_success=11 service_probes_failed=0
+NAME                                  READY   UP-TO-DATE   AVAILABLE   AGE    CONTAINERS    IMAGES                     SELECTOR
+deployment.apps/pantech-api-gateway   2/2     2            2           5m8s   api-gateway   pantech-api-gateway:lab6   app=pantech-api-gateway
+deployment.apps/pantech-redis         1/1     1            1           5m8s   redis         redis:7-alpine             app=pantech-redis
+
+NAME                                             DESIRED   CURRENT   READY   AGE    CONTAINERS    IMAGES                     SELECTOR
+replicaset.apps/pantech-api-gateway-7fd6f5d687   2         2         2       5m8s   api-gateway   pantech-api-gateway:lab6   app=pantech-api-gateway,pod-template-hash=7fd6f5d687
+replicaset.apps/pantech-redis-6bdb7d7cb8         1         1         1       5m8s   redis         redis:7-alpine             app=pantech-redis,pod-template-hash=6bdb7d7cb8
+
+NAME                                       READY   STATUS    RESTARTS   AGE     IP            NODE                           NOMINATED NODE   READINESS GATES
+pod/pantech-api-gateway-7fd6f5d687-k8c67   1/1     Running   0          7s      10.244.0.14   swarch-cluster-control-plane   <none>           <none>
+pod/pantech-api-gateway-7fd6f5d687-q6kmh   1/1     Running   0          2m22s   10.244.0.11   swarch-cluster-control-plane   <none>           <none>
+pod/pantech-redis-6bdb7d7cb8-5kswc         1/1     Running   0          5m8s    10.244.0.6    swarch-cluster-control-plane   <none>           <none>
+
+NAME                                                       ADDRESSTYPE   PORTS   ENDPOINTS                 AGE
+endpointslice.discovery.k8s.io/kubernetes                  IPv4          6443    172.19.0.2                6m23s
+endpointslice.discovery.k8s.io/pantech-api-gateway-8qx22   IPv4          8080    10.244.0.11,10.244.0.14   5m8s
+endpointslice.discovery.k8s.io/redis-ft47k                 IPv4          6379    10.244.0.6                5m8s
+scale_start=2026-12-14T22:45:58.1564410-05:00 replicas=4
+deployment.apps/pantech-api-gateway scaled
+Waiting for deployment "pantech-api-gateway" rollout to finish: 2 of 4 updated replicas are available...
+Waiting for deployment "pantech-api-gateway" rollout to finish: 3 of 4 updated replicas are available...
+deployment "pantech-api-gateway" successfully rolled out
+scale_ready_at=2026-12-14T22:46:04.5176159-05:00 replicas=4 elapsed_seconds=6.36
+NAME                                  READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS    IMAGES                     SELECTOR
+deployment.apps/pantech-api-gateway   4/4     4            4           5m14s   api-gateway   pantech-api-gateway:lab6   app=pantech-api-gateway
+
+NAME                                       READY   STATUS    RESTARTS   AGE     IP            NODE                           NOMINATED NODE   READINESS GATES
+pod/pantech-api-gateway-7fd6f5d687-hxdgd   1/1     Running   0          6s      10.244.0.15   swarch-cluster-control-plane   <none>           <none>
+pod/pantech-api-gateway-7fd6f5d687-k8c67   1/1     Running   0          13s     10.244.0.14   swarch-cluster-control-plane   <none>           <none>
+pod/pantech-api-gateway-7fd6f5d687-q6kmh   1/1     Running   0          2m28s   10.244.0.11   swarch-cluster-control-plane   <none>           <none>
+pod/pantech-api-gateway-7fd6f5d687-qrsns   1/1     Running   0          6s      10.244.0.16   swarch-cluster-control-plane   <none>           <none>
+scale_start=2026-12-14T22:46:04.6252117-05:00 replicas=2
+deployment.apps/pantech-api-gateway scaled
+deployment "pantech-api-gateway" successfully rolled out
+scale_ready_at=2026-12-14T22:46:04.8543323-05:00 replicas=2 elapsed_seconds=0.23
+NAME                                  READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS    IMAGES                     SELECTOR
+deployment.apps/pantech-api-gateway   2/2     2            2           5m14s   api-gateway   pantech-api-gateway:lab6   app=pantech-api-gateway
+
+NAME                                       READY   STATUS        RESTARTS   AGE     IP            NODE                           NOMINATED NODE   READINESS GATES
+pod/pantech-api-gateway-7fd6f5d687-hxdgd   1/1     Terminating   0          6s      10.244.0.15   swarch-cluster-control-plane   <none>           <none>
+pod/pantech-api-gateway-7fd6f5d687-k8c67   1/1     Running       0          13s     10.244.0.14   swarch-cluster-control-plane   <none>           <none>
+pod/pantech-api-gateway-7fd6f5d687-q6kmh   1/1     Running       0          2m28s   10.244.0.11   swarch-cluster-control-plane   <none>           <none>
+pod/pantech-api-gateway-7fd6f5d687-qrsns   1/1     Terminating   0          6s      10.244.0.16   swarch-cluster-control-plane   <none>           <none>
+Running Running Running Running
+Running Running Running Running
+Running Running Running Running
+Succeeded Running Running Succeeded
+Succeeded Running Running Succeeded
+Running Running
+scale_down_cleanup=2 Running Pods
+NAME                                  READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS    IMAGES                     SELECTOR
+deployment.apps/pantech-api-gateway   2/2     2            2           5m18s   api-gateway   pantech-api-gateway:lab6   app=pantech-api-gateway
+deployment.apps/pantech-redis         1/1     1            1           5m18s   redis         redis:7-alpine             app=pantech-redis
+
+NAME                                             DESIRED   CURRENT   READY   AGE     CONTAINERS    IMAGES                     SELECTOR
+replicaset.apps/pantech-api-gateway-7fd6f5d687   2         2         2       5m18s   api-gateway   pantech-api-gateway:lab6   app=pantech-api-gateway,pod-template-hash=7fd6f5d687
+replicaset.apps/pantech-redis-6bdb7d7cb8         1         1         1       5m18s   redis         redis:7-alpine             app=pantech-redis,pod-template-hash=6bdb7d7cb8
+
+NAME                                       READY   STATUS    RESTARTS   AGE     IP            NODE                           NOMINATED NODE   READINESS GATES
+pod/pantech-api-gateway-7fd6f5d687-k8c67   1/1     Running   0          17s     10.244.0.14   swarch-cluster-control-plane   <none>           <none>
+pod/pantech-api-gateway-7fd6f5d687-q6kmh   1/1     Running   0          2m32s   10.244.0.11   swarch-cluster-control-plane   <none>           <none>
+pod/pantech-redis-6bdb7d7cb8-5kswc         1/1     Running   0          5m18s   10.244.0.6    swarch-cluster-control-plane   <none>           <none>
+
+NAME                          TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE     SELECTOR
+service/kubernetes            ClusterIP   10.96.0.1       <none>        443/TCP    6m33s   <none>
+service/pantech-api-gateway   ClusterIP   10.96.231.223   <none>        80/TCP     5m18s   app=pantech-api-gateway
+service/redis                 ClusterIP   10.96.251.186   <none>        6379/TCP   5m18s   app=pantech-redis
+
+NAME                                                       ADDRESSTYPE   PORTS   ENDPOINTS                 AGE
+endpointslice.discovery.k8s.io/kubernetes                  IPv4          6443    172.19.0.2                6m33s
+endpointslice.discovery.k8s.io/pantech-api-gateway-8qx22   IPv4          8080    10.244.0.11,10.244.0.14   5m18s
+endpointslice.discovery.k8s.io/redis-ft47k                 IPv4          6379    10.244.0.6                5m18s
+raw_evidence_file=F:\swarch-2026ii\g3-H-PanTech\docs\lab6-reliability\evidence\run-20261214-224546.txt
+**********************
+Fin de la transcripción de Windows PowerShell
+Hora de finalización: 20261214224608
+**********************

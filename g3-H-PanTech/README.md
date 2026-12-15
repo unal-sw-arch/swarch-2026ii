@@ -690,7 +690,7 @@ g3-H-PanTech/
 
 ## Laboratorio 6 - Parte A - Cluster Pattern
 
-El grupo H implementa la Parte A con el **API Gateway real** de Panadería Express. El componente se despliega como un Kubernetes Deployment con 2 replicas normales y se publica mediante un Service `ClusterIP`.
+El grupo H implementa la Parte A con el **API Gateway real** de Panadería Express. El componente se despliega como un Kubernetes Deployment con 2 replicas normales y se publica mediante un Service `ClusterIP`. La guía de la Parte B —Warm Spare para Identity— está en [`docs/lab06/parte-b-redundancia.md`](docs/lab06/parte-b-redundancia.md), con manifiestos y scripts en [`k8s/identity-warm-spare/`](k8s/identity-warm-spare/).
 
 ### Archivos principales
 
@@ -702,6 +702,7 @@ El grupo H implementa la Parte A con el **API Gateway real** de Panadería Expre
 | [`k8s/redis-service.yaml`](k8s/redis-service.yaml) | Service interno `redis:6379`. |
 | [`k8s/README.md`](k8s/README.md) | Procedimiento reproducible y formulario de evidencia. |
 | [`docs/lab6-reliability/cluster-view.puml`](docs/lab6-reliability/cluster-view.puml) | Vista arquitectónica del cluster. |
+| [`docs/lab06/parte-b-redundancia.md`](docs/lab06/parte-b-redundancia.md) | Escenario, implementación y evidencia requerida de Warm Spare. |
 | [`scripts/run-lab6-cluster.ps1`](scripts/run-lab6-cluster.ps1) | Construcción, carga opcional y despliegue automatizado. |
 
 ### Patrón implementado
@@ -741,4 +742,4 @@ El laboratorio debe registrar timestamps y conservar:
 6. Numero de solicitudes continuas exitosas y fallidas durante el reemplazo.
 7. Limitaciones observadas y ubicación del diagrama.
 
-La guía detallada está en [`k8s/README.md`](k8s/README.md). Los resultados reales deben guardarse en `docs/lab6-reliability/evidence/`; no se aceptará sustituir readiness por continuidad de servicio.
+La guía detallada está en [`k8s/README.md`](k8s/README.md). Los resultados reales y las limitaciones de esta ejecución están en [`docs/lab6-reliability/evidence/`](docs/lab6-reliability/evidence/), incluida la prueba funcional de Warm Spare para Identity. No se debe sustituir readiness por continuidad de servicio ni afirmar recuperación de PostgreSQL, que usa almacenamiento efímero en esta demo.

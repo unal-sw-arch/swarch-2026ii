@@ -142,6 +142,14 @@ kubectl get pods -l app=pantech-api-gateway -o wide
 
 El estado final obligatorio es 2 replicas.
 
+Para repetir la prueba y conservar automáticamente las salidas crudas, el borrado del Pod, la muestra de solicitudes por Endpoint y el escalado, ejecuta desde `g3-H-PanTech`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/capture-lab6-evidence.ps1
+```
+
+El script verifica `/health` y `/ready` vía el Service desde un cliente dentro del cluster, confirma en los logs que ambas réplicas reciben solicitudes, mide solicitudes exitosas/fallidas durante la eliminación y escribe un transcript nuevo en `docs/lab6-reliability/evidence/`. Al finalizar restaura las 2 réplicas y espera a que se eliminen los Pods sobrantes del escalado. Para la prueba externa manual, usa `kubectl port-forward service/pantech-api-gateway 8080:80` en una terminal independiente.
+
 ## Evidencia de continuidad
 
 Durante el flujo de recuperacion ejecutar simultaneamente:

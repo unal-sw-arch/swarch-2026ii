@@ -4,13 +4,11 @@ title Laboratorio 6 - Parte A - PanTech - Cluster Pattern
 actor "Web SSR\ncliente" as Web
 actor "KDS/POS\ncliente" as Kds
 
-node "Kubernetes Control Plane" as Control {
+node "kind node: swarch-cluster-control-plane\nKubernetes v1.37.0 (single node)" as Node {
+  component "Kubernetes Control Plane" as Control
   component "Deployment\npantech-api-gateway\nreplicas: 2" as Deployment
   component "ReplicaSet" as ReplicaSet
   component "EndpointSlice\npantech-api-gateway" as Endpoints
-}
-
-node "Kubernetes Node(s)\nMinikube, kind o Docker Desktop" as Node {
   component "Pod\napi-gateway-<id-a>" as PodA
   component "Pod\napi-gateway-<id-b>" as PodB
   component "Service\npantech-api-gateway\nClusterIP :80" as Service
@@ -18,8 +16,8 @@ node "Kubernetes Node(s)\nMinikube, kind o Docker Desktop" as Node {
   component "Redis Service\nClusterIP :6379" as RedisService
 }
 
-Web --> Service : HTTP :8080/health, /ready, rutas
-Kds --> Service : HTTP
+Web --> Service : HTTP via host port-forward
+Kds --> Service : HTTP via host port-forward
 Control --> Deployment
 Deployment --> ReplicaSet
 ReplicaSet --> PodA : desired state
@@ -42,9 +40,11 @@ PodA --> Upstreams
 PodB --> Upstreams
 
 note right of Node
+  Ambos Pods del Gateway y Redis
+  corrieron en este mismo nodo.
   Todas las replicas son equivalentes.
   No existe rol activo/pasivo.
-  El cluster distribuye solicitudes.
+  ClusterIP expone dos endpoints Ready.
   K8s repara pods eliminados.
 end note
 

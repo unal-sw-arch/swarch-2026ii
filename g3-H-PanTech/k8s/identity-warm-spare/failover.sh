@@ -22,13 +22,26 @@ kubectl -n "$NAMESPACE" get deploy,pods,svc,endpointslice -l app=identity -o wid
 
 ACTIVE_POD=$(kubectl -n "$NAMESPACE" get pod -l app=identity,role=active -o jsonpath='{.items[0].metadata.name}')
 STANDBY_POD=$(kubectl -n "$NAMESPACE" get pod -l app=identity,role=standby -o jsonpath='{.items[0].metadata.name}')
+if [ -z "$ACTIVE_POD" ] || [ -z "$STANDBY_POD" ]; then
+  log "ERROR: active and standby Pods must both exist before the test."
+  exit 1
+fi
 log "Pod activo: $ACTIVE_POD"
 log "Pod standby: $STANDBY_POD"
 
 log "Verificando que el standby esta listo antes de la falla (warm state)..."
 kubectl -n "$NAMESPACE" wait --for=condition=Ready "pod/$STANDBY_POD" --timeout=60s | tee -a "$LOG_FILE"
 
-BEFORE_ENDPOINT=$(kubectl -n "$NAMESPACE" get endpointslice -l "kubernetes.io/service-name=$SERVICE_NAME" -o jsonpath='{range .items[*].endpoints[*]}{.addresses[0]}{" "}{end}')
+BEFORE_ENDPOINT=$(kubectl -n "$NAMESPACE" get endpointslices -l "kubernetes.io/service-name=$SERVICE_NAME" -o jsonpath='{range .items[*].endpoints[*]}{.addresses[0]}{" "}{end}')
+ACTIVE_IP=$(kubectl -n "$NAMESPACE" get pod "$ACTIVE_POD" -o jsonpath='{.status.podIP}')
+STANDBY_IP=$(kubectl -n "$NAMESPACE" get pod "$STANDBY_POD" -o jsonpath='{.status.podIP}')
+case " $BEFORE_ENDPOINT " in
+  *" $ACTIVE_IP "*) ;;
+  *)
+    log "ERROR: active Pod is not a ready endpoint before fault injection."
+    exit 1
+    ;;
+esac
 log "Endpoints del Service antes de la falla: $BEFORE_ENDPOINT"
 
 FAULT_AT=$(date +%s)
@@ -38,9 +51,13 @@ kubectl -n "$NAMESPACE" scale deployment/"$ACTIVE_DEPLOYMENT" --replicas=0 | tee
 log "Esperando deteccion: el endpoint activo debe desaparecer del Service."
 DETECTED_AT=""
 while [ -z "$DETECTED_AT" ]; do
-  EPS=$(kubectl -n "$NAMESPACE" get endpointslice -l "kubernetes.io/service-name=$SERVICE_NAME" -o jsonpath='{range .items[*].endpoints[*]}{.addresses[0]}{" "}{end}' 2>/dev/null || true)
+  EPS=$(kubectl -n "$NAMESPACE" get endpointslices -l "kubernetes.io/service-name=$SERVICE_NAME" -o jsonpath='{range .items[*].endpoints[*]}{.addresses[0]}{" "}{end}' 2>/dev/null || true)
   ACTIVE_EXISTS=$(kubectl -n "$NAMESPACE" get pod -l app=identity,role=active --no-headers 2>/dev/null || true)
-  if [ -z "$ACTIVE_EXISTS" ]; then
+  case " $EPS " in
+    *" $ACTIVE_IP "*) ACTIVE_ENDPOINT_EXISTS=1 ;;
+    *) ACTIVE_ENDPOINT_EXISTS=0 ;;
+  esac
+  if [ "$ACTIVE_ENDPOINT_EXISTS" -eq 0 ] || [ -z "$ACTIVE_EXISTS" ]; then
     DETECTED_AT=$(date +%s)
     log "DETECTED: el activo ya no existe. Endpoints actuales: $EPS"
     break
@@ -60,9 +77,13 @@ PROMOTED_AT=$(date +%s)
 log "Esperando que el Service exponga el endpoint standby..."
 RECOVERED_AT=""
 while [ -z "$RECOVERED_AT" ]; do
-  EPS=$(kubectl -n "$NAMESPACE" get endpointslice -l "kubernetes.io/service-name=$SERVICE_NAME" -o jsonpath='{range .items[*].endpoints[*]}{.addresses[0]}{" "}{end}' 2>/dev/null || true)
+  EPS=$(kubectl -n "$NAMESPACE" get endpointslices -l "kubernetes.io/service-name=$SERVICE_NAME" -o jsonpath='{range .items[*].endpoints[*]}{.addresses[0]}{" "}{end}' 2>/dev/null || true)
   READY=$(kubectl -n "$NAMESPACE" get pod -l app=identity,role=standby -o jsonpath='{.items[0].status.conditions[?(@.type=="Ready")].status}' 2>/dev/null || true)
-  if [ -n "$EPS" ] && [ "$READY" = "True" ]; then
+  case " $EPS " in
+    *" $STANDBY_IP "*) STANDBY_ENDPOINT_EXISTS=1 ;;
+    *) STANDBY_ENDPOINT_EXISTS=0 ;;
+  esac
+  if [ "$STANDBY_ENDPOINT_EXISTS" -eq 1 ] && [ "$READY" = "True" ]; then
     RECOVERED_AT=$(date +%s)
     log "RECOVERED: Service apunta al standby. Endpoints: $EPS"
     break

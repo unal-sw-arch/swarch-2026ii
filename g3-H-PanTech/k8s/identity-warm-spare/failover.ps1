@@ -26,28 +26,45 @@ kubectl -n $Namespace get deploy,pods,svc,endpointslice -l app=identity -o wide 
 
 $activePod = kubectl -n $Namespace get pod -l app=identity,role=active -o jsonpath="{.items[0].metadata.name}"
 $standbyPod = kubectl -n $Namespace get pod -l app=identity,role=standby -o jsonpath="{.items[0].metadata.name}"
+if ($LASTEXITCODE -ne 0 -or -not $activePod -or -not $standbyPod) {
+  throw "Active and standby Pods must both exist before the test."
+}
 Log "Pod activo: $activePod"
 Log "Pod standby: $standbyPod"
 
 Log "Verificando que el standby esta listo antes de la falla (warm state)..."
 kubectl -n $Namespace wait --for=condition=Ready pod/$standbyPod --timeout=60s 2>&1 | Tee-Object -FilePath $script:LogFile -Append
+if ($LASTEXITCODE -ne 0) {
+  throw "Standby Pod is not Ready."
+}
 
-$beforeEndpoint = kubectl -n $Namespace get endpointslice -l kubernetes.io/service-name=$ServiceName -o jsonpath="{range .items[*].endpoints[*]}{.addresses[0]}{' '}{end}"
+$beforeEndpoint = kubectl -n $Namespace get endpointslices -l kubernetes.io/service-name=$ServiceName -o jsonpath="{range .items[*].endpoints[*]}{.addresses[0]}{' '}{end}"
+if ($LASTEXITCODE -ne 0 -or -not $beforeEndpoint.Trim()) {
+  throw "The active Service must have a ready endpoint before fault injection."
+}
+$activeIP = kubectl -n $Namespace get pod $activePod -o jsonpath="{.status.podIP}"
+$standbyIP = kubectl -n $Namespace get pod $standbyPod -o jsonpath="{.status.podIP}"
+if ($LASTEXITCODE -ne 0 -or -not $activeIP -or -not $standbyIP -or
+    (($beforeEndpoint -split '\s+') -notcontains $activeIP)) {
+  throw "Service endpoint does not match the active Pod, or a Pod IP is missing."
+}
 Log "Endpoints del Service antes de la falla: $beforeEndpoint"
 
 $faultAt = Get-Date
 Log "FAULT_INJECTION: eliminando deployment activo $ActiveDeployment (simula caida del componente activo)."
 kubectl -n $Namespace scale deployment/$ActiveDeployment --replicas=0 2>&1 | Tee-Object -FilePath $script:LogFile -Append
+if ($LASTEXITCODE -ne 0) {
+  throw "Could not inject the controlled failure by scaling the active Deployment."
+}
 
 Log "Esperando deteccion: el endpoint activo debe desaparecer del Service."
 $detectedAt = $null
 while (-not $detectedAt) {
-  $eps = kubectl -n $Namespace get endpointslice -l kubernetes.io/service-name=$ServiceName -o jsonpath="{range .items[*].endpoints[*]}{.addresses[0]}{' '}{end}" 2>$null
-  $activeGone = -not ($eps -match [regex]::Escape(($beforeEndpoint.Trim().Split(' ')[0])))
-  $activePodExists = kubectl -n $Namespace get pod -l app=identity,role=active --no-headers 2>$null
-  if ($activeGone -or -not $activePodExists) {
+  $eps = kubectl -n $Namespace get endpointslices -l kubernetes.io/service-name=$ServiceName -o jsonpath="{range .items[*].endpoints[*]}{.addresses[0]}{' '}{end}" 2>$null
+  $activeGone = ($eps -split '\s+') -notcontains $activeIP
+  if ($activeGone) {
     $detectedAt = Get-Date
-    Log "DETECTED: el activo ya no recibe trafico. Endpoints actuales: $eps"
+    Log "DETECTED: el endpoint activo desaparecio del Service. Endpoints actuales: $eps"
     break
   }
   if (((Get-Date) - $faultAt).TotalSeconds -gt $TimeoutSeconds) {
@@ -57,15 +74,26 @@ while (-not $detectedAt) {
 }
 
 Log "PROMOTION: cambiando selector del Service a role=standby."
-kubectl -n $Namespace patch service $ServiceName -p '{"spec":{"selector":{"app":"identity","role":"standby"}}}' 2>&1 | Tee-Object -FilePath $script:LogFile -Append
+$patchFile = [System.IO.Path]::GetTempFileName()
+try {
+  $patch = '{"spec":{"selector":{"app":"identity","role":"standby"}}}'
+  [System.IO.File]::WriteAllText($patchFile, $patch, (New-Object System.Text.UTF8Encoding($false)))
+  kubectl -n $Namespace patch service $ServiceName --type=merge --patch-file=$patchFile 2>&1 | Tee-Object -FilePath $script:LogFile -Append
+  $patchExitCode = $LASTEXITCODE
+} finally {
+  Remove-Item -LiteralPath $patchFile -ErrorAction Stop
+}
+if ($patchExitCode -ne 0) {
+  throw "Could not promote the standby by patching the Service selector."
+}
 $promotedAt = Get-Date
 
 Log "Esperando que el Service exponga el endpoint standby..."
 $recoveredAt = $null
 while (-not $recoveredAt) {
-  $eps = kubectl -n $Namespace get endpointslice -l kubernetes.io/service-name=$ServiceName -o jsonpath="{range .items[*].endpoints[*]}{.addresses[0]}{' '}{end}" 2>$null
+  $eps = kubectl -n $Namespace get endpointslices -l kubernetes.io/service-name=$ServiceName -o jsonpath="{range .items[*].endpoints[*]}{.addresses[0]}{' '}{end}" 2>$null
   $ready = kubectl -n $Namespace get pod -l app=identity,role=standby -o jsonpath="{.items[0].status.conditions[?(@.type=='Ready')].status}" 2>$null
-  if ($eps -and $eps.Trim().Length -gt 0 -and $ready -eq "True") {
+  if ((($eps -split '\s+') -contains $standbyIP) -and $ready -eq "True") {
     $recoveredAt = Get-Date
     Log "RECOVERED: Service apunta al standby. Endpoints: $eps"
     break

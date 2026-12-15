@@ -2,11 +2,15 @@
 
 Guardar aquí las salidas de la ejecución real. No registrar datos sensibles.
 
-La ejecución validada el 2026-12-14, con tiempos medidos y salidas resumidas, está en [`run-2026-12-14.md`](run-2026-12-14.md).
+El resumen de la última ejecución completa, con sus salidas crudas, está en [`run-2026-12-14.md`](run-2026-12-14.md) y [`run-20261214-224546.txt`](run-20261214-224546.txt).
+
+La evidencia de Parte B (Warm Spare) incluye el build y las 13 pruebas de Identity en [`identity-build-tests-20261214.txt`](identity-build-tests-20261214.txt), el registro del escenario y las comprobaciones funcionales en [`identity-warm-spare-20261214-231400.txt`](identity-warm-spare-20261214-231400.txt), y los logs temporales con timestamps Kubernetes en `../../k8s/identity-warm-spare/failover-20261214-231404.log`.
+
+Resultados B: standby `Ready` antes de la falla y excluido del endpoint normal; detección en 2.30 s; promoción y endpoint Ready 0.19 s después; recuperación total en 2.62 s. Después de la promoción, `/auth/me` con JWT previo, login nuevo y refresh con token anterior devolvieron HTTP 200. Se restauró el activo y el Service al rol nominal. La inyección fue manual escalando el Deployment activo a cero. La corrida no incluyó carga concurrente; no mide solicitudes fallidas durante la ventana.
 
 ## Registro requerido
 
-Crear los siguientes archivos después de ejecutar el laboratorio:
+El script [`capture-lab6-evidence.ps1`](../../../scripts/capture-lab6-evidence.ps1) genera automáticamente un transcript completo. Si se recolecta evidencia manual, se recomienda conservar:
 
 - `01-cluster.txt`: contexto, nodos y `kubectl cluster-info`.
 - `02-initial-state.txt`: Deployment, ReplicaSet, Pods, Service y EndpointSlice iniciales.
