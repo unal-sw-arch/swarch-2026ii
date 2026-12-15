@@ -142,7 +142,7 @@ la evidencia:
 
 ### Deployment View
 
-![Deployment view](diagrams/DeploymentV1.png)
+![Deployment view](diagrams/DeploymentV2.png)
 
 > **TODO:** diagrama en actualización para reflejar la arquitectura actual.
 
