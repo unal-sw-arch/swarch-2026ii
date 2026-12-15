@@ -1,5 +1,17 @@
 services:
 
+  # Genera el material criptográfico del Canal Seguro (CA interna y certificados)
+  # si falta, antes de que arranquen los servicios. Si los certs
+  # ya existen en ./certs no regenera nada. Termina al completar.
+  certs-init:
+    image: alpine:3.20
+    container_name: undesparche_certs_init
+    entrypoint: ["sh", "-c"]
+    command: ["apk add --no-cache openssl >/dev/null && sh /certs/ensure_certs.sh"]
+    volumes:
+      - ./certs:/certs
+    restart: "no"
+
   frontend:
     build: ./frontend_web
     container_name: frontend_web
@@ -47,6 +59,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      certs-init:
+        condition: service_completed_successfully
     env_file:
       - ./users_service/users_service/.env
     environment:
@@ -62,9 +76,7 @@ services:
       - data
     volumes:
       - ./users_service:/app
-      - ./certs/ca.crt:/certs/ca.crt:ro
-      - ./certs/users.crt:/certs/users.crt:ro
-      - ./certs/users.key:/certs/users.key:ro
+      - ./certs:/certs:ro
     healthcheck:
       # Handshake TLS completo presentando el propio cert del servicio como cert
       # de cliente (firmado por la CA, lo acepta --ssl-cert-reqs 2). Valida que el
@@ -85,6 +97,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      certs-init:
+        condition: service_completed_successfully
     env_file:
       - ./events_service/events_service/.env
     environment:
@@ -108,9 +122,7 @@ services:
     volumes:
       - ./events_service:/app
       - ./events_service/firebase_credentials.json:/app/firebase_credentials.json:ro
-      - ./certs/ca.crt:/certs/ca.crt:ro
-      - ./certs/events.crt:/certs/events.crt:ro
-      - ./certs/events.key:/certs/events.key:ro
+      - ./certs:/certs:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import ssl,socket; ctx=ssl.create_default_context(cafile='/certs/ca.crt'); ctx.load_cert_chain('/certs/events.crt','/certs/events.key'); s=ctx.wrap_socket(socket.create_connection(('events',8002),3), server_hostname='events'); s.close()"]
       interval: 10s
@@ -130,6 +142,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      certs-init:
+        condition: service_completed_successfully
     env_file:
       - ./inventory_service/inventory_service/.env
     environment:
@@ -153,9 +167,7 @@ services:
     volumes:
       - ./inventory_service:/app
       - ./inventory_service/firebase_credentials.json:/app/firebase_credentials.json:ro
-      - ./certs/ca.crt:/certs/ca.crt:ro
-      - ./certs/inventory.crt:/certs/inventory.crt:ro
-      - ./certs/inventory.key:/certs/inventory.key:ro
+      - ./certs:/certs:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import ssl,socket; ctx=ssl.create_default_context(cafile='/certs/ca.crt'); ctx.load_cert_chain('/certs/inventory.crt','/certs/inventory.key'); s=ctx.wrap_socket(socket.create_connection(('inventory',8003),3), server_hostname='inventory'); s.close()"]
       interval: 10s
@@ -177,6 +189,8 @@ services:
         condition: service_healthy
       inventory:
         condition: service_healthy
+      certs-init:
+        condition: service_completed_successfully
     env_file:
       - ./gateway/.env
     environment:
@@ -198,9 +212,7 @@ services:
     volumes:
       - ./gateway/app:/app/app
       - ./gateway/firebase_credentials.json:/app/firebase_credentials.json:ro
-      - ./certs/ca.crt:/certs/ca.crt:ro
-      - ./certs/gateway-client.crt:/certs/gateway-client.crt:ro
-      - ./certs/gateway-client.key:/certs/gateway-client.key:ro
+      - ./certs:/certs:ro
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/', timeout=3)"]
       interval: 10s
