@@ -1,6 +1,11 @@
 # 1. Team 3-D-Prometeo
 
-![Components and conectors view](diagrams/Prometeo_banner.png)
+![Components and conectors view](../diagrams/Prometeo_banner.png)
+
+> **Guía del Laboratorio 4 (Seguridad: segmentación de red).** Antes era el
+> README principal del proyecto. El diagrama C&C enlazado es la versión
+> vigente, que ya incluye los cambios de los Labs 5 y 6; la vista general del
+> sistema está en el [README principal](../README.md).
 
 ## Members
 
@@ -41,7 +46,7 @@ servicios es **asíncrona por RabbitMQ**, no por llamadas directas.
 
 ## Component-and-Connector (C&C) Structure
 
-![Vista de componentes y conectores](diagrams/Components-and-connectors-view.png)
+![Vista de componentes y conectores](../diagrams/Components-and-connectors-view.png)
 
 > El diagrama representa la arquitectura objetivo. El sincronizador y
 > las copias a Cloudflare que aparecen en el margen del diagrama **no están
@@ -95,7 +100,7 @@ despliegue para que los clientes encuentren el servidor en la LAN.
 
 #### 2.4 Zonas de red (segmentación Docker)
 
-El [Docker Compose](docker-compose.yml) define dos redes de borde y cinco
+El [Docker Compose](../docker-compose.yml) define dos redes de borde y cinco
 redes privadas con `internal: true`.
 
 | Red | `internal` | Miembros | Propósito |
@@ -117,8 +122,8 @@ Realtime comparte `wss_messaging` únicamente con RabbitMQ. Las API usan
 carecen de puertos publicados. Identidad, Catálogo y Operación comparten
 el servidor PostgreSQL en `database`. Cada rol tiene permisos para su base.
 
-[Vista de despliegue](docs/security/network_segmentation.md) y
-[evidencia del laboratorio](docs/security/evidence/network_segmentation.md).
+[Vista de despliegue](../docs/security/network_segmentation.md) y
+[evidencia del laboratorio](../docs/security/evidence/network_segmentation.md).
 
 #### 2.5 Cambios introducidos frente a la arquitectura anterior
 
@@ -283,7 +288,7 @@ docker compose --env-file .local/dev.env --profile realtime ps
 ```
 
 `--no-build` permite reutilizar imágenes ya construidas. La
-[guía de segmentación](docs/security/network_segmentation.md) reúne el
+[guía de segmentación](../docs/security/network_segmentation.md) reúne el
 procedimiento de verificación en un laboratorio.
 
 ### 5.4 Puertos publicados
@@ -346,7 +351,7 @@ copiar solo el token no permite reutilizarlo en otro dispositivo.
 
 # 6. Relevant code/configuration:
 
-Los extractos corresponden al [Docker Compose de Prometeo](docker-compose.yml).
+Los extractos corresponden al [Docker Compose de Prometeo](../docker-compose.yml).
 
 ### 6.1 Declaración de segmentos
 
@@ -418,7 +423,7 @@ PostgreSQL mediante la CA. `catalog` también alcanza el listener `postgres:5432
 por la red compartida `database`. Una denegación de acceso de ese usuario a
 `prometeo_operation` corresponde a la política de PostgreSQL.
 La sonda comprueba la frontera de red desde Reports hacia PostgreSQL.
-[Ver evidencia](docs/security/evidence/network_segmentation.md).
+[Ver evidencia](../docs/security/evidence/network_segmentation.md).
 
 ### 6.4 Entradas HTTPS, WSS y descubrimiento
 
@@ -554,12 +559,12 @@ Aplicando la táctica de seguridad de Prometeo ("limitar el acceso"):
 
 ## Documentación y contribución
 
-- [Índice documental](docs/README.md)
-- [Requisitos y pendientes](docs/requisitos/README.md)
-- [Arquitectura objetivo](docs/arquitectura/README.md)
-- [Datos y copias](docs/arquitectura/datos.md)
-- [Decisiones arquitectónicas](docs/arquitectura/decisiones/README.md)
-- [Reglas de contribución](CONTRIBUTING.md)
-- [Organización por funcionalidades](docs/development/adding-a-feature.md)
-- [Verificación](docs/development/testing.md)
-- [Preparación, certificados y comandos Flutter](scripts/local/README.md)
+- [Índice documental](../docs/README.md)
+- [Requisitos y pendientes](../docs/requisitos/README.md)
+- [Arquitectura objetivo](../docs/arquitectura/README.md)
+- [Datos y copias](../docs/arquitectura/datos.md)
+- [Decisiones arquitectónicas](../docs/arquitectura/decisiones/README.md)
+- [Reglas de contribución](../CONTRIBUTING.md)
+- [Organización por funcionalidades](../docs/development/adding-a-feature.md)
+- [Verificación](../docs/development/testing.md)
+- [Preparación, certificados y comandos Flutter](../scripts/local/README.md)

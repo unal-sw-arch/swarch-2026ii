@@ -46,7 +46,7 @@ el cliente administrativo.
 # 2. Architectural view
 
 El diagrama C&C completo del sistema está en el
-[README principal](../README.md#2-architectural-view). Este laboratorio solo
+[README principal](../README.md#component-and-connector-cc-structure). Este laboratorio solo
 cambia el tramo que va del gateway al servicio `operation`.
 
 ## 2.1 Antes y después

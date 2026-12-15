@@ -19,7 +19,7 @@ flowchart LR
     WSS -->|AMQP/TLS 5671 · wss_messaging| Broker
 ```
 
-Consulta los [miembros de cada red en el README](../../README.md#24-zonas-de-red-segmentación-docker).
+Consulta los [miembros de cada red en la guía del Lab 4](../../laboratory_04/README.md#24-zonas-de-red-segmentación-docker).
 Discovery anuncia los orígenes por UDP `5354` en la red del host.
 
 ## Verificación en un laboratorio propio
