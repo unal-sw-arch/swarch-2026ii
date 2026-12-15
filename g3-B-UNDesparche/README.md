@@ -965,13 +965,15 @@ Para mantener la trazabilidad estructural de la arquitectura, se detallan las re
 
 ## Tácticas y patrones aplicados por atributo de calidad
 
-Los laboratorios de seguridad y rendimiento incorporan tácticas concretas. La tabla distingue esas implementaciones de los atributos que no recibieron una táctica o patrón nuevo; los requerimientos originales siguen siendo objetivos del sistema, no evidencia de que ya se hayan satisfecho.
+Los laboratorios de seguridad, rendimiento y confiabilidad incorporan tácticas concretas. Los requerimientos originales siguen siendo objetivos del sistema, no evidencia de que ya se hayan satisfecho.
 
 | Atributo de calidad | Táctica aplicada | Patrón / mecanismo | Laboratorio y alcance |
 |---|---|---|---|
 | Seguridad | Limitar conectividad lateral y proteger datos en tránsito entre servicios. | **Network Segmentation** en redes Docker internas y **Secure Channel** TLS/mTLS. Gateway se conecta a HAProxy con mTLS y HAProxy valida Events en TLS/mTLS. | **Lab 4 — Seguridad**, ampliado por Load Balancer, Redis y Secure Channel. |
 | Rendimiento | Controlar la tasa de trabajo que alcanza los servicios aguas abajo y rechazar el exceso en el punto de entrada. | **Throttling** en Gateway, con ventana móvil de un segundo y límite configurable de 15 POST de suscripción por proceso; el exceso recibe `429` y `Retry-After`. | **Lab 5 — Rendimiento y escalabilidad.** Protege Events, EventsDB y RabbitMQ ante ráfagas; las mediciones comparativas y sus límites están en la [guía del laboratorio](docs/performance/README.md). |
 | Rendimiento y escalabilidad | Mantener múltiples copias de la computación y distribuir solicitudes entre ellas. | **Load Balancer** con HAProxy 3.2 Round Robin, dos instancias Events con Gunicorn y EventsDB compartida. | La guía de [Load Balancer](docs/performance/load-balancer.md) documenta health checks, recursos, el escenario JMeter y las condiciones de aceptación. |
+| Confiabilidad | Detectar fallos consecutivos de una dependencia, limitar el tiempo de espera y diferir el trabajo hasta su recuperación. | **Circuit Breaker** para Brevo, con estados Closed, Open y Half-Open; los mensajes diferidos esperan sin incrementar el contador de reintentos. | Implementado en `notifications_service`; existen pruebas y un simulador de fallos. |
+| Confiabilidad | Detectar la caída del proceso activo mediante heartbeat y expiración de lease, y recuperar el procesamiento desde un checkpoint. | **Passive Redundancy (Warm Spare)**: una instancia de respaldo adquiere el liderazgo y reanuda el consumo de RabbitMQ. | El [laboratorio de confiabilidad](docs/Reliability/README.md) configura dos instancias; el Compose principal tiene una sola. La evidencia reporta un failover de 6,082 s con seis mensajes y envío simulado. |
 ---
 
 # Guía de Despliegue y Ejecución
