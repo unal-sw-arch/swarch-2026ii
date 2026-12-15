@@ -687,3 +687,58 @@ g3-H-PanTech/
 - **La consistencia entre PostgreSQL y MongoDB es eventual.** Los read models se actualizan por eventos; PostgreSQL sigue siendo la fuente de verdad para pedidos, pagos y reservas.
 - **La entrega formal del PDF usa la rama `prototype_2` y la carpeta `project/prototype_2/X`.** El repositorio del curso está organizado por carpetas de equipo (`g3-H-PanTech`) y la rama de trabajo es `g3-H/Pantech-P2`. Antes de la entrega hay que confirmar con el profesor si se mantiene el esquema del repositorio o se replica literalmente el del documento.
 - **El PDF está fechado 2025-10-08 y fija entrega para el 22/10/2025.** Si la fecha ya no aplica, hay que confirmar la vigente; el contenido y el formato de las cuatro vistas siguen siendo la referencia.
+
+## Laboratorio 6 - Parte A - Cluster Pattern
+
+El grupo H implementa la Parte A con el **API Gateway real** de Panadería Express. El componente se despliega como un Kubernetes Deployment con 2 replicas normales y se publica mediante un Service `ClusterIP`.
+
+### Archivos principales
+
+| Archivo | Contenido |
+|---|---|
+| [`k8s/api-gateway-deployment.yaml`](k8s/api-gateway-deployment.yaml) | Deployment de Gateway con 2 replicas, recursos y probes `/health` y `/ready`. |
+| [`k8s/api-gateway-service.yaml`](k8s/api-gateway-service.yaml) | Service estable `pantech-api-gateway` en el puerto 80. |
+| [`k8s/redis-deployment.yaml`](k8s/redis-deployment.yaml) | Redis usado por `/ready` y rate limiting. |
+| [`k8s/redis-service.yaml`](k8s/redis-service.yaml) | Service interno `redis:6379`. |
+| [`k8s/README.md`](k8s/README.md) | Procedimiento reproducible y formulario de evidencia. |
+| [`docs/lab6-reliability/cluster-view.puml`](docs/lab6-reliability/cluster-view.puml) | Vista arquitectónica del cluster. |
+| [`scripts/run-lab6-cluster.ps1`](scripts/run-lab6-cluster.ps1) | Construcción, carga opcional y despliegue automatizado. |
+
+### Patrón implementado
+
+El Gateway se clasifica como **Active/Active**: las replicas son equivalentes y el Service puede enviarlas solicitudes simultaneamente. No hay una replica principal ni una replica pasiva definida. Kubernetes aporta reconciliación del Deployment, reemplazo de Pods y escalado.
+
+El `/health` confirma que el proceso responde; el `/ready` exige además una respuesta exitosa de Redis. Esta separación permite que Pods no listos sean excluidos del EndpointSlice.
+
+### Comandos esenciales
+
+```powershell
+cd g3-H-PanTech
+
+docker build -t pantech-api-gateway:lab6 ./api-gateway
+kubectl apply -f k8s/redis-deployment.yaml
+kubectl apply -f k8s/redis-service.yaml
+kubectl apply -f k8s/api-gateway-deployment.yaml
+kubectl apply -f k8s/api-gateway-service.yaml
+
+kubectl rollout status deployment/pantech-api-gateway
+kubectl get deployment,replicaset,pods,services,endpointslices -o wide
+
+kubectl port-forward service/pantech-api-gateway 8080:80
+curl.exe --fail http://localhost:8080/health
+curl.exe --fail http://localhost:8080/ready
+```
+
+### Evidencia exigida
+
+El laboratorio debe registrar timestamps y conservar:
+
+1. Nodos y contexto del cluster.
+2. Estado inicial con 2 replicas Ready.
+3. Service, endpoints y respuesta real de `/health` y `/ready`.
+4. Nombre del Pod eliminado, nombre del reemplazo y tiempo hasta recuperar 2/2 Ready.
+5. Escalado a 4 replicas y regreso a 2.
+6. Numero de solicitudes continuas exitosas y fallidas durante el reemplazo.
+7. Limitaciones observadas y ubicación del diagrama.
+
+La guía detallada está en [`k8s/README.md`](k8s/README.md). Los resultados reales deben guardarse en `docs/lab6-reliability/evidence/`; no se aceptará sustituir readiness por continuidad de servicio.

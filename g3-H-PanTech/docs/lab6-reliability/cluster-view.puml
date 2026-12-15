@@ -1,0 +1,51 @@
+@startuml
+title Laboratorio 6 - Parte A - PanTech - Cluster Pattern
+
+actor "Web SSR\ncliente" as Web
+actor "KDS/POS\ncliente" as Kds
+
+node "Kubernetes Control Plane" as Control {
+  component "Deployment\npantech-api-gateway\nreplicas: 2" as Deployment
+  component "ReplicaSet" as ReplicaSet
+  component "EndpointSlice\npantech-api-gateway" as Endpoints
+}
+
+node "Kubernetes Node(s)\nMinikube, kind o Docker Desktop" as Node {
+  component "Pod\napi-gateway-<id-a>" as PodA
+  component "Pod\napi-gateway-<id-b>" as PodB
+  component "Service\npantech-api-gateway\nClusterIP :80" as Service
+  component "Redis Pod" as Redis
+  component "Redis Service\nClusterIP :6379" as RedisService
+}
+
+Web --> Service : HTTP :8080/health, /ready, rutas
+Kds --> Service : HTTP
+Control --> Deployment
+Deployment --> ReplicaSet
+ReplicaSet --> PodA : desired state
+ReplicaSet --> PodB : desired state
+Service --> Endpoints : selector:\napp=pantech-api-gateway
+Endpoints --> PodA : targetPort 8080
+Endpoints --> PodB : targetPort 8080
+PodA --> RedisService : REDIS_URL
+PodB --> RedisService : REDIS_URL
+RedisService --> Redis
+
+cloud "Servicios upstream reales" as Upstreams {
+  component "Identity :8002"
+  component "Order :8000"
+  component "Kitchen :8001"
+  component "Reporting :8003"
+}
+
+PodA --> Upstreams
+PodB --> Upstreams
+
+note right of Node
+  Todas las replicas son equivalentes.
+  No existe rol activo/pasivo.
+  El cluster distribuye solicitudes.
+  K8s repara pods eliminados.
+end note
+
+@enduml
