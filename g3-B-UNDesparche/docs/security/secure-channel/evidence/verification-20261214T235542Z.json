@@ -1,0 +1,203 @@
+{
+  "generated_at": "2026-12-14T23:55:42.196324+00:00",
+  "summary": {
+    "PASS": 15,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIPPED": 0
+  },
+  "checks": [
+    {
+      "id": "mtls_ok_users",
+      "group": "Canal mTLS activo",
+      "name": "mTLS con cert de cliente hacia users:8001 responde",
+      "mandatory": true,
+      "expected": "handshake mTLS ok y respuesta HTTP de la aplicación",
+      "observed": "curl_exit=0 http_code=404",
+      "status": "PASS",
+      "requirements": [
+        "1.1",
+        "3.1",
+        "3.3"
+      ]
+    },
+    {
+      "id": "mtls_ok_events",
+      "group": "Canal mTLS activo",
+      "name": "mTLS con cert de cliente hacia events:8002 responde",
+      "mandatory": true,
+      "expected": "handshake mTLS ok y respuesta HTTP de la aplicación",
+      "observed": "curl_exit=0 http_code=404",
+      "status": "PASS",
+      "requirements": [
+        "1.1",
+        "3.1",
+        "3.3"
+      ]
+    },
+    {
+      "id": "mtls_ok_inventory",
+      "group": "Canal mTLS activo",
+      "name": "mTLS con cert de cliente hacia inventory:8003 responde",
+      "mandatory": true,
+      "expected": "handshake mTLS ok y respuesta HTTP de la aplicación",
+      "observed": "curl_exit=0 http_code=200",
+      "status": "PASS",
+      "requirements": [
+        "1.1",
+        "3.1",
+        "3.3"
+      ]
+    },
+    {
+      "id": "plaintext_users",
+      "group": "Rechazo texto plano",
+      "name": "HTTP plano hacia users:8001 es rechazado",
+      "mandatory": true,
+      "expected": "handshake TLS falla (sin respuesta HTTP de aplicación)",
+      "observed": "curl_exit=52 http_code=000",
+      "status": "PASS",
+      "requirements": [
+        "2.1",
+        "2.2"
+      ]
+    },
+    {
+      "id": "plaintext_events",
+      "group": "Rechazo texto plano",
+      "name": "HTTP plano hacia events:8002 es rechazado",
+      "mandatory": true,
+      "expected": "handshake TLS falla (sin respuesta HTTP de aplicación)",
+      "observed": "curl_exit=52 http_code=000",
+      "status": "PASS",
+      "requirements": [
+        "2.1",
+        "2.2"
+      ]
+    },
+    {
+      "id": "plaintext_inventory",
+      "group": "Rechazo texto plano",
+      "name": "HTTP plano hacia inventory:8003 es rechazado",
+      "mandatory": true,
+      "expected": "handshake TLS falla (sin respuesta HTTP de aplicación)",
+      "observed": "curl_exit=52 http_code=000",
+      "status": "PASS",
+      "requirements": [
+        "2.1",
+        "2.2"
+      ]
+    },
+    {
+      "id": "mtls_nocert_users",
+      "group": "Rechazo sin cert de cliente",
+      "name": "TLS sin cert de cliente hacia users:8001 es rechazado",
+      "mandatory": true,
+      "expected": "handshake mTLS falla (servidor exige cert de cliente)",
+      "observed": "curl_exit=56 http_code=000",
+      "status": "PASS",
+      "requirements": [
+        "3.2"
+      ]
+    },
+    {
+      "id": "mtls_nocert_events",
+      "group": "Rechazo sin cert de cliente",
+      "name": "TLS sin cert de cliente hacia events:8002 es rechazado",
+      "mandatory": true,
+      "expected": "handshake mTLS falla (servidor exige cert de cliente)",
+      "observed": "curl_exit=56 http_code=000",
+      "status": "PASS",
+      "requirements": [
+        "3.2"
+      ]
+    },
+    {
+      "id": "mtls_nocert_inventory",
+      "group": "Rechazo sin cert de cliente",
+      "name": "TLS sin cert de cliente hacia inventory:8003 es rechazado",
+      "mandatory": true,
+      "expected": "handshake mTLS falla (servidor exige cert de cliente)",
+      "observed": "curl_exit=56 http_code=000",
+      "status": "PASS",
+      "requirements": [
+        "3.2"
+      ]
+    },
+    {
+      "id": "reg_events",
+      "group": "Regresión funcional",
+      "name": "Listar eventos por el canal cifrado",
+      "mandatory": true,
+      "expected": "HTTP 200",
+      "observed": "HTTP 200",
+      "status": "PASS",
+      "requirements": [
+        "1.1",
+        "6.1"
+      ]
+    },
+    {
+      "id": "reg_inventory",
+      "group": "Regresión funcional",
+      "name": "Listar implementos por el canal cifrado",
+      "mandatory": true,
+      "expected": "HTTP 200",
+      "observed": "HTTP 200",
+      "status": "PASS",
+      "requirements": [
+        "1.1",
+        "6.1"
+      ]
+    },
+    {
+      "id": "reg_users_me_noauth",
+      "group": "Regresión funcional",
+      "name": "users/me sin token responde 401 (sin regresión de auth)",
+      "mandatory": true,
+      "expected": "HTTP 401",
+      "observed": "HTTP 401",
+      "status": "PASS",
+      "requirements": [
+        "6.1"
+      ]
+    },
+    {
+      "id": "reg_multipart",
+      "group": "Regresión funcional",
+      "name": "Subida multipart atraviesa el canal sin error de transporte",
+      "mandatory": true,
+      "expected": "respuesta de aplicación (no 5xx del canal mTLS)",
+      "observed": "HTTP 401",
+      "status": "PASS",
+      "requirements": [
+        "6.2"
+      ]
+    },
+    {
+      "id": "capture_generated",
+      "group": "Captura de tráfico",
+      "name": "Captura de tráfico real generada en el namespace del gateway",
+      "mandatory": true,
+      "expected": "archivo pcap con paquetes capturados (> cabecera vacía)",
+      "observed": "pcap=secure-channel.pcap size=14408 bytes",
+      "status": "PASS",
+      "requirements": [
+        "1.1"
+      ]
+    },
+    {
+      "id": "payload_encrypted",
+      "group": "Captura de tráfico",
+      "name": "El payload capturado no expone cabeceras ni datos en claro",
+      "mandatory": true,
+      "expected": "ninguno de ['X-From-Gateway', 'X-User-Email', 'X-User-Role', 'unal.edu.co'] aparece en claro en el pcap",
+      "observed": "ninguno en claro",
+      "status": "PASS",
+      "requirements": [
+        "1.1",
+        "1.3"
+      ]
+    }
+  ]
+}

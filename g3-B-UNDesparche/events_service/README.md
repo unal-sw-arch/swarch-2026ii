@@ -17,23 +17,31 @@ No tiene tabla de usuarios propia. Identifica al usuario a través del `firebase
 
 ---
 
+## Transporte: uvicorn sobre TLS/mTLS
+
+El servicio se sirve con **uvicorn** sobre su aplicación ASGI (`events_service.asgi:application`) y escucha **solo en TLS** en el puerto 8002. No existe un puerto de texto plano.
+
+Cada conexión exige **mTLS**: uvicorn arranca con `--ssl-ca-certs` y `--ssl-cert-reqs 2`, de modo que solo el Gateway, que presenta su certificado de cliente firmado por la CA interna, completa el handshake. Una conexión HTTP en claro o una conexión TLS sin certificado de cliente válido se rechazan. El hilo de fondo que avanza los estados de los eventos (`ENABLE_BACKGROUND_TASKS`) sigue funcionando igual bajo uvicorn. Detalle en [Secure Channel (TLS/mTLS)](../docs/security/secure-channel/README.md).
+
 ## Endpoints del servicio (vía API Gateway)
 
 Este servicio **no se expone directamente al front**. Todas las peticiones pasan por el API Gateway en el puerto 8000.
 
-El servicio escucha en el puerto 8002, pero su CORS solo acepta peticiones originadas desde el Gateway (`http://localhost:8000`).
+El servicio escucha en el puerto 8002 sobre TLS; su CORS solo acepta peticiones originadas desde el Gateway (`http://localhost:8000`). La "ruta directa" solo es alcanzable desde la red `backend` y únicamente por el Gateway autenticado con mTLS.
 
-| Método | Ruta (vía Gateway) | Ruta directa (solo Gateway) | Descripción | Autenticación |
+| Método | Ruta (vía Gateway) | Ruta directa (solo Gateway, mTLS) | Descripción | Autenticación |
 |--------|-------------------|----------------------------|-------------|---------------|
-| `GET` | `/events/` | `http://localhost:8002/events/` | Listar eventos (filtros: category, status, published, search, ordering) | Público (AllowAny) |
-| `GET` | `/events/{pk}/` | `http://localhost:8002/events/{pk}/` | Obtener un evento por ID | Público (AllowAny) |
-| `POST` | `/events/` | `http://localhost:8002/events/` | Crear evento (multipart: imagen opcional) | `X-From-Gateway` + `X-User-*` |
-| `PATCH` | `/events/{pk}/` | `http://localhost:8002/events/{pk}/` | Actualizar evento (multipart: imagen opcional) | `X-From-Gateway` + `X-User-*` + dueño/admin |
-| `DELETE` | `/events/{pk}/` | `http://localhost:8002/events/{pk}/` | Eliminar evento | `X-From-Gateway` + `X-User-*` + SYS_ADMIN o dueño |
-| `POST` | `/events/{pk}/publish/` | `http://localhost:8002/events/{pk}/publish/` | Publicar evento | `X-From-Gateway` + `X-User-*` |
-| `POST` | `/events/{pk}/subscribe/` | `http://localhost:8002/events/{pk}/subscribe/` | Suscribirse a un evento | Público o autenticado |
-| `POST` | `/events/{pk}/unsubscribe/` | `http://localhost:8002/events/{pk}/unsubscribe/` | Desuscribirse de un evento | Público o autenticado |
-| `POST` | `/events/unsubscribe/` | `http://localhost:8002/events/unsubscribe/` | Desuscripción pública mediante token (enlace de baja de correo) | Público (sin token) |
+| `GET` | `/events/` | `https://events:8002/events/` | Listar eventos (filtros: category, status, published, search, ordering) | Público (AllowAny) |
+| `GET` | `/events/{pk}/` | `https://events:8002/events/{pk}/` | Obtener un evento por ID | Público (AllowAny) |
+| `POST` | `/events/` | `https://events:8002/events/` | Crear evento (multipart: imagen opcional) | `X-From-Gateway` + `X-User-*` |
+| `PATCH` | `/events/{pk}/` | `https://events:8002/events/{pk}/` | Actualizar evento (multipart: imagen opcional) | `X-From-Gateway` + `X-User-*` + dueño/admin |
+| `DELETE` | `/events/{pk}/` | `https://events:8002/events/{pk}/` | Eliminar evento | `X-From-Gateway` + `X-User-*` + SYS_ADMIN o dueño |
+| `POST` | `/events/{pk}/publish/` | `https://events:8002/events/{pk}/publish/` | Publicar evento | `X-From-Gateway` + `X-User-*` |
+| `POST` | `/events/{pk}/subscribe/` | `https://events:8002/events/{pk}/subscribe/` | Suscribirse a un evento | Público o autenticado |
+| `POST` | `/events/{pk}/unsubscribe/` | `https://events:8002/events/{pk}/unsubscribe/` | Desuscribirse de un evento | Público o autenticado |
+| `POST` | `/events/unsubscribe/` | `https://events:8002/events/unsubscribe/` | Desuscripción pública mediante token (enlace de baja de correo) | Público (sin token) |
+
+> Las rutas "públicas" lo son en el plano de aplicación (no requieren `X-User-*`), pero a nivel de transporte **toda** conexión al servicio pasa por mTLS: el público real llega por el Gateway, nunca directo al puerto 8002.
 
 ---
 
@@ -48,7 +56,7 @@ El servicio escucha en el puerto 8002, pero su CORS solo acepta peticiones origi
 | `X-User-Faculty` | `ING` | Facultad (opcional) |
 | `X-User-Status` | `ACTIVE` | Estado (opcional) |
 
-Si no se envía `X-From-Gateway` ni `X-User-Id`, la petición se trata como **anónima**.
+Si no se envía `X-From-Gateway` ni `X-User-Id`, la petición se trata como **anónima**. Estas cabeceras solo llegan por el canal mTLS: al exigir el certificado de cliente del Gateway, el servicio impide que un tercero en la red las falsifique.
 
 **Modelo de CORS:** Este servicio solo acepta peticiones con origen `http://localhost:8000` (el API Gateway). Cualquier petición directa desde el front o cualquier otro origen será rechazada. El front **nunca** debe llamar directamente a este servicio; todo pasa por el Gateway en el puerto 8000.
 

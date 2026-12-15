@@ -1,4 +1,5 @@
 import logging
+import ssl
 
 import httpx
 
@@ -7,13 +8,41 @@ from .config import (
     EVENTS_SERVICE_URL,
     INVENTORY_SERVICE_URL,
     HTTP_TIMEOUT_SECONDS,
+    INTERNAL_TLS_ENABLED,
+    INTERNAL_CA_PATH,
+    GATEWAY_CLIENT_CERT_PATH,
+    GATEWAY_CLIENT_KEY_PATH,
 )
 from .schemas import CurrentUser
 
 logger = logging.getLogger(__name__)
 
+
+def _build_http_client() -> httpx.AsyncClient:
+    """
+    Crea el cliente HTTP compartido hacia los microservicios.
+
+    Con el canal seguro activo (INTERNAL_TLS_ENABLED), el cliente:
+      - valida el certificado de servidor contra la CA interna,
+      - exige que coincida el hostname con el SAN del certificado,
+      - presenta el certificado de cliente del gateway (mTLS).
+    Con el canal desactivado (solo pruebas), devuelve un cliente sin TLS.
+    """
+    if not INTERNAL_TLS_ENABLED:
+        return httpx.AsyncClient(timeout=HTTP_TIMEOUT_SECONDS)
+
+    ctx = ssl.create_default_context(cafile=INTERNAL_CA_PATH)
+    ctx.load_cert_chain(
+        certfile=GATEWAY_CLIENT_CERT_PATH,
+        keyfile=GATEWAY_CLIENT_KEY_PATH,
+    )
+    ctx.check_hostname = True
+    ctx.verify_mode = ssl.CERT_REQUIRED
+    return httpx.AsyncClient(timeout=HTTP_TIMEOUT_SECONDS, verify=ctx)
+
+
 # Cliente HTTP compartido (reutiliza conexiones) para hablar con los microservicios.
-_http_client = httpx.AsyncClient(timeout=HTTP_TIMEOUT_SECONDS)
+_http_client = _build_http_client()
 
 
 async def close_http_client():
