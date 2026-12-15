@@ -48,9 +48,9 @@ servicios es **asíncrona por RabbitMQ**, no por llamadas directas.
 
 ![Vista de componentes y conectores](../diagrams/Components-and-connectors-view.png)
 
-> El diagrama representa la arquitectura objetivo. El sincronizador y
-> las copias a Cloudflare que aparecen en el margen del diagrama **no están
-> implementados** y no forman parte del sistema en ejecución.
+> El diagrama es la versión vigente del sistema e incluye componentes
+> agregados después de este laboratorio: las 3 réplicas de `operation`
+> (Lab 5), y `reports-spare` y el monitor de fallas (Lab 6).
 
 ### Description of architectural elements and relations
 
@@ -66,13 +66,13 @@ servicios es **asíncrona por RabbitMQ**, no por llamadas directas.
 | `operation` | C++/Drogon | Salones, layout, pedidos, pagos, historial; consume el catálogo por eventos | PostgreSQL `prometeo_operation` |
 | `reports` | C++/Drogon | Proyecciones de reportes de ventas (`summary`, `sales`, `overview`) | MongoDB `prometeo_reports` |
 | `realtime` | C++/Drogon | Tiempo real WSS: handshake autenticado y suscripciones por salón | — (valida sesión/permisos por RabbitMQ) |
-| `discovery` | C++/Drogon | Descubrimiento LAN por UDP broadcast (puerto 5354) | — |
+| `discovery` | Python | Descubrimiento LAN por UDP broadcast (puerto 5354) | — |
 | PostgreSQL | postgres | Fuente de verdad transaccional, una base por dominio | — |
 | MongoDB | mongo 8 | Proyecciones de lectura para reportes | — |
 | RabbitMQ | rabbitmq 4 | Bus de eventos AMQP 0-9-1 sobre TLS entre servicios | — |
 
-`discovery` no aparece en el diagrama C&C: es un servicio auxiliar de
-despliegue para que los clientes encuentren el servidor en la LAN.
+`discovery` es un servicio auxiliar de despliegue para que los clientes
+encuentren el servidor en la LAN.
 
 #### 2.3 Relaciones
 
@@ -128,7 +128,8 @@ el servidor PostgreSQL en `database`. Cada rol tiene permisos para su base.
 #### 2.5 Cambios introducidos frente a la arquitectura anterior
 
 - **Backend serverless → servicios locales.** Se retiró el Worker Cloudflare,
-  D1 y el Durable Object. En su lugar hay seis servicios C++/Drogon por dominio.
+  D1 y el Durable Object. En su lugar hay cinco servicios C++/Drogon y un
+  servicio de descubrimiento LAN en Python.
 - **Base única → una base por dominio.** D1 (SQLite único) se reemplazó por tres
   bases PostgreSQL separadas (`prometeo_identity`, `prometeo_catalog`,
   `prometeo_operation`) y MongoDB para proyecciones.
@@ -455,9 +456,8 @@ sirviendo HTTPS y consumiendo catálogo por eventos.
 
 ### 7.2 Entradas de prueba, comportamiento esperado y comandos
 
-> Las medidas provienen de la topología de red del Compose. Donde todavía no se
-> ejecutó el comando en vivo, se marca **No ejecutada** y se indica cómo
-> reproducirla. No se declara aprobada ninguna verificación no corrida.
+> Los resultados de estas pruebas se registraron el 29 de noviembre de 2026 y
+> están en la [evidencia del laboratorio](../docs/security/evidence/network_segmentation.md).
 
 **a) Prueba denegada — `reports` (no comparte `database`) hacia PostgreSQL.**
 Esperado: fallo de resolución/conexión en < 5 s, 5/5.
@@ -500,8 +500,17 @@ hubo hueco; no hay reintento de eventos).
   `database`, `messaging` y `analytics` son `internal: true`, que `reports` no
   pertenece a `database`, y que PostgreSQL/MongoDB/RabbitMQ no publican puertos.
   Esto sostiene las medidas (a), (b) y la parte de exposición externa.
-- **Pruebas en vivo (a–d):** **No ejecutadas** en esta entrega; se dejan los
-  comandos exactos para reproducirlas con el stack levantado.
+- **Pruebas en vivo (a–d), 29 de noviembre de 2026:**
+  - (a) `reports` → PostgreSQL por nombre y por IP: 5/5 intentos bloqueados en
+    menos de 0,04 s por ronda.
+  - (b) host → `127.0.0.1:5432`: conexión rechazada. La prueba desde una
+    segunda máquina de la LAN no se ejecutó.
+  - (c) `operation` → su propia base: 5/5 consultas `SELECT 1` con TLS
+    `verify-full`.
+  - (d) integración de pedidos con dos clientes: 1/1, con la proyección de
+    catálogo en `operation` tras el evento de RabbitMQ.
+  - La sonda TCP aprobó 47/47 verificaciones con la segmentación, frente a
+    31/47 con el Compose anterior.
 
 ### 7.4 Verificaciones del código presente
 
@@ -532,7 +541,6 @@ scripts/infra en `scripts/` y `database/postgres/tests`.
 ---
 
 # 8. Recomendaciones para otros equipos
-## 8. Recomendaciones para otros equipos
 
 Dirigidas al **equipo C — Kanasta**, una tienda en línea cliente-servidor por
 niveles: web (Nginx), lógica heterogénea (`catalog-service` en Python/FastAPI,

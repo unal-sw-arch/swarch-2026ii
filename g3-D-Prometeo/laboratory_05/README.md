@@ -2,12 +2,6 @@
 
 ![Prometeo](../diagrams/Prometeo_banner.png)
 
-> **Estado del documento.** Las secciones 1 a 6 describen el patrón
-> implementado y verificado en la rama `lab05-performance-and-scalability`. Las
-> secciones 7 a 10 documentan el método acordado y las mediciones ejecutadas en
-> el entorno de la sección 7; todos los valores de la sección 8 provienen de los
-> `.jtl` de esa corrida.
-
 ---
 
 # 1. Team information
@@ -367,9 +361,6 @@ El log sigue sin guardar la query, el token ni la prueba DPoP.
 ---
 
 # 7. Load-testing method
-
-> **A cargo de P2 y P3.** Esta sección fija el método acordado. Lo que está entre
-> corchetes se completa con los datos reales del entorno.
 
 ## 7.1 Funcionalidad probada
 

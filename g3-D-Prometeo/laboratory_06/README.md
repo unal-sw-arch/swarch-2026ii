@@ -2,11 +2,6 @@
 
 ![Prometeo](../diagrams/Prometeo_banner.png)
 
-> **Estado del documento.** Las Partes A y B están implementadas y verificadas.
-> Las secciones 2.1 y 3 a 5 documentan el clúster Kubernetes `kind` y su
-> evidencia del 2026-12-15 (UTC); las secciones 6 a 9 documentan tres corridas
-> con carga del Cold Spare de `reports` y una verificación en Linux sin carga.
-
 ---
 
 # 1. Team information

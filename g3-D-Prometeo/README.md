@@ -14,8 +14,9 @@
 
 Prometeo es un sistema de operación y administración de restaurante que corre
 en la red local del establecimiento. Un servidor levanta el backend con Docker
-Compose y los clientes Flutter lo encuentran por la LAN. El backend son seis
-servicios C++/Drogon, uno por dominio, detrás de un gateway NGINX. Cada
+Compose y los clientes Flutter lo encuentran por la LAN. El backend son cinco
+servicios C++/Drogon (cuatro de dominio y uno de tiempo real) detrás de un
+gateway NGINX, más un servicio de descubrimiento LAN en Python. Cada
 servicio es dueño de sus datos (PostgreSQL por dominio y MongoDB para
 reportes) y los servicios se comunican por RabbitMQ.
 
@@ -36,8 +37,9 @@ la evidencia:
 ### Cambios por laboratorio
 
 - **Lab 4, cambio de arquitectura:** se retiró el backend serverless (Cloudflare
-  Worker, D1 y Durable Object) y se reemplazó por seis servicios C++/Drogon,
-  uno por dominio, detrás de un gateway NGINX. La base única D1 pasó a tres
+  Worker, D1 y Durable Object) y se reemplazó por cinco servicios C++/Drogon
+  (`identity`, `catalog`, `operation`, `reports` y `realtime`) detrás de un
+  gateway NGINX. La base única D1 pasó a tres
   bases PostgreSQL por dominio, cada una con su propio usuario, más MongoDB
   para reportes. La coordinación del Durable Object pasó a eventos por
   RabbitMQ, y se agregó `discovery` para encontrar el servidor en la LAN sin
@@ -73,10 +75,6 @@ la evidencia:
 
 ![Components and connectors view](diagrams/Components-and-connectors-view.png)
 
-> El sincronizador de respaldo y las copias en Cloudflare que aparecen en la
-> parte inferior del diagrama **no están implementados**: no hay servicio,
-> código ni conexión que los realice.
-
 ### Description of architectural elements and relations
 
 #### Elementos principales
@@ -92,7 +90,7 @@ la evidencia:
 | `reports` | C++/Drogon | Métricas de ventas (`summary`, `sales`, `overview`) a partir de `order.closed` | MongoDB `prometeo_reports` |
 | `reports-spare` | C++/Drogon | Repuesto frío de `reports`: mismo build, apagado hasta que el monitor lo arranca | MongoDB `prometeo_reports` |
 | `realtime` | C++/Drogon | Tiempo real por WSS con suscripciones por salón | — |
-| `discovery` | C++/Drogon | Anuncia el servidor en la LAN por UDP broadcast (puerto `5354`); no aparece en el diagrama | — |
+| `discovery` | Python | Anuncia el servidor en la LAN por UDP broadcast (puerto `5354`) | — |
 | RabbitMQ | RabbitMQ 4.4 | Broker AMQP 0-9-1 sobre TLS: eventos y petición/respuesta entre servicios | Colas durables |
 | PostgreSQL | PostgreSQL | Una instancia con tres bases, una por dominio y con usuario propio | — |
 | MongoDB | MongoDB 8 | Proyección de ventas para reportes | — |
@@ -185,7 +183,8 @@ la evidencia:
 
 ### Description of architectural elements and relations
 
-- **Tiers:** la presentación solo habla con la entrada (gateway y `realtime`);
+- **Tiers:** la presentación solo habla con la entrada (`discovery`, gateway y
+  `realtime`);
   la entrada no tiene lógica de negocio; los servicios no se llaman entre sí y
   se integran por el broker; cada servicio accede solo a su almacén. `realtime`
   no tiene base propia: valida sesiones y permisos por RabbitMQ.
