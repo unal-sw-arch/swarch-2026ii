@@ -2,12 +2,13 @@ from concurrent.futures import ThreadPoolExecutor
 import random
 from contextlib import AbstractContextManager
 from unittest.mock import patch
-from threading import Barrier, Event as ThreadEvent, Lock, local
-from django.db import close_old_connections, transaction
+from threading import Barrier, Lock, local
+from django.db import close_old_connections, connection, transaction
 from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 from datetime import timedelta
 from rest_framework.test import APIClient
+from redis.exceptions import ConnectionError as RedisConnectionError
 
 from events.models import Event, Subscription
 from events.views import _anonymous_subscription_exists
@@ -119,64 +120,63 @@ class ConcurrentPartialEventUpdateTests(TransactionTestCase):
             category=Event.Category.ACA,
         )
 
+    def patch_event(self, pk, fields):
+        return APIClient().patch(
+            f"/events/{pk}/", fields, format="json",
+            HTTP_X_FROM_GATEWAY="true",
+            HTTP_X_USER_ID=self.event.organizer_id,
+            HTTP_X_USER_ROLE="EVENT_ADMIN",
+        )
+
+    def test_invalid_event_id_returns_404(self):
+        response = self.patch_event("bad-id", {"name": "Test"})
+        self.assertEqual(response.status_code, 404)
+
     def test_overlapping_partial_updates_preserve_both_changes(self):
-        lock_acquired = ThreadEvent()
-        release_lock = ThreadEvent()
         new_start = timezone.now() + timedelta(days=4)
+        new_end = new_start + timedelta(hours=1)
+        before_read = Barrier(2)
+        fake = FakeRedis()
 
-        def hold_and_change_name():
+        def edit(fields):
+            # Pause both requests at their first event query, before either can save.
+            first_read = True
+
+            def synchronize(execute, sql, params, many, context):
+                nonlocal first_read
+                if first_read and sql.startswith("SELECT") and Event._meta.db_table in sql:
+                    first_read = False
+                    self.assertIn("FOR UPDATE", sql)
+                    before_read.wait(timeout=10)
+                return execute(sql, params, many, context)
+
             close_old_connections()
             try:
-                with transaction.atomic():
-                    event = Event.objects.select_for_update().get(pk=self.event.pk)
-                    event.name = "Updated name"
-                    event.save(update_fields=["name"])
-                    lock_acquired.set()
-                    if not release_lock.wait(timeout=15):
-                        raise TimeoutError("Test did not release the event row lock")
-            finally:
-                close_old_connections()
-
-        def patch_dates():
-            close_old_connections()
-            try:
-                client = APIClient()
-                response = client.patch(
-                    f"/events/{self.event.pk}/",
-                    {
-                        "datetime_start": new_start.isoformat(),
-                        "datetime_end": (new_start + timedelta(hours=1)).isoformat(),
-                    },
-                    format="json",
-                    HTTP_X_FROM_GATEWAY="true",
-                    HTTP_X_USER_ID="concurrent-edit-owner",
-                    HTTP_X_USER_ROLE="EVENT_ADMIN",
-                )
+                with connection.execute_wrapper(synchronize):
+                    response = self.patch_event(self.event.pk, fields)
+                self.assertFalse(first_read)
                 return response.status_code
             finally:
-                close_old_connections()
+                connection.close()
 
-        with patch("events.views.notifications.notify_event_update"), patch(
-            "events.views.scheduler.refresh_event"
-        ):
-            with ThreadPoolExecutor(max_workers=2) as pool:
-                name_future = pool.submit(hold_and_change_name)
-                self.assertTrue(lock_acquired.wait(timeout=10))
-                date_future = pool.submit(patch_dates)
-                try:
-                    self.assertFalse(
-                        date_future.done(),
-                        "PATCH must wait for the existing event row lock before reading it",
-                    )
-                finally:
-                    release_lock.set()
-                name_future.result(timeout=10)
-                self.assertEqual(date_future.result(timeout=10), 200)
+        with patch("events.views.notifications.notify_event_update"), patch.object(
+            scheduler, "get_client", return_value=fake
+        ), ThreadPoolExecutor(max_workers=2) as pool:
+            statuses = list(pool.map(edit, [
+                {"name": "Updated name"},
+                {"datetime_start": new_start.isoformat(), "datetime_end": new_end.isoformat()},
+            ]))
 
+        self.assertEqual(statuses, [200, 200])
         self.event.refresh_from_db()
         self.assertEqual(self.event.name, "Updated name")
         self.assertEqual(self.event.datetime_start, new_start)
-        self.assertEqual(self.event.datetime_end, new_start + timedelta(hours=1))
+        self.assertEqual(self.event.datetime_end, new_end)
+        self.assertEqual(self.event.status, Event.Status.PRO)
+        for phase, moment in (("start", new_start), ("end", new_end)):
+            self.assertAlmostEqual(
+                fake.ttl(f"evt:{phase}:{self.event.pk}"), scheduler._ttl_until(moment), delta=1
+            )
 
 
 class FakeRedis:
@@ -295,29 +295,16 @@ class SchedulerKeyExampleTests(TestCase):
         self.assertFalse(self.fake.exists(f"evt:end:{event.id}"))
 
     def test_redis_failure_does_not_raise(self):
-        class Boom:
-            class Pipeline:
-                def __enter__(self):
-                    return self
-
-                def __exit__(self, *_exc):
-                    return False
-
-                def delete(self, *a, **k):
-                    return self
-
-                def set(self, *a, **k):
-                    return self
-
-                def execute(self):
-                    raise RuntimeError("redis connection lost")
-
-            def pipeline(self, transaction=True):
-                return self.Pipeline()
-
         event = _event()
-        scheduler.reschedule_event(event, client=Boom())
-        scheduler.clear_event(event.id, client=Boom())
+        failure = RedisConnectionError("redis connection lost")
+        with patch.object(FakePipeline, "execute", side_effect=failure) as execute, self.assertLogs(
+            scheduler.logger, level="ERROR"
+        ) as logs:
+            self.assertFalse(scheduler.refresh_event(event.pk, client=self.fake))
+            scheduler.reschedule_event(event, client=self.fake)
+            scheduler.clear_event(event.pk, client=self.fake)
+        self.assertEqual(execute.call_count, 3)
+        self.assertEqual([record.exc_info[1] for record in logs.records], [failure] * 3)
 
 
 class ConcurrentScheduleRefreshTests(TransactionTestCase):
@@ -561,12 +548,12 @@ class ReconcileTests(TransactionTestCase):
 
             def ping(self):
                 self.ping_calls += 1
-                raise ConnectionError("redis down")
+                raise RedisConnectionError("redis down")
 
         redis = UnavailableRedis()
         with patch.object(listener, "get_client", return_value=redis), patch.object(
             listener.services.notifications, "notify_event_update"
-        ), patch.object(listener.scheduler, "refresh_event") as refresh:
+        ), patch.object(listener.scheduler, "refresh_event") as refresh, self.assertLogs(listener.logger, level="ERROR"):
             result = listener.reconcile()
 
         due.refresh_from_db()
@@ -574,3 +561,19 @@ class ReconcileTests(TransactionTestCase):
         self.assertEqual(result, {"started": 1, "finished": 0})
         self.assertEqual(redis.ping_calls, 1)
         refresh.assert_not_called()
+
+    def test_outage_after_ping_stops_batch_and_next_cycle_recovers(self):
+        events = [_event() for _ in range(5)]
+        fake = FakeRedis()
+        with patch.object(listener, "get_client", return_value=fake):
+            with patch.object(
+                FakePipeline, "execute", side_effect=RedisConnectionError("redis down")
+            ) as execute, self.assertLogs(scheduler.logger, level="ERROR"):
+                listener.reconcile()
+            execute.assert_called_once()
+            self.assertFalse(fake.store)
+            listener.reconcile()
+
+        for event in events:
+            self.assertTrue(fake.exists(f"evt:start:{event.pk}"))
+            self.assertTrue(fake.exists(f"evt:end:{event.pk}"))

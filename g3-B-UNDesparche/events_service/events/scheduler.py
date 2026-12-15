@@ -57,19 +57,22 @@ def _replace_keys(event_id, event, client) -> None:
         pipe.execute()
 
 
-def refresh_event(event_id, client=None) -> None:
+def refresh_event(event_id, client=None) -> bool:
     """Read the committed database state under a row lock before scheduling.
 
     Views call this after commit. The lock serializes concurrent modifications
     across both Events replicas until their Redis transaction has completed.
+    Return False on failure so the worker can defer the rest of the batch.
     """
-    client = client or get_client()
     try:
+        client = client or get_client()
         with transaction.atomic():
             event = Event.objects.select_for_update().filter(pk=event_id).first()
             _replace_keys(event_id, event, client)
+        return True
     except Exception:
         logger.exception("No se pudo actualizar la programación Redis del evento id=%s", event_id)
+        return False
 
 
 def reschedule_event(event, client=None) -> None:
