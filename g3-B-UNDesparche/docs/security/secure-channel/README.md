@@ -56,7 +56,9 @@ Gateway ── TLS/mTLS ──► Users :8001
 
 ### 4.1 Artefactos
 
-Generados por [`certs/generate_certs.sh`](../../../certs/generate_certs.sh) en el directorio `certs/` (ignorado por git salvo el script):
+Generados en el directorio `certs/` (ignorado por git salvo los scripts) por el
+servicio `certs-init` ([`certs/ensure_certs.sh`](../../../certs/ensure_certs.sh)) o,
+de forma manual, por [`certs/generate_certs.sh`](../../../certs/generate_certs.sh):
 
 | Artefacto | Rol | SAN / CN |
 |---|---|---|
@@ -73,6 +75,16 @@ Las claves privadas **no se versionan** (`certs/.gitignore` excluye `*.key`, `*.
 
 ### 4.2 Generación
 
+**Automática (recomendada).** No se requiere ningún paso manual: al ejecutar
+`docker compose up`, el servicio `certs-init` genera el material criptográfico en
+`certs/` si falta y termina, antes de que arranquen los servicios. Es idempotente:
+si los certificados ya existen, no regenera nada (no invalida un stack en marcha).
+Para forzar una regeneración completa basta con borrar `certs/*.crt` y `certs/*.key`
+y volver a levantar.
+
+**Manual (opcional).** También puede generarse con el script, por ejemplo para
+inspeccionar los certificados fuera de Docker:
+
 ```bash
 # Linux / macOS, o Git Bash en Windows
 bash certs/generate_certs.sh
@@ -80,6 +92,8 @@ bash certs/generate_certs.sh
 
 En Windows sin openssl del sistema, puede usarse el de Git Bash; el script ya fija
 `MSYS_NO_PATHCONV=1` para que `openssl` interprete correctamente los `-subj "/CN=..."`.
+El contenedor `certs-init` usa su propio script `certs/ensure_certs.sh` (en `/bin/sh`
+con el openssl de la imagen), que genera lo mismo solo cuando falta.
 
 Verificación rápida de un certificado emitido:
 
@@ -90,10 +104,10 @@ openssl x509 -in certs/users.crt -noout -ext subjectAltName
 
 ### 4.3 Rotación
 
-1. Regenerar todo el material y los bundles PEM con `bash certs/generate_certs.sh`.
-2. Reiniciar los servicios y el gateway para que recarguen los certificados montados:
-   `docker compose up -d --force-recreate users events events-replica events-lb inventory gateway`.
-3. El parámetro `DAYS` del script controla la validez (por defecto 825 días).
+1. Borrar el material: `rm certs/*.crt certs/*.key` (conservando los scripts y `.gitignore`).
+2. Volver a levantar los servicios TLS para que `certs-init` regenere CA, certificados de Events/HAProxy y bundles PEM; los servicios esperan a que termine y cargan el nuevo material al iniciar:
+   `docker compose up -d --force-recreate certs-init users events events-replica events-lb inventory gateway`.
+3. El parámetro `DAYS` de ambos scripts controla la validez (por defecto 825 días).
 
 > **Nota de ámbito.** La CA es autofirmada y de laboratorio. Para un despliegue real conviene una CA gestionada (p. ej. de la plataforma Kubernetes/ECS) y rotación automatizada.
 

@@ -1,5 +1,17 @@
 services:
 
+  # Genera el material criptográfico del Canal Seguro (CA interna y certificados)
+  # si falta, antes de que arranquen los servicios. Si los certs
+  # ya existen en ./certs no regenera nada. Termina al completar.
+  certs-init:
+    image: alpine:3.20
+    container_name: undesparche_certs_init
+    entrypoint: ["sh", "-c"]
+    command: ["apk add --no-cache openssl >/dev/null && sh /certs/ensure_certs.sh"]
+    volumes:
+      - ./certs:/certs
+    restart: "no"
+
   frontend:
     build: ./frontend_web
     container_name: frontend_web
@@ -47,6 +59,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      certs-init:
+        condition: service_completed_successfully
     env_file:
       - ./users_service/users_service/.env
     environment:
@@ -108,6 +122,8 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
+      certs-init:
+        condition: service_completed_successfully
     env_file:
       - ./events_service/events_service/.env
     environment:
@@ -170,6 +186,8 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
+      certs-init:
+        condition: service_completed_successfully
     env_file:
       - ./events_service/events_service/.env
     environment:
@@ -262,6 +280,9 @@ services:
     image: haproxy:3.2-alpine@sha256:7c37838c41c055e5105217cd118c26274a698c00d4a68c0b26271277f25c6b61
     container_name: undesparche_events_lb
     restart: unless-stopped
+    depends_on:
+      certs-init:
+        condition: service_completed_successfully
     expose:
       - "8080"
     networks:
@@ -289,6 +310,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      certs-init:
+        condition: service_completed_successfully
     env_file:
       - ./inventory_service/inventory_service/.env
     environment:
@@ -336,6 +359,8 @@ services:
         condition: service_healthy
       events-lb:
         condition: service_started
+      certs-init:
+        condition: service_completed_successfully
     env_file:
       - ./gateway/.env
     environment:
