@@ -2,8 +2,9 @@
 
 `events-lb` is the internal HAProxy 3.2 frontend for the two Events HTTP
 instances. The API Gateway sends its existing Events proxy requests to
-`http://events-lb:8080`; client URLs and Gateway authentication, caching, and
-subscription throttling remain unchanged.
+`https://events-lb:8080` using mTLS; HAProxy validates each Events server
+certificate and presents its own client certificate upstream. Client URLs and
+Gateway authentication, caching, and subscription throttling remain unchanged.
 
 ## Runtime behavior
 
@@ -18,8 +19,9 @@ subscription throttling remain unchanged.
 - Retries are disabled so HAProxy cannot replay a request after a failure.
 - Logs go to stdout in HTTP format and include the selected backend server for
   distribution checks.
-- HAProxy listens on port `8080` on both internal networks, `backend` and
-  `events_backend`. Compose publishes no host port for HAProxy or Events.
+- HAProxy listens with mTLS on port `8080` on the internal `backend` and
+  `events_backend` networks. Its health endpoint is bound to the container
+  loopback on port `8404`. Compose publishes no host port for HAProxy or Events.
 
 ## Network path
 
@@ -32,8 +34,11 @@ Events' database, notification, and external-storage connections.
 ## Image and configuration
 
 Compose pins the official `haproxy:3.2-alpine` multi-platform manifest by
-digest. The configuration is mounted read-only from `haproxy.cfg`. To record
-the resolved image for a run:
+digest. The configuration is mounted read-only from `haproxy.cfg`. The
+certificate generator creates the `events-lb` server PEM and the
+`events-lb-client` PEM used by HAProxy for mutual TLS. Run
+`bash certs/generate_certs.sh` before starting Compose. To record the resolved
+image for a run:
 
 ```powershell
 docker image inspect haproxy:3.2-alpine@sha256:7c37838c41c055e5105217cd118c26274a698c00d4a68c0b26271277f25c6b61 `

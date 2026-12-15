@@ -1207,7 +1207,10 @@ def probe_tcp(target):
 
 started = time.perf_counter()
 try:
-    with urllib.request.urlopen('http://events-lb:8080/healthz', timeout=cfg['timeout']) as response:
+    import ssl
+    context = ssl.create_default_context(cafile='/certs/ca.crt')
+    context.load_cert_chain('/certs/gateway-client.crt', '/certs/gateway-client.key')
+    with urllib.request.urlopen('https://events-lb:8080/healthz', timeout=cfg['timeout'], context=context) as response:
         lb_probe = {{'status': response.status, 'content_type': response.headers.get('content-type', ''), 'detail': 'HTTP ' + str(response.status)}}
 except urllib.error.HTTPError as error:
     lb_probe = {{'status': error.code, 'content_type': error.headers.get('content-type', ''), 'detail': 'HTTP ' + str(error.code)}}
@@ -1247,7 +1250,7 @@ print(json.dumps({{'load_balancer': lb_probe, 'targets': results}}))
             (
                 "gw_events_lb_allowed",
                 "Gateway alcanza el monitor de HAProxy",
-                "http://events-lb:8080/healthz",
+                "https://events-lb:8080/healthz (mTLS)",
                 None,
             ),
             (

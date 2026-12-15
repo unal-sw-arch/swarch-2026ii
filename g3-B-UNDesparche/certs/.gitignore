@@ -1,0 +1,7 @@
+# Nunca versionar material criptográfico del Canal Seguro.
+# Solo se versiona el generador (generate_certs.sh) y este .gitignore.
+*.key
+*.crt
+*.csr
+*.srl
+*.pem

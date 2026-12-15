@@ -513,7 +513,7 @@ Los laboratorios de seguridad y rendimiento incorporan tácticas concretas. La t
 
 | Atributo de calidad | Táctica aplicada | Patrón / mecanismo | Laboratorio y alcance |
 |---|---|---|---|
-| Seguridad | Limitar el acceso y reducir la conectividad lateral entre componentes. | **Network Segmentation** mediante nueve redes Docker, incluida `cache` interna para Redis. `events_backend` separa Gateway de las instancias Events; solo `frontend` y `gateway` publican puertos en el host. | **Lab 4 — Seguridad**, ampliado por Load Balancer y Redis. Es segmentación de red, no autenticación criptográfica entre servicios. |
+| Seguridad | Limitar conectividad lateral y proteger datos en tránsito entre servicios. | **Network Segmentation** en redes Docker internas y **Secure Channel** TLS/mTLS. Gateway se conecta a HAProxy con mTLS y HAProxy valida Events en TLS/mTLS. | **Lab 4 — Seguridad**, ampliado por Load Balancer, Redis y Secure Channel. |
 | Rendimiento | Controlar la tasa de trabajo que alcanza los servicios aguas abajo y rechazar el exceso en el punto de entrada. | **Throttling** en Gateway, con ventana móvil de un segundo y límite configurable de 15 POST de suscripción por proceso; el exceso recibe `429` y `Retry-After`. | **Lab 5 — Rendimiento y escalabilidad.** Protege Events, EventsDB y RabbitMQ ante ráfagas; las mediciones comparativas y sus límites están en la [guía del laboratorio](docs/performance/README.md). |
 | Rendimiento y escalabilidad | Mantener múltiples copias de la computación y distribuir solicitudes entre ellas. | **Load Balancer** con HAProxy 3.2 Round Robin, dos instancias Events con Gunicorn y EventsDB compartida. | La guía de [Load Balancer](docs/performance/load-balancer.md) documenta health checks, recursos, el escenario JMeter y las condiciones de aceptación. |
 ---
@@ -535,10 +535,10 @@ El diagrama muestra dos clientes, un gateway, tres servicios de dominio, una bas
 |---|---|
 | **ReactWebPage** | Interfaz web desarrollada en React. Se comunica con el Gateway, Firebase Authentication y Google Maps. |
 | **FlutterMobileApp** | Aplicación móvil desarrollada en Flutter. Utiliza las mismas integraciones que el cliente web. |
-| **APIGateway** | API desarrollada con FastAPI. Valida los ID Tokens de Firebase y encamina las solicitudes a los servicios de dominio. Añade a las solicitudes internas el contexto del usuario mediante encabezados. No contiene lógica de negocio ni sustituye la autorización de cada servicio. Mantiene en memoria una caché de datos de usuario con TTL de 60 segundos y limita a 15 por segundo las solicitudes de suscripción a eventos; la validación del token se realiza en cada solicitud protegida. |
-| **Users** | Servicio desarrollado con Django REST Framework. Gestiona usuarios, roles y estados. Comprueba la identidad recibida del Gateway consultando su propia base de datos. |
-| **Events** | Servicio desarrollado con Django REST Framework. Gestiona eventos y suscripciones. Persiste los datos en su base de datos de `PostgreSQL` y utiliza Firebase Storage para las imágenes. Aplica los permisos de las operaciones sobre eventos. Programa en `RedisCache` el inicio y el fin de los eventos publicados para actualizar su estado al llegar la hora. |
-| **Inventory** | Servicio desarrollado con Django REST Framework. Gestiona implementos, disponibilidad, reservas y préstamos. Persiste los datos en su base de datos de `PostgreSQL` y utiliza Firebase Storage para las imágenes. Aplica las reglas de autorización del inventario. Programa en `RedisCache` el vencimiento de cada reserva para liberarla cuando se cumple el plazo de diez minutos. |
+| **APIGateway** | API desarrollada con FastAPI. Valida los ID Tokens de Firebase y encamina las solicitudes a los servicios de dominio por un canal cifrado con autenticación mutua (mTLS), presentando su certificado de cliente. Añade a las solicitudes internas el contexto del usuario mediante encabezados. No contiene lógica de negocio ni sustituye la autorización de cada servicio. Mantiene en memoria una caché de datos de usuario con TTL de 60 segundos y limita a 15 por segundo las solicitudes de suscripción a eventos; la validación del token se realiza en cada solicitud protegida. |
+| **Users** | Servicio desarrollado con Django REST Framework, servido con uvicorn sobre TLS/mTLS. Gestiona usuarios, roles y estados. Acepta solo conexiones del Gateway autenticadas por certificado de cliente y comprueba la identidad recibida consultando su propia base de datos. |
+| **Events** | Servicio desarrollado con Django REST Framework, servido con uvicorn sobre TLS/mTLS. Gestiona eventos y suscripciones. Acepta solo conexiones del Gateway autenticadas por certificado de cliente. Persiste los datos en su base de datos de `PostgreSQL` y utiliza Firebase Storage para las imágenes. Aplica los permisos de las operaciones sobre eventos. Programa en `RedisCache` el inicio y el fin de los eventos publicados para actualizar su estado al llegar la hora. |
+| **Inventory** | Servicio desarrollado con Django REST Framework, servido con uvicorn sobre TLS/mTLS. Gestiona implementos, disponibilidad, reservas y préstamos. Acepta solo conexiones del Gateway autenticadas por certificado de cliente. Persiste los datos en su base de datos de `PostgreSQL` y utiliza Firebase Storage para las imágenes. Aplica las reglas de autorización del inventario. Programa en `RedisCache` el vencimiento de cada reserva para liberarla cuando se cumple el plazo de diez minutos. |
 | **PostgreSQL** | Servidor de bases de datos relacional. Aloja una base de datos independiente para cada servicio de dominio: `undesparche_users`, `undesparche_events` y `undesparche_inventory`. Los servicios acceden a ellas mediante Django ORM. |
 | **RedisCache** | Almacén clave-valor implementado con Redis. Guarda claves con tiempo de vida que representan los cambios de estado pendientes de `Events` e `Inventory`, cada servicio en su propia base de datos lógica. Cuando una clave expira, notifica al servicio que la creó. |
 | **NotificationsQueue** | Cola de mensajes implementada con RabbitMQ. Recibe mensajes publicados por `Events` e `Inventory` y los entrega al consumidor. |
@@ -560,9 +560,9 @@ Cada conexión del diagrama enlaza los puertos indicados en la tabla. Los mecani
 | `FlutterMobileApp` | `apiPt` | `APIGateway` | `mobileApiPt` | HTTP |
 | `ReactWebPage` | `mapsPt` | `GoogleMapsAPI` | `apiPt` | API de Google Maps sobre HTTPS |
 | `FlutterMobileApp` | `mapsPt` | `GoogleMapsAPI` | `apiPt` | API de Google Maps sobre HTTPS |
-| `APIGateway` | `usersPt` | `Users` | `apiPt` | HTTP |
-| `APIGateway` | `eventsPt` | `Events` | `apiPt` | HTTP |
-| `APIGateway` | `invPt` | `Inventory` | `apiPt` | HTTP |
+| `APIGateway` | `usersPt` | `Users` | `apiPt` | HTTPS con mTLS |
+| `APIGateway` | `eventsPt` | `Events` | `apiPt` | HTTPS con mTLS |
+| `APIGateway` | `invPt` | `Inventory` | `apiPt` | HTTPS con mTLS |
 | `Users` | `dbPt` | `PostgreSQL` | `queryPt` | Django ORM / conexión PostgreSQL |
 | `Events` | `dbPt` | `PostgreSQL` | `queryPt` | Django ORM / conexión PostgreSQL |
 | `Inventory` | `dbPt` | `PostgreSQL` | `queryPt` | Django ORM / conexión PostgreSQL |
@@ -577,13 +577,13 @@ Cada conexión del diagrama enlaza los puertos indicados en la tabla. Los mecani
 
 En las solicitudes protegidas, los clientes envían el ID Token en `Authorization: Bearer <token>`. El Gateway lo valida y transmite la identidad del usuario a los servicios mediante los encabezados `X-From-Gateway`, `X-User-Id`, `X-User-Email`, `X-User-Role`, `X-User-Faculty` y `X-User-Status`. El token de Firebase no se reenvía. Las solicitudes públicas pueden llegar sin contexto de usuario.
 
-El Gateway encamina las solicitudes HTTP, pero cada servicio aplica sus propios permisos. `Users` reconstruye el usuario consultando su base de datos; `Events` e `Inventory` utilizan el contexto recibido para evaluar sus reglas de acceso.
+El Gateway reenvía cada solicitud por un canal cifrado con autenticación mutua (TLS/mTLS), y cada servicio aplica sus propios permisos. `Users` reconstruye el usuario consultando su base de datos; `Events` e `Inventory` utilizan el contexto recibido para evaluar sus reglas de acceso.
 
 Para `POST /events/{id}/subscribe/`, el Gateway controla la admisión antes de reenviar: acepta hasta 15 solicitudes en cualquier segundo móvil para todos los eventos y devuelve `429` con `Retry-After` al exceso. Las solicitudes rechazadas no llegan a `PostgreSQL` ni a `NotificationsQueue`. El flujo y las vistas arquitectónicas actualizadas se detallan en [Throttling de suscripciones](docs/performance/subscription-throttling.md).
 
 Los cambios de estado que dependen del tiempo se programan en `RedisCache`. `Events` escribe las claves de inicio y fin desde cualquiera de sus réplicas, siempre en la base lógica 0. Un único `events-worker` escucha expiraciones y actualiza EventsDB. Cada 30 segundos reconcilia el estado y vuelve a programar claves pendientes, cubriendo expiraciones perdidas o interrupciones de Redis. La escritura de ambas claves es atómica en Redis y las modificaciones se serializan por fila de PostgreSQL entre las réplicas. `Inventory` mantiene su base lógica 1 y su listener propio. `Notifications` consume los mensajes de forma continua y solicita el envío del correo a Brevo.
 
-**Consideración de seguridad:** el encabezado `X-From-Gateway: true` no autentica criptográficamente al emisor. La comunicación interna debe restringirse a los componentes autorizados y requiere un mecanismo de autenticación entre servicios para evitar la falsificación de encabezados.
+**Consideración de seguridad:** la comunicación interna viaja cifrada sobre TLS con autenticación mutua (mTLS). Cada servicio exige el certificado de cliente del Gateway, firmado por una CA interna, y rechaza cualquier conexión en texto plano o sin ese certificado. Así los encabezados `X-From-Gateway` y `X-User-*` quedan protegidos frente a interceptación y falsificación por un par en la misma red. El detalle está en [Secure Channel (TLS/mTLS)](docs/security/secure-channel/README.md).
 
 ### Escenarios de interacción
 
@@ -634,9 +634,9 @@ La vista C&C combina cinco estilos y patrones. La tabla resume dónde se aplica 
 
 | Estilo o patrón | Componentes | Conectores |
 |---|---|---|
-| Cliente-servidor | Clientes, `APIGateway`, servicios de dominio, `PostgreSQL`, `RedisCache` y servicios externos | HTTP, Django ORM, RESP, HTTPS |
-| Microservicios | `Users`, `Events`, `Inventory`, `Notifications` | HTTP a través del Gateway, AMQP |
-| API Gateway | `APIGateway` | HTTP desde los clientes y hacia los servicios |
+| Cliente-servidor | Clientes, `APIGateway`, servicios de dominio, `PostgreSQL`, `RedisCache` y servicios externos | HTTP (clientes↔Gateway), HTTPS con mTLS (Gateway↔servicios), Django ORM, RESP, HTTPS |
+| Microservicios | `Users`, `Events`, `Inventory`, `Notifications` | HTTPS con mTLS a través del Gateway, AMQP |
+| API Gateway | `APIGateway` | HTTP desde los clientes y HTTPS con mTLS hacia los servicios |
 | Publicación/suscripción | `Events`, `Inventory`, `NotificationsQueue`, `Notifications`, `RedisCache` | AMQP, RESP |
 | Base de datos por servicio | `Users`, `Events`, `Inventory`, `PostgreSQL`, `RedisCache` | Django ORM, RESP |
 
@@ -645,7 +645,7 @@ La vista C&C combina cinco estilos y patrones. La tabla resume dónde se aplica 
 Un componente cliente inicia una solicitud y un componente servidor la atiende y responde. Es el estilo de la mayoría de los conectores del diagrama, y en todos ellos la comunicación es síncrona:
 
 - `ReactWebPage` y `FlutterMobileApp` son clientes del `APIGateway` por HTTP. Solo presentan la información; no contienen reglas de negocio.
-- El `APIGateway` es, a su vez, cliente de `Users`, `Events` e `Inventory`.
+- El `APIGateway` es, a su vez, cliente de `Users`, `Events` e `Inventory`, sobre un canal HTTPS con autenticación mutua (mTLS).
 - Los servicios de dominio son clientes de `PostgreSQL` mediante Django ORM, y `Events` e `Inventory` son clientes de `RedisCache` mediante RESP cuando escriben o borran claves.
 - Los clientes usan `FirebaseAuth` y `GoogleMapsAPI`; `Events` e `Inventory` usan Firebase Storage, y `Notifications` usa Brevo. En estos casos el servidor es un servicio externo.
 
@@ -712,9 +712,9 @@ La vista asigna cada componente de la vista C&C al elemento del entorno donde se
 
 En **Local (MyPC)** los servicios corren como contenedores Docker. Ocho redes separan el tráfico: `public` conecta frontend y Gateway; `backend` enlaza Gateway con los servicios de dominio; `data` limita las conexiones a PostgreSQL; `messaging` conecta productores y consumidores con RabbitMQ; `cache` conecta Events e Inventory con Redis; y tres redes puente dedicadas habilitan el egreso de Events, Inventory y Notifications a sus integraciones externas. Solo frontend (`5172`) y Gateway (`8000`) publican puertos en el host. La base de datos, Redis, los servicios internos y el broker no exponen puertos directamente al host. En **Client**, la app móvil corre como APK en un teléfono Android; en **Cloud** están Firebase Auth, Firebase Storage, Google Maps y Brevo.
 
-La segmentación limita la conectividad entre zonas, pero no autentica criptográficamente las llamadas internas. El Gateway sigue siendo el punto de entrada desde `public`; los servicios solo se comunican por las redes que necesitan. El diagrama refleja la topología del laboratorio de seguridad y debe cotejarse con el Compose de esa entrega antes de desplegarla.
+La segmentación limita la conectividad entre zonas, y sobre ella el canal Gateway↔servicios cifra y autentica mutuamente las llamadas internas (mTLS). El Gateway es el punto de entrada desde `public`; los servicios solo se comunican por las redes que necesitan y solo aceptan al Gateway autenticado por certificado. El diagrama refleja la topología del laboratorio de seguridad y debe cotejarse con el Compose de esa entrega antes de desplegarla.
 
-El teléfono llega al equipo por HTTP, usando la IP del PC en la red local y los puertos 5172 (frontend) y 8000 (gateway). Dentro del equipo los contenedores se comunican por nombre de servicio en la red interna que crea Docker Compose. Las llamadas hacia Cloud salen del equipo por HTTPS.
+El teléfono llega al equipo por HTTP, usando la IP del PC en la red local y los puertos 5172 (frontend) y 8000 (gateway). Dentro del equipo, el Gateway alcanza a los servicios de dominio por nombre de servicio sobre HTTPS con mTLS; el resto de contenedores se comunica por nombre de servicio en las redes que crea Docker Compose. Las llamadas hacia Cloud salen del equipo por HTTPS.
 
 Todos los nodos locales dependen de un mismo equipo, así que si este falla el sistema completo se detiene. Si falla db, se detienen users, events e inventory. Si falla rabbitmq, dejan de enviarse correos, pero el resto del sistema sigue funcionando. Si falla redis, events e inventory siguen atendiendo solicitudes, pero los cambios de estado por tiempo se detienen hasta que redis vuelve a estar disponible; en ese momento los servicios se reconectan y aplican los cambios pendientes.
 
@@ -854,7 +854,7 @@ Ningún módulo puede consultar la base de datos de otro servicio.
 
 **R9. Uso controlado de servicios externos.** El uso de `FirebaseAuth` y `GoogleMapsAPI` por parte de los clientes, y el de Firebase Storage por parte de Events e Inventory, no constituye un salto de capas, porque esos servicios no son módulos internos. La validación del token permanece en la capa 2 y las reglas de eventos e inventario en la capa 3.
 
-**R10. Protección del contexto interno.** Los servicios de dominio solo deben aceptar los encabezados `X-From-Gateway` y `X-User-*` cuando la solicitud proviene del Gateway. Como `X-From-Gateway: true` no autentica criptográficamente al emisor, la comunicación interna debe restringirse a los componentes autorizados y requiere un mecanismo de autenticación entre servicios.
+**R10. Protección del contexto interno.** Los servicios de dominio aceptan los encabezados `X-From-Gateway` y `X-User-*` solo sobre el canal mTLS: cada servicio exige el certificado de cliente del Gateway, firmado por la CA interna, y rechaza conexiones en texto plano o sin ese certificado. La autenticación del emisor es criptográfica, lo que impide que un par en la misma red falsifique esos encabezados.
 
 **R11. Ausencia de ciclos.** Las dependencias entre capas y entre módulos forman un grafo dirigido acíclico. Si una funcionalidad requiere que un módulo inferior invoque a uno superior, debe resolverse mediante interfaces de la capa correspondiente o mensajes asíncronos.
 
@@ -1065,9 +1065,9 @@ El script de sembrado configura cuentas institucionales `@unal.edu.co` listas pa
 | **Documentación Swagger** | [http://localhost:8000/docs](http://localhost:8000/docs) | OpenAPI interactiva del Gateway. |
 | **Consola RabbitMQ** | [http://localhost:15672](http://localhost:15672) | Panel de administración de colas y exchanges (`undesparche` / `undesparche`). |
 | **Servicio de Notificaciones** | [http://localhost:8090/health](http://localhost:8090/health) | Healthcheck del servicio asíncrono de correo. |
-| **Users Service (Interno)** | `http://localhost:8001` | API directa de usuarios (para diagnóstico). |
-| **Events Service (Interno)** | `http://localhost:8002` | API directa de eventos (para diagnóstico). |
-| **Inventory Service (Interno)** | `http://localhost:8003` | API directa de inventario (para diagnóstico). |
+| **Users Service (Interno)** | `https://users:8001` | API de usuarios, solo accesible desde la red `backend` por mTLS (no publicada al host). |
+| **Events Service (Interno)** | `https://events:8002` | API de eventos, solo accesible desde la red `backend` por mTLS (no publicada al host). |
+| **Inventory Service (Interno)** | `https://inventory:8003` | API de inventario, solo accesible desde la red `backend` por mTLS (no publicada al host). |
 | **PostgreSQL** | `localhost:5432` | Servidor de base de datos (`undesparche` / `undesparche_pass`). |
 
 ---

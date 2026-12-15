@@ -4,10 +4,26 @@ from dotenv import load_dotenv
 # Carga las variables de entorno del archivo .env
 load_dotenv()
 
-# URLs de los microservicios existentes (para el proxy)
-USERS_SERVICE_URL = os.getenv("USERS_SERVICE_URL", "http://localhost:8001")
-EVENTS_SERVICE_URL = os.getenv("EVENTS_SERVICE_URL", "http://localhost:8002")
-INVENTORY_SERVICE_URL = os.getenv("INVENTORY_SERVICE_URL", "http://localhost:8003")
+# URLs de los microservicios existentes (para el proxy).
+# En producción/Compose el canal es HTTPS (TLS/mTLS); los defaults locales usan
+# https para reflejar el canal seguro.
+USERS_SERVICE_URL = os.getenv("USERS_SERVICE_URL", "https://localhost:8001")
+EVENTS_SERVICE_URL = os.getenv("EVENTS_SERVICE_URL", "https://localhost:8002")
+INVENTORY_SERVICE_URL = os.getenv("INVENTORY_SERVICE_URL", "https://localhost:8003")
+
+# --- Canal seguro interno (TLS/mTLS) hacia los microservicios ---
+# Cuando está activo, el gateway valida el cert de servidor contra la CA interna y
+# presenta su cert de cliente (mTLS). Se puede desactivar en pruebas unitarias que
+# no levantan el stack TLS.
+INTERNAL_TLS_ENABLED = os.getenv("INTERNAL_TLS_ENABLED", "true").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+INTERNAL_CA_PATH = os.getenv("INTERNAL_CA_PATH", "/certs/ca.crt")
+GATEWAY_CLIENT_CERT_PATH = os.getenv("GATEWAY_CLIENT_CERT_PATH", "/certs/gateway-client.crt")
+GATEWAY_CLIENT_KEY_PATH = os.getenv("GATEWAY_CLIENT_KEY_PATH", "/certs/gateway-client.key")
 
 # Archivo de credenciales de Firebase (ya lo tienes en la raíz del gateway)
 FIREBASE_CREDENTIALS_PATH = os.getenv("FIREBASE_CREDENTIALS_PATH", "firebase_credentials.json")
@@ -56,3 +72,22 @@ def validate_config():
         )
     if SUBSCRIPTION_RATE_LIMIT <= 0:
         raise ValueError("SUBSCRIPTION_RATE_LIMIT debe ser mayor que cero")
+
+    # Canal seguro interno: si está activo, deben existir la CA y el par de
+    # certificado/clave de cliente para poder hablar mTLS con los microservicios.
+    if INTERNAL_TLS_ENABLED:
+        required = {
+            "INTERNAL_CA_PATH": INTERNAL_CA_PATH,
+            "GATEWAY_CLIENT_CERT_PATH": GATEWAY_CLIENT_CERT_PATH,
+            "GATEWAY_CLIENT_KEY_PATH": GATEWAY_CLIENT_KEY_PATH,
+        }
+        for name, path in required.items():
+            if not path:
+                raise ValueError(
+                    f"INTERNAL_TLS_ENABLED=true pero {name} no está definido."
+                )
+            if not os.path.exists(path):
+                raise FileNotFoundError(
+                    f"INTERNAL_TLS_ENABLED=true pero no se encontró el archivo de "
+                    f"{name}: {path}"
+                )

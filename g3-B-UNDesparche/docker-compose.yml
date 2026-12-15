@@ -62,13 +62,19 @@ services:
       - data
     volumes:
       - ./users_service:/app
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/users.crt:/certs/users.crt:ro
+      - ./certs/users.key:/certs/users.key:ro
     healthcheck:
-      test: ["CMD", "python", "-c", "import socket; s=socket.create_connection(('127.0.0.1', 8001), 3); s.close()"]
+      # Handshake TLS completo presentando el propio cert del servicio como cert
+      # de cliente (firmado por la CA, lo acepta --ssl-cert-reqs 2). Valida que el
+      # canal mTLS está vivo; una conexión plana aquí fallaría, que es lo esperado.
+      test: ["CMD", "python", "-c", "import ssl,socket; ctx=ssl.create_default_context(cafile='/certs/ca.crt'); ctx.load_cert_chain('/certs/users.crt','/certs/users.key'); s=ctx.wrap_socket(socket.create_connection(('users',8001),3), server_hostname='users'); s.close()"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 40s
-    command: ["sh", "-c", "python manage.py migrate --noinput && exec python manage.py runserver 0.0.0.0:8001"]
+    command: ["sh", "-c", "python manage.py migrate --noinput && exec uvicorn users_service.asgi:application --host 0.0.0.0 --port 8001 --ssl-certfile /certs/users.crt --ssl-keyfile /certs/users.key --ssl-ca-certs /certs/ca.crt --ssl-cert-reqs 2"]
 
   events-migrate:
     build: ./events_service
@@ -133,12 +139,27 @@ services:
     volumes:
       - ./events_service:/app
       - ./events_service/firebase_credentials.json:/app/firebase_credentials.json:ro
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/events.crt:/certs/events.crt:ro
+      - ./certs/events.key:/certs/events.key:ro
     healthcheck:
-      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8002/health/ready/', timeout=4)"]
+      test: ["CMD", "python", "-c", "import ssl,socket; ctx=ssl.create_default_context(cafile='/certs/ca.crt'); ctx.load_cert_chain('/certs/events.crt','/certs/events.key'); s=ctx.wrap_socket(socket.create_connection(('127.0.0.1',8002),3), server_hostname='events'); s.close()"]
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 25s
+      start_period: 40s
+    command:
+      - sh
+      - -c
+      - >-
+        exec gunicorn events_service.wsgi:application --bind 0.0.0.0:8002
+        --workers "${EVENTS_GUNICORN_WORKERS:-2}"
+        --worker-class "${EVENTS_GUNICORN_WORKER_CLASS:-gthread}"
+        --threads "${EVENTS_GUNICORN_THREADS:-4}"
+        --timeout "${EVENTS_GUNICORN_TIMEOUT:-30}"
+        --access-logfile - --error-logfile -
+        --certfile /certs/events.crt --keyfile /certs/events.key
+        --ca-certs /certs/ca.crt --cert-reqs 2
 
   events-replica:
     build: ./events_service
@@ -180,12 +201,27 @@ services:
     volumes:
       - ./events_service:/app
       - ./events_service/firebase_credentials.json:/app/firebase_credentials.json:ro
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/events.crt:/certs/events.crt:ro
+      - ./certs/events.key:/certs/events.key:ro
     healthcheck:
-      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8002/health/ready/', timeout=4)"]
+      test: ["CMD", "python", "-c", "import ssl,socket; ctx=ssl.create_default_context(cafile='/certs/ca.crt'); ctx.load_cert_chain('/certs/events.crt','/certs/events.key'); s=ctx.wrap_socket(socket.create_connection(('127.0.0.1',8002),3), server_hostname='events'); s.close()"]
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 25s
+      start_period: 40s
+    command:
+      - sh
+      - -c
+      - >-
+        exec gunicorn events_service.wsgi:application --bind 0.0.0.0:8002
+        --workers "${EVENTS_GUNICORN_WORKERS:-2}"
+        --worker-class "${EVENTS_GUNICORN_WORKER_CLASS:-gthread}"
+        --threads "${EVENTS_GUNICORN_THREADS:-4}"
+        --timeout "${EVENTS_GUNICORN_TIMEOUT:-30}"
+        --access-logfile - --error-logfile -
+        --certfile /certs/events.crt --keyfile /certs/events.key
+        --ca-certs /certs/ca.crt --cert-reqs 2
 
   events-worker:
     build: ./events_service
@@ -234,8 +270,11 @@ services:
     volumes:
       - ./infra/load-balancer/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
       - ./infra/load-balancer/errors:/usr/local/etc/haproxy/errors:ro
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/events-lb.pem:/certs/events-lb.pem:ro
+      - ./certs/events-lb-client.pem:/certs/events-lb-client.pem:ro
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz"]
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8404/healthz"]
       interval: 5s
       timeout: 3s
       retries: 5
@@ -273,15 +312,18 @@ services:
     volumes:
       - ./inventory_service:/app
       - ./inventory_service/firebase_credentials.json:/app/firebase_credentials.json:ro
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/inventory.crt:/certs/inventory.crt:ro
+      - ./certs/inventory.key:/certs/inventory.key:ro
     healthcheck:
-      test: ["CMD", "python", "-c", "import socket; s=socket.create_connection(('127.0.0.1', 8003), 3); s.close()"]
+      test: ["CMD", "python", "-c", "import ssl,socket; ctx=ssl.create_default_context(cafile='/certs/ca.crt'); ctx.load_cert_chain('/certs/inventory.crt','/certs/inventory.key'); s=ctx.wrap_socket(socket.create_connection(('inventory',8003),3), server_hostname='inventory'); s.close()"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 40s
     # ENABLE_BACKGROUND_TASKS se exporta después de migrate, solo para el servidor:
     # activa el hilo que libera las reservas vencidas.
-    command: ["sh", "-c", "python manage.py migrate --noinput && export ENABLE_BACKGROUND_TASKS=1 && exec python manage.py runserver 0.0.0.0:8003 --noreload"]
+    command: ["sh", "-c", "python manage.py migrate --noinput && export ENABLE_BACKGROUND_TASKS=1 && exec uvicorn inventory_service.asgi:application --host 0.0.0.0 --port 8003 --ssl-certfile /certs/inventory.crt --ssl-keyfile /certs/inventory.key --ssl-ca-certs /certs/ca.crt --ssl-cert-reqs 2"]
 
   gateway:
     build: ./gateway
@@ -297,9 +339,13 @@ services:
     env_file:
       - ./gateway/.env
     environment:
-      USERS_SERVICE_URL: http://users:8001
-      EVENTS_SERVICE_URL: http://events-lb:8080
-      INVENTORY_SERVICE_URL: http://inventory:8003
+      USERS_SERVICE_URL: https://users:8001
+      EVENTS_SERVICE_URL: https://events-lb:8080
+      INVENTORY_SERVICE_URL: https://inventory:8003
+      INTERNAL_TLS_ENABLED: ${INTERNAL_TLS_ENABLED:-true}
+      INTERNAL_CA_PATH: /certs/ca.crt
+      GATEWAY_CLIENT_CERT_PATH: /certs/gateway-client.crt
+      GATEWAY_CLIENT_KEY_PATH: /certs/gateway-client.key
       SUBSCRIPTION_RATE_LIMIT: ${SUBSCRIPTION_RATE_LIMIT:-15}
       SUBSCRIPTION_THROTTLE_ENABLED: ${SUBSCRIPTION_THROTTLE_ENABLED:-true}
       ALLOW_DEMO_AUTH: ${ALLOW_DEMO_AUTH:-false}
@@ -311,6 +357,9 @@ services:
     volumes:
       - ./gateway/app:/app/app
       - ./gateway/firebase_credentials.json:/app/firebase_credentials.json:ro
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/gateway-client.crt:/certs/gateway-client.crt:ro
+      - ./certs/gateway-client.key:/certs/gateway-client.key:ro
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/', timeout=3)"]
       interval: 10s

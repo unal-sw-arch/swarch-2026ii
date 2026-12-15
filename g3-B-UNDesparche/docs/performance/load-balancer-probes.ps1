@@ -34,6 +34,6 @@ function Get-StartupIdentity {
 }
 
 function Get-MonitorStatus {
-    $code = "import httpx; print(httpx.get('http://events-lb:8080/healthz', timeout=3).status_code)"
+    $code = "import httpx; print(httpx.get('https://events-lb:8080/healthz', verify='/certs/ca.crt', cert=('/certs/gateway-client.crt','/certs/gateway-client.key'), timeout=3).status_code)"
     return Invoke-Docker ($compose + @('exec', '-T', 'gateway', 'python', '-c', $code))
 }
