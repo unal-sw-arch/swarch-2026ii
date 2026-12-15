@@ -16,7 +16,6 @@ El canal protege los encabezados de confianza `X-From-Gateway` / `X-User-*` y lo
   - David Santiago Velásquez Gómez (`dvelasquezg@unal.edu.co`)
 - **Patrón seleccionado:** Secure Channel
 - **Táctica arquitectónica:** Mantener la confidencialidad de los datos (*Maintain data confidentiality*)
-- **Spec de referencia:** [`.kiro/specs/secure-internal-channel`](../../../.kiro/specs/secure-internal-channel)
 
 ---
 
@@ -160,13 +159,13 @@ python tests/security/verify_secure_channel.py
 
 ### 6.2 Comprobaciones
 
-| Grupo | Comprobación | Requisito | Cómo se evidencia |
-|---|---|---|---|
-| Canal mTLS activo | mTLS con cert adecuado responde en los 5 endpoints internos | 1.1, 3.1, 3.3 | `curl` con cert del Gateway o de HAProxy obtiene respuesta HTTP |
-| Rechazo texto plano | HTTP plano rechazado en los 5 endpoints internos | 2.1, 2.2 | `curl` HTTP → `exit 52`, `http_code 000` |
-| Rechazo sin cert | TLS sin cert de cliente rechazado en los 5 endpoints internos | 3.2 | `curl` sin `--cert` → `exit 56`, `http_code 000` |
-| Regresión funcional | `/events/`, `/inventory/implements/`, `/users/me/`, multipart | 6.1, 6.2 | respuestas HTTP esperadas por el gateway |
-| Captura de tráfico | pcaps de ambos saltos TLS sin datos en claro | 1.1, 1.3 | marcadores sensibles ausentes en Gateway→HAProxy y HAProxy→Events |
+| Grupo | Comprobación | Cómo se evidencia |
+|---|---|---|
+| Canal mTLS activo | mTLS con cert adecuado responde en los 5 endpoints internos | `curl` con cert del Gateway o de HAProxy obtiene respuesta HTTP |
+| Rechazo texto plano | HTTP plano rechazado en los 5 endpoints internos | `curl` HTTP → `exit 52`, `http_code 000` |
+| Rechazo sin cert | TLS sin cert de cliente rechazado en los 5 endpoints internos | `curl` sin `--cert` → `exit 56`, `http_code 000` |
+| Regresión funcional | `/events/`, `/inventory/implements/`, `/users/me/`, multipart | respuestas HTTP esperadas por el gateway |
+| Captura de tráfico | pcaps de ambos saltos TLS sin datos en claro | marcadores sensibles ausentes en Gateway→HAProxy y HAProxy→Events |
 
 ### 6.3 Captura de tráfico (medida de respuesta principal)
 
@@ -200,6 +199,6 @@ Archivos de evidencia:
 
 ## 7. Limitaciones conocidas
 
-- La CA interna es autofirmada y de laboratorio; la rotación es manual (ver §4.3).
+- La CA interna es autofirmada y de laboratorio; la rotación es manual.
 - El canal cubre `Gateway ↔ Users/Inventory` y `Gateway ↔ HAProxy ↔ Events`; el tráfico a PostgreSQL, RabbitMQ y Redis sigue sin cifrar dentro de sus redes `internal: true` (fuera de alcance de este patrón).
 - La rotación de los certificados es manual; HAProxy debe recrearse después de regenerar sus bundles PEM.
