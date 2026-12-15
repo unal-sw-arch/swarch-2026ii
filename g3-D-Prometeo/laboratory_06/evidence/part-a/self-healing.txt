@@ -1,0 +1,52 @@
+=== date -u ===
+2026-12-15T00:07:55Z
+=== Before: operation pods ===
+NAME                         READY   STATUS    RESTARTS   AGE   IP           NODE                     NOMINATED NODE   READINESS GATES
+operation-65fffbdb9f-h926c   1/1     Running   0          56s   10.244.1.4   prometeo-lab06-worker2   <none>           <none>
+operation-65fffbdb9f-sbtcd   1/1     Running   0          63s   10.244.2.4   prometeo-lab06-worker    <none>           <none>
+=== Deleting pod operation-65fffbdb9f-h926c ===
+delete start (epoch ms): 1797293275410
+pod "operation-65fffbdb9f-h926c" deleted from prometeo-lab06 namespace
+=== Immediate state ===
+NAME                         READY   STATUS              RESTARTS   AGE   IP           NODE                     NOMINATED NODE   READINESS GATES
+operation-65fffbdb9f-g6x4c   0/1     ContainerCreating   0          0s    <none>       prometeo-lab06-worker2   <none>           <none>
+operation-65fffbdb9f-h926c   1/1     Terminating         0          56s   10.244.1.4   prometeo-lab06-worker2   <none>           <none>
+operation-65fffbdb9f-sbtcd   1/1     Running             0          63s   10.244.2.4   prometeo-lab06-worker    <none>           <none>
+=== Polling until a new replacement pod is Ready and 2 available replicas ===
+replacement ready (epoch ms): 1797293283003
+elapsed to Ready replacement: 7.593 s
+=== After: operation pods ===
+NAME                         READY   STATUS    RESTARTS   AGE   IP           NODE                     NOMINATED NODE   READINESS GATES
+operation-65fffbdb9f-g6x4c   1/1     Running   0          8s    10.244.1.5   prometeo-lab06-worker2   <none>           <none>
+operation-65fffbdb9f-sbtcd   1/1     Running   0          71s   10.244.2.4   prometeo-lab06-worker    <none>           <none>
+=== Deployment status and ReplicaSet events ===
+NAME        READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS   IMAGES                     SELECTOR
+operation   2/2     2            2           3m12s   operation    prometeo-operation:lab06   app.kubernetes.io/name=operation
+70s         Normal    Started             pod/operation-65fffbdb9f-sbtcd    Started container operation
+70s         Normal    Created             pod/operation-65fffbdb9f-sbtcd    Created container: operation
+70s         Normal    Pulled              pod/operation-65fffbdb9f-sbtcd    Container image "prometeo-operation:lab06" already present on machine
+64s         Normal    ScalingReplicaSet   deployment/operation              Scaled up replica set operation-65fffbdb9f from 1 to 2
+64s         Normal    SuccessfulCreate    replicaset/operation-65fffbdb9f   Created pod: operation-65fffbdb9f-h926c
+64s         Normal    SuccessfulDelete    replicaset/operation-7649f68478   Deleted pod: operation-7649f68478-lrvv6
+64s         Normal    Scheduled           pod/operation-65fffbdb9f-h926c    Successfully assigned prometeo-lab06/operation-65fffbdb9f-h926c to prometeo-lab06-worker2
+64s         Normal    ScalingReplicaSet   deployment/operation              Scaled down replica set operation-7649f68478 from 1 to 0
+63s         Normal    Started             pod/operation-65fffbdb9f-h926c    Started container operation
+63s         Normal    Created             pod/operation-65fffbdb9f-h926c    Created container: operation
+63s         Normal    Pulled              pod/operation-65fffbdb9f-h926c    Container image "prometeo-operation:lab06" already present on machine
+62s         Warning   BackOff             pod/operation-88cb747fb-sjh5w     Back-off restarting failed container operation in pod operation-88cb747fb-sjh5w_prometeo-lab06(51c29aec-770c-476c-8924-2a48fb02d695)
+57s         Normal    ScalingReplicaSet   deployment/operation              Scaled down replica set operation-88cb747fb from 1 to 0
+57s         Normal    SuccessfulDelete    replicaset/operation-88cb747fb    Deleted pod: operation-88cb747fb-sjh5w
+8s          Normal    Scheduled           pod/operation-65fffbdb9f-g6x4c    Successfully assigned prometeo-lab06/operation-65fffbdb9f-g6x4c to prometeo-lab06-worker2
+8s          Normal    Killing             pod/operation-65fffbdb9f-h926c    Stopping container operation
+8s          Normal    SuccessfulCreate    replicaset/operation-65fffbdb9f   Created pod: operation-65fffbdb9f-g6x4c
+8s          Normal    Started             pod/operation-65fffbdb9f-g6x4c    Started container operation
+8s          Normal    Created             pod/operation-65fffbdb9f-g6x4c    Created container: operation
+8s          Normal    Pulled              pod/operation-65fffbdb9f-g6x4c    Container image "prometeo-operation:lab06" already present on machine
+=== Health through Service after self-healing ===
+HTTP/1.1 200 OK
+content-length: 31
+content-type: application/json; charset=utf-8
+cache-control: no-store
+date: Tue, 15 Dec 2026 00:08:03 GMT
+
+{"database":"ok","status":"ok"}
