@@ -76,6 +76,7 @@ Departamento de Ingeniería de Sistemas e Industrial\
     -   [Ejecución de la infraestructura con Docker Compose](#ejecución-de-la-infraestructura-con-docker-compose)
     -   [Poblado y sembrado de la base de datos](#poblado-y-sembrado-de-la-base-de-datos)
     -   [Cuentas preconfiguradas para pruebas](#cuentas-preconfiguradas-para-pruebas)
+    -   [Registrarse y probar roles](#registrarse-y-probar-roles)
     -   [Endpoints y puertos de acceso](#endpoints-y-puertos-de-acceso)
     -   [Ejecución de la aplicación móvil (Flutter)](#ejecución-de-la-aplicación-móvil-flutter)
     -   [Comandos útiles](#comandos-útiles)
@@ -964,13 +965,15 @@ Para mantener la trazabilidad estructural de la arquitectura, se detallan las re
 
 ## Tácticas y patrones aplicados por atributo de calidad
 
-Los laboratorios de seguridad y rendimiento incorporan tácticas concretas. La tabla distingue esas implementaciones de los atributos que no recibieron una táctica o patrón nuevo; los requerimientos originales siguen siendo objetivos del sistema, no evidencia de que ya se hayan satisfecho.
+Los laboratorios de seguridad, rendimiento y confiabilidad incorporan tácticas concretas. Los requerimientos originales siguen siendo objetivos del sistema, no evidencia de que ya se hayan satisfecho.
 
 | Atributo de calidad | Táctica aplicada | Patrón / mecanismo | Laboratorio y alcance |
 |---|---|---|---|
 | Seguridad | Limitar conectividad lateral y proteger datos en tránsito entre servicios. | **Network Segmentation** en redes Docker internas y **Secure Channel** TLS/mTLS. Gateway se conecta a HAProxy con mTLS y HAProxy valida Events en TLS/mTLS. | **Lab 4 — Seguridad**, ampliado por Load Balancer, Redis y Secure Channel. |
 | Rendimiento | Controlar la tasa de trabajo que alcanza los servicios aguas abajo y rechazar el exceso en el punto de entrada. | **Throttling** en Gateway, con ventana móvil de un segundo y límite configurable de 15 POST de suscripción por proceso; el exceso recibe `429` y `Retry-After`. | **Lab 5 — Rendimiento y escalabilidad.** Protege Events, EventsDB y RabbitMQ ante ráfagas; las mediciones comparativas y sus límites están en la [guía del laboratorio](docs/performance/README.md). |
 | Rendimiento y escalabilidad | Mantener múltiples copias de la computación y distribuir solicitudes entre ellas. | **Load Balancer** con HAProxy 3.2 Round Robin, dos instancias Events con Gunicorn y EventsDB compartida. | La guía de [Load Balancer](docs/performance/load-balancer.md) documenta health checks, recursos, el escenario JMeter y las condiciones de aceptación. |
+| Confiabilidad | Detectar fallos consecutivos de una dependencia, limitar el tiempo de espera y diferir el trabajo hasta su recuperación. | **Circuit Breaker** para Brevo, con estados Closed, Open y Half-Open; los mensajes diferidos esperan sin incrementar el contador de reintentos. | Implementado en `notifications_service`; existen pruebas y un simulador de fallos. |
+| Confiabilidad | Detectar la caída del proceso activo mediante heartbeat y expiración de lease, y recuperar el procesamiento desde un checkpoint. | **Passive Redundancy (Warm Spare)**: una instancia de respaldo adquiere el liderazgo y reanuda el consumo de RabbitMQ. | El [laboratorio de confiabilidad](docs/Reliability/README.md) configura dos instancias; el Compose principal tiene una sola. La evidencia reporta un failover de 6,082 s con seis mensajes y envío simulado. |
 ---
 
 # Guía de Despliegue y Ejecución
@@ -1056,6 +1059,20 @@ El script consulta los UIDs reales de esas cuentas en Firebase usando las creden
 
 *La aplicación móvil autentica estas cuentas con Google y Firebase. `Admin123*` es una contraseña local para el panel administrativo de Django, no sirve para iniciar sesión en la aplicación.*
 
+## Registrarse y probar roles
+
+Con los servicios activos, el profesor puede iniciar sesión en la aplicación web o móvil con su cuenta de Google `@unal.edu.co`. En el primer ingreso, el Gateway valida su identidad mediante Firebase y crea su usuario con el rol `COMMUNITY`. Este proceso no requiere ejecutar el sembrado de las cinco cuentas anteriores.
+
+Para probar otro rol con esa misma cuenta, ejecuta desde la raíz del proyecto, en una terminal interactiva:
+
+```bash
+docker compose exec users python manage.py set_test_role
+```
+
+Escribe `LOCAL`, introduce el correo con el que se inició sesión y selecciona `COMMUNITY`, `EVENT_ADMIN`, `IMPLEMENT_ADMIN` o `SYS_ADMIN`. Para `IMPLEMENT_ADMIN` se solicita además la facultad. Revisa los datos y escribe la confirmación que muestra el comando. El UID real de Firebase se conserva; puedes repetir el procedimiento para probar otro rol.
+
+El cambio puede tardar hasta 60 segundos en reflejarse por la caché del Gateway. Espera ese tiempo y recarga la aplicación, o ejecuta `docker compose restart gateway` para actualizarlo de inmediato. Usa esta herramienta únicamente con la base local de pruebas, pues permite conceder permisos administrativos. Consulta los detalles en la [guía de Users](users_service/README.md#cambiar-el-rol-de-una-cuenta-real-para-probar-el-sistema).
+
 ## Endpoints y puertos de acceso
 
 | Servicio / Componente | URL de acceso local | Descripción |
@@ -1063,12 +1080,14 @@ El script consulta los UIDs reales de esas cuentas en Firebase usando las creden
 | **Frontend Web** | [http://localhost:5172](http://localhost:5172) | Interfaz web de usuario y administración. |
 | **API Gateway** | [http://localhost:8000](http://localhost:8000) | Puerta de enlace unificada de la API. |
 | **Documentación Swagger** | [http://localhost:8000/docs](http://localhost:8000/docs) | OpenAPI interactiva del Gateway. |
-| **Consola RabbitMQ** | [http://localhost:15672](http://localhost:15672) | Panel de administración de colas y exchanges (`undesparche` / `undesparche`). |
-| **Servicio de Notificaciones** | [http://localhost:8090/health](http://localhost:8090/health) | Healthcheck del servicio asíncrono de correo. |
+| **Consola RabbitMQ (interna)** | `http://rabbitmq:15672` | Panel de administración accesible desde la red Docker `messaging`; no se publica al host. |
+| **Servicio de Notificaciones (interno)** | `http://notifications_service:8090/health` | Healthcheck accesible desde la red Docker `messaging`; no se publica al host. |
 | **Users Service (Interno)** | `https://users:8001` | API de usuarios, solo accesible desde la red `backend` por mTLS (no publicada al host). |
-| **Events Service (Interno)** | `https://events:8002` | API de eventos, solo accesible desde la red `backend` por mTLS (no publicada al host). |
+| **Events Service (interno)** | `https://events:8002` y `https://events-replica:8002` | Instancias de Events en `events_backend`, accesibles por TLS/mTLS y no publicadas al host. |
 | **Inventory Service (Interno)** | `https://inventory:8003` | API de inventario, solo accesible desde la red `backend` por mTLS (no publicada al host). |
-| **PostgreSQL** | `localhost:5432` | Servidor de base de datos (`undesparche` / `undesparche_pass`). |
+| **PostgreSQL (interno)** | `db:5432` | Base de datos accesible desde la red Docker `data`; no se publica al host. |
+
+Estas direcciones internas se resuelven desde contenedores conectados a la red correspondiente; no son URLs de `localhost`. El perfil opcional `fault` publica además `127.0.0.1:8099` para su simulador de fallos.
 
 ---
 
