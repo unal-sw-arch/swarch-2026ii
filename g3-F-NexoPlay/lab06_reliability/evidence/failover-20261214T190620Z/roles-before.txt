@@ -1,0 +1,6 @@
+### primary metadata-db-b: replication (pg_stat_replication)
+metadata-db-a | 10.244.1.9 | streaming | async | 0/5000060 | 0/5000060 | 
+### primary metadata-db-b: client sessions (application traffic)
+0
+### standby metadata-db-a: in recovery, WAL receiver, client sessions
+t | streaming | 0/5000060 | 0

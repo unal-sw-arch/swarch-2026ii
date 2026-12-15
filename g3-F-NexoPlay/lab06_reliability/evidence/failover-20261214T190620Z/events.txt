@@ -1,0 +1,40 @@
+3m19s       Normal    Killing                 pod/streaming-service-66c786bc-xlfpg         Stopping container streaming
+3m19s       Normal    ScalingReplicaSet       deployment/streaming-service                 Scaled down replica set streaming-service-66c786bc from 1 to 0
+2m51s       Normal    Pulled                  pod/probe                                    Container image "nexoplay/streaming-service:lab06" already present on machine and can be accessed by the pod
+2m51s       Normal    Started                 pod/writer                                   Container started
+2m51s       Normal    Created                 pod/probe                                    Container created
+2m51s       Normal    Started                 pod/probe                                    Container started
+2m51s       Normal    Scheduled               pod/probe                                    Successfully assigned nexoplay/probe to nexoplay-control-plane
+2m51s       Normal    Scheduled               pod/writer                                   Successfully assigned nexoplay/writer to nexoplay-control-plane
+2m51s       Normal    Pulled                  pod/writer                                   Container image "nexoplay/streaming-service:lab06" already present on machine and can be accessed by the pod
+2m51s       Normal    Created                 pod/writer                                   Container created
+2m34s       Normal    SuccessfulDelete        statefulset/metadata-db-a                    Delete Pod metadata-db-a-0 in StatefulSet metadata-db-a successful
+2m8s        Normal    Killing                 pod/probe                                    Stopping container probe
+2m8s        Warning   Unhealthy               pod/metadata-db-a-0                          Readiness probe failed: 127.0.0.1:5432 - rejecting connections
+2m8s        Normal    Killing                 pod/writer                                   Stopping container writer
+2m8s        Normal    Killing                 pod/metadata-db-a-0                          Stopping container postgres
+2m8s        Warning   Unhealthy               pod/metadata-db-a-0                          Liveness probe failed: 127.0.0.1:5432 - rejecting connections
+68s         Normal    SuccessfulCreate        statefulset/metadata-db-a                    Create Pod metadata-db-a-0 in StatefulSet metadata-db-a successful
+68s         Normal    SuccessfulCreate        statefulset/metadata-db-a                    Create Claim data-metadata-db-a-0 Pod metadata-db-a-0 in StatefulSet metadata-db-a success
+68s         Normal    WaitForFirstConsumer    persistentvolumeclaim/data-metadata-db-a-0   waiting for first consumer to be created before binding
+68s         Normal    Provisioning            persistentvolumeclaim/data-metadata-db-a-0   External provisioner is provisioning volume for claim "nexoplay/data-metadata-db-a-0"
+66s         Normal    ProvisioningSucceeded   persistentvolumeclaim/data-metadata-db-a-0   Successfully provisioned volume pvc-42355ff2-78c2-435a-8a20-ff6ff4059be0
+66s         Normal    ExternalProvisioning    persistentvolumeclaim/data-metadata-db-a-0   Waiting for a volume to be created either by the external provisioner 'rancher.io/local-path' or manually by the system administrator. If volume creation is delayed, please verify that the provisioner is running and correctly registered.
+65s         Normal    Scheduled               pod/metadata-db-a-0                          Successfully assigned nexoplay/metadata-db-a-0 to nexoplay-worker3
+64s         Normal    Pulled                  pod/metadata-db-a-0                          Container image "postgres:16-alpine" already present on machine and can be accessed by the pod
+64s         Normal    Created                 pod/metadata-db-a-0                          Container created
+64s         Normal    Started                 pod/metadata-db-a-0                          Container started
+46s         Normal    Scheduled               pod/probe                                    Successfully assigned nexoplay/probe to nexoplay-control-plane
+46s         Normal    Scheduled               pod/writer                                   Successfully assigned nexoplay/writer to nexoplay-control-plane
+45s         Normal    Created                 pod/probe                                    Container created
+45s         Normal    Pulled                  pod/probe                                    Container image "nexoplay/streaming-service:lab06" already present on machine and can be accessed by the pod
+45s         Normal    Started                 pod/probe                                    Container started
+45s         Normal    Pulled                  pod/writer                                   Container image "nexoplay/streaming-service:lab06" already present on machine and can be accessed by the pod
+45s         Normal    Created                 pod/writer                                   Container created
+45s         Normal    Started                 pod/writer                                   Container started
+28s         Normal    SuccessfulDelete        statefulset/metadata-db-b                    Delete Pod metadata-db-b-0 in StatefulSet metadata-db-b successful
+2s          Warning   Unhealthy               pod/metadata-db-b-0                          Readiness probe errored and resulted in unknown state: rpc error: code = NotFound desc = failed to exec in container: failed to create exec "1f4926928b188536cf43e2f7ad11a9749159df04a065c9103a05ebb15707b45a": task 1760ca3b4fb33bb1ad3ca77fcf1b287477746f603365c4b65609a7962560146d not found
+2s          Warning   Unhealthy               pod/metadata-db-b-0                          Liveness probe failed:
+2s          Normal    Killing                 pod/metadata-db-b-0                          Stopping container postgres
+2s          Normal    Killing                 pod/probe                                    Stopping container probe
+2s          Normal    Killing                 pod/writer                                   Stopping container writer

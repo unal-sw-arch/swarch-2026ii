@@ -1,0 +1,23 @@
+# Part B variant of k8s/configmap.yaml: Streaming reads the catalog from the
+# replicated Metadata DB inside the cluster (Service metadata-db, whose
+# endpoint is always the current primary) instead of the single Compose
+# instance. MinIO and Redis stay in Compose.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: streaming-config
+  namespace: nexoplay
+  labels:
+    app: streaming-service
+data:
+  STREAMING_PORT: "8082"
+  POSTGRES_HOST: metadata-db
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: metadataba_db
+  MINIO_ENDPOINT_URL: http://videos-db:9000
+  MINIO_BUCKET_NAME: streaming-videos
+  REDIS_URL: redis://redis:6379
+  NODE_ENV: production
+  # Bound for a query on a connection whose database host stopped answering
+  # (streaming_service/src/clients/postgres.client.js).
+  POSTGRES_QUERY_TIMEOUT_MS: "1500"

@@ -1,0 +1,68 @@
+NAME                                   READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS   IMAGES                             SELECTOR
+deployment.apps/metadata-db-failover   1/1     1            1           6m41s   controller   nexoplay/streaming-service:lab06   app=metadata-db-failover
+deployment.apps/streaming-service      2/2     2            2           7m56s   streaming    nexoplay/streaming-service:lab06   app=streaming-service
+
+NAME                                       READY   STATUS        RESTARTS   AGE     IP            NODE                     NOMINATED NODE   READINESS GATES
+pod/metadata-db-a-0                        1/1     Running       0          69s     10.244.1.12   nexoplay-worker3         <none>           <none>
+pod/metadata-db-b-0                        1/1     Running       0          3m13s   10.244.3.9    nexoplay-worker4         <none>           <none>
+pod/metadata-db-failover-899f79cd4-k7nm4   1/1     Running       0          6m40s   10.244.0.7    nexoplay-control-plane   <none>           <none>
+pod/probe                                  1/1     Terminating   0          29s     10.244.2.5    nexoplay-worker          <none>           <none>
+pod/streaming-service-74b7ddf4b6-hm4h9     1/1     Running       0          19s     10.244.2.6    nexoplay-worker          <none>           <none>
+pod/streaming-service-74b7ddf4b6-slmjd     1/1     Running       0          6m36s   10.244.4.4    nexoplay-worker2         <none>           <none>
+[2026-12-14T19:10:50.502Z] probe running
+[2026-12-14T19:10:50.511Z] kubectl scale deployment/streaming-service --replicas=4
+deployment.apps/streaming-service scaled
+[2026-12-14T19:10:53.227Z] 4/4 ready after 2659 ms
+NAME                                   READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS   IMAGES                             SELECTOR
+deployment.apps/metadata-db-failover   1/1     1            1           7m15s   controller   nexoplay/streaming-service:lab06   app=metadata-db-failover
+deployment.apps/streaming-service      4/4     4            4           8m30s   streaming    nexoplay/streaming-service:lab06   app=streaming-service
+
+NAME                                       READY   STATUS    RESTARTS   AGE     IP            NODE                     NOMINATED NODE   READINESS GATES
+pod/metadata-db-a-0                        1/1     Running   0          103s    10.244.1.12   nexoplay-worker3         <none>           <none>
+pod/metadata-db-b-0                        1/1     Running   0          3m47s   10.244.3.9    nexoplay-worker4         <none>           <none>
+pod/metadata-db-failover-899f79cd4-k7nm4   1/1     Running   0          7m14s   10.244.0.7    nexoplay-control-plane   <none>           <none>
+pod/probe                                  1/1     Running   0          3s      10.244.4.5    nexoplay-worker2         <none>           <none>
+pod/streaming-service-74b7ddf4b6-hm4h9     1/1     Running   0          53s     10.244.2.6    nexoplay-worker          <none>           <none>
+pod/streaming-service-74b7ddf4b6-pnfdg     1/1     Running   0          3s      10.244.4.6    nexoplay-worker2         <none>           <none>
+pod/streaming-service-74b7ddf4b6-slmjd     1/1     Running   0          7m10s   10.244.4.4    nexoplay-worker2         <none>           <none>
+pod/streaming-service-74b7ddf4b6-xt76f     1/1     Running   0          3s      10.244.2.7    nexoplay-worker          <none>           <none>
+NAME                      ADDRESSTYPE   PORTS   ENDPOINTS                                      AGE
+streaming-service-9k2wj   IPv4          8082    10.244.4.4,10.244.2.6,10.244.2.7 + 1 more...   8m30s
+[2026-12-14T19:11:03.403Z] kubectl scale deployment/streaming-service --replicas=2
+deployment.apps/streaming-service scaled
+[2026-12-14T19:11:09.203Z] back to 2/2 after 32 ms (terminated Pods gone at 2026-12-14T19:11:09.194Z)
+NAME                                   READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS   IMAGES                             SELECTOR
+deployment.apps/metadata-db-failover   1/1     1            1           7m36s   controller   nexoplay/streaming-service:lab06   app=metadata-db-failover
+deployment.apps/streaming-service      2/2     2            2           8m51s   streaming    nexoplay/streaming-service:lab06   app=streaming-service
+
+NAME                                       READY   STATUS        RESTARTS   AGE     IP            NODE                     NOMINATED NODE   READINESS GATES
+pod/metadata-db-a-0                        1/1     Running       0          2m4s    10.244.1.12   nexoplay-worker3         <none>           <none>
+pod/metadata-db-b-0                        1/1     Running       0          4m8s    10.244.3.9    nexoplay-worker4         <none>           <none>
+pod/metadata-db-failover-899f79cd4-k7nm4   1/1     Running       0          7m35s   10.244.0.7    nexoplay-control-plane   <none>           <none>
+pod/probe                                  1/1     Terminating   0          24s     10.244.4.5    nexoplay-worker2         <none>           <none>
+pod/streaming-service-74b7ddf4b6-hm4h9     1/1     Running       0          74s     10.244.2.6    nexoplay-worker          <none>           <none>
+pod/streaming-service-74b7ddf4b6-slmjd     1/1     Running       0          7m31s   10.244.4.4    nexoplay-worker2         <none>           <none>
+scale up to 4 at 2026-12-14T19:10:50.519Z: all ready after 2659 ms
+scale down to 2 at 2026-12-14T19:11:03.412Z: ready count reached after 32 ms
+--- traffic while scaled to 4
+requests: 129  ok (200): 129  failed: 0  availability: 100.00 %
+window: 2026-12-14T19:10:50.487Z -> 2026-12-14T19:11:03.303Z
+latency ms (200): p50 7  p95 13  max 32
+served by:
+  streaming-service-74b7ddf4b6-hm4h9: 42
+  streaming-service-74b7ddf4b6-pnfdg: 23
+  streaming-service-74b7ddf4b6-slmjd: 43
+  streaming-service-74b7ddf4b6-xt76f: 21
+after fault (2026-12-14T19:10:50.519000+00:00): 128 requests, 0 failed
+longest run of consecutive failures after fault: 0
+--- whole test (up and down)
+requests: 238  ok (200): 238  failed: 0  availability: 100.00 %
+window: 2026-12-14T19:10:50.487Z -> 2026-12-14T19:11:14.225Z
+latency ms (200): p50 7  p95 12  max 32
+served by:
+  streaming-service-74b7ddf4b6-hm4h9: 99
+  streaming-service-74b7ddf4b6-pnfdg: 24
+  streaming-service-74b7ddf4b6-slmjd: 94
+  streaming-service-74b7ddf4b6-xt76f: 21
+after fault (2026-12-14T19:11:03.412000+00:00): 108 requests, 0 failed
+longest run of consecutive failures after fault: 0

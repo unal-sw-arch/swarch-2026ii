@@ -1,0 +1,24 @@
+scale up to 4 at 2026-12-14T19:10:50.519Z: all ready after 2659 ms
+scale down to 2 at 2026-12-14T19:11:03.412Z: ready count reached after 32 ms
+--- traffic while scaled to 4
+requests: 129  ok (200): 129  failed: 0  availability: 100.00 %
+window: 2026-12-14T19:10:50.487Z -> 2026-12-14T19:11:03.303Z
+latency ms (200): p50 7  p95 13  max 32
+served by:
+  streaming-service-74b7ddf4b6-hm4h9: 42
+  streaming-service-74b7ddf4b6-pnfdg: 23
+  streaming-service-74b7ddf4b6-slmjd: 43
+  streaming-service-74b7ddf4b6-xt76f: 21
+after fault (2026-12-14T19:10:50.519000+00:00): 128 requests, 0 failed
+longest run of consecutive failures after fault: 0
+--- whole test (up and down)
+requests: 238  ok (200): 238  failed: 0  availability: 100.00 %
+window: 2026-12-14T19:10:50.487Z -> 2026-12-14T19:11:14.225Z
+latency ms (200): p50 7  p95 12  max 32
+served by:
+  streaming-service-74b7ddf4b6-hm4h9: 99
+  streaming-service-74b7ddf4b6-pnfdg: 24
+  streaming-service-74b7ddf4b6-slmjd: 94
+  streaming-service-74b7ddf4b6-xt76f: 21
+after fault (2026-12-14T19:11:03.412000+00:00): 108 requests, 0 failed
+longest run of consecutive failures after fault: 0
