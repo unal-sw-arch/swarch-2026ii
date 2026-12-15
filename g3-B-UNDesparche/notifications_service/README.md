@@ -278,7 +278,8 @@ Se entregó una integración de referencia que mantiene el cambio mínimo sobre 
 | Inventory | crear reserva | `notify_reserved` | `implement.reserved`, con `transaction.on_commit`. |
 | Inventory | confirmar reserva | `notify_borrowed` | `implement.borrowed`, con `on_commit`. |
 | Inventory | registrar devolución | `notify_returned` | `implement.returned`, con `on_commit`. |
-| Inventory | `release_expired_reserves` | `notify_reserve_expired` | `implement.reserve_expired`, con `on_commit`. |
+| Events | `advance_event` (expira `evt:start:{id}` o `evt:end:{id}` en Redis) | `notify_event_update` | `event.started` o `event.finished` para todos los suscriptores con correo, con `on_commit`. |
+| Inventory | `release_reserve` (expira `inv:reserve:{id}` en Redis) | `notify_reserve_expired` | `implement.reserve_expired`, con `on_commit`. |
 
 Los destinatarios salen de la base de datos: en Events, los `notification_email` de las suscripciones, cada uno con un `unsubscribe_url` construido con el token firmado de `make_unsubscribe_token`; en Inventory, el correo del usuario de la reserva o préstamo.
 

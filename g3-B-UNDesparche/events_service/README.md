@@ -13,26 +13,35 @@ No tiene tabla de usuarios propia. Identifica al usuario a través del `firebase
 - Listar eventos publicados (público) y borradores del organizador (autenticado).
 - Suscribirse y desuscribirse a eventos (usuarios registrados o externos con correo).
 - Subir y eliminar imágenes de eventos en Firebase Storage.
+- Avanzar automáticamente el estado de los eventos publicados (`PRO` → `ECU` → `FIN`) según sus fechas, mediante Redis.
 
 ---
+
+## Transporte: uvicorn sobre TLS/mTLS
+
+El servicio se sirve con **uvicorn** sobre su aplicación ASGI (`events_service.asgi:application`) y escucha **solo en TLS** en el puerto 8002. No existe un puerto de texto plano.
+
+Cada conexión exige **mTLS**: uvicorn arranca con `--ssl-ca-certs` y `--ssl-cert-reqs 2`, de modo que solo el Gateway, que presenta su certificado de cliente firmado por la CA interna, completa el handshake. Una conexión HTTP en claro o una conexión TLS sin certificado de cliente válido se rechazan. El hilo de fondo que avanza los estados de los eventos (`ENABLE_BACKGROUND_TASKS`) sigue funcionando igual bajo uvicorn. Detalle en [Secure Channel (TLS/mTLS)](../docs/security/secure-channel/README.md).
 
 ## Endpoints del servicio (vía API Gateway)
 
 Este servicio **no se expone directamente al front**. Todas las peticiones pasan por el API Gateway en el puerto 8000.
 
-El servicio escucha en el puerto 8002, pero su CORS solo acepta peticiones originadas desde el Gateway (`http://localhost:8000`).
+El servicio escucha en el puerto 8002 sobre TLS; su CORS solo acepta peticiones originadas desde el Gateway (`http://localhost:8000`). La "ruta directa" solo es alcanzable desde la red `backend` y únicamente por el Gateway autenticado con mTLS.
 
-| Método | Ruta (vía Gateway) | Ruta directa (solo Gateway) | Descripción | Autenticación |
+| Método | Ruta (vía Gateway) | Ruta directa (solo Gateway, mTLS) | Descripción | Autenticación |
 |--------|-------------------|----------------------------|-------------|---------------|
-| `GET` | `/events/` | `http://localhost:8002/events/` | Listar eventos (filtros: category, status, published, search, ordering) | Público (AllowAny) |
-| `GET` | `/events/{pk}/` | `http://localhost:8002/events/{pk}/` | Obtener un evento por ID | Público (AllowAny) |
-| `POST` | `/events/` | `http://localhost:8002/events/` | Crear evento (multipart: imagen opcional) | `X-From-Gateway` + `X-User-*` |
-| `PATCH` | `/events/{pk}/` | `http://localhost:8002/events/{pk}/` | Actualizar evento (multipart: imagen opcional) | `X-From-Gateway` + `X-User-*` + dueño/admin |
-| `DELETE` | `/events/{pk}/` | `http://localhost:8002/events/{pk}/` | Eliminar evento | `X-From-Gateway` + `X-User-*` + SYS_ADMIN o dueño |
-| `POST` | `/events/{pk}/publish/` | `http://localhost:8002/events/{pk}/publish/` | Publicar evento | `X-From-Gateway` + `X-User-*` |
-| `POST` | `/events/{pk}/subscribe/` | `http://localhost:8002/events/{pk}/subscribe/` | Suscribirse a un evento | Público o autenticado |
-| `POST` | `/events/{pk}/unsubscribe/` | `http://localhost:8002/events/{pk}/unsubscribe/` | Desuscribirse de un evento | Público o autenticado |
-| `POST` | `/events/unsubscribe/` | `http://localhost:8002/events/unsubscribe/` | Desuscripción pública mediante token (enlace de baja de correo) | Público (sin token) |
+| `GET` | `/events/` | `https://events:8002/events/` | Listar eventos (filtros: category, status, published, search, ordering) | Público (AllowAny) |
+| `GET` | `/events/{pk}/` | `https://events:8002/events/{pk}/` | Obtener un evento por ID | Público (AllowAny) |
+| `POST` | `/events/` | `https://events:8002/events/` | Crear evento (multipart: imagen opcional) | `X-From-Gateway` + `X-User-*` |
+| `PATCH` | `/events/{pk}/` | `https://events:8002/events/{pk}/` | Actualizar evento (multipart: imagen opcional) | `X-From-Gateway` + `X-User-*` + dueño/admin |
+| `DELETE` | `/events/{pk}/` | `https://events:8002/events/{pk}/` | Eliminar evento | `X-From-Gateway` + `X-User-*` + SYS_ADMIN o dueño |
+| `POST` | `/events/{pk}/publish/` | `https://events:8002/events/{pk}/publish/` | Publicar evento | `X-From-Gateway` + `X-User-*` |
+| `POST` | `/events/{pk}/subscribe/` | `https://events:8002/events/{pk}/subscribe/` | Suscribirse a un evento | Público o autenticado |
+| `POST` | `/events/{pk}/unsubscribe/` | `https://events:8002/events/{pk}/unsubscribe/` | Desuscribirse de un evento | Público o autenticado |
+| `POST` | `/events/unsubscribe/` | `https://events:8002/events/unsubscribe/` | Desuscripción pública mediante token (enlace de baja de correo) | Público (sin token) |
+
+> Las rutas "públicas" lo son en el plano de aplicación (no requieren `X-User-*`), pero a nivel de transporte **toda** conexión al servicio pasa por mTLS: el público real llega por el Gateway, nunca directo al puerto 8002.
 
 ---
 
@@ -47,7 +56,7 @@ El servicio escucha en el puerto 8002, pero su CORS solo acepta peticiones origi
 | `X-User-Faculty` | `ING` | Facultad (opcional) |
 | `X-User-Status` | `ACTIVE` | Estado (opcional) |
 
-Si no se envía `X-From-Gateway` ni `X-User-Id`, la petición se trata como **anónima**.
+Si no se envía `X-From-Gateway` ni `X-User-Id`, la petición se trata como **anónima**. Estas cabeceras solo llegan por el canal mTLS: al exigir el certificado de cliente del Gateway, el servicio impide que un tercero en la red las falsifique.
 
 **Modelo de CORS:** Este servicio solo acepta peticiones con origen `http://localhost:8000` (el API Gateway). Cualquier petición directa desde el front o cualquier otro origen será rechazada. El front **nunca** debe llamar directamente a este servicio; todo pasa por el Gateway en el puerto 8000.
 
@@ -180,3 +189,23 @@ El token se genera con `django.core.signing` usando `UNSUBSCRIBE_TOKEN_SALT` y c
 | Asamblea | `ASA` | Asamblea |
 | Parche | `PAR` | Recreativo |
 | Otro | `OTR` | Otro |
+
+---
+
+## Cambios de estado automáticos
+
+El servicio programa en Redis el inicio y el fin de cada evento publicado. Por cada momento futuro escribe una clave cuyo tiempo de vida es el tiempo que falta para esa fecha. Cuando la clave expira, Redis publica el aviso en el canal `__keyevent@0__:expired`; el servicio lo recibe, cambia el estado del evento y notifica a los suscriptores mediante RabbitMQ.
+
+| Clave | Expira en | Efecto al expirar |
+|-------|-----------|-------------------|
+| `evt:start:{id}` | `datetime_start` | `PRO` → `ECU` si el evento sigue publicado y no ha terminado. Notificación `event.started`. |
+| `evt:end:{id}` | `datetime_end` | `PRO` o `ECU` → `FIN` si el evento sigue publicado. Notificación `event.finished`. |
+
+Las claves se reescriben al crear, editar o publicar un evento, y se eliminan cuando el evento se cancela, se borra o deja de estar publicado. Si al expirar una clave el evento ya no cumple la condición, no se aplica ningún cambio.
+
+Al iniciar, y cada vez que recupera la conexión con Redis, el servicio actualiza los eventos cuyo inicio o fin ya pasó y vuelve a programar las claves de los eventos pendientes. Si Redis no responde, reintenta la conexión cada cinco segundos; mientras tanto, la API sigue atendiendo solicitudes.
+
+| Variable | Valor en Docker Compose | Descripción |
+|----------|-------------------------|-------------|
+| `REDIS_URL` | `redis://redis:6379/0` | Conexión a Redis. Events usa la base de datos lógica `0`. |
+| `ENABLE_BACKGROUND_TASKS` | `1` | Activa la escucha de expiraciones. Solo se define para el servidor, no para `migrate` ni para las pruebas. |

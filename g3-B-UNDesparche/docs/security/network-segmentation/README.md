@@ -87,7 +87,7 @@ La vista de despliegue actualiza el diagrama de infraestructura del proyecto (`C
 - **Decisiones y compromiso (*trade-offs*):**
   1. `frontend` solo accede a las API a través de `gateway` (no comparte `backend`, `data`, `messaging` ni `egress_*`).
   2. `gateway` no pertenece a `data` ni a `messaging` (sin acceso directo a PostgreSQL ni RabbitMQ).
-  3. Las comunicaciones entre pares que comparten una misma red (`backend`, `data` o `messaging`) permanecen permitidas en esta entrega (sin mTLS ni microsegmentación por servicio).
+  3. La segmentación en sí no micro-segmenta por servicio dentro de una misma red (`backend`, `data` o `messaging`); el cifrado y la autenticación mutua del canal Gateway↔servicios se cubren con el patrón [Secure Channel](../secure-channel/README.md).
   4. Las redes `egress_*` y `public` permiten salida externa sin *allowlists* DNS/IP, mitigándose al mantener cardinalidad 1:1 en `egress_*` y sin puertos entrantes.
   5. Las direcciones IP se asignan dinámicamente por Docker IPAM y se descubren en tiempo de ejecución mediante inspección.
   6. El escenario excluye amenazas con control sobre el host, el daemon de Docker o un componente interno ya comprometido.
@@ -220,16 +220,14 @@ El detalle completo y las evidencias se encuentran en [`evidence/verification-re
 ### 7.2 Limitaciones
 
 - La segmentación L2/L3 en Docker Compose no impide comunicación lateral entre microservicios que comparten la misma red (`backend`, `data` o `messaging`).
-- Las cabeceras `X-From-Gateway` y `X-User-*` aún no están protegidas criptográficamente entre servicios (si un atacante comprometiera un contenedor dentro de `backend`, podría forjar cabeceras hacia sus pares).
 - Las redes de salida `public` y `egress_*` no restringen destinos salientes por dominio o IP.
 
 ---
 
 ## 8. Recomendaciones
 
-1. **Autenticación criptográfica entre servicios (mTLS o secreto/JWT firmado interno):** complementar el aislamiento de red con mTLS o firmas HMAC/JWT para `X-From-Gateway` y `X-User-*`, aplicable también a despliegues en Kubernetes, ECS o VMs independientes.
-2. **Controles de egreso con *allowlists* (proxy HTTP/HTTPS o políticas DNS/L7):** restringir las redes de salida únicamente hacia los dominios estrictamente requeridos (`googleapis.com`, `firebasestorage.app`, `api.brevo.com`) mediante `NetworkPolicy`/Envoy/Squid.
-3. **Principio de mínimo privilegio en PostgreSQL:** crear roles y credenciales separados para `users`, `events` e `inventory` limitados únicamente a su respectiva base de datos (`undesparche_users`, `undesparche_events`, `undesparche_inventory`), evitando compartir el superusuario `undesparche`.
+1. **Controles de egreso con *allowlists* (proxy HTTP/HTTPS o políticas DNS/L7):** restringir las redes de salida únicamente hacia los dominios estrictamente requeridos (`googleapis.com`, `firebasestorage.app`, `api.brevo.com`) mediante `NetworkPolicy`/Envoy/Squid.
+2. **Principio de mínimo privilegio en PostgreSQL:** crear roles y credenciales separados para `users`, `events` e `inventory` limitados únicamente a su respectiva base de datos (`undesparche_users`, `undesparche_events`, `undesparche_inventory`), evitando compartir el superusuario `undesparche`.
 
 ---
 

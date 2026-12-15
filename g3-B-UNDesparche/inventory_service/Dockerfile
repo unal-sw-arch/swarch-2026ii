@@ -17,4 +17,7 @@ COPY . .
 
 EXPOSE 8003
 
-CMD ["sh", "-c", "python manage.py migrate && python manage.py runserver 0.0.0.0:8003"]
+# El canal seguro (TLS/mTLS) se configura vía docker-compose montando los certs y
+# pasando --ssl-* a uvicorn. Este CMD por defecto sirve la app ASGI sin TLS para
+# usos sin Compose; Compose lo sobrescribe con los flags TLS.
+CMD ["sh", "-c", "python manage.py migrate && exec uvicorn inventory_service.asgi:application --host 0.0.0.0 --port 8003"]
