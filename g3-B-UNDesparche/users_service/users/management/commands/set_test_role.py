@@ -6,7 +6,7 @@ from users.models import User
 
 
 class Command(BaseCommand):
-    help = "Cambia interactivamente el rol de una cuenta real para la demo local."
+    help = "Cambia interactivamente el rol de una cuenta real para probar el sistema local."
 
     role_options = (
         ("1", User.Role.COMMUNITY),
@@ -19,7 +19,7 @@ class Command(BaseCommand):
         self._require_local_compose_database()
 
         self.stdout.write(self.style.WARNING(
-            "Herramienta para la sustentación. Cambia permisos en la base local; "
+            "Herramienta local para probar roles. Cambia permisos en la base; "
             "no la ejecutes contra un entorno compartido."
         ))
         if self._prompt("Escribe LOCAL para continuar: ") != "LOCAL":
@@ -165,5 +165,5 @@ class Command(BaseCommand):
         except EOFError as exc:
             raise CommandError(
                 "Se necesita una terminal interactiva; ejecuta `docker compose exec "
-                "users python manage.py set_demo_role` sin `-T`."
+                "users python manage.py set_test_role` sin `-T`."
             ) from exc

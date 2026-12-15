@@ -106,7 +106,7 @@ El gateway envía solo la identidad. El servidor fija `role=COMMUNITY`, `status=
 | `ACTIVE` | Usuario activo |
 | `SANCTIONED` | Usuario sancionado (no puede reservar) |
 
-## Cambiar el rol de una cuenta real para la sustentación
+## Cambiar el rol de una cuenta real para probar el sistema
 
 El profesor debe iniciar sesión primero con su cuenta Google institucional. El
 Gateway valida el token de Firebase y crea su usuario como `COMMUNITY`, asociado
@@ -114,7 +114,7 @@ al UID real de Firebase. Después, desde la raíz del proyecto y con Docker Comp
 local en ejecución, se puede cambiar el rol de esa cuenta con:
 
 ```powershell
-docker compose exec users python manage.py set_demo_role
+docker compose exec users python manage.py set_test_role
 ```
 
 El comando solicita el correo, el rol y, para `IMPLEMENT_ADMIN`, el código de la
@@ -125,7 +125,7 @@ cualquier rol distinto de `IMPLEMENT_ADMIN`, deja la facultad vacía.
 
 El comando verifica que está conectado a la base local de Compose
 (`DB_HOST=db`, `DB_NAME=undesparche_users`) y no crea usuarios ni tokens. Úsalo
-solo en el entorno local de la sustentación: permite asignar también
+solo en el entorno local de pruebas: permite asignar también
 `SYS_ADMIN`. No lo ejecutes contra una base compartida o de producción.
 
 El Gateway cachea el perfil durante 60 segundos. Después de cambiar el rol,
@@ -138,4 +138,4 @@ docker compose restart gateway
 
 `create_admin.py correo@unal.edu.co` sigue siendo una opción para promover una
 cuenta real existente a `SYS_ADMIN`; ejecutar `create_admin.py` sin correo crea
-el usuario local de pruebas `admin-uid` y no sirve para esta demostración.
+el usuario local `admin-uid`, que no está vinculado a una cuenta Google real.
