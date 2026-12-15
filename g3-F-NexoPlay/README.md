@@ -275,3 +275,16 @@ Cada aplicación mantiene su sesión usando las mismas cuentas.
 
 Consultar [la guía de Studio](creator_frontend/README.md) para desarrollo local,
 configuración de puertos, contrato del inventario privado y verificaciones.
+
+### Quality attribute labs
+
+Cada laboratorio resumido en el alcance de la entrega (MVP3) tiene su guía, su configuración y su evidencia en este directorio:
+
+| Laboratorio | Guía y evidencia | Código en el sistema |
+| --- | --- | --- |
+| **Lab 4 — Seguridad:** WAF (Detect Service Denial) | [lab04_security/README.md](lab04_security/README.md) | `api_gateway/src/rateLimiter.js`, `wafConfig.js`, `resourceMonitor.js` |
+| **Lab 5 — Rendimiento:** throttling de recomendaciones | [lab05_throttling/README.md](lab05_throttling/README.md), [validación](lab05_throttling/VALIDATION.md) y análisis en [performance_lab05_throttling/](performance_lab05_throttling/README.md) | `api_gateway/src/throttle.js` |
+| **Lab 5 — Rendimiento:** balanceo de carga de Streaming con HAProxy | [lab05/GUIA.md](lab05/GUIA.md), [validación](lab05/VALIDATION.md) | servicio `streaming-load-balancer` de `compose.yaml`, `lab05/haproxy/haproxy.cfg` |
+| **Lab 6 — Confiabilidad:** Cluster Pattern en Kubernetes y Warm Spare de Metadata DB | [lab06_reliability/README.md](lab06_reliability/README.md) | `lab06_reliability/k8s/`, `lab06_reliability/failover/`, `streaming_service/src/clients/postgres.client.js` |
+
+El proxy de borde Nginx con TLS que se menciona en el Lab 4 como escenario complementario está en la rama `feat/security-tls-edge` del repositorio del equipo. No forma parte de este despliegue porque cambia los puertos y las URL públicas que usan Studio, HAProxy y el acceso con Google.
