@@ -1,0 +1,29 @@
+﻿Health check for server response_backend/delayed-http succeeded, reason: Layer7 check passed, code: 200, check duration: 1ms, status: 1/1 UP.
+Server response_backend/delayed-http is UP. 1 active and 0 backup servers online. 0 sessions requeued, 0 total in queue.
+10.254.255.2:42934 [12/Dec/2026:18:05:56.859] stats stats/<STATS> 0/0/0/0/0 200 5598 - - LR-- 1/1/0/0/0 0/0 "GET /stats;csv HTTP/1.1"
+10.254.255.2:42950 [12/Dec/2026:18:05:57.329] stats stats/<STATS> 0/0/0/0/0 200 5606 - - LR-- 1/1/0/0/0 0/0 "GET /stats;csv HTTP/1.1"
+10.254.255.2:42962 [12/Dec/2026:18:05:57.763] stats stats/<STATS> 0/0/0/0/0 200 5608 - - LR-- 1/1/0/0/0 0/0 "GET /stats;csv HTTP/1.1"
+10.254.255.2:42974 [12/Dec/2026:18:05:58.169] stats stats/<STATS> 0/0/0/0/0 200 5609 - - LR-- 1/1/0/0/0 0/0 "GET /stats;csv HTTP/1.1"
+10.254.255.2:42976 [12/Dec/2026:18:05:58.581] stats stats/<STATS> 0/0/0/0/0 200 5609 - - LR-- 1/1/0/0/0 0/0 "GET /stats;csv HTTP/1.1"
+10.254.255.2:42984 [12/Dec/2026:18:05:59.009] stats stats/<STATS> 0/0/0/0/0 200 5609 - - LR-- 1/1/0/0/0 0/0 "GET /stats;csv HTTP/1.1"
+10.254.255.2:42996 [12/Dec/2026:18:05:59.442] stats stats/<STATS> 0/0/0/0/0 200 5612 - - LR-- 1/1/0/0/0 0/0 "GET /stats;csv HTTP/1.1"
+10.254.255.2:43000 [12/Dec/2026:18:05:59.857] stats stats/<STATS> 0/0/0/0/0 200 5613 - - LR-- 1/1/0/0/0 0/0 "GET /stats;csv HTTP/1.1"
+10.254.255.2:43008 [12/Dec/2026:18:06:00.275] stats stats/<STATS> 0/0/0/0/0 200 5614 - - LR-- 1/1/0/0/0 0/0 "GET /stats;csv HTTP/1.1"
+[NOTICE]   (1) : Initializing new worker (8)
+10.254.255.2:43018 [12/Dec/2026:18:06:00.681] stats stats/<STATS> 0/0/0/0/0 200 5622 - - LR-- 1/1/0/0/0 0/0 "GET /stats;csv HTTP/1.1"
+Health check for server connection_backend/connection-stall failed, reason: Layer4 timeout, info: " at initial connection step of tcp-check", check duration: 2001ms, status: 0/1 DOWN.
+10.254.255.2:43028 [12/Dec/2026:18:06:01.103] stats stats/<STATS> 0/0/0/0/0 200 5672 - - LR-- 1/1/0/0/0 0/0 "GET /stats;csv HTTP/1.1"
+[NOTICE]   (1) : Loading success.
+[WARNING]  (8) : Health check for server response_backend/delayed-http succeeded, reason: Layer7 check passed, code: 200, check duration: 1ms, status: 1/1 UP.
+[WARNING]  (8) : Server response_backend/delayed-http is UP. 1 active and 0 backup servers online. 0 sessions requeued, 0 total in queue.
+[WARNING]  (8) : Health check for server connection_backend/connection-stall failed, reason: Layer4 timeout, info: " at initial connection step of tcp-check", check duration: 2001ms, status: 0/1 DOWN.
+[WARNING]  (8) : Health check for server response_backend/delayed-http failed, reason: Layer7 timeout, check duration: 1002ms, status: 0/1 DOWN.
+[WARNING]  (8) : Server response_backend/delayed-http is DOWN. 0 active and 0 backup servers left. 0 sessions active, 0 requeued, 0 remaining in queue.
+[ALERT]    (8) : backend 'response_backend' has no server available!
+[WARNING]  (8) : Health check for server response_backend/delayed-http succeeded, reason: Layer7 check passed, code: 200, check duration: 0ms, status: 1/1 UP.
+[WARNING]  (8) : Server response_backend/delayed-http is UP. 1 active and 0 backup servers online. 0 sessions requeued, 0 total in queue.
+Health check for server response_backend/delayed-http failed, reason: Layer7 timeout, check duration: 1002ms, status: 0/1 DOWN.
+Server response_backend/delayed-http is DOWN. 0 active and 0 backup servers left. 0 sessions active, 0 requeued, 0 remaining in queue.
+backend response_backend has no server available!
+Health check for server response_backend/delayed-http succeeded, reason: Layer7 check passed, code: 200, check duration: 0ms, status: 1/1 UP.
+Server response_backend/delayed-http is UP. 1 active and 0 backup servers online. 0 sessions requeued, 0 total in queue.

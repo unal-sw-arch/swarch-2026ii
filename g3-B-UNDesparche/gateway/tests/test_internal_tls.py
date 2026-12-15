@@ -17,7 +17,11 @@ GATEWAY_ROOT = Path(__file__).resolve().parents[1]
 if str(GATEWAY_ROOT) not in sys.path:
     sys.path.insert(0, str(GATEWAY_ROOT))
 
-from app import clients, config  # noqa: E402
+# Importing app.clients creates the shared HTTP client immediately. Keep test
+# collection independent of locally generated deployment certificates; the TLS
+# enabled test supplies certificate paths explicitly when those certs exist.
+with patch.dict(os.environ, {"INTERNAL_TLS_ENABLED": "false"}, clear=False):
+    from app import clients, config  # noqa: E402
 
 
 class _DummyClient:
@@ -30,8 +34,9 @@ class _DummyClient:
 class InternalTlsClientTests(unittest.TestCase):
     def tearDown(self):
         # Restaura los módulos a su estado real tras cada recarga.
-        importlib.reload(config)
-        importlib.reload(clients)
+        with patch.dict(os.environ, {"INTERNAL_TLS_ENABLED": "false"}, clear=False):
+            importlib.reload(config)
+            importlib.reload(clients)
 
     def test_tls_disabled_builds_client_without_ssl_context(self):
         # Capturamos los kwargs con los que se construye httpx.AsyncClient.

@@ -4,3 +4,4 @@
 *.crt
 *.csr
 *.srl
+*.pem

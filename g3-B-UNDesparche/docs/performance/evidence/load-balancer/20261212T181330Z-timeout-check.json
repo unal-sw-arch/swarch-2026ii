@@ -1,0 +1,15 @@
+﻿{
+    "run_id":  "20261212T181330Z",
+    "started_at_utc":  "2026-12-12T18:05:55Z",
+    "image":  "g3-b-undesparche-events",
+    "timeout_connect":  "2s",
+    "timeout_check":  "1s",
+    "connect_check_status":  "L4TOUT",
+    "connect_check_duration_ms":  2001,
+    "slow_http_status":  503,
+    "slow_http_detected_down_ms":  1797,
+    "restored_http_status":  200,
+    "failure_stage":  null,
+    "failure":  null,
+    "completed_at_utc":  "2026-12-12T18:06:04Z"
+}

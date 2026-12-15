@@ -5,10 +5,10 @@ certifi==2026.10.23
 cffi==2.1.1
 charset-normalizer==3.5.2
 cryptography==50.0.2
-Django==6.1.2
 django-cors-headers==4.9.0
 django-extensions==4.1
 django-filter==26.2
+Django==6.1.2
 djangorestframework==3.18.3
 firebase_admin==7.7.0
 google-api-core==2.44.0
@@ -19,8 +19,9 @@ google-cloud-storage==3.17.1
 google-crc32c==1.9.0
 google-resumable-media==2.11.0
 googleapis-common-protos==1.76.0
-grpcio==1.85.1
 grpcio-status==1.85.1
+grpcio==1.85.1
+gunicorn==27.0.1
 h11==0.16.0
 h2==4.4.1
 hpack==4.2.0

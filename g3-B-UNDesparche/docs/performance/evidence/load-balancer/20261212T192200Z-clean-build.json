@@ -1,0 +1,59 @@
+{
+    "status":  "PASS",
+    "run_id":  "20261212T192200Z",
+    "source_branch":  "g3-B/feat-load-balancer",
+    "source_commit":  "fda637a8959f50b9dd3d77bf40f89401bc18d0eb",
+    "snapshot_method":  "git archive of the committed project subtree",
+    "commit_archive_verified":  true,
+    "local_example_prerequisites":  "Example .env files and a generated non-production Firebase-shaped key copied locally; none are tracked.",
+    "healthy_services":  [
+                             "lbclean_frontend",
+                             "lbclean_db",
+                             "lbclean_users",
+                             "lbclean_events_1",
+                             "lbclean_events_2",
+                             "lbclean_events_lb",
+                             "lbclean_inventory",
+                             "lbclean_gateway",
+                             "lbclean_rabbitmq",
+                             "lbclean_notifications"
+                         ],
+    "events_migrate_exit_code":  0,
+    "worker_state":  "running",
+    "published_ports":  {
+                            "lbclean_frontend":  "{\"5172/tcp\":null}",
+                            "lbclean_db":  "{\"5432/tcp\":null}",
+                            "lbclean_users":  "{\"8001/tcp\":null}",
+                            "lbclean_events_migrate":  "{}",
+                            "lbclean_events_1":  "{\"8002/tcp\":null}",
+                            "lbclean_events_2":  "{\"8002/tcp\":null}",
+                            "lbclean_events_worker":  "{\"8002/tcp\":null}",
+                            "lbclean_events_lb":  "{\"8080/tcp\":null}",
+                            "lbclean_inventory":  "{\"8003/tcp\":null}",
+                            "lbclean_gateway":  "{\"8000/tcp\":null}",
+                            "lbclean_rabbitmq":  "{\"15671/tcp\":null,\"15672/tcp\":null,\"15691/tcp\":null,\"15692/tcp\":null,\"25672/tcp\":null,\"4369/tcp\":null,\"5671/tcp\":null,\"5672/tcp\":null}",
+                            "lbclean_notifications":  "{\"8090/tcp\":null}"
+                        },
+    "image_ids":  {
+                      "lbclean_frontend":  "sha256:17093d56fdd455d932b9af44d2bd35db0127fcd82fe300e959a68817bb33ab84",
+                      "lbclean_db":  "sha256:aae6554de426ae1990f1a939ff183a0299146cf7142a6f4c379c3357af9cc2d8",
+                      "lbclean_users":  "sha256:57241a187c6d1b8ba7436268b2fb0b2310f21f4b17e5c92ce6992a91f759d02f",
+                      "lbclean_events_migrate":  "sha256:c13e7f6e5718df88cc3aa0d65db8a4cd5b717368d1b7f724365c7e525ccb36e9",
+                      "lbclean_events_1":  "sha256:64f6f31a08af6e83613ffaaac1986dba3a91c9b50fb429aff09770a666bc7494",
+                      "lbclean_events_2":  "sha256:de49448bbf4d9775197c37ab8c437ba7b47c7b248d0c63b653589ca0202a20d6",
+                      "lbclean_events_worker":  "sha256:cfc95cec525ddd5c5d4f2dfdad2f24aa9990eef22d7241b3d21145a24cc1ddae",
+                      "lbclean_events_lb":  "sha256:7c37838c41c055e5105217cd118c26274a698c00d4a68c0b26271277f25c6b61",
+                      "lbclean_inventory":  "sha256:b31046eff86b292a619aa298b5778dad412eefef0262e0ed70698a26b2f738db",
+                      "lbclean_gateway":  "sha256:47cc69a96f2261c2056bd79bd218184197c130da15e35fbfbdf7ae959735a478",
+                      "lbclean_rabbitmq":  "sha256:e582c0bc7766f3342496d8485efb5a1df782b5ce3886ad017e2eaae442311f69",
+                      "lbclean_notifications":  "sha256:e686e0d88b3e20798e7526a0096acf7932488097642a9309285b898acbe3e24e"
+                  },
+    "configuration_sha256":  {
+                                 "docker-compose.yml":  "e135acc58069bd903814602acb9f3bb540a23da3b6d8bcd37240c937038281dd",
+                                 "docs/performance/docker-compose.load-balancer.yml":  "05afa82918860674de950a48be19958e862ff21124319ee9f0febfc3cd019847",
+                                 "infra/load-balancer/haproxy.cfg":  "103db888e481aea05bcdaaaf5eac8ecf8807e2e13520688e26255a7a0bc1f126",
+                                 "gateway/tests/load-balancer-events.jmx":  "e2a140ce436b0e956ee4ec7bc8b6307eb813a41fd7ee1932f02c7a514172d6b6"
+                             },
+    "failure":  null,
+    "cleanup":  "Compose stack and generated test volume removed; commit archive retained."
+}

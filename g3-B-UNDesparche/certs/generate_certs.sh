@@ -2,9 +2,8 @@
 #
 # Genera el material criptográfico del Canal Seguro interno de UNDesparche:
 #   - Una CA interna de un solo nivel (ca.crt / ca.key)
-#   - Un certificado de servidor por servicio de negocio, con SAN = nombre DNS
-#     interno del servicio en Docker Compose (users / events / inventory)
-#   - Un certificado de cliente para el API Gateway (gateway-client.*)
+#   - Certificados de servidor para Users, Events, Inventory y HAProxy
+#   - Certificados de cliente para el Gateway y HAProxy hacia Events
 #
 # Reproducible: borrar certs/*.crt y certs/*.key y volver a ejecutar regenera todo.
 # Requiere openssl. En Windows puede usarse el de Git:
@@ -28,7 +27,7 @@ DAYS=825
 CA_SUBJECT="/CN=UNDesparche Internal CA"
 
 # Servicios de negocio: "nombre_archivo:nombre_dns_SAN"
-SERVICES=("users:users" "events:events" "inventory:inventory")
+SERVICES=("users:users" "events:events,events-replica" "inventory:inventory" "events-lb:events-lb")
 
 echo "==> Generando CA interna"
 openssl genrsa -out ca.key 4096
@@ -44,9 +43,12 @@ for entry in "${SERVICES[@]}"; do
   # Archivo de extensión con el SAN. Se crea dentro de CERT_DIR (no en /tmp) para
   # que openssl lo abra correctamente también bajo Git Bash / MSYS en Windows.
   ext_file="${name}.ext"
-  cat >"$ext_file" <<EOF
-subjectAltName=DNS:$dns
-EOF
+  IFS=, read -r -a dns_names <<< "$dns"
+  san_names=""
+  for dns_name in "${dns_names[@]}"; do
+    san_names="${san_names:+${san_names},}DNS:${dns_name}"
+  done
+  printf 'subjectAltName=%s\n' "$san_names" >"$ext_file"
 
   openssl genrsa -out "${name}.key" 2048
   openssl req -new -key "${name}.key" -subj "/CN=${dns}" -out "${name}.csr"
@@ -56,17 +58,28 @@ EOF
   rm -f "${name}.csr" "$ext_file"
 done
 
-# --- Certificado de cliente del Gateway ---
-echo "==> Generando certificado de cliente: gateway"
-openssl genrsa -out gateway-client.key 2048
-openssl req -new -key gateway-client.key -subj "/CN=gateway" -out gateway-client.csr
-openssl x509 -req -in gateway-client.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
-  -sha256 -days "$DAYS" -out gateway-client.crt
-rm -f gateway-client.csr
+# --- Certificados de cliente del Gateway y de HAProxy hacia Events ---
+for name in gateway-client events-lb-client; do
+  if [[ "$name" == "gateway-client" ]]; then
+    common_name="gateway"
+  else
+    common_name="$name"
+  fi
+  echo "==> Generando certificado de cliente: $name (CN=$common_name)"
+  openssl genrsa -out "${name}.key" 2048
+  openssl req -new -key "${name}.key" -subj "/CN=${common_name}" -out "${name}.csr"
+  openssl x509 -req -in "${name}.csr" -CA ca.crt -CAkey ca.key -CAcreateserial \
+    -sha256 -days "$DAYS" -out "${name}.crt"
+  rm -f "${name}.csr"
+done
+
+# HAProxy requiere el certificado y la clave en un único PEM para cada rol TLS.
+cat events-lb.crt events-lb.key > events-lb.pem
+cat events-lb-client.crt events-lb-client.key > events-lb-client.pem
 
 # Limpia el archivo de número de serie de la CA.
 rm -f ca.srl
 
 echo
 echo "==> Listo. Artefactos en: $CERT_DIR"
-ls -1 ./*.crt ./*.key
+ls -1 ./*.crt ./*.key ./*.pem

@@ -1,0 +1,77 @@
+﻿{
+    "run_id":  "20261212T170555Z",
+    "started_at_utc":  "2026-12-12T17:05:55Z",
+    "events_1_only_response":  {
+                                   "probe":  {
+                                                 "request_id":  "bc357944-734e-44e6-9db1-c298fd061c4e",
+                                                 "status":  200,
+                                                 "content_type":  "application/json",
+                                                 "body_prefix":  "[{\"id\":2,\"name\":\"Cineforo Freud: Ciclo Cine Latinoamericano\",\"description\":\"Proyección y conversatorio abierto sobre cine latinoamericano contemporáneo.\",\"published\":true,\"place\":\"Auditorio Alfonso "
+                                             },
+                                   "backend":  "events-1"
+                               },
+    "events_2_only_response":  {
+                                   "probe":  {
+                                                 "request_id":  "a5d689a5-f68b-4152-80c9-dee856fc3780",
+                                                 "status":  200,
+                                                 "content_type":  "application/json",
+                                                 "body_prefix":  "[{\"id\":2,\"name\":\"Cineforo Freud: Ciclo Cine Latinoamericano\",\"description\":\"Proyección y conversatorio abierto sobre cine latinoamericano contemporáneo.\",\"published\":true,\"place\":\"Auditorio Alfonso "
+                                             },
+                                   "backend":  "events-2"
+                               },
+    "both_instances_down_response":  {
+                                         "request_id":  "202a7edb-1eef-4d0d-b4c6-0e541b7f22cd",
+                                         "status":  503,
+                                         "content_type":  "application/json",
+                                         "body_prefix":  "{\"detail\":\"El servicio no está disponible.\"}"
+                                     },
+    "recovery_responses":  [
+                               {
+                                   "status":  200,
+                                   "backend":  "events-2",
+                                   "request_id":  "0dfd8f9f-a9de-468c-9537-868feb9224a7"
+                               },
+                               {
+                                   "status":  200,
+                                   "backend":  "events-2",
+                                   "request_id":  "00c9824a-7a39-4c26-868b-89d48ad07540"
+                               },
+                               {
+                                   "status":  200,
+                                   "backend":  "events-2",
+                                   "request_id":  "0a6dd842-9ea9-45c5-8b20-8d2ee799f3b6"
+                               },
+                               {
+                                   "status":  200,
+                                   "backend":  "events-2",
+                                   "request_id":  "99872263-3f9a-41d2-9f1b-5ec1821dc2ec"
+                               },
+                               {
+                                   "status":  200,
+                                   "backend":  "events-2",
+                                   "request_id":  "b8fb25e6-6832-45a8-b73e-3537b16fb685"
+                               },
+                               {
+                                   "status":  200,
+                                   "backend":  "events-1",
+                                   "request_id":  "9ebbd15b-61dd-453b-a9b7-4a647ed3d86c"
+                               },
+                               {
+                                   "status":  200,
+                                   "backend":  "events-2",
+                                   "request_id":  "55726c58-0463-46a6-9cff-6fc808d544ef"
+                               },
+                               {
+                                   "status":  200,
+                                   "backend":  "events-1",
+                                   "request_id":  "bee9d3be-7d69-4a53-bb77-0a7417d675e7"
+                               }
+                           ],
+    "events_2_seen_after_recovery":  true,
+    "both_backends_seen_after_recovery":  true,
+    "haproxy_restart_count_before":  0,
+    "haproxy_restart_count_after":  0,
+    "failure":  null,
+    "recovery_failure":  null,
+    "completed_at_utc":  "2026-12-12T17:06:31Z"
+}

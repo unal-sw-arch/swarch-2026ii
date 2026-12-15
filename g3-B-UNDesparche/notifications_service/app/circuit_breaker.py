@@ -83,6 +83,13 @@ class CircuitBreaker:
             if self._failures >= self._threshold:
                 self._open()
 
+    def abandon(self, ticket: int) -> None:
+        """Libera una prueba cancelada sin tratarla como fallo del proveedor."""
+        if ticket != self._generation or self._state != HALF_OPEN:
+            return
+        self._probe_in_flight = False
+        self._probe_started_at = 0.0
+
     def _open(self) -> None:
         self._opened_at = self._clock()
         self._transition(OPEN)

@@ -507,6 +507,17 @@ implemento no pueda ser reservado por más de un usuario simultáneamente.
 las 24 horas del día durante el periodo académico establecido por el
 Consejo Universitario.
 
+### Tácticas y patrones aplicados por atributo de calidad
+
+Los laboratorios de seguridad y rendimiento incorporan tácticas concretas. La tabla distingue esas implementaciones de los atributos que no recibieron una táctica o patrón nuevo; los requerimientos originales siguen siendo objetivos del sistema, no evidencia de que ya se hayan satisfecho.
+
+| Atributo de calidad | Táctica aplicada | Patrón / mecanismo | Laboratorio y alcance |
+|---|---|---|---|
+| Seguridad | Limitar conectividad lateral y proteger datos en tránsito entre servicios. | **Network Segmentation** en redes Docker internas y **Secure Channel** TLS/mTLS. Gateway se conecta a HAProxy con mTLS y HAProxy valida Events en TLS/mTLS. | **Lab 4 — Seguridad**, ampliado por Load Balancer, Redis y Secure Channel. |
+| Rendimiento | Controlar la tasa de trabajo que alcanza los servicios aguas abajo y rechazar el exceso en el punto de entrada. | **Throttling** en Gateway, con ventana móvil de un segundo y límite configurable de 15 POST de suscripción por proceso; el exceso recibe `429` y `Retry-After`. | **Lab 5 — Rendimiento y escalabilidad.** Protege Events, EventsDB y RabbitMQ ante ráfagas; las mediciones comparativas y sus límites están en la [guía del laboratorio](docs/performance/README.md). |
+| Rendimiento y escalabilidad | Mantener múltiples copias de la computación y distribuir solicitudes entre ellas. | **Load Balancer** con HAProxy 3.2 Round Robin, dos instancias Events con Gunicorn y EventsDB compartida. | La guía de [Load Balancer](docs/performance/load-balancer.md) documenta health checks, recursos, el escenario JMeter y las condiciones de aceptación. |
+---
+
 # Arquitectura del sistema
 
 ## Estructura de Componentes y Conectores (C&C)
@@ -570,7 +581,7 @@ El Gateway reenvía cada solicitud por un canal cifrado con autenticación mutua
 
 Para `POST /events/{id}/subscribe/`, el Gateway controla la admisión antes de reenviar: acepta hasta 15 solicitudes en cualquier segundo móvil para todos los eventos y devuelve `429` con `Retry-After` al exceso. Las solicitudes rechazadas no llegan a `PostgreSQL` ni a `NotificationsQueue`. El flujo y las vistas arquitectónicas actualizadas se detallan en [Throttling de suscripciones](docs/performance/subscription-throttling.md).
 
-Los cambios de estado que dependen del tiempo se programan en `RedisCache`. `Events` registra una clave para el inicio y otra para el fin de cada evento publicado; `Inventory` registra una clave para el vencimiento de cada reserva. Cada clave tiene un tiempo de vida igual al tiempo que falta para ese cambio, y se reescribe o elimina si el registro cambia antes. Cuando una clave expira, Redis lo notifica por el canal de expiración de la base de datos lógica del servicio, al que este permanece suscrito. El servicio actualiza el estado en `PostgreSQL` y, si corresponde, publica un mensaje en RabbitMQ. Al iniciar, y cada vez que recupera la conexión con Redis, cada servicio actualiza los registros cuyo cambio ya debió ocurrir y vuelve a programar los pendientes, de modo que una clave perdida no deja registros en un estado incorrecto. Si Redis no responde, el servicio reintenta la conexión cada cinco segundos y sigue atendiendo solicitudes. `Notifications` consume los mensajes de forma continua y llama a la API de Brevo para solicitar el envío del correo.
+Los cambios de estado que dependen del tiempo se programan en `RedisCache`. `Events` escribe las claves de inicio y fin desde cualquiera de sus réplicas, siempre en la base lógica 0. Un único `events-worker` escucha expiraciones y actualiza EventsDB. Cada 30 segundos reconcilia el estado y vuelve a programar claves pendientes, cubriendo expiraciones perdidas o interrupciones de Redis. La escritura de ambas claves es atómica en Redis y las modificaciones se serializan por fila de PostgreSQL entre las réplicas. `Inventory` mantiene su base lógica 1 y su listener propio. `Notifications` consume los mensajes de forma continua y solicita el envío del correo a Brevo.
 
 **Consideración de seguridad:** la comunicación interna viaja cifrada sobre TLS con autenticación mutua (mTLS). Cada servicio exige el certificado de cliente del Gateway, firmado por una CA interna, y rechaza cualquier conexión en texto plano o sin ese certificado. Así los encabezados `X-From-Gateway` y `X-User-*` quedan protegidos frente a interceptación y falsificación por un par en la misma red. El detalle está en [Secure Channel (TLS/mTLS)](docs/security/secure-channel/README.md).
 
@@ -1006,16 +1017,22 @@ Para construir y levantar todos los contenedores en segundo plano:
 docker compose up -d --build
 ```
 
-Esto levantará los siguientes 9 contenedores interconectados en una red puente (`bridge`):
-1. `undesparche_db`: PostgreSQL 15 con las 3 bases de datos (`undesparche_users`, `undesparche_events`, `undesparche_inventory`).
-2. `undesparche_users_service`: Microservicio de usuarios (Django REST en puerto 8001).
-3. `undesparche_events_service`: Microservicio de eventos (Django REST en puerto 8002).
-4. `undesparche_inventory_service`: Microservicio de inventario y reservas (Django REST en puerto 8003).
-5. `rabbitmq`: Broker de mensajería AMQP (puerto 5672) y consola web de gestión (puerto 15672).
-6. `notifications_service`: Consumidor de eventos y despachador de correos (FastAPI en puerto 8090).
-7. `undesparche_gateway`: API Gateway centralizado (FastAPI / Uvicorn en puerto 8000).
-8. `frontend_web`: Aplicación web en React (Vite / Node en puerto 5172).
-9. `undesparche_redis`: Almacén clave-valor Redis 7 (puerto 6379) con las bases de datos lógicas `0` (Events) y `1` (Inventory) y notificaciones de expiración activas.
+Esto levanta **12 servicios permanentes** en nueve redes segmentadas y ejecuta `events-migrate` como trabajo temporal de inicio:
+1. `db`: PostgreSQL 15 con las 3 bases (`undesparche_users`, `undesparche_events`, `undesparche_inventory`).
+2. `users`: Microservicio de usuarios (Django REST en puerto interno 8001).
+3. `events`: Primera instancia de Events (Gunicorn en puerto interno 8002).
+4. `events-replica`: Segunda instancia de Events, con la misma configuración y EventsDB.
+5. `events-lb`: HAProxy 3.2 en el puerto interno 8080; distribuye Round Robin y no publica puertos al host.
+6. `events-worker`: Único listener de expiraciones Events en Redis, con reconciliación cada 30 segundos.
+7. `inventory`: Microservicio de inventario y reservas (puerto interno 8003).
+8. `rabbitmq`: Broker AMQP y consola de gestión, ambos internos.
+9. `notifications_service`: Consumidor de eventos y despachador de correos (puerto interno 8090).
+10. `gateway`: API Gateway centralizado (FastAPI / Uvicorn en el puerto publicado 8000).
+11. `frontend`: Aplicación web React (Vite / Node en el puerto publicado 5172).
+12. `redis`: Redis 7 con notificaciones de expiración y bases lógicas separadas para Events e Inventory.
+13. `events-migrate`: ejecuta migraciones antes de Events y termina con código de salida.
+
+Solo se publican al host los puertos `5172` y `8000`. La guía de [Load Balancer](docs/performance/load-balancer.md) incluye el diagrama actual y la verificación con JMeter.
 
 ## Poblado y sembrado de la base de datos
 

@@ -77,6 +77,44 @@ EXPECTED_NETWORKS: dict[str, dict[str, Any]] = {
     "egress_notifications": {"internal": False, "members": {"notifications_service"}},
 }
 
+LOAD_BALANCER_SERVICES = {
+    "frontend": "frontend_web",
+    "gateway": "undesparche_gateway",
+    "users": "undesparche_users_service",
+    "events": "undesparche_events_1",
+    "events-replica": "undesparche_events_2",
+    "events-lb": "undesparche_events_lb",
+    "events-worker": "undesparche_events_worker",
+    "redis": "undesparche_redis",
+    "inventory": "undesparche_inventory_service",
+    "db": "undesparche_db",
+    "rabbitmq": "rabbitmq",
+    "notifications_service": "notifications_service",
+}
+LOAD_BALANCER_JOBS = {"events-migrate": "undesparche_events_migrate"}
+LOAD_BALANCER_PUBLISHED_PORTS = {
+    service: ({5172} if service == "frontend" else {8000} if service == "gateway" else set())
+    for service in LOAD_BALANCER_SERVICES
+}
+LOAD_BALANCER_NETWORKS: dict[str, dict[str, Any]] = {
+    "public": {"internal": False, "members": {"frontend", "gateway"}},
+    "backend": {"internal": True, "members": {"gateway", "users", "inventory", "events-lb"}},
+    "events_backend": {"internal": True, "members": {"events-lb", "events", "events-replica"}},
+    # Compose retains completed one-off containers on their configured networks.
+    "data": {"internal": True, "members": {"db", "users", "inventory", "events", "events-replica", "events-worker", "events-migrate"}},
+    "messaging": {"internal": True, "members": {"rabbitmq", "inventory", "notifications_service", "events", "events-replica", "events-worker"}},
+    "cache": {"internal": True, "members": {"redis", "events", "events-replica", "events-worker", "inventory"}},
+    "egress_events": {"internal": False, "members": {"events", "events-replica"}},
+    "egress_inventory": {"internal": False, "members": {"inventory"}},
+    "egress_notifications": {"internal": False, "members": {"notifications_service"}},
+}
+LOAD_BALANCER_INTERNAL_PORTS = [
+    *INTERNAL_PORTS,
+    ("redis", 6379, "tcp"),
+    ("events-replica", 8002, "http"),
+    ("events-lb", 8080, "http"),
+]
+
 SPOOF_HEADERS = {
     "X-From-Gateway": "true",
     "X-User-Id": "admin-uid",
@@ -237,9 +275,19 @@ def _probe_direct_port(
     return status, attempt_logs, summary
 
 
-def _discover_docker_topology(compose_file: str) -> dict[str, Any]:
+def _discover_docker_topology(
+    compose_file: str,
+    *,
+    expected_networks: dict[str, dict[str, Any]] | None = None,
+    expected_services: dict[str, str] | None = None,
+    expected_jobs: dict[str, str] | None = None,
+) -> dict[str, Any]:
     """Descubre contenedores reales, puertos publicados, redes e IPs por interfaz."""
-    ps_proc = _run_cmd(["docker", "compose", "-f", compose_file, "ps", "--format", "json"])
+    expected_networks = EXPECTED_NETWORKS if expected_networks is None else expected_networks
+    expected_services = EXPECTED_SERVICES if expected_services is None else expected_services
+    expected_jobs = expected_jobs or {}
+    allowed_services = set(expected_services) | set(expected_jobs)
+    ps_proc = _run_cmd(["docker", "compose", "-f", compose_file, "ps", "--all", "--format", "json"])
     if ps_proc.returncode != 0:
         raise RuntimeError(f"docker compose ps falló: {ps_proc.stderr.strip()}")
 
@@ -260,6 +308,8 @@ def _discover_docker_topology(compose_file: str) -> dict[str, Any]:
         service = entry.get("Service") or entry.get("Name")
         container = entry.get("Name") or entry.get("ID")
         if not service or not container:
+            continue
+        if service not in allowed_services:
             continue
         insp_proc = _run_cmd(["docker", "inspect", container])
         if insp_proc.returncode != 0:
@@ -291,6 +341,7 @@ def _discover_docker_topology(compose_file: str) -> dict[str, Any]:
         services_info[service] = {
             "container": container,
             "state": insp.get("State", {}).get("Status"),
+            "exit_code": insp.get("State", {}).get("ExitCode"),
             "health": (insp.get("State", {}).get("Health") or {}).get("Status"),
             "published_ports": sorted(published_ports),
             "networks": net_map,
@@ -298,7 +349,7 @@ def _discover_docker_topology(compose_file: str) -> dict[str, Any]:
 
     networks_info: dict[str, Any] = {}
     if project_name:
-        for short_net in EXPECTED_NETWORKS:
+        for short_net in expected_networks:
             full_net = f"{project_name}_{short_net}"
             net_proc = _run_cmd(["docker", "network", "inspect", full_net])
             if net_proc.returncode == 0:
@@ -495,6 +546,7 @@ class Verifier:
         timeout: float,
         firebase_token: str | None,
         source_label: str | None,
+        profile: str = "lab4",
     ):
         self.mode = mode
         self.target_host = target_host
@@ -502,6 +554,21 @@ class Verifier:
         self.attempts = attempts
         self.timeout = timeout
         self.firebase_token = firebase_token
+        self.profile = profile
+        if profile == "load-balancer":
+            self.expected_services = LOAD_BALANCER_SERVICES
+            self.expected_jobs = LOAD_BALANCER_JOBS
+            self.expected_published_ports = LOAD_BALANCER_PUBLISHED_PORTS
+            self.expected_networks = LOAD_BALANCER_NETWORKS
+            self.internal_ports = LOAD_BALANCER_INTERNAL_PORTS
+            self.services_without_healthcheck = {"events-worker"}
+        else:
+            self.expected_services = EXPECTED_SERVICES
+            self.expected_jobs = {}
+            self.expected_published_ports = EXPECTED_PUBLISHED_PORTS
+            self.expected_networks = EXPECTED_NETWORKS
+            self.internal_ports = INTERNAL_PORTS
+            self.services_without_healthcheck = set()
         self.source_label = source_label or (
             f"local-host ({socket.gethostname()})"
             if mode == "local"
@@ -511,6 +578,7 @@ class Verifier:
         self.metadata: dict[str, Any] = {
             "timestamp_utc": _now_iso(),
             "mode": mode,
+            "topology_profile": profile,
             "target_host": target_host,
             "source_host": socket.gethostname(),
             "source_label": self.source_label,
@@ -525,26 +593,29 @@ class Verifier:
         t0 = time.perf_counter()
         services = topo["services"]
         unhealthy: list[str] = []
-        for svc, container in EXPECTED_SERVICES.items():
+        for svc, container in self.expected_services.items():
             info = services.get(svc)
             if not info:
                 unhealthy.append(f"{svc}({container}): ausente")
                 continue
             state = info.get("state")
             health = info.get("health")
-            if state != "running" or health != "healthy":
+            health_ok = health == "healthy" or (
+                svc in self.services_without_healthcheck and health is None
+            )
+            if state != "running" or not health_ok:
                 unhealthy.append(f"{svc}({container}): state={state}, health={health}")
 
         self.add(
             CheckResult(
                 id=f"{prefix}health_{phase}",
                 group="Salud del despliegue",
-                name=f"Todos los 8 servicios están running y healthy ({phase})",
+                name=f"Servicios permanentes están disponibles ({phase})",
                 mandatory=True,
                 origin="docker inspect",
-                destination="8 contenedores UNDesparche",
-                expected="8/8 state=running, health=healthy",
-                observed="8/8 saludables" if not unhealthy else "; ".join(unhealthy),
+                destination=f"{len(self.expected_services)} servicios permanentes UNDesparche",
+                expected=f"{len(self.expected_services)} servicios activos; healthcheck healthy cuando está definido",
+                observed=f"{len(self.expected_services)}/{len(self.expected_services)} disponibles" if not unhealthy else "; ".join(unhealthy),
                 status="PASS" if not unhealthy else "FAIL",
                 duration_ms=round((time.perf_counter() - t0) * 1000, 2),
             )
@@ -677,7 +748,7 @@ class Verifier:
             )
 
     def run_direct_port_checks(self, hosts: list[str], prefix: str = "") -> None:
-        jobs = [(host, svc, port, proto) for host in hosts for svc, port, proto in INTERNAL_PORTS]
+        jobs = [(host, svc, port, proto) for host in hosts for svc, port, proto in self.internal_ports]
 
         def _check_one(job: tuple[str, str, int, str]) -> CheckResult:
             host, svc, port, proto = job
@@ -714,13 +785,13 @@ class Verifier:
 
         t0 = time.perf_counter()
         port_diffs = []
-        for svc, container in EXPECTED_SERVICES.items():
+        for svc, container in self.expected_services.items():
             info = services.get(svc)
             if not info:
                 port_diffs.append(f"{svc}: faltante")
                 continue
             actual = set(info["published_ports"])
-            expected = EXPECTED_PUBLISHED_PORTS[svc]
+            expected = self.expected_published_ports[svc]
             if actual != expected:
                 port_diffs.append(f"{svc}({container}) puertos={sorted(actual)} != {sorted(expected)}")
         self.add(
@@ -743,12 +814,12 @@ class Verifier:
         for svc, info in services.items():
             if "default" in info["networks"]:
                 net_diffs.append(f"{svc} conectado a red default")
-            expected_nets = {n for n, spec in EXPECTED_NETWORKS.items() if svc in spec["members"]}
+            expected_nets = {n for n, spec in self.expected_networks.items() if svc in spec["members"]}
             actual_nets = set(info["networks"].keys())
             if actual_nets != expected_nets:
                 net_diffs.append(f"{svc} redes={sorted(actual_nets)} != {sorted(expected_nets)}")
 
-        for net_name, spec in EXPECTED_NETWORKS.items():
+        for net_name, spec in self.expected_networks.items():
             net_info = networks.get(net_name)
             if not net_info:
                 net_diffs.append(f"red {net_name} no encontrada")
@@ -760,22 +831,47 @@ class Verifier:
             CheckResult(
                 id=f"{prefix}cfg_networks",
                 group="Configuración",
-                name="Redes, política internal:true y membresías coinciden con el diseño",
+                name=f"Redes, política internal:true y membresías coinciden con el perfil {self.profile}",
                 mandatory=True,
                 origin="docker network inspect",
-                destination="7 redes segmentadas",
-                expected="7 redes exactas, sin default, internal:true en backend/data/messaging",
+                destination=f"{len(self.expected_networks)} redes segmentadas",
+                expected=f"{len(self.expected_networks)} redes exactas, sin default, membresías y políticas internal previstas",
                 observed="OK" if not net_diffs else "; ".join(net_diffs),
                 status="PASS" if not net_diffs else "FAIL",
                 duration_ms=round((time.perf_counter() - t0) * 1000, 2),
             )
         )
 
+        if self.expected_jobs:
+            job_diffs = []
+            for svc, container in self.expected_jobs.items():
+                info = services.get(svc)
+                if not info:
+                    job_diffs.append(f"{svc}({container}): ausente")
+                elif info.get("state") != "exited" or info.get("exit_code") != 0:
+                    job_diffs.append(
+                        f"{svc}({container}): state={info.get('state')}, exit={info.get('exit_code')}"
+                    )
+            self.add(
+                CheckResult(
+                    id="cfg_migration_job",
+                    group="Configuración",
+                    name="La migración Events finalizó correctamente",
+                    mandatory=True,
+                    origin="docker inspect",
+                    destination="events-migrate",
+                    expected="state=exited, exit_code=0",
+                    observed="OK" if not job_diffs else "; ".join(job_diffs),
+                    status="PASS" if not job_diffs else "FAIL",
+                    duration_ms=round((time.perf_counter() - t0) * 1000, 2),
+                )
+            )
+
     def _collect_internal_ip_targets(self, topo: dict[str, Any]) -> list[dict[str, Any]]:
         """Construye la lista de (servicio, red/interfaz, ip, puerto) cubriendo TODAS las interfaces."""
         targets: list[dict[str, Any]] = []
         services = topo["services"]
-        for svc, port, _ in INTERNAL_PORTS:
+        for svc, port, _ in self.internal_ports:
             info = services.get(svc)
             if not info:
                 continue
@@ -1047,6 +1143,151 @@ class Verifier:
                     status=probe_status,
                     duration_ms=round((time.perf_counter() - t0) * 1000, 2),
                     attempts=probe_results,
+                )
+            )
+
+        if self.profile == "load-balancer":
+            self.run_gateway_events_route_checks(topo, prefix=prefix)
+
+    def run_gateway_events_route_checks(self, topo: dict[str, Any], prefix: str = "") -> None:
+        """Require the Gateway to reach HAProxy and block direct Events access by name and IP."""
+        event_ip_targets = [
+            target
+            for target in self._collect_internal_ip_targets(topo)
+            if target["service"] in {"events", "events-replica"}
+        ]
+        targets = [
+            {"kind": "name", "service": "events", "host": "events", "port": 8002},
+            {"kind": "name", "service": "events-replica", "host": "events-replica", "port": 8002},
+            *[
+                {
+                    "kind": "ip",
+                    "service": target["service"],
+                    "network": target["network"],
+                    "host": target["ip"],
+                    "port": target["port"],
+                }
+                for target in event_ip_targets
+            ],
+        ]
+        payload = json.dumps({"targets": targets, "attempts": self.attempts, "timeout": self.timeout})
+        probe_code = f"""
+import errno, json, socket, time, urllib.error, urllib.request
+cfg = json.loads({payload!r})
+blocked_errnos = {{errno.ECONNREFUSED, errno.ETIMEDOUT, errno.EHOSTUNREACH, errno.ENETUNREACH, errno.ECONNRESET, errno.ECONNABORTED}}
+
+def probe_tcp(target):
+    attempts = []
+    any_connected = False
+    any_error = False
+    for index in range(1, cfg['attempts'] + 1):
+        started = time.perf_counter()
+        try:
+            with socket.create_connection((target['host'], int(target['port'])), timeout=cfg['timeout']):
+                outcome, detail = 'CONNECTED', 'TCP connected'
+                any_connected = True
+        except socket.gaierror as error:
+            if target['kind'] == 'name':
+                outcome, detail = 'BLOCKED', f'name unavailable: {{error}}'
+            else:
+                outcome, detail = 'ERROR', f'IP lookup error: {{error}}'
+                any_error = True
+        except PermissionError as error:
+            outcome, detail = 'ERROR', f'permission error: {{error}}'
+            any_error = True
+        except OSError as error:
+            code = getattr(error, 'errno', None)
+            if code in blocked_errnos or isinstance(error, (TimeoutError, socket.timeout)):
+                outcome, detail = 'BLOCKED', f'blocked (errno={{code}})'
+            else:
+                outcome, detail = 'ERROR', f'network error (errno={{code}}): {{error}}'
+                any_error = True
+        attempts.append({{'attempt': index, 'outcome': outcome, 'detail': detail, 'duration_ms': round((time.perf_counter() - started) * 1000, 2)}})
+    return {{**target, 'any_connected': any_connected, 'any_error': any_error, 'attempts': attempts}}
+
+started = time.perf_counter()
+try:
+    import ssl
+    context = ssl.create_default_context(cafile='/certs/ca.crt')
+    context.load_cert_chain('/certs/gateway-client.crt', '/certs/gateway-client.key')
+    with urllib.request.urlopen('https://events-lb:8080/healthz', timeout=cfg['timeout'], context=context) as response:
+        lb_probe = {{'status': response.status, 'content_type': response.headers.get('content-type', ''), 'detail': 'HTTP ' + str(response.status)}}
+except urllib.error.HTTPError as error:
+    lb_probe = {{'status': error.code, 'content_type': error.headers.get('content-type', ''), 'detail': 'HTTP ' + str(error.code)}}
+except Exception as error:
+    lb_probe = {{'status': None, 'content_type': '', 'detail': type(error).__name__ + ': ' + str(error)}}
+lb_probe['duration_ms'] = round((time.perf_counter() - started) * 1000, 2)
+results = [probe_tcp(target) for target in cfg['targets']]
+print(json.dumps({{'load_balancer': lb_probe, 'targets': results}}))
+"""
+        started = time.perf_counter()
+        proc = _run_cmd(
+            ["docker", "exec", topo["services"]["gateway"]["container"], "python", "-c", probe_code],
+            timeout=max(30.0, len(targets) * self.attempts * self.timeout + 15),
+        )
+        if proc.returncode != 0:
+            self.add(
+                CheckResult(
+                    id=f"{prefix}gw_events_route_probe",
+                    group="Restricciones del gateway",
+                    name="Gateway alcanza HAProxy y no alcanza Events directamente",
+                    mandatory=True,
+                    origin=f"{topo['services']['gateway']['container']} (public, backend)",
+                    destination="events-lb:8080 y Events por nombre/IP",
+                    expected="HTTP 200 por HAProxy; acceso directo bloqueado",
+                    observed=f"error ejecutando la sonda: {proc.stderr.strip() or proc.stdout.strip()}",
+                    status="ERROR",
+                    duration_ms=round((time.perf_counter() - started) * 1000, 2),
+                )
+            )
+            return
+
+        data = json.loads(proc.stdout.strip())
+        lb = data["load_balancer"]
+        name_targets = [target for target in data["targets"] if target["kind"] == "name"]
+        ip_targets = [target for target in data["targets"] if target["kind"] == "ip"]
+        for check_id, name, destination, observed_targets in (
+            (
+                "gw_events_lb_allowed",
+                "Gateway alcanza el monitor de HAProxy",
+                "https://events-lb:8080/healthz (mTLS)",
+                None,
+            ),
+            (
+                "gw_no_events_by_name",
+                "Gateway no alcanza Events por nombre DNS",
+                "events:8002, events-replica:8002",
+                name_targets,
+            ),
+            (
+                "gw_no_events_by_ip",
+                "Gateway no alcanza Events por IP directa",
+                "interfaces de Events y Events replica",
+                ip_targets,
+            ),
+        ):
+            if check_id == "gw_events_lb_allowed":
+                ok = lb["status"] == 200
+                observed = f"{lb['detail']} ({lb['duration_ms']} ms)"
+            else:
+                ok = bool(observed_targets) and all(
+                    not target["any_connected"] and not target["any_error"]
+                    for target in observed_targets
+                )
+                observed = self._evaluate_probe_targets(observed_targets)[1]
+            self.add(
+                CheckResult(
+                    id=f"{prefix}{check_id}",
+                    group="Restricciones del gateway",
+                    name=name,
+                    mandatory=True,
+                    origin=f"{topo['services']['gateway']['container']} (public, backend)",
+                    destination=destination,
+                    expected="HTTP 200" if check_id == "gw_events_lb_allowed" else "0 conexiones TCP exitosas",
+                    observed=observed,
+                    status="PASS" if ok else "FAIL",
+                    duration_ms=round((time.perf_counter() - started) * 1000, 2),
+                    attempts=observed_targets or [],
                 )
             )
 
@@ -1425,7 +1666,12 @@ class Verifier:
         )
 
     def run_local(self, recreate: bool) -> None:
-        topo = _discover_docker_topology(self.compose_file)
+        topo = _discover_docker_topology(
+            self.compose_file,
+            expected_networks=self.expected_networks,
+            expected_services=self.expected_services,
+            expected_jobs=self.expected_jobs,
+        )
         self.metadata["topology"] = topo
 
         self.run_health_checks(topo, phase="before")
@@ -1434,7 +1680,12 @@ class Verifier:
         self.run_direct_port_checks([self.target_host])
         self.run_cross_network_and_gateway_checks(topo)
         self.run_internal_integration_and_egress_checks()
-        topo_after_probes = _discover_docker_topology(self.compose_file)
+        topo_after_probes = _discover_docker_topology(
+            self.compose_file,
+            expected_networks=self.expected_networks,
+            expected_services=self.expected_services,
+            expected_jobs=self.expected_jobs,
+        )
         self.run_health_checks(topo_after_probes, phase="after")
 
         if recreate:
@@ -1459,14 +1710,24 @@ class Verifier:
                 )
             )
             if ok_rec:
-                topo_after = _discover_docker_topology(self.compose_file)
+                topo_after = _discover_docker_topology(
+                    self.compose_file,
+                    expected_networks=self.expected_networks,
+                    expected_services=self.expected_services,
+                    expected_jobs=self.expected_jobs,
+                )
                 self.metadata["topology_after_recreate"] = topo_after
                 self.run_health_checks(topo_after, phase="before", prefix="post_recreate_")
                 self.run_config_checks(topo_after, prefix="post_recreate_")
                 self.run_authorized_and_auth_checks(prefix="post_recreate_")
                 self.run_direct_port_checks([self.target_host], prefix="post_recreate_")
                 self.run_cross_network_and_gateway_checks(topo_after, prefix="post_recreate_")
-                topo_after_post_probes = _discover_docker_topology(self.compose_file)
+                topo_after_post_probes = _discover_docker_topology(
+                    self.compose_file,
+                    expected_networks=self.expected_networks,
+                    expected_services=self.expected_services,
+                    expected_jobs=self.expected_jobs,
+                )
                 self.run_health_checks(topo_after_post_probes, phase="after", prefix="post_recreate_")
 
     def run_remote(self) -> None:
@@ -1570,6 +1831,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Ruta al archivo docker-compose.yml (solo modo local).",
     )
     parser.add_argument(
+        "--profile",
+        choices=("auto", "lab4", "load-balancer"),
+        default="auto",
+        help="auto detecta events-lb en Compose local y usa load-balancer en remoto.",
+    )
+    parser.add_argument(
+        "--config-only",
+        action="store_true",
+        help="Comprueba puertos, redes, migración y ruta Gateway/HAProxy/Events sin sondas generales de aplicación o egreso.",
+    )
+    parser.add_argument(
         "--attempts",
         type=int,
         default=3,
@@ -1602,11 +1874,24 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Etiqueta identificable del origen (p. ej. segundo-equipo-lan).",
     )
     args = parser.parse_args(argv)
+    if args.mode == "remote" and args.profile == "auto":
+        args.profile = "load-balancer"
     if args.mode == "local" and not args.target_host:
         args.target_host = "127.0.0.1"
     if args.mode == "remote" and not args.target_host:
         parser.error("--target-host es obligatorio en --mode remote.")
+    if args.mode == "remote" and args.config_only:
+        parser.error("--config-only requiere --mode local.")
     return args
+
+
+def resolve_topology_profile(compose_file: str, requested: str) -> str:
+    if requested != "auto":
+        return requested
+    proc = _run_cmd(["docker", "compose", "-f", compose_file, "config", "--services"])
+    if proc.returncode != 0:
+        raise RuntimeError(f"docker compose config --services falló: {proc.stderr.strip()}")
+    return "load-balancer" if "events-lb" in proc.stdout.splitlines() else "lab4"
 
 
 def exit_code_for_report(report: dict[str, Any]) -> int:
@@ -1620,6 +1905,7 @@ def exit_code_for_report(report: dict[str, Any]) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    profile = resolve_topology_profile(args.compose_file, args.profile) if args.mode == "local" else args.profile
     token = args.firebase_token or os.getenv("FIREBASE_ID_TOKEN") or None
     if args.prompt_token and not token:
         token = getpass.getpass("Firebase ID Token (entrada oculta, Enter para omitir): ").strip() or None
@@ -1632,10 +1918,23 @@ def main(argv: list[str] | None = None) -> int:
         timeout=args.timeout,
         firebase_token=token,
         source_label=args.source_label,
+        profile=profile,
     )
 
     if args.mode == "local":
-        verifier.run_local(recreate=args.recreate)
+        if args.config_only:
+            topo = _discover_docker_topology(
+                args.compose_file,
+                expected_networks=verifier.expected_networks,
+                expected_services=verifier.expected_services,
+                expected_jobs=verifier.expected_jobs,
+            )
+            verifier.metadata["topology"] = topo
+            verifier.run_config_checks(topo)
+            if profile == "load-balancer":
+                verifier.run_gateway_events_route_checks(topo)
+        else:
+            verifier.run_local(recreate=args.recreate)
     else:
         verifier.run_remote()
 

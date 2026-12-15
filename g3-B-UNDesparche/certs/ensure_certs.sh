@@ -21,7 +21,8 @@ DAYS=825
 # Lista de artefactos que deben existir para considerar el material completo.
 REQUIRED="ca.crt ca.key \
   users.crt users.key events.crt events.key inventory.crt inventory.key \
-  gateway-client.crt gateway-client.key"
+  events-lb.crt events-lb.key gateway-client.crt gateway-client.key \
+  events-lb-client.crt events-lb-client.key events-lb.pem events-lb-client.pem"
 
 missing=0
 for f in $REQUIRED; do
@@ -41,11 +42,15 @@ openssl req -x509 -new -nodes -key ca.key -sha256 -days "$DAYS" \
   -subj "/CN=UNDesparche Internal CA" -out ca.crt
 
 # Certificado de servidor por servicio (SAN = nombre DNS interno en Compose)
-for entry in "users:users" "events:events" "inventory:inventory"; do
+for entry in "users:users" "events:events" "inventory:inventory" "events-lb:events-lb"; do
   name="${entry%%:*}"
   dns="${entry##*:}"
   echo "==> Certificado de servidor: $name (SAN=DNS:$dns)"
-  printf "subjectAltName=DNS:%s\n" "$dns" > "${name}.ext"
+  if [ "$name" = "events" ]; then
+    printf 'subjectAltName=DNS:events,DNS:events-replica\n' > "${name}.ext"
+  else
+    printf 'subjectAltName=DNS:%s\n' "$dns" > "${name}.ext"
+  fi
   openssl genrsa -out "${name}.key" 2048
   openssl req -new -key "${name}.key" -subj "/CN=${dns}" -out "${name}.csr"
   openssl x509 -req -in "${name}.csr" -CA ca.crt -CAkey ca.key -CAcreateserial \
@@ -53,13 +58,22 @@ for entry in "users:users" "events:events" "inventory:inventory"; do
   rm -f "${name}.csr" "${name}.ext"
 done
 
-# Certificado de cliente del Gateway
-echo "==> Certificado de cliente: gateway"
-openssl genrsa -out gateway-client.key 2048
-openssl req -new -key gateway-client.key -subj "/CN=gateway" -out gateway-client.csr
-openssl x509 -req -in gateway-client.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
-  -sha256 -days "$DAYS" -out gateway-client.crt
-rm -f gateway-client.csr ca.srl
+# Certificados de cliente del Gateway y de HAProxy hacia Events
+for entry in "gateway-client:gateway" "events-lb-client:events-lb-client"; do
+  name="${entry%%:*}"
+  common_name="${entry##*:}"
+  echo "==> Certificado de cliente: $name (CN=$common_name)"
+  openssl genrsa -out "${name}.key" 2048
+  openssl req -new -key "${name}.key" -subj "/CN=${common_name}" -out "${name}.csr"
+  openssl x509 -req -in "${name}.csr" -CA ca.crt -CAkey ca.key -CAcreateserial \
+    -sha256 -days "$DAYS" -out "${name}.crt"
+  rm -f "${name}.csr"
+done
+
+# HAProxy recibe el certificado y la clave en un único PEM para cada lado TLS.
+cat events-lb.crt events-lb.key > events-lb.pem
+cat events-lb-client.crt events-lb-client.key > events-lb-client.pem
+rm -f ca.srl
 
 echo "==> Listo. Artefactos en $CERT_DIR:"
 ls -1 ./*.crt ./*.key
