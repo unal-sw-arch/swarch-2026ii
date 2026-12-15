@@ -1036,7 +1036,7 @@ Solo se publican al host los puertos `5172` y `8000`. La guía de [Load Balancer
 
 ## Poblado y sembrado de la base de datos
 
-Una vez los contenedores estén arriba y en estado saludable (*healthy*), ejecuta el script de sembrado automático para cargar usuarios institucionales, eventos deportivos/culturales e implementos por facultad:
+Antes de sembrar, las cinco cuentas institucionales de la tabla deben existir en el proyecto de Firebase Authentication. Cada persona puede iniciar sesión una vez con Google para crear su cuenta. Con los contenedores arriba y saludables, ejecuta el script para asignar roles y cargar eventos e implementos:
 
 ```bash
 python seed_real_stack.py
@@ -1044,7 +1044,7 @@ python seed_real_stack.py
 
 ## Cuentas preconfiguradas para pruebas
 
-El script de sembrado configura cuentas institucionales `@unal.edu.co` listas para autenticarse con Google OAuth o en entorno de prueba:
+El script consulta los UIDs reales de esas cuentas en Firebase usando las credenciales del Gateway. Si falta una cuenta en Firebase, se detiene antes de modificar la base de datos e indica qué cuenta debe iniciar sesión. Los usuarios sembrados conservan el UID que entrega Google/Firebase:
 
 | Correo Institucional | Nombre | Rol en el Sistema | Facultad |
 | :--- | :--- | :--- | :--- |
@@ -1054,7 +1054,7 @@ El script de sembrado configura cuentas institucionales `@unal.edu.co` listas pa
 | `dvelasquezg@unal.edu.co` | David Velásquez | `COMMUNITY` (Miembro de la Comunidad) | Ingeniería |
 | `smorales@unal.edu.co` | Santiago Morales | `COMMUNITY` (Miembro de la Comunidad) | Ingeniería |
 
-*Para acceso al panel administrativo de Django (`/admin/`), la contraseña por defecto de superusuario es `Admin123*`.*
+*La aplicación móvil autentica estas cuentas con Google y Firebase. `Admin123*` es una contraseña local para el panel administrativo de Django, no sirve para iniciar sesión en la aplicación.*
 
 ## Endpoints y puertos de acceso
 

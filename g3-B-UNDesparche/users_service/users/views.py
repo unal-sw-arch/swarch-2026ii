@@ -24,6 +24,7 @@ class UserViewSet(viewsets.ModelViewSet):
     serializer_class = UserSerializer
     filter_backends = [DjangoFilterBackend, filters.SearchFilter]
     filterset_fields = {
+        "email": ["exact"],
         "faculty": ["exact"],
         "role": ["exact"],
         "status": ["exact"],

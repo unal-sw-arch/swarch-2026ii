@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from . import config
 from .cache import get_cached_user, save_user_in_cache
-from .clients import create_user_in_users, get_user_by_firebase_uid
+from .clients import create_user_in_users, get_user_by_email, get_user_by_firebase_uid
 from .firebase import (
     AuthProviderUnavailableError,
     InvalidTokenError,
@@ -97,15 +97,13 @@ async def _authenticate(id_token: str) -> CurrentUser:
             "dvelasquezg@unal.edu.co": "David Velásquez",
         }
         name = name_map.get(email, email.split("@")[0].replace(".", " ").title())
-        uid_map = {
-            "vcanonc@unal.edu.co": "mock_uid_vcanonc",
-            "jalzateco@unal.edu.co": "mock_uid_jalzateco",
-            "dbarragang@unal.edu.co": "rQhOsctzA4YV6zMll9P9KnRxt513",
-            "dvelasquezg@unal.edu.co": "mock_uid_dvelasquezg",
-            "smorales@unal.edu.co": "mock_uid_smorales",
-            "admin@unal.edu.co": "admin-uid",
-        }
-        firebase_uid = uid_map.get(email, f"mock_uid_{email.split('@')[0]}")
+        # Si ya se sembró una cuenta con su UID real de Firebase, el token demo
+        # explícito conserva el mismo perfil y rol. Los usuarios no sembrados
+        # reciben un UID de prueba, nunca un UID presentado como real.
+        seeded_user = await get_user_by_email(email)
+        firebase_uid = (seeded_user or {}).get("firebase_uid") or (
+            f"mock_uid_{email.split('@')[0]}"
+        )
         decoded_token = {
             "uid": firebase_uid,
             "email": email,

@@ -2,20 +2,20 @@
 Script de sembrado para la base de datos real en Docker (PostgreSQL)
 Puebla users_service, events_service e inventory_service vía docker compose exec.
 """
+import json
 import subprocess
-import sys
 
 USERS_CODE = """
 from users.models import User
 
-mock_users = [
+seed_users = [
     {
         'email': 'dbarragang@unal.edu.co',
         'name': 'Deibyd Barragán',
         'faculty': 'ING',
         'status': 'ACT',
         'role': 'SYS_ADMIN',
-        'firebase_uid': 'rQhOsctzA4YV6zMll9P9KnRxt513',
+        'firebase_uid': __UID_DBARRAGANG__,
         'is_staff': True,
         'is_superuser': True,
         'is_active': True,
@@ -26,7 +26,7 @@ mock_users = [
         'faculty': 'ING',
         'status': 'ACT',
         'role': 'IMPLEMENT_ADMIN',
-        'firebase_uid': 'mock_uid_jalzateco',
+        'firebase_uid': __UID_JALZATECO__,
         'is_staff': True,
         'is_superuser': False,
         'is_active': True,
@@ -37,7 +37,7 @@ mock_users = [
         'faculty': 'ING',
         'status': 'ACT',
         'role': 'EVENT_ADMIN',
-        'firebase_uid': 'mock_uid_vcanonc',
+        'firebase_uid': __UID_VCANONC__,
         'is_staff': True,
         'is_superuser': False,
         'is_active': True,
@@ -48,7 +48,7 @@ mock_users = [
         'faculty': 'ING',
         'status': 'ACT',
         'role': 'COMMUNITY',
-        'firebase_uid': 'mock_uid_dvelasquezg',
+        'firebase_uid': __UID_DVELASQUEZG__,
         'is_staff': False,
         'is_superuser': False,
         'is_active': True,
@@ -59,7 +59,7 @@ mock_users = [
         'faculty': 'MED',
         'status': 'SAN',
         'role': 'COMMUNITY',
-        'firebase_uid': 'mock_uid_smorales',
+        'firebase_uid': __UID_SMORALES__,
         'is_staff': False,
         'is_superuser': False,
         'is_active': True,
@@ -70,6 +70,7 @@ mock_users = [
         'faculty': 'ING',
         'status': 'ACT',
         'role': 'SYS_ADMIN',
+        # UID reservado para el superusuario local usado por las pruebas Django.
         'firebase_uid': 'admin-uid',
         'is_staff': True,
         'is_superuser': True,
@@ -77,12 +78,12 @@ mock_users = [
     },
 ]
 
-for u in mock_users:
+for u in seed_users:
     email = u.pop('email')
     user, _ = User.objects.update_or_create(email=email, defaults=u)
     user.set_password('Admin123*')
     user.save()
-print(f'-> [Users] {len(mock_users)} usuarios sembrados correctamente.')
+print(f'-> [Users] {len(seed_users)} usuarios sembrados correctamente.')
 """
 
 EVENTS_CODE = """
@@ -104,7 +105,7 @@ mock_events = [
         'category': 'DEP',
         'published': True,
         'image': 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=800&q=80',
-        'organizer_id': 'mock_uid_vcanonc',
+        'organizer_id': __UID_VCANONC__,
         'organizer_email': 'vcanonc@unal.edu.co',
     },
     {
@@ -119,7 +120,7 @@ mock_events = [
         'category': 'CUL',
         'published': True,
         'image': 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=800&q=80',
-        'organizer_id': 'mock_uid_vcanonc',
+        'organizer_id': __UID_VCANONC__,
         'organizer_email': 'vcanonc@unal.edu.co',
     },
     {
@@ -134,7 +135,7 @@ mock_events = [
         'category': 'ACA',
         'published': False,
         'image': None,
-        'organizer_id': 'mock_uid_vcanonc',
+        'organizer_id': __UID_VCANONC__,
         'organizer_email': 'vcanonc@unal.edu.co',
     },
     {
@@ -149,7 +150,7 @@ mock_events = [
         'category': 'DEP',
         'published': True,
         'image': 'https://images.unsplash.com/photo-1612872087720-bb876e2e67d1?auto=format&fit=crop&w=800&q=80',
-        'organizer_id': 'mock_uid_dbarragang',
+        'organizer_id': __UID_DBARRAGANG__,
         'organizer_email': 'dbarragang@unal.edu.co',
     },
 ]
@@ -251,20 +252,96 @@ for imp in mock_implements:
 print(f'-> [Inventory] {len(mock_implements)} implementos sembrados correctamente.')
 """
 
+SEED_EMAILS = {
+    "__UID_DBARRAGANG__": "dbarragang@unal.edu.co",
+    "__UID_JALZATECO__": "jalzateco@unal.edu.co",
+    "__UID_VCANONC__": "vcanonc@unal.edu.co",
+    "__UID_DVELASQUEZG__": "dvelasquezg@unal.edu.co",
+    "__UID_SMORALES__": "smorales@unal.edu.co",
+}
+
+FIREBASE_UID_LOOKUP_CODE = """
+import json
+from firebase_admin import auth
+from app.firebase import init_firebase
+
+init_firebase()
+emails = __SEED_EMAILS__
+uids = {}
+missing = []
+for email in emails:
+    try:
+        uids[email] = auth.get_user_by_email(email).uid
+    except auth.UserNotFoundError:
+        missing.append(email)
+print(json.dumps({"uids": uids, "missing": missing}))
+"""
+
+
+def resolve_firebase_uids():
+    """Lee los UIDs reales de Firebase antes de modificar la base local."""
+    lookup_code = FIREBASE_UID_LOOKUP_CODE.replace(
+        "__SEED_EMAILS__", repr(list(SEED_EMAILS.values()))
+    )
+    try:
+        result = subprocess.run(
+            [
+                "docker", "compose", "exec", "-T", "gateway", "python", "-c",
+                lookup_code,
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        payload = json.loads(result.stdout.strip().splitlines()[-1])
+    except (OSError, subprocess.CalledProcessError, json.JSONDecodeError, IndexError) as exc:
+        detail = getattr(exc, "stderr", None) or str(exc)
+        raise RuntimeError(
+            "No se pudieron consultar los usuarios de Firebase desde el Gateway. "
+            "Verifica que esté activo y que sus credenciales de Firebase permitan "
+            f"consultar Authentication. Detalle: {detail}"
+        ) from exc
+
+    uids = payload.get("uids", {})
+    missing = list(payload.get("missing", []))
+    missing.extend(email for email in SEED_EMAILS.values() if not uids.get(email))
+    if missing:
+        accounts = ", ".join(missing)
+        raise RuntimeError(
+            "Estas cuentas aún no existen en Firebase Authentication: "
+            f"{accounts}. Inicia sesión una vez con Google en cada cuenta y vuelve "
+            "a ejecutar el sembrado. No se asignaron UIDs ficticios."
+        )
+    return uids
+
+
+def render_seed_code(template, firebase_uids):
+    for placeholder, email in SEED_EMAILS.items():
+        template = template.replace(placeholder, json.dumps(firebase_uids[email]))
+    return template
+
+
 def run_seed():
     print("Iniciando sembrado de datos en los contenedores PostgreSQL...")
+    firebase_uids = resolve_firebase_uids()
     
     # 1. Users
     print("\n1. Sembrando users_service...")
     subprocess.run(
-        ["docker", "compose", "exec", "-T", "users", "python", "manage.py", "shell", "-c", USERS_CODE],
+        [
+            "docker", "compose", "exec", "-T", "users", "python", "manage.py",
+            "shell", "-c", render_seed_code(USERS_CODE, firebase_uids),
+        ],
         check=True
     )
     
     # 2. Events
     print("\n2. Sembrando events_service...")
     subprocess.run(
-        ["docker", "compose", "exec", "-T", "events", "python", "manage.py", "shell", "-c", EVENTS_CODE],
+        [
+            "docker", "compose", "exec", "-T", "events", "python", "manage.py",
+            "shell", "-c", render_seed_code(EVENTS_CODE, firebase_uids),
+        ],
         check=True
     )
     

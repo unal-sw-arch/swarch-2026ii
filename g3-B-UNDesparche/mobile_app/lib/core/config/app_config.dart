@@ -13,16 +13,12 @@ abstract class AppConfig {
   static const String institutionalDomain = 'unal.edu.co';
 
   /// URL base para el API Gateway centralizado (FastAPI en puerto 8000).
-  /// Con adb reverse tcp:8000 tcp:8000 en teléfono físico o en Web, se usa http://127.0.0.1:8000.
+  /// En emulador Android, pasar --dart-define=API_GATEWAY_URL=http://10.0.2.2:8000.
+  /// En teléfono físico o Web, localhost funciona con adb reverse tcp:8000 tcp:8000.
   static const String apiGatewayUrl = String.fromEnvironment(
     'API_GATEWAY_URL',
     defaultValue: 'http://127.0.0.1:8000',
   );
-
-  /// URLs individuales si se conectara directo sin gateway (modo dev antiguo)
-  static const String eventsServiceUrl = 'http://10.0.2.2:8002';
-  static const String usersServiceUrl = 'http://10.0.2.2:8001';
-  static const String inventoryServiceUrl = 'http://10.0.2.2:8003';
 
   /// Latencia de red simulada en los repositorios mockeados (milisegundos)
   static const int mockNetworkDelayMs = 600;

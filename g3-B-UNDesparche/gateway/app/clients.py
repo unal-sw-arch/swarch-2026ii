@@ -138,6 +138,20 @@ async def get_user_by_firebase_uid(firebase_uid: str) -> dict | None:
     return results[0] if results else None
 
 
+async def get_user_by_email(email: str) -> dict | None:
+    """Consulta a Users por correo. Se usa solo para el acceso demo explícito."""
+    upstream = await users_service.request(
+        "GET", "/users/", params={"email": email.strip().lower()}
+    )
+    upstream.raise_for_status()
+    payload = upstream.json()
+    results = payload.get("results", []) if isinstance(payload, dict) else payload
+    if len(results) > 1:
+        logger.error("Users devolvió %d usuarios para un mismo correo", len(results))
+        raise ValueError("Users devolvió más de un usuario para un correo.")
+    return results[0] if results else None
+
+
 async def create_user_in_users(user_data: dict) -> dict:
     """Pide a Users que cree un usuario. Lanza HTTPStatusError si Users lo rechaza."""
     upstream = await users_service.request("POST", "/users/", json=user_data)
