@@ -507,17 +507,6 @@ implemento no pueda ser reservado por más de un usuario simultáneamente.
 las 24 horas del día durante el periodo académico establecido por el
 Consejo Universitario.
 
-### Tácticas y patrones aplicados por atributo de calidad
-
-Los laboratorios de seguridad y rendimiento incorporan tácticas concretas. La tabla distingue esas implementaciones de los atributos que no recibieron una táctica o patrón nuevo; los requerimientos originales siguen siendo objetivos del sistema, no evidencia de que ya se hayan satisfecho.
-
-| Atributo de calidad | Táctica aplicada | Patrón / mecanismo | Laboratorio y alcance |
-|---|---|---|---|
-| Seguridad | Limitar conectividad lateral y proteger datos en tránsito entre servicios. | **Network Segmentation** en redes Docker internas y **Secure Channel** TLS/mTLS. Gateway se conecta a HAProxy con mTLS y HAProxy valida Events en TLS/mTLS. | **Lab 4 — Seguridad**, ampliado por Load Balancer, Redis y Secure Channel. |
-| Rendimiento | Controlar la tasa de trabajo que alcanza los servicios aguas abajo y rechazar el exceso en el punto de entrada. | **Throttling** en Gateway, con ventana móvil de un segundo y límite configurable de 15 POST de suscripción por proceso; el exceso recibe `429` y `Retry-After`. | **Lab 5 — Rendimiento y escalabilidad.** Protege Events, EventsDB y RabbitMQ ante ráfagas; las mediciones comparativas y sus límites están en la [guía del laboratorio](docs/performance/README.md). |
-| Rendimiento y escalabilidad | Mantener múltiples copias de la computación y distribuir solicitudes entre ellas. | **Load Balancer** con HAProxy 3.2 Round Robin, dos instancias Events con Gunicorn y EventsDB compartida. | La guía de [Load Balancer](docs/performance/load-balancer.md) documenta health checks, recursos, el escenario JMeter y las condiciones de aceptación. |
----
-
 # Arquitectura del sistema
 
 ## Estructura de Componentes y Conectores (C&C)
@@ -971,6 +960,17 @@ Para mantener la trazabilidad estructural de la arquitectura, se detallan las re
 | **Ciclo de Vida de Eventos** (`events_service`) | **Publicador Asíncrono** (`notifications_publisher`) | Invoca el adaptador de publicación para encolar notificaciones cuando se crean, modifican o suscriben usuarios a eventos. |
 | **Lógica de Reservas** (`inventory_service`) | **Publicador Asíncrono** (`notifications_publisher`) | Invoca el adaptador de publicación para encolar alertas al confirmar, recordar o finalizar una reserva de equipo. |
 | **Motor de Notificaciones** (`mailer/render`) | **Consumidor Asíncrono** (`consumer`) | Recibe los eventos deserializados desde la cola de mensajería para ejecutar el renderizado y envío de correos. |
+---
+
+## Tácticas y patrones aplicados por atributo de calidad
+
+Los laboratorios de seguridad y rendimiento incorporan tácticas concretas. La tabla distingue esas implementaciones de los atributos que no recibieron una táctica o patrón nuevo; los requerimientos originales siguen siendo objetivos del sistema, no evidencia de que ya se hayan satisfecho.
+
+| Atributo de calidad | Táctica aplicada | Patrón / mecanismo | Laboratorio y alcance |
+|---|---|---|---|
+| Seguridad | Limitar conectividad lateral y proteger datos en tránsito entre servicios. | **Network Segmentation** en redes Docker internas y **Secure Channel** TLS/mTLS. Gateway se conecta a HAProxy con mTLS y HAProxy valida Events en TLS/mTLS. | **Lab 4 — Seguridad**, ampliado por Load Balancer, Redis y Secure Channel. |
+| Rendimiento | Controlar la tasa de trabajo que alcanza los servicios aguas abajo y rechazar el exceso en el punto de entrada. | **Throttling** en Gateway, con ventana móvil de un segundo y límite configurable de 15 POST de suscripción por proceso; el exceso recibe `429` y `Retry-After`. | **Lab 5 — Rendimiento y escalabilidad.** Protege Events, EventsDB y RabbitMQ ante ráfagas; las mediciones comparativas y sus límites están en la [guía del laboratorio](docs/performance/README.md). |
+| Rendimiento y escalabilidad | Mantener múltiples copias de la computación y distribuir solicitudes entre ellas. | **Load Balancer** con HAProxy 3.2 Round Robin, dos instancias Events con Gunicorn y EventsDB compartida. | La guía de [Load Balancer](docs/performance/load-balancer.md) documenta health checks, recursos, el escenario JMeter y las condiciones de aceptación. |
 ---
 
 # Guía de Despliegue y Ejecución
