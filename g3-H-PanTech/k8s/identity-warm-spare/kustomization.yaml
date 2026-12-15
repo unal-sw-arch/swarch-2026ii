@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - identity-configmap.yaml
+  - identity-secret.yaml
+  - identity-keys-pvc.yaml
+  - postgres-deployment.yaml
+  - postgres-service.yaml
+  - identity-active-deployment.yaml
+  - identity-standby-deployment.yaml
+  - identity-service.yaml

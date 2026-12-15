@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity-service
+  labels:
+    app: identity
+    component: auth
+  annotations:
+    pantech.swarch/active-role: "active"
+spec:
+  type: ClusterIP
+  selector:
+    app: identity
+    role: active
+  ports:
+    - name: http
+      protocol: TCP
+      port: 8002
+      targetPort: http

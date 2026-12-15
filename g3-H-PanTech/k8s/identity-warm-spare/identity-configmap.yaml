@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: identity-config
+  labels:
+    app: identity
+    component: auth
+data:
+  PORT: "8002"
+  DATABASE_URL: "jdbc:postgresql://identity-postgres:5432/panaderia"
+  DATABASE_USER: "panaderia"
+  REDIS_URL: "redis://redis:6379/0"
+  JWT_ISSUER: "identity-service"
+  JWT_AUDIENCE: "panaderia-express"
+  JWT_ACCESS_TTL_SECONDS: "900"
+  JWT_REFRESH_TTL_SECONDS: "604800"
+  JWT_PRIVATE_KEY_PATH: "/run/secrets/jwt_private.pem"
+  JWT_PUBLIC_KEY_PATH: "/run/secrets/jwt_public.pem"
