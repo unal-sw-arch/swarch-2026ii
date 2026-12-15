@@ -1,0 +1,80 @@
+# Part A: the Catalog Service as a Deployment (cluster pattern) with a stable Service.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog-service
+  namespace: kanasta
+  labels:
+    app: catalog-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: catalog-service
+  template:
+    metadata:
+      labels:
+        app: catalog-service
+        tier: backend
+    spec:
+      nodeSelector:
+        kanasta/apps: "true"
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: catalog-service
+      containers:
+        - name: catalog-service
+          image: kanasta/catalog-service:lab06
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8001
+          env:
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef: {name: catalog-db-credentials, key: user}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: catalog-db-credentials, key: password}
+            - name: DATABASE_URL
+              value: postgresql://$(DB_USER):$(DB_PASSWORD)@catalog-db:5432/catalog?application_name=catalog-service
+            - name: DB_POOL_MAX
+              value: "5"
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8001
+            initialDelaySeconds: 3
+            periodSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8001
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-service
+  namespace: kanasta
+spec:
+  type: NodePort
+  selector:
+    app: catalog-service
+  ports:
+    - name: http
+      port: 8001
+      targetPort: 8001
+      nodePort: 30081
