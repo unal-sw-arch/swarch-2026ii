@@ -33,8 +33,23 @@ la evidencia:
 | Lab 5 | Rendimiento y escalabilidad | Load Balancer sobre `operation` (3 réplicas, `least_conn`) | [laboratory_05/README.md](laboratory_05/README.md) |
 | Lab 6 | Confiabilidad | Cluster en Kubernetes (Parte A) y Cold Spare de `reports` (Parte B) | [laboratory_06/README.md](laboratory_06/README.md) |
 
-### Cambios desde el Lab 4
+### Cambios por laboratorio
 
+- **Lab 4, cambio de arquitectura:** se retiró el backend serverless (Cloudflare
+  Worker, D1 y Durable Object) y se reemplazó por seis servicios C++/Drogon,
+  uno por dominio, detrás de un gateway NGINX. La base única D1 pasó a tres
+  bases PostgreSQL por dominio, cada una con su propio usuario, más MongoDB
+  para reportes. La coordinación del Durable Object pasó a eventos por
+  RabbitMQ, y se agregó `discovery` para encontrar el servidor en la LAN sin
+  DNS ni IP fija.
+- **Lab 4, segmentación de red:** Compose define dos redes de borde
+  (`https_edge`, `wss_edge`) y cinco internas (`private_api`, `database`,
+  `analytics`, `messaging`, `wss_messaging`). `realtime` dejó de compartir redes
+  con las API REST y solo alcanza a RabbitMQ por `wss_messaging`. PostgreSQL,
+  MongoDB, RabbitMQ y los servicios REST no publican puertos. La sonda
+  `scripts/local/verify_network_segmentation.py` comprueba las rutas permitidas
+  y bloqueadas. Guía en
+  [`docs/security/network_segmentation.md`](docs/security/network_segmentation.md).
 - **Lab 5:** `operation` pasó de una instancia a tres réplicas
   (`OPERATION_REPLICAS`, 3 por defecto). El gateway las reparte con el
   `upstream operation_pool` (`least_conn`, health check pasivo y sin reenvío de
