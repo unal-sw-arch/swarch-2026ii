@@ -11,6 +11,7 @@ import DeleteVideoButton from "../components/DeleteVideoButton";
 import LikeButton from "../components/LikeButton";
 import Comments from "../components/Comments";
 import { ArrowLeftIcon } from "../components/Icons";
+import { STUDIO_URL } from "../config";
 
 // HLS master playlist on the streaming service. Public, no token.
 // It must stay under /hls/ so its relative variant URIs resolve.
@@ -54,6 +55,9 @@ export default function Watch() {
           </h1>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <LikeButton key={`like-${id}`} videoId={id} />
+            {userId && userId === video?.ownerId && (
+              <a href={`${STUDIO_URL}/videos/${id}`} className="rounded-md border border-zinc-700 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-800">Manage in Studio ↗</a>
+            )}
             <DeleteVideoButton key={`delete-${id}`} video={video} onDeleted={() => navigate("/catalog", { replace: true })} />
           </div>
           {video?.description && (

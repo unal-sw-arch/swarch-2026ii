@@ -41,9 +41,9 @@ Pendiente:
 
 Los contratos de persistencia de videos y recálculo de usuarios están implementados. La invalidación de videos está incluida en el código del paso 7, pendiente de despliegue. El contenedor anterior del paso 6 todavía no incorpora esa ruta. La vista previa continúa sin registrar un video ni guardar su vector.
 
-`GET /ready` con `200` significa que el modelo, ambos diarios de estado, Qdrant y las dos colecciones compatibles están disponibles; incluye `vector_persistence_implemented: true`. Sus dependencias son `model`, `video_state`, `profile_state`, `qdrant` y `collections`. Ante una dependencia ausente o incompatible devuelve `503`. La consulta no crea colecciones ni escribe puntos. El health check de Docker usa `/health` y permite 60 segundos de arranque para cargar las dependencias y el modelo.
+`GET /ready` con `200` significa que el modelo, ambos diarios de estado, Qdrant y las dos colecciones compatibles están disponibles; incluye `vector_persistence_implemented: true`. Sus dependencias son `model`, `video_state`, `profile_state`, `qdrant` y `collections`. Ante una dependencia ausente o incompatible devuelve `503`. La consulta no crea colecciones ni escribe puntos. El health check de Compose usa `/ready` y permite 120 segundos de arranque para cargar las dependencias y el modelo. `/health` conserva su función de comprobar vida del proceso.
 
-Si faltan los pesos o su marcador de revisión no coincide, `/health` permanece disponible, pero `/ready` y la vista previa indican que el modelo no está disponible. Después de preparar los pesos es necesario reiniciar el servicio.
+La construcción de la imagen descarga y valida los pesos antes de publicar la imagen. Si una configuración manual cambia la ruta o revisión y el modelo no está disponible, `/ready` responde `503` y el contenedor no se considera saludable; reconstruir y recrear el servicio con la selección correcta.
 
 Ejemplo del cuerpo de la vista previa:
 
@@ -97,20 +97,37 @@ Fuera de Docker, el directorio de estado predeterminado es `artifacts/embeddings
 
 ## Preparación del modelo
 
-Los pesos se guardan en `artifacts/embeddings/models`, ignorado por Git. No se incluyen en la imagen Docker: se montan en `/models` como solo lectura.
+Los pesos se incluyen en `/models` dentro de la imagen
+`mvp1-embeddings-service:local`. Docker instala Python y PyTorch CPU, descarga la
+revisión fija de `models.json` y deja su marcador de identidad. La selección de
+`EMBEDDING_MODEL_KEY` se transmite como argumento de construcción y configuración
+de ejecución desde Compose. No requiere archivos de modelos ni Python en el host.
 
-Desde la raíz, usando un entorno Python propio:
+Desde la raíz del repositorio, en Windows, macOS o Linux, con `.env` completo:
 
-```powershell
-python -m pip install torch==2.14.0 --index-url https://download.pytorch.org/whl/cpu
-python -m pip install -r embeddings_service/requirements-evaluation.txt
-Set-Location embeddings_service
-python -m app.prepare_models --model selected --model-root ../artifacts/embeddings/models
+```text
+docker compose build embeddings-service
+docker compose up -d --wait --wait-timeout 180 embeddings-service
 ```
 
-La preparación requiere conectividad con Hugging Face y no debe ejecutarse con `HF_HUB_OFFLINE=1`. Descarga revisiones fijas con pesos safetensors y deja un marcador de identidad al completarse. `--model all` prepara ambos candidatos para repetir la comparación.
+Solo la descarga durante la construcción habilita temporalmente
+`HF_HUB_OFFLINE=0`; requiere conexión a Hugging Face. A continuación, la misma capa
+ejecuta `python -m app.validate_model` en modo offline para comprobar carga,
+dimensión e inferencia normalizada. Una descarga incompleta o un modelo incompatible
+hacen fallar la construcción, antes de reemplazar el servicio anterior.
 
-El servicio en ejecución utiliza `local_files_only=True`, deshabilita código remoto y se configura con `HF_HUB_OFFLINE=1` en Docker. No descarga pesos al recibir solicitudes.
+El servicio en ejecución utiliza `local_files_only=True`, deshabilita código remoto
+y mantiene `HF_HUB_OFFLINE=1`. No descarga pesos al arrancar ni durante solicitudes.
+La imagen puede comprobarse con un contenedor temporal sin red ni volúmenes:
+
+```text
+docker run --rm --network none mvp1-embeddings-service:local python -m app.validate_model
+```
+
+El comando no consulta Qdrant ni escribe datos del despliegue. Imprime estado,
+revisión exacta, dimensión y norma del vector de prueba. Para un arranque desde
+cero, basta el comando general `docker compose up -d --build --wait --wait-timeout 180`
+documentado en el README principal.
 
 ## Integración local para Juan José
 
@@ -121,8 +138,8 @@ Compose proporciona:
 | Servicio de Embeddings | `embeddings-service` |
 | URL interna de Embeddings | `http://embeddings-service:8090` |
 | URL interna de Qdrant | `http://qdrant:6333` |
-| API de Qdrant desde el host | `http://127.0.0.1:6333` por defecto |
-| Dashboard de Qdrant | `http://127.0.0.1:6333/dashboard` por defecto |
+| API de Qdrant desde el host | No publicada por el Compose principal |
+| Dashboard de Qdrant | Interno: `http://qdrant:6333/dashboard` |
 | Persistencia de Qdrant | Volumen existente `qdrant_data` |
 | Timeout del sondeo a Qdrant | `QDRANT_TIMEOUT_SECONDS`, 5 segundos por defecto |
 | Modelo seleccionado | `models.json`, clave `minilm` |
@@ -134,21 +151,24 @@ Compose proporciona:
 | Espera para el bloqueo de un video | `VIDEO_LOCK_TIMEOUT_SECONDS=5` por defecto |
 | Espera para el bloqueo de un usuario | `USER_LOCK_TIMEOUT_SECONDS=5` por defecto |
 
-Embeddings no publica un puerto al host ni tiene ruta en API Gateway. Solo utiliza la red interna de Compose. Qdrant utiliza además la red `host-access` para que Docker pueda publicar su puerto, restringido a `127.0.0.1`.
+Embeddings no publica un puerto al host ni tiene ruta en API Gateway. Qdrant tampoco
+publica puertos al host; ambos se comunican por las redes internas de Compose.
+Los frontends están en `http://localhost:8080` y `http://localhost:8083`; el Gateway
+en `http://localhost:6767` y Streaming en `http://localhost:8082` por defecto.
 
 Al arrancar, el servicio crea únicamente las colecciones ausentes y valida las existentes. Si Qdrant está temporalmente caído, conserva `/health` y reintenta la inicialización en segundo plano; `/ready` responde `503` hasta que se confirme la configuración. Una incompatibilidad permanente se reporta sin borrar, recrear ni adoptar la colección. No se insertan puntos durante la inicialización.
 
 `EMBEDDING_MODEL_KEY` permite elegir un candidato del manifiesto para evaluación; no debe cambiarse contra colecciones de otro modelo sin una migración coordinada. `EMBEDDING_MODEL_VERSION`, cuando está configurada, debe coincidir con la revisión seleccionada. Recommendation debe usar la misma revisión exacta.
 
-Después de preparar el modelo, para levantar únicamente esta infraestructura desde la raíz del repositorio:
+Para construir y levantar únicamente esta infraestructura desde la raíz del repositorio:
 
-```powershell
-docker compose up -d --build --no-deps qdrant embeddings-service
+```text
+docker compose up -d --build --wait --wait-timeout 180 embeddings-service
 ```
 
 Para consultar el estado de Embeddings sin publicar un puerto adicional:
 
-```powershell
+```text
 docker compose exec -T embeddings-service python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8090/ready').read().decode())"
 ```
 
@@ -156,7 +176,7 @@ docker compose exec -T embeddings-service python -c "import urllib.request; prin
 
 El arranque ya inicializa las colecciones. También puede ejecutarse explícitamente dentro del contenedor:
 
-```powershell
+```text
 docker compose exec -T embeddings-service python -m app.initialize_qdrant
 ```
 
@@ -164,7 +184,7 @@ Repetirlo conserva las colecciones compatibles y devuelve `action: validated`. E
 
 Para comprobar la configuración sin crear nada:
 
-```powershell
+```text
 docker compose exec -T embeddings-service python -m app.initialize_qdrant --check-only
 ```
 
@@ -178,14 +198,22 @@ En esta máquina se completó el `.env` local con las variables de integración,
 
 Para ejecutar fuera de Docker, usar las dependencias de inferencia, situarse en esta carpeta y establecer `QDRANT_URL=http://127.0.0.1:6333` antes de iniciar `python -m uvicorn app.main:app --port 8090`. La ruta local de modelos se resuelve desde el repositorio; no depende del directorio de trabajo. La aplicación no carga ni modifica automáticamente el `.env` de la raíz.
 
-## Evaluación y pruebas
+## Evaluación y pruebas opcionales fuera del despliegue
 
-Desde esta carpeta, después de preparar ambos modelos:
+El despliegue no requiere estos pasos. Para repetir la evaluación de los dos
+candidatos en un entorno de desarrollo Python, desde `embeddings_service`:
 
-```powershell
+```text
+python -m pip install torch==2.14.0 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements-evaluation.txt
+python -m app.prepare_models --model all --model-root ../artifacts/embeddings/models
 python -m app.benchmark --model-root ../artifacts/embeddings/models --output evaluation/results-cpu.json --threads 4
-python -m pytest -p no:cacheprovider -q checks
 ```
+
+La preparación de evaluación requiere conexión y `HF_HUB_OFFLINE` deshabilitado en
+ese entorno de desarrollo. Sus archivos en `artifacts/` son independientes del
+modelo incluido en Docker. El comando `app.validate_model` verifica la imagen sin
+necesitar las dependencias de evaluación.
 
 El benchmark ejecuta cada candidato en un proceso separado, mide 60 inferencias después del calentamiento y prueba perfiles contra videos que no fueron utilizados para construirlos. No accede a Qdrant. El conjunto es sintético y pequeño; sus resultados no sustituyen la evaluación con el catálogo real.
 

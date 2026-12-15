@@ -1,0 +1,9 @@
+{
+  "id": "33351dc90cd6f40567320e02b39680a48a217cc8442d3b191ee54790e7e4c2f3",
+  "image_id": "sha256:94d04f31a663fae7f5c4e41fc20bed17123c9a4cccbaa901f4f2b5cc69c5c3b9",
+  "name": "/gifted_mirzakhani",
+  "cpu_nanos": 2000000000,
+  "memory_bytes": 3221225472,
+  "running": true,
+  "ports": {}
+}

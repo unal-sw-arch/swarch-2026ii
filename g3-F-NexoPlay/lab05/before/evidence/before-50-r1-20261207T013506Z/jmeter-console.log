@@ -1,0 +1,75 @@
+WARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release
+WARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release
+WARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release
+WARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release
+Dec 07, 2026 1:35:20 AM java.util.prefs.FileSystemPreferences$1 run
+INFO: Created user preferences directory.
+Creating summariser <summary>
+Created the tree successfully using lab05/jmeter/streaming-playback.jmx
+Starting standalone test @ 2026 Dec 7 01:35:20 UTC (1796607320592)
+Waiting for possible Shutdown/StopTestNow/HeapDump/ThreadDump message on port 4445
+summary +     36 in 00:00:09 =    3.9/s Avg:    36 Min:     3 Max:   737 Err:     0 (0.00%) Active: 8 Started: 8 Finished: 0
+summary +    237 in 00:00:30 =    7.9/s Avg:    33 Min:     3 Max:   104 Err:     0 (0.00%) Active: 33 Started: 33 Finished: 0
+summary =    273 in 00:00:39 =    7.0/s Avg:    34 Min:     3 Max:   737 Err:     0 (0.00%)
+summary +    411 in 00:00:30 =   13.6/s Avg:    58 Min:     2 Max:   136 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+summary =    684 in 00:01:09 =    9.9/s Avg:    48 Min:     2 Max:   737 Err:     0 (0.00%)
+summary +    425 in 00:00:30 =   14.2/s Avg:    74 Min:     2 Max:   152 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+summary =   1109 in 00:01:39 =   11.2/s Avg:    58 Min:     2 Max:   737 Err:     0 (0.00%)
+summary +    425 in 00:00:30 =   14.2/s Avg:    81 Min:     2 Max:   152 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+summary =   1534 in 00:02:09 =   11.9/s Avg:    64 Min:     2 Max:   737 Err:     0 (0.00%)
+summary +    425 in 00:00:30 =   14.2/s Avg:    76 Min:     2 Max:   158 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+summary =   1959 in 00:02:39 =   12.3/s Avg:    67 Min:     2 Max:   737 Err:     0 (0.00%)
+summary +    425 in 00:00:30 =   14.2/s Avg:    57 Min:     3 Max:   137 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+summary =   2384 in 00:03:09 =   12.6/s Avg:    65 Min:     2 Max:   737 Err:     0 (0.00%)
+summary +    425 in 00:00:30 =   14.2/s Avg:    48 Min:     3 Max:   109 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+summary =   2809 in 00:03:39 =   12.8/s Avg:    62 Min:     2 Max:   737 Err:     0 (0.00%)
+summary +    425 in 00:00:30 =   14.2/s Avg:    51 Min:     2 Max:   111 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+summary =   3234 in 00:04:09 =   13.0/s Avg:    61 Min:     2 Max:   737 Err:     0 (0.00%)
+summary +    425 in 00:00:30 =   14.2/s Avg:    62 Min:     2 Max:   191 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+summary =   3659 in 00:04:39 =   13.1/s Avg:    61 Min:     2 Max:   737 Err:     0 (0.00%)
+summary +    425 in 00:00:30 =   14.2/s Avg:    59 Min:     2 Max:   218 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+summary =   4084 in 00:05:09 =   13.2/s Avg:    61 Min:     2 Max:   737 Err:     0 (0.00%)
+summary +    425 in 00:00:30 =   14.2/s Avg:    55 Min:     3 Max:   131 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+summary =   4509 in 00:05:39 =   13.3/s Avg:    60 Min:     2 Max:   737 Err:     0 (0.00%)
+summary +    305 in 00:00:21 =   14.3/s Avg:    65 Min:     3 Max:   159 Err:     0 (0.00%) Active: 0 Started: 50 Finished: 50
+summary =   4814 in 00:06:01 =   13.3/s Avg:    61 Min:     2 Max:   737 Err:     0 (0.00%)
+Tidying up ...    @ 2026 Dec 7 01:41:21 UTC (1796607681383)
+... end of run
+{
+  "accepted": true,
+  "users": 50,
+  "ramp_seconds": 60,
+  "steady_seconds": 300,
+  "checks": {
+    "preflight_succeeded": true,
+    "performance_video_not_functional_override": true,
+    "one_test_epoch": true,
+    "steady_coverage_at_least_95_percent": true,
+    "requested_concurrency_observed": true,
+    "achieved_segment_rate_at_least_90_percent_of_schedule": true,
+    "playlist_p95_ms_at_most_500": true,
+    "segment_p95_ms_at_most_1000": true,
+    "unexpected_errors_below_1_percent": true
+  },
+  "steady_samples": 4250,
+  "playlist_samples": 500,
+  "segment_samples": 3750,
+  "unexpected_errors": 0,
+  "unexpected_error_rate": 0.0,
+  "playlist_p95_elapsed_ms": 6.0,
+  "playlist_p95_elapsed_ms_by_label": {
+    "playlist_master": 6.0,
+    "playlist_720p": 6.0
+  },
+  "segment_p95_elapsed_ms": 121.0,
+  "segment_requests_per_s": 12.5,
+  "all_http_requests_per_s": 14.166666666666666,
+  "expected_segment_requests_per_s_from_observed_extinf": 12.5,
+  "covered_steady_seconds": 299.739,
+  "minimum_interior_concurrency": 50,
+  "segment_body_mib_per_s": 7.502822151184082,
+  "backends": [
+    "direct"
+  ],
+  "note": "elapsed includes complete response download. Load/coverage checks qualify the experiment; SLO checks are separate. No synthetic performance results are generated."
+}

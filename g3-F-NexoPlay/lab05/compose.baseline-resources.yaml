@@ -1,0 +1,6 @@
+# Optional resource normalization for the REAL main application (no proxy).
+# Supply after the original checkout's compose.yaml; do not copy code to main.
+services:
+  streaming-service:
+    cpus: ${STREAMING_CPU_CORES:-2}
+    mem_limit: ${STREAMING_MEMORY_LIMIT:-2g}

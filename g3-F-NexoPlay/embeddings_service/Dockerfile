@@ -17,7 +17,15 @@ RUN pip install --no-cache-dir -r requirements-state.txt \
 
 COPY --chown=app:app app ./app
 COPY --chown=app:app models.json ./models.json
+RUN mkdir -p /models && chown app:app /models
 USER app
+
+# Bake the pinned model into the image. Only this preparation command is online;
+# validation and the running API use the offline environment above.
+ARG EMBEDDING_MODEL_KEY=""
+ENV EMBEDDING_MODEL_ROOT=/models EMBEDDING_MODEL_KEY=${EMBEDDING_MODEL_KEY}
+RUN HF_HUB_OFFLINE=0 python -m app.prepare_models --model "${EMBEDDING_MODEL_KEY:-selected}" --model-root /models \
+    && python -m app.validate_model
 
 EXPOSE 8090
 CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8090"]

@@ -1,0 +1,389 @@
+{
+  "schema_version": "1.0",
+  "runs": [
+    {
+      "run_id": "before-1-r1-20261207T012541Z",
+      "repetition": 1,
+      "phase": "before",
+      "condition": "baseline",
+      "comparison_group": "protocolo-720p-cache-caliente",
+      "commit": "c4a912d48f05ee4ad9e0e95e9663f9c5065e74f4",
+      "replicas": 1,
+      "limits_per_replica": {
+        "cpu_cores": 2,
+        "memory_bytes": 2147483648
+      },
+      "load_balancer": {
+        "enabled": false,
+        "cpu_cores": null,
+        "memory_bytes": null
+      },
+      "users_target": 1,
+      "load_justification": null,
+      "ramp_up_s": 60,
+      "steady_duration_s": 300,
+      "steady_start_utc": "2026-12-07T01:26:57.625000+00:00",
+      "steady_end_utc": "2026-12-07T01:31:57.625000+00:00",
+      "capture_start_utc": "2026-12-07T01:25:54.400940+00:00",
+      "capture_end_utc": "2026-12-07T01:32:07.983899+00:00",
+      "log_complete": true,
+      "jtl_file": "data/raw/before-1-r1-20261207T012541Z.jtl",
+      "timestamp_format": "epoch_ms",
+      "measurement_type": "performance",
+      "video": {
+        "id": "a6d084af-b091-4c9c-91c5-884ffd314260",
+        "resolution_height": 720,
+        "duration_s": 1256.2,
+        "mean_media_bitrate_mbps": 1.460587295016717
+      },
+      "cache_condition": "Redis playlists warm via inspector/preflight; OS/MinIO cache uncontrolled",
+      "segment_interval_s": 4,
+      "playlist_refresh_segments": 15,
+      "plan_sha256": "ED6E4898335C92AEC62B93B871EAB024AE7E345B6523FFE24599F89C2A2DB27F",
+      "streaming_image_id": "sha256:5d715106b68a029faa6abfe80395c8a00d25544f0741d2124b23e99c0c11ffd5",
+      "dependencies_configuration": {
+        "project": "mvp1",
+        "shared_services": [
+          {
+            "service": "metadataba-db",
+            "image_id": "sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea",
+            "cpu_limit_cores": null,
+            "memory_bytes": null
+          },
+          {
+            "service": "redis",
+            "image_id": "sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499",
+            "cpu_limit_cores": null,
+            "memory_bytes": null
+          },
+          {
+            "service": "videos-db",
+            "image_id": "sha256:25348a257f1ece1b192f25f6cd9854618fa86422ac87b494b5d4e629c556d4bd",
+            "cpu_limit_cores": null,
+            "memory_bytes": null
+          }
+        ]
+      },
+      "generator_machine_id": "nexoplay-local-host",
+      "application_machine_id": "nexoplay-local-host",
+      "generator_configuration": "nexoplay-lab05-jmeter:local, 2 CPUs, 3 GiB; same limits for every architecture",
+      "equipment_file": null,
+      "application_equipment_file": "data/metadata/equipment-before-1-r1-20261207T012541Z.json",
+      "generator_equipment_file": "data/metadata/equipment-before-1-r1-20261207T012541Z.json",
+      "resource_samples_file": "data/raw/before-1-r1-20261207T012541Z-resources.jsonl",
+      "threads_column": "grpThreads",
+      "threads_column_justification": null,
+      "minimum_slo_samples": 20,
+      "expected_response_codes": {
+        "playlist": [
+          "200"
+        ],
+        "segment": [
+          "200"
+        ],
+        "catalog": [
+          "200"
+        ]
+      },
+      "observations": [
+        "Importado del helper existente. Arquitectura, commit y réplicas provienen de la etiqueta del operador: confirmar contra despliegue y captura de recursos.",
+        "Completar capture_start_utc, capture_end_utc y log_complete con evidencia del log; no se infieren del último sample.",
+        "Runtime source verified against main, ignoring Windows/Linux line endings.",
+        "Single Streaming instance, direct loopback 8082, no running HAProxy; 2 CPU/2 GiB applied.",
+        "Generator shares physical host/Docker Desktop with app; other containers remain active.",
+        "Resource collector stopped deliberately after JMeter exited; original JSONL retained.",
+        "First real one-user repetition only; does not establish the 200-user SLO or a knee."
+      ],
+      "protocol_deviations": [],
+      "source_jtl_sha256": "d5328af8978bef3efd69dc6eadd9b2850570becfcba38c705cb1200ee7a5a4d4"
+    },
+    {
+      "run_id": "before-50-r1-20261207T013506Z",
+      "repetition": 1,
+      "phase": "before",
+      "condition": "baseline",
+      "comparison_group": "protocolo-720p-cache-caliente",
+      "commit": "c4a912d48f05ee4ad9e0e95e9663f9c5065e74f4",
+      "replicas": 1,
+      "limits_per_replica": {
+        "cpu_cores": 2,
+        "memory_bytes": 2147483648
+      },
+      "load_balancer": {
+        "enabled": false,
+        "cpu_cores": null,
+        "memory_bytes": null
+      },
+      "users_target": 50,
+      "load_justification": null,
+      "ramp_up_s": 60,
+      "steady_duration_s": 300,
+      "steady_start_utc": "2026-12-07T01:36:21.619000+00:00",
+      "steady_end_utc": "2026-12-07T01:41:21.619000+00:00",
+      "capture_start_utc": "2026-12-07T01:35:18.379480+00:00",
+      "capture_end_utc": "2026-12-07T01:41:31.540599+00:00",
+      "log_complete": true,
+      "jtl_file": "data/raw/before-50-r1-20261207T013506Z.jtl",
+      "timestamp_format": "epoch_ms",
+      "measurement_type": "performance",
+      "video": {
+        "id": "a6d084af-b091-4c9c-91c5-884ffd314260",
+        "resolution_height": 720,
+        "duration_s": 1256.2,
+        "mean_media_bitrate_mbps": 1.460587295016717
+      },
+      "cache_condition": "Redis playlists warm via inspector/preflight; OS/MinIO cache uncontrolled",
+      "segment_interval_s": 4,
+      "playlist_refresh_segments": 15,
+      "plan_sha256": "ED6E4898335C92AEC62B93B871EAB024AE7E345B6523FFE24599F89C2A2DB27F",
+      "streaming_image_id": "sha256:5d715106b68a029faa6abfe80395c8a00d25544f0741d2124b23e99c0c11ffd5",
+      "dependencies_configuration": {
+        "project": "mvp1",
+        "shared_services": [
+          {
+            "service": "metadataba-db",
+            "image_id": "sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea",
+            "cpu_limit_cores": null,
+            "memory_bytes": null
+          },
+          {
+            "service": "redis",
+            "image_id": "sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499",
+            "cpu_limit_cores": null,
+            "memory_bytes": null
+          },
+          {
+            "service": "videos-db",
+            "image_id": "sha256:25348a257f1ece1b192f25f6cd9854618fa86422ac87b494b5d4e629c556d4bd",
+            "cpu_limit_cores": null,
+            "memory_bytes": null
+          }
+        ]
+      },
+      "generator_machine_id": "nexoplay-local-host",
+      "application_machine_id": "nexoplay-local-host",
+      "generator_configuration": "nexoplay-lab05-jmeter:local, 2 CPUs, 3 GiB; same limits for every architecture",
+      "equipment_file": null,
+      "application_equipment_file": "data/metadata/equipment-before-50-r1-20261207T013506Z.json",
+      "generator_equipment_file": "data/metadata/equipment-before-50-r1-20261207T013506Z.json",
+      "resource_samples_file": "data/raw/before-50-r1-20261207T013506Z-resources.jsonl",
+      "threads_column": "grpThreads",
+      "threads_column_justification": null,
+      "minimum_slo_samples": 20,
+      "expected_response_codes": {
+        "playlist": [
+          "200"
+        ],
+        "segment": [
+          "200"
+        ],
+        "catalog": [
+          "200"
+        ]
+      },
+      "observations": [
+        "Importado del helper existente. Arquitectura, commit y réplicas provienen de la etiqueta del operador: confirmar contra despliegue y captura de recursos.",
+        "Completar capture_start_utc, capture_end_utc y log_complete con evidencia del log; no se infieren del último sample.",
+        "Runtime source verified against main, ignoring Windows/Linux line endings.",
+        "Single Streaming instance, direct loopback 8082, no running HAProxy; 2 CPU/2 GiB applied.",
+        "Generator shares physical host/Docker Desktop with app; other containers remain active.",
+        "Resource collector stopped deliberately after JMeter exited; original JSONL retained.",
+        "One real repetition at 50 users; interpret jointly with other measured reference levels and repeat to study variability."
+      ],
+      "protocol_deviations": [],
+      "source_jtl_sha256": "905c420deaeb6fdca3f1795a6257d993aa589988d3e7d9c1d4ba5689bc467d19"
+    },
+    {
+      "run_id": "before-200-r1-20261207T014145Z",
+      "repetition": 1,
+      "phase": "before",
+      "condition": "baseline",
+      "comparison_group": "protocolo-720p-cache-caliente",
+      "commit": "c4a912d48f05ee4ad9e0e95e9663f9c5065e74f4",
+      "replicas": 1,
+      "limits_per_replica": {
+        "cpu_cores": 2,
+        "memory_bytes": 2147483648
+      },
+      "load_balancer": {
+        "enabled": false,
+        "cpu_cores": null,
+        "memory_bytes": null
+      },
+      "users_target": 200,
+      "load_justification": null,
+      "ramp_up_s": 60,
+      "steady_duration_s": 300,
+      "steady_start_utc": "2026-12-07T01:43:00.953000+00:00",
+      "steady_end_utc": "2026-12-07T01:48:00.953000+00:00",
+      "capture_start_utc": "2026-12-07T01:41:57.917663+00:00",
+      "capture_end_utc": "2026-12-07T01:48:10.557555+00:00",
+      "log_complete": true,
+      "jtl_file": "data/raw/before-200-r1-20261207T014145Z.jtl",
+      "timestamp_format": "epoch_ms",
+      "measurement_type": "performance",
+      "video": {
+        "id": "a6d084af-b091-4c9c-91c5-884ffd314260",
+        "resolution_height": 720,
+        "duration_s": 1256.2,
+        "mean_media_bitrate_mbps": 1.460587295016717
+      },
+      "cache_condition": "Redis playlists warm via inspector/preflight; OS/MinIO cache uncontrolled",
+      "segment_interval_s": 4,
+      "playlist_refresh_segments": 15,
+      "plan_sha256": "ED6E4898335C92AEC62B93B871EAB024AE7E345B6523FFE24599F89C2A2DB27F",
+      "streaming_image_id": "sha256:5d715106b68a029faa6abfe80395c8a00d25544f0741d2124b23e99c0c11ffd5",
+      "dependencies_configuration": {
+        "project": "mvp1",
+        "shared_services": [
+          {
+            "service": "metadataba-db",
+            "image_id": "sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea",
+            "cpu_limit_cores": null,
+            "memory_bytes": null
+          },
+          {
+            "service": "redis",
+            "image_id": "sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499",
+            "cpu_limit_cores": null,
+            "memory_bytes": null
+          },
+          {
+            "service": "videos-db",
+            "image_id": "sha256:25348a257f1ece1b192f25f6cd9854618fa86422ac87b494b5d4e629c556d4bd",
+            "cpu_limit_cores": null,
+            "memory_bytes": null
+          }
+        ]
+      },
+      "generator_machine_id": "nexoplay-local-host",
+      "application_machine_id": "nexoplay-local-host",
+      "generator_configuration": "nexoplay-lab05-jmeter:local, 2 CPUs, 3 GiB; same limits for every architecture",
+      "equipment_file": null,
+      "application_equipment_file": "data/metadata/equipment-before-200-r1-20261207T014145Z.json",
+      "generator_equipment_file": "data/metadata/equipment-before-200-r1-20261207T014145Z.json",
+      "resource_samples_file": "data/raw/before-200-r1-20261207T014145Z-resources.jsonl",
+      "threads_column": "grpThreads",
+      "threads_column_justification": null,
+      "minimum_slo_samples": 20,
+      "expected_response_codes": {
+        "playlist": [
+          "200"
+        ],
+        "segment": [
+          "200"
+        ],
+        "catalog": [
+          "200"
+        ]
+      },
+      "observations": [
+        "Importado del helper existente. Arquitectura, commit y réplicas provienen de la etiqueta del operador: confirmar contra despliegue y captura de recursos.",
+        "Completar capture_start_utc, capture_end_utc y log_complete con evidencia del log; no se infieren del último sample.",
+        "Runtime source verified against main, ignoring Windows/Linux line endings.",
+        "Single Streaming instance, direct loopback 8082, no running HAProxy; 2 CPU/2 GiB applied.",
+        "Generator shares physical host/Docker Desktop with app; other containers remain active.",
+        "Resource collector stopped deliberately after JMeter exited; original JSONL retained.",
+        "One real repetition at 200 users; interpret jointly with other measured reference levels and repeat to study variability."
+      ],
+      "protocol_deviations": [],
+      "source_jtl_sha256": "acc482afd3df0d3341eca1b643074ee8e3fdee88c91df65c973e16cbb73cb4d4"
+    },
+    {
+      "run_id": "before-500-r1-20261207T014835Z",
+      "repetition": 1,
+      "phase": "before",
+      "condition": "baseline",
+      "comparison_group": "protocolo-720p-cache-caliente",
+      "commit": "c4a912d48f05ee4ad9e0e95e9663f9c5065e74f4",
+      "replicas": 1,
+      "limits_per_replica": {
+        "cpu_cores": 2,
+        "memory_bytes": 2147483648
+      },
+      "load_balancer": {
+        "enabled": false,
+        "cpu_cores": null,
+        "memory_bytes": null
+      },
+      "users_target": 500,
+      "load_justification": null,
+      "ramp_up_s": 60,
+      "steady_duration_s": 300,
+      "steady_start_utc": "2026-12-07T01:49:49.792000+00:00",
+      "steady_end_utc": "2026-12-07T01:54:49.792000+00:00",
+      "capture_start_utc": "2026-12-07T01:48:47.153836+00:00",
+      "capture_end_utc": "2026-12-07T01:55:16.519315+00:00",
+      "log_complete": true,
+      "jtl_file": "data/raw/before-500-r1-20261207T014835Z.jtl",
+      "timestamp_format": "epoch_ms",
+      "measurement_type": "performance",
+      "video": {
+        "id": "a6d084af-b091-4c9c-91c5-884ffd314260",
+        "resolution_height": 720,
+        "duration_s": 1256.2,
+        "mean_media_bitrate_mbps": 1.460587295016717
+      },
+      "cache_condition": "Redis playlists warm via inspector/preflight; OS/MinIO cache uncontrolled",
+      "segment_interval_s": 4,
+      "playlist_refresh_segments": 15,
+      "plan_sha256": "ED6E4898335C92AEC62B93B871EAB024AE7E345B6523FFE24599F89C2A2DB27F",
+      "streaming_image_id": "sha256:5d715106b68a029faa6abfe80395c8a00d25544f0741d2124b23e99c0c11ffd5",
+      "dependencies_configuration": {
+        "project": "mvp1",
+        "shared_services": [
+          {
+            "service": "metadataba-db",
+            "image_id": "sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea",
+            "cpu_limit_cores": null,
+            "memory_bytes": null
+          },
+          {
+            "service": "redis",
+            "image_id": "sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499",
+            "cpu_limit_cores": null,
+            "memory_bytes": null
+          },
+          {
+            "service": "videos-db",
+            "image_id": "sha256:25348a257f1ece1b192f25f6cd9854618fa86422ac87b494b5d4e629c556d4bd",
+            "cpu_limit_cores": null,
+            "memory_bytes": null
+          }
+        ]
+      },
+      "generator_machine_id": "nexoplay-local-host",
+      "application_machine_id": "nexoplay-local-host",
+      "generator_configuration": "nexoplay-lab05-jmeter:local, 2 CPUs, 3 GiB; same limits for every architecture",
+      "equipment_file": null,
+      "application_equipment_file": "data/metadata/equipment-before-500-r1-20261207T014835Z.json",
+      "generator_equipment_file": "data/metadata/equipment-before-500-r1-20261207T014835Z.json",
+      "resource_samples_file": "data/raw/before-500-r1-20261207T014835Z-resources.jsonl",
+      "threads_column": "grpThreads",
+      "threads_column_justification": null,
+      "minimum_slo_samples": 20,
+      "expected_response_codes": {
+        "playlist": [
+          "200"
+        ],
+        "segment": [
+          "200"
+        ],
+        "catalog": [
+          "200"
+        ]
+      },
+      "observations": [
+        "Importado del helper existente. Arquitectura, commit y réplicas provienen de la etiqueta del operador: confirmar contra despliegue y captura de recursos.",
+        "Completar capture_start_utc, capture_end_utc y log_complete con evidencia del log; no se infieren del último sample.",
+        "Runtime source verified against main, ignoring Windows/Linux line endings.",
+        "Single Streaming instance, direct loopback 8082, no running HAProxy; 2 CPU/2 GiB applied.",
+        "Generator shares physical host/Docker Desktop with app; other containers remain active.",
+        "Resource collector stopped deliberately after JMeter exited; original JSONL retained.",
+        "One real repetition at 500 users; interpret jointly with other measured reference levels and repeat to study variability."
+      ],
+      "protocol_deviations": [],
+      "source_jtl_sha256": "6e866606d42e8803b158fcd68c76d85c7fcbdb5d7fb30999bf9d90571c18026c"
+    }
+  ]
+}

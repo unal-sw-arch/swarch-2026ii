@@ -1,0 +1,22 @@
+{
+  "replica1": {
+    "cpu.stat": "usage_usec 172090032\nuser_usec 127283190\nsystem_usec 44806842\nnice_usec 0\nnr_periods 9120\nnr_throttled 0\nthrottled_usec 0\nnr_bursts 0\nburst_usec 0",
+    "cpu.max": "200000 100000",
+    "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0"
+  },
+  "replica2": {
+    "cpu.stat": "usage_usec 178808605\nuser_usec 131959819\nsystem_usec 46848785\nnice_usec 0\nnr_periods 9257\nnr_throttled 0\nthrottled_usec 0\nnr_bursts 0\nburst_usec 0",
+    "cpu.max": "200000 100000",
+    "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0"
+  },
+  "haproxy": {
+    "cpu.stat": "usage_usec 51021050\nuser_usec 15315511\nsystem_usec 35705539\nnice_usec 0\nnr_periods 9272\nnr_throttled 0\nthrottled_usec 0\nnr_bursts 0\nburst_usec 0",
+    "cpu.max": "100000 100000",
+    "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0"
+  },
+  "generator": {
+    "cpu.stat": "usage_usec 202739129\nuser_usec 104151989\nsystem_usec 98587140\nnice_usec 0\nnr_periods 2023\nnr_throttled 114\nthrottled_usec 7152633\nnr_bursts 0\nburst_usec 0",
+    "cpu.max": "200000 100000",
+    "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0"
+  }
+}

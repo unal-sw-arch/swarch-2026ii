@@ -1,0 +1,15 @@
+{
+  "steady_errors": 611,
+  "error_codes": {
+    "Non HTTP response code: org.apache.http.NoHttpResponseException": 584,
+    "Non HTTP response code: org.apache.http.conn.ConnectTimeoutException": 27
+  },
+  "error_labels": {
+    "segment": 555,
+    "playlist_master": 56
+  },
+  "failed_playlist_threads": 56,
+  "error_phases": {
+    "steady": 611
+  }
+}

@@ -111,20 +111,29 @@ services:
     build:
       context: ./streaming_service
     restart: unless-stopped
+    cpus: ${STREAMING_CPU_CORES:-2}
+    mem_limit: ${STREAMING_MEMORY_LIMIT:-2g}
+    deploy:
+      replicas: ${STREAMING_REPLICAS:-2}
     env_file:
-      - .env
+      - ${NEXOPLAY_ENV_FILE:-.env}
     environment:
       <<: [*metadata-db-environment, *videos-db-environment]
       MINIO_ENDPOINT_URL: http://videos-db:9000
-    ports:
-      - "127.0.0.1:${STREAMING_PORT:-8082}:8082"
+      # The public port belongs to HAProxy; every replica listens on 8082.
+      STREAMING_PORT: "8082"
+      REDIS_URL: redis://redis:6379
+    expose:
+      - "8082"
     networks:
-      - public-zone
+      - internal-app-zone
       - restricted-data-zone
     depends_on:
       metadataba-db:
         condition: service_healthy
       videos-db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test:
@@ -134,6 +143,27 @@ services:
         - "fetch('http://127.0.0.1:8082/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
       interval: 15s
       timeout: 5s
+      retries: 3
+
+  streaming-load-balancer:
+    image: ${STREAMING_LB_IMAGE:-haproxy:3.2-alpine}
+    restart: unless-stopped
+    cpus: ${STREAMING_LB_CPU_CORES:-1}
+    mem_limit: ${STREAMING_LB_MEMORY_LIMIT:-256m}
+    ports:
+      - "127.0.0.1:${STREAMING_PORT:-8082}:8082"
+    volumes:
+      - ./lab05/haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    networks:
+      - public-zone
+      - internal-app-zone
+    depends_on:
+      streaming-service:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "2", "-O", "/dev/null", "http://127.0.0.1:8082/health"]
+      interval: 10s
+      timeout: 3s
       retries: 3
 
   redis:
@@ -272,11 +302,13 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       GOOGLE_REDIRECT_URI: http://localhost:${API_GATEWAY_HOST_PORT:-6767}/auth/google/callback
       FRONTEND_URL: http://localhost:${FRONTEND_HOST_PORT:-8080}
+      STUDIO_URL: http://localhost:${STUDIO_HOST_PORT:-8083}
       DATABASE_URL: postgres://${USERS_DB_USER}:${USERS_DB_PASSWORD}@users-db:5432/users
       JWT_SECRET: ${JWT_SECRET}
     networks:
       - internal-app-zone
       - restricted-data-zone
+      - auth-egress
     depends_on:
       users-db:
         condition: service_healthy
@@ -296,16 +328,12 @@ services:
       RECOMMENDATION_URL: http://recommendation-service:${RECOMMENDATION_PORT:-8088}
       INTERACTIONS_URL: http://interactions-service:8087
       FRONTEND_ORIGIN: http://localhost:${FRONTEND_HOST_PORT:-8080}
+      STUDIO_ORIGIN: http://localhost:${STUDIO_HOST_PORT:-8083}
       RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-10000}
       RATE_LIMIT_MAX_REQUESTS: ${RATE_LIMIT_MAX_REQUESTS:-30}
       RATE_LIMIT_BLOCK_MS: ${RATE_LIMIT_BLOCK_MS:-10000}
       RATE_LIMIT_MAX_CLIENTS: ${RATE_LIMIT_MAX_CLIENTS:-10000}
       WAF_SAMPLE_INTERVAL_MS: ${WAF_SAMPLE_INTERVAL_MS:-1000}
-      RECO_THROTTLE_ENABLED: ${RECO_THROTTLE_ENABLED:-true}
-      RECO_THROTTLE_RPS: ${RECO_THROTTLE_RPS:-300}
-      RECO_THROTTLE_BURST: ${RECO_THROTTLE_BURST:-50}
-      RECO_THROTTLE_MAX_IN_FLIGHT: ${RECO_THROTTLE_MAX_IN_FLIGHT:-64}
-      RECO_THROTTLE_RETRY_AFTER_S: ${RECO_THROTTLE_RETRY_AFTER_S:-2}
       WAF_CPU_CORES: ${WAF_CPU_CORES:-1}
       WAF_CPU_WARNING_PERCENT: ${WAF_CPU_WARNING_PERCENT:-75}
       WAF_CPU_CRITICAL_PERCENT: ${WAF_CPU_CRITICAL_PERCENT:-95}
@@ -327,9 +355,25 @@ services:
       args:
         VITE_API_URL: http://localhost:${API_GATEWAY_HOST_PORT:-6767}
         VITE_STREAMING_URL: http://localhost:${STREAMING_PORT:-8082}
+        VITE_STUDIO_URL: http://localhost:${STUDIO_HOST_PORT:-8083}
     restart: unless-stopped
     ports:
       - "${FRONTEND_HOST_PORT:-8080}:80"
+    networks:
+      - public-zone
+    depends_on:
+      - api-gateway
+
+  creator-frontend:
+    build:
+      context: ./creator_frontend
+      args:
+        VITE_API_URL: http://localhost:${API_GATEWAY_HOST_PORT:-6767}
+        VITE_STREAMING_URL: http://localhost:${STREAMING_PORT:-8082}
+        VITE_FRONTEND_URL: http://localhost:${FRONTEND_HOST_PORT:-8080}
+    restart: unless-stopped
+    ports:
+      - "${STUDIO_HOST_PORT:-8083}:80"
     networks:
       - public-zone
     depends_on:
@@ -340,8 +384,6 @@ services:
       context: ./recommendation_service
     container_name: recommendation-service
     restart: unless-stopped
-    # Fixed CPU budget: the throttle limit was calibrated against it.
-    cpus: ${RECOMMENDATION_CPU_CORES:-1}
     init: true
     environment:
       <<: *recommendation-environment
@@ -357,6 +399,9 @@ services:
   embeddings-service:
     build:
       context: ./embeddings_service
+      args:
+        EMBEDDING_MODEL_KEY: ${EMBEDDING_MODEL_KEY:-}
+    image: mvp1-embeddings-service:local
     restart: unless-stopped
     init: true
     environment:
@@ -373,7 +418,6 @@ services:
       VIDEO_LOCK_TIMEOUT_SECONDS: ${VIDEO_LOCK_TIMEOUT_SECONDS:-5}
       USER_LOCK_TIMEOUT_SECONDS: ${USER_LOCK_TIMEOUT_SECONDS:-5}
     volumes:
-      - ./artifacts/embeddings/models:/models:ro
       - embeddings_state:/var/lib/embeddings
     expose:
       - "8090"
@@ -384,11 +428,11 @@ services:
       - internal-app-zone
       - restricted-data-zone
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=5)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/ready', timeout=5)"]
       interval: 15s
       timeout: 6s
       retries: 3
-      start_period: 60s
+      start_period: 120s
 
   qdrant:
     image: qdrant/qdrant:latest
@@ -509,4 +553,5 @@ networks:
   restricted-data-zone:
     name: metadataba_restricted_data_zone
     internal: true
+  auth-egress:
     driver: bridge

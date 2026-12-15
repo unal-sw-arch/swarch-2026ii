@@ -56,6 +56,43 @@ test("invalid WAF configuration prevents Gateway startup", () => {
   assert.throws(() => createGateway({ env: { RATE_LIMIT_WINDOW_MS: "0" } }), /RATE_LIMIT_WINDOW_MS/);
 });
 
+test("Studio and viewer origins can manage videos through the same authenticated gateway", async () => {
+  const calls = [];
+  const upstream = http.createServer((req, res) => {
+    calls.push({ path: req.url, method: req.method, userId: req.headers["x-user-id"] });
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ items: [] }));
+  });
+  const upstreamUrl = await listen(upstream);
+  const secret = "studio-gateway-test-secret";
+  const gateway = createGateway({
+    env: { JWT_SECRET: secret, PROCESSING_URL: upstreamUrl, AUTH_URL: upstreamUrl, INTERACTIONS_URL: upstreamUrl, RECOMMENDATION_URL: upstreamUrl, FRONTEND_ORIGIN: "http://localhost:8080", STUDIO_ORIGIN: "http://localhost:8083" },
+    logger: { log() {}, warn() {}, error() {} },
+  });
+  const server = http.createServer(gateway.app);
+  try {
+    const url = await listen(server);
+    const token = jwt.sign({ sub: "00000000-0000-4000-8000-000000000001", role: "user" }, secret, { expiresIn: "1h" });
+    for (const origin of ["http://localhost:8080", "http://localhost:8083"]) {
+      const preflight = await request(`${url}/api/videos`, { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": "GET", "Access-Control-Request-Headers": "authorization" } });
+      assert.equal(preflight.statusCode, 204);
+      assert.equal(preflight.headers["access-control-allow-origin"], origin);
+      const response = await request(`${url}/api/videos?status=FAILED&limit=20`, { headers: { Origin: origin, Authorization: `Bearer ${token}`, "x-user-id": "forged" } });
+      assert.equal(response.statusCode, 200);
+      assert.equal(response.headers["access-control-allow-origin"], origin);
+      assert.deepEqual(calls.at(-1), { path: "/videos?status=FAILED&limit=20", method: "GET", userId: "00000000-0000-4000-8000-000000000001" });
+    }
+    const edit = await request(`${url}/api/videos/video-id/metadata`, { method: "PUT", headers: { Origin: "http://localhost:8083", Authorization: `Bearer ${token}` } });
+    assert.equal(edit.statusCode, 200);
+    assert.equal(calls.at(-1).path, "/videos/video-id/metadata");
+    const untrusted = await request(`${url}/api/videos`, { headers: { Origin: "http://untrusted.test", Authorization: `Bearer ${token}` } });
+    assert.equal(untrusted.headers["access-control-allow-origin"], undefined);
+    assert.equal((await request(`${url}/api/videos`, { headers: { Origin: "http://localhost:8083" } })).statusCode, 401);
+  } finally {
+    gateway.monitor.stop(); await close(server); await close(upstream);
+  }
+});
+
 test("the deployment validator obtains metrics over HTTP and checks concurrent business responses", async () => {
   const upstream = http.createServer((req, res) => {
     res.writeHead(200, { "Content-Type": "application/json" });

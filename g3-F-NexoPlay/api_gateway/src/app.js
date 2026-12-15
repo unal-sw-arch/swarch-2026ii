@@ -5,9 +5,8 @@ import { createProxyMiddleware } from "http-proxy-middleware";
 import { createRateLimiter } from "./rateLimiter.js";
 import { createResourceMonitor } from "./resourceMonitor.js";
 import { createRequestMetrics } from "./requestMetrics.js";
-import { createThrottle } from "./throttle.js";
 
-export function createGateway({ env = process.env, logger = console, rateLimit = {}, resources = {}, throttle = {} } = {}) {
+export function createGateway({ env = process.env, logger = console, rateLimit = {}, resources = {} } = {}) {
   const app = express();
   app.disable("x-powered-by");
   const emit = (event) => {
@@ -17,15 +16,13 @@ export function createGateway({ env = process.env, logger = console, rateLimit =
   // Construct both before opening a socket: invalid settings must stop startup.
   const monitor = createResourceMonitor({ ...resources, env, onEvent: emit });
   const limiter = createRateLimiter({ ...rateLimit, env, onAlert: emit, getResources: () => monitor.snapshot().latest });
-  const recommendationsThrottle = createThrottle({ ...throttle, env, onEvent: emit, route: "/api/recommendations" });
   const metrics = createRequestMetrics(emit);
-  const snapshot = () => ({
-    waf: limiter.snapshot(), throttle: recommendationsThrottle.snapshot(),
-    resources: monitor.snapshot(), requests: metrics.snapshot(),
-  });
+  const snapshot = () => ({ waf: limiter.snapshot(), resources: monitor.snapshot(), requests: metrics.snapshot() });
   app.use(metrics.middleware);
   // Preflights receive CORS headers, but cannot bypass inspection or logging.
-  app.use(cors({ origin: env.FRONTEND_ORIGIN, preflightContinue: true }));
+  const frontendOrigins = [env.FRONTEND_ORIGIN, env.STUDIO_ORIGIN]
+    .filter(Boolean).flatMap((value) => value.split(",").map((origin) => origin.trim())).filter(Boolean);
+  app.use(cors({ origin: frontendOrigins, preflightContinue: true }));
   app.use(limiter);
   app.use((req, res, next) => req.method === "OPTIONS" ? res.sendStatus(204) : next());
 
@@ -111,10 +108,6 @@ export function createGateway({ env = process.env, logger = console, rateLimit =
     if (req.headers.authorization) return requireAuth(req, res, next);
     next();
   });
-  // Capacity throttle: after authentication, so invalid tokens are rejected
-  // without consuming capacity, and before the proxy, so excess never reaches
-  // the Recommendation Service.
-  app.use("/api/recommendations", recommendationsThrottle);
   app.use(createProxyMiddleware({
     target: env.RECOMMENDATION_URL || "http://recommendation-service:8088",
     pathFilter: "/api/recommendations",
@@ -134,5 +127,5 @@ export function createGateway({ env = process.env, logger = console, rateLimit =
     }),
   );
 
-  return { app, limiter, throttle: recommendationsThrottle, monitor, metrics, snapshot };
+  return { app, limiter, monitor, metrics, snapshot };
 }

@@ -1,0 +1,49 @@
+{
+  "verified_at_utc": "2026-12-07T01:35:12.722972+00:00",
+  "application": {
+    "id": "f5069f4b024a01d9c2fefdd661f72c85cebd6ce82bf679fdbd63fa5bbf7168b9",
+    "image_id": "sha256:5d715106b68a029faa6abfe80395c8a00d25544f0741d2124b23e99c0c11ffd5",
+    "name": "/mvp1-streaming-service-1",
+    "cpu_nanos": 2000000000,
+    "memory_bytes": 2147483648,
+    "running": true,
+    "ports": {
+      "8082/tcp": [
+        {
+          "HostIp": "127.0.0.1",
+          "HostPort": "8082"
+        }
+      ]
+    }
+  },
+  "load_balancer_running": false,
+  "source_files_verified_against_main": [
+    "env.js",
+    "package-lock.json",
+    "package.json",
+    "src/.dockerignore",
+    "src/app.js",
+    "src/clients/minio.client.js",
+    "src/clients/postgres.client.js",
+    "src/clients/redis.client.js",
+    "src/controllers/streaming.controller.js",
+    "src/middleware/error.middleware.js",
+    "src/repositories/cache.repository.js",
+    "src/repositories/metadata.repository.js",
+    "src/repositories/storage.repository.js",
+    "src/routes/streaming.routes.js",
+    "src/server.js",
+    "src/services/streaming.service.js"
+  ],
+  "comparison_normalizes_crlf": true,
+  "baseline_application_commit": "c4a912d48f05ee4ad9e0e95e9663f9c5065e74f4",
+  "generator_image": "sha256:94d04f31a663fae7f5c4e41fc20bed17123c9a4cccbaa901f4f2b5cc69c5c3b9",
+  "background_containers_count": 31,
+  "source_notebook_sha256": "5fcbf2059295482a128ec4cc8f28d65d5f3de342b044ca677beac44b08b158fb",
+  "preparation": "Main Compose + existing resource overlay: 2 CPU/2 GiB. Private .env linked to original; no application code changed.",
+  "limitations": [
+    "JMeter and application share the physical host and Docker Desktop",
+    "Other projects/services remain active",
+    "Redis playlists warm; OS/MinIO page cache not controlled"
+  ]
+}

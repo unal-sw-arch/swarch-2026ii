@@ -1,0 +1,65 @@
+{
+  "run_id": "COMPLETAR-identificador-real",
+  "repetition": 1,
+  "phase": "before",
+  "condition": "baseline",
+  "comparison_group": "protocolo-720p-cache-caliente",
+  "commit": null,
+  "replicas": 1,
+  "limits_per_replica": {
+    "cpu_cores": null,
+    "memory_bytes": null
+  },
+  "load_balancer": {
+    "enabled": false,
+    "cpu_cores": null,
+    "memory_bytes": null
+  },
+  "users_target": 200,
+  "load_justification": null,
+  "ramp_up_s": 60,
+  "steady_duration_s": 300,
+  "steady_start_utc": null,
+  "steady_end_utc": null,
+  "capture_start_utc": null,
+  "capture_end_utc": null,
+  "log_complete": null,
+  "jtl_file": "data/raw/COMPLETAR.jtl",
+  "timestamp_format": "epoch_ms",
+  "measurement_type": "performance",
+  "video": {
+    "id": null,
+    "resolution_height": 720,
+    "duration_s": null,
+    "mean_media_bitrate_mbps": null
+  },
+  "cache_condition": null,
+  "segment_interval_s": 4,
+  "playlist_refresh_segments": 15,
+  "plan_sha256": null,
+  "streaming_image_id": null,
+  "dependencies_configuration": null,
+  "generator_machine_id": null,
+  "application_machine_id": null,
+  "generator_configuration": null,
+  "equipment_file": null,
+  "application_equipment_file": null,
+  "generator_equipment_file": null,
+  "resource_samples_file": null,
+  "threads_column": "grpThreads",
+  "threads_column_justification": null,
+  "minimum_slo_samples": 20,
+  "expected_response_codes": {
+    "playlist": [
+      "200"
+    ],
+    "segment": [
+      "200"
+    ],
+    "catalog": [
+      "200"
+    ]
+  },
+  "observations": [],
+  "protocol_deviations": []
+}
