@@ -41,8 +41,8 @@ kind create cluster --name prometeo-lab06 \
     --config infrastructure/kubernetes/lab06/kind-config.yaml --wait 180s
 
 # 3. Imágenes locales del proyecto cargadas en los tres nodos
-docker tag prometeologin-operation:latest prometeo-operation:lab06
-docker tag prometeologin-postgres:latest prometeo-postgres:lab06
+docker build -t prometeo-operation:lab06 services/operation
+docker build -t prometeo-postgres:lab06 -f database/postgres/Dockerfile .
 kind load docker-image prometeo-operation:lab06 --name prometeo-lab06
 kind load docker-image prometeo-postgres:lab06 --name prometeo-lab06
 
@@ -55,10 +55,11 @@ kubectl -n prometeo-lab06 rollout status deploy/postgres --timeout=120s
 kubectl -n prometeo-lab06 rollout status deploy/operation --timeout=120s
 ```
 
-Las imágenes `prometeologin-operation:latest` y `prometeologin-postgres:latest`
-se construyen con `docker compose build operation postgres` o con
-`scripts/local/start_stack.sh`; el clúster usa etiquetas `lab06` para no
-depender del nombre del proyecto Compose.
+En la corrida registrada se reutilizaron las imágenes locales de Compose,
+etiquetadas como `prometeo-operation:lab06` y `prometeo-postgres:lab06`. Los
+comandos de arriba permiten construirlas desde una copia limpia. Use un
+`kubectl` de la misma versión menor que el servidor (Kubernetes 1.34 en la
+corrida) o con una diferencia de hasta una versión menor.
 
 ## Verificación
 
@@ -70,6 +71,26 @@ kubectl -n prometeo-lab06 get endpointslice \
 
 curl -sS --cacert .local/tls/operation/ca.crt \
     --resolve operation:18080:127.0.0.1 https://operation:18080/health
+```
+
+Para repetir el self-healing y el escalado, desde el contexto
+`kind-prometeo-lab06`:
+
+```bash
+# Seleccione el nombre de uno de los dos Pods Ready de operation.
+kubectl -n prometeo-lab06 get pods -l app.kubernetes.io/name=operation -o wide
+date -u
+kubectl -n prometeo-lab06 delete pod <pod-ready> --wait=false
+kubectl -n prometeo-lab06 get pods -l app.kubernetes.io/name=operation --watch
+# Al ver el reemplazo Ready, detenga el watch y registre el estado.
+date -u
+kubectl -n prometeo-lab06 get deploy operation
+kubectl -n prometeo-lab06 scale deploy/operation --replicas=3
+kubectl -n prometeo-lab06 rollout status deploy/operation --timeout=120s
+kubectl -n prometeo-lab06 get deploy operation
+kubectl -n prometeo-lab06 scale deploy/operation --replicas=2
+kubectl -n prometeo-lab06 rollout status deploy/operation --timeout=120s
+kubectl -n prometeo-lab06 get deploy operation
 ```
 
 La evidencia cruda de la ejecución del 2026-12-15 está en

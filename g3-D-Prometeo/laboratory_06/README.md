@@ -4,8 +4,8 @@
 
 > **Estado del documento.** Las Partes A y B están implementadas y verificadas.
 > Las secciones 2.1 y 3 a 5 documentan el clúster Kubernetes `kind` y su
-> evidencia del 2026-12-15; las secciones 6 a 9 traen los resultados de tres
-> corridas reales del Cold Spare de `reports`.
+> evidencia del 2026-12-15 (UTC); las secciones 6 a 9 documentan tres corridas
+> con carga del Cold Spare de `reports` y una verificación en Linux sin carga.
 
 ---
 
@@ -43,38 +43,35 @@ expone por NodePort. Cada Pod se conecta por TLS `verify-full` al Service
 
 ```mermaid
 flowchart LR
-    Client["Cliente / operador<br/>curl HTTPS :18080<br/>Host: operation"] -->|HTTPS NodePort 30080| SVC["Service operation<br/>NodePort 30080<br/>selector: app.kubernetes.io/name=operation"]
+    Client["Cliente externo<br/>curl · 127.0.0.1:18080"] -->|HTTPS · mapeo al puerto 30080| SVC
     subgraph Cluster["Clúster kind prometeo-lab06 · Kubernetes v1.34.0"]
-        subgraph NS["namespace prometeo-lab06"]
-            DEP["Deployment operation<br/>replicas: 2<br/>labels: app.kubernetes.io/name=operation"]
-            P1["Pod operation<br/>nodo worker · HTTPS :8080<br/>labels: app.kubernetes.io/name=operation"]
-            P2["Pod operation<br/>nodo worker2 · HTTPS :8080<br/>labels: app.kubernetes.io/name=operation"]
-            SVC -.->|selector| P1
-            SVC -.->|selector| P2
-            DEP -->|gestiona réplicas| P1
-            DEP -->|gestiona réplicas| P2
-            PGS["Service postgres<br/>ClusterIP :5432<br/>selector: app.kubernetes.io/name=postgres"]
-            PG["Pod postgres<br/>nodo worker2 · TLS :5432<br/>labels: app.kubernetes.io/name=postgres"]
-            PGS -->|selector| PG
-            P1 -->|TLS verify-full :5432| PGS
-            P2 -->|TLS verify-full :5432| PGS
-            SEC["Secrets<br/>postgres-credentials · operation-credentials<br/>postgres-tls · operation-tls · operation-jwt"]
+        subgraph CP["Nodo control-plane"]
+            CTRL["Controlador de Deployment"]
+            Probe["Cliente interno<br/>curl desde el nodo"]
         end
-        CP["control-plane<br/>prometeo-lab06-control-plane"]
-        W1["worker<br/>prometeo-lab06-worker"]
-        W2["worker2<br/>prometeo-lab06-worker2"]
-        W1 --- P1
-        W1 --- PG
-        W2 --- P2
-        CP ---|controla| NS
+        subgraph NS["namespace prometeo-lab06"]
+            DEP["Deployment operation<br/>2 réplicas"]
+            SVC["Service operation<br/>NodePort :30080 · ClusterIP :8080<br/>selector: app.kubernetes.io/name=operation"]
+            PGS["Service postgres · ClusterIP :5432<br/>selector: app.kubernetes.io/name=postgres"]
+        end
+        subgraph W1["Nodo worker"]
+            P1["Pod operation<br/>app.kubernetes.io/name=operation"]
+        end
+        subgraph W2["Nodo worker2"]
+            P2["Pod operation<br/>app.kubernetes.io/name=operation"]
+            PG["Pod postgres<br/>app.kubernetes.io/name=postgres"]
+        end
+        CTRL --> DEP
+        Probe -->|HTTPS vía ClusterIP :8080| SVC
+        DEP -.->|gestiona| P1 & P2
+        SVC -->|HTTPS :8080| P1 & P2
+        P1 & P2 -->|TLS verify-full| PGS
+        PGS -->|TLS :5432| PG
     end
 ```
 
-La evidencia de los manifiestos y del clúster en ejecución está en
-[`evidence/part-a/`](evidence/part-a/) y los archivos en
-[`infrastructure/kubernetes/lab06/`](../infrastructure/kubernetes/lab06/). La
-vista también está exportada como
-[`diagrams/lab06_vista_a_cluster.png`](../diagrams/lab06_vista_a_cluster.png).]
+La ubicación de los Pods corresponde a la corrida registrada. El diagrama
+también está disponible en [PNG](../diagrams/lab06_vista_a_cluster.png).
 
 ## 2.2 Vista B — Redundancia (Parte B)
 
@@ -113,15 +110,17 @@ La vista exportada a PNG para el PDF es
 
 # 3. Part A — Pattern and implemented cluster type
 
-**Patrón:** clúster de alta disponibilidad gestionado por Kubernetes.
+**Patrón:** Cluster Pattern. Varias instancias gestionadas por Kubernetes
+funcionan como un solo servicio lógico.
 **Tipo implementado:** **Active/Active**.
 
 Las dos réplicas de `operation` están activas al mismo tiempo y reciben tráfico
-a través del Service. El Deployment declara `replicas: 2`, el scheduler
-mantiene los Pods y el Service solo envía peticiones a los endpoints
-`Ready`. Cada réplica es sin estado por petición: los pedidos, los replays DPoP
-y las versiones viven en PostgreSQL, así que cualquiera de los dos Pods puede
-atender una petición.
+a través del Service: se observaron respuestas HTTP 200 de ambos Pods
+([traza de enrutamiento](evidence/part-a/routing.txt)). El controlador del
+Deployment mantiene el número de réplicas, el scheduler asigna los Pods a
+nodos y el Service enruta a los endpoints disponibles. Los pedidos, los
+replays DPoP y las versiones viven en PostgreSQL; ambas réplicas usan la misma
+base.
 
 Se elige Active/Active porque la meta de la Parte A es disponibilidad y
 recuperación automática del servicio `operation`: con dos réplicas activas, el
@@ -133,8 +132,8 @@ más réplicas, sino demostrar tolerancia a fallos, self-healing y continuidad
 del servicio.
 
 **Tácticas:** replicación activa dentro del Deployment, detección de
-disponibilidad con probes HTTPS a `/health`, aislamiento en nodos distintos
-mediante `topologySpreadConstraints`, Service como punto de entrada estable y
+disponibilidad con probes HTTPS a `/health`, preferencia por distribuir Pods
+entre nodos mediante `topologySpreadConstraints`, Service como entrada estable y
 estrategia de despliegue gradual (`maxUnavailable: 0`). La diferencia frente a
 la Parte B es que aquí el orquestador reinicia o reemplaza una réplica del
 mismo servicio; el Cold Spare tiene un repuesto distinto, creado apagado, que
@@ -160,8 +159,8 @@ python3 -B scripts/local/prepare_dev.py \
     --host prometeo --host 127.0.0.1 --enable-development-fixtures
 kind create cluster --name prometeo-lab06 \
     --config infrastructure/kubernetes/lab06/kind-config.yaml --wait 180s
-docker tag prometeologin-operation:latest prometeo-operation:lab06
-docker tag prometeologin-postgres:latest prometeo-postgres:lab06
+docker build -t prometeo-operation:lab06 services/operation
+docker build -t prometeo-postgres:lab06 -f database/postgres/Dockerfile .
 kind load docker-image prometeo-operation:lab06 --name prometeo-lab06
 kind load docker-image prometeo-postgres:lab06 --name prometeo-lab06
 kubectl apply -f infrastructure/kubernetes/lab06/namespace.yaml
@@ -207,7 +206,8 @@ Todas las mediciones se capturaron el **2026-12-15 (UTC)** en el clúster
 | Clúster y nodos | 3 nodos `Ready` con Kubernetes v1.34.0; imágenes `prometeo-operation:lab06` y `prometeo-postgres:lab06` presentes en los nodos | [`cluster.txt`](evidence/part-a/cluster.txt) |
 | PostgreSQL en el clúster | Pod `postgres` `1/1 Running`; `Service postgres` con endpoint `10.244.1.2:5432`; `SHOW ssl` = `on`; conexión `verify-full` como `prometeo_operation_service` por TLSv1.3; bases `prometeo_identity`, `prometeo_catalog` y `prometeo_operation`; 7 migraciones (`0001` a `0007`) aplicadas a las `00:04:54` UTC | [`postgres.txt`](evidence/part-a/postgres.txt) |
 | `operation` y Service | Deployment `2/2` con dos Pods en `worker` y `worker2`; `Service operation` NodePort con dos endpoints; `/health` por HTTPS devuelve `200` y `{"database":"ok","status":"ok"}` | [`operation.txt`](evidence/part-a/operation.txt) |
-| Self-healing | Se borró el Pod `operation-65fffbdb9f-h926c` a las `00:07:55` UTC; el Deployment creó el reemplazo `operation-65fffbdb9f-g6x4c` y quedó `Ready` en **7,593 s**; el Deployment volvió a `2/2` y el Service mantuvo dos endpoints | [`self-healing.txt`](evidence/part-a/self-healing.txt) |
+| Reparto de peticiones | 20 conexiones nuevas a `/health` por el ClusterIP, con TLS verificado: **20/20 HTTP 200**, 8 atendidas por el Pod de `worker2` y 12 por el de `worker`. Se correlacionó cada respuesta con el destino en `conntrack` por puerto de origen | [`routing.txt`](evidence/part-a/routing.txt) |
+| Self-healing | Se borró el Pod `operation-65fffbdb9f-h926c` a las `00:07:55` UTC; el Deployment creó el reemplazo `operation-65fffbdb9f-g6x4c` y quedó `Ready` en **7,593 s**; el Deployment volvió a `2/2` | [`self-healing.txt`](evidence/part-a/self-healing.txt) |
 | Escalado | Escalar de 2 a 3 réplicas tardó **7,522 s** hasta `3/3` y tres endpoints; volver a 2 dejó el Deployment `2/2` y los endpoints bajaron a dos tras la terminación del Pod retirado | [`scaling.txt`](evidence/part-a/scaling.txt) |
 | Continuidad | Cliente HTTPS cada 0,1 s durante 20 s a través del NodePort; se borró un Pod en `t=5,05 s`: **200/200 peticiones exitosas, 0 fallidas**, brecha máxima entre éxitos **0,148 s**, latencia mediana 10,55 ms y p95 12,12 ms (máx. 23,91 ms); el Pod reemplazado quedó `Running` y el Service actualizó sus endpoints | [`continuity.txt`](evidence/part-a/continuity.txt) |
 
@@ -215,7 +215,13 @@ Las pruebas de self-healing, escalado y continuidad se hicieron contra el mismo
 Service NodePort, con verificación TLS usando la CA de `operation` y el nombre
 `operation`. El Pod borrado se retiró de los endpoints mientras el otro Pod
 siguió respondiendo, y el Deployment repuso la segunda réplica sin intervención
-manual.
+manual. La prueba de continuidad cubre peticiones a `/health`, que consulta
+PostgreSQL. No mide pedidos, cobros ni la caída de un nodo.
+
+PostgreSQL tiene una sola réplica y usa `emptyDir`: si se recrea su Pod, se
+pierden los datos y se repite la inicialización. Ambos Pods de `operation`
+dependen de esa instancia. Los tres nodos de `kind` comparten un host y en
+esta parte no se despliegan identidad, gateway ni RabbitMQ.
 
 ---
 
@@ -436,15 +442,15 @@ evidencia completa está en
 | Detección / repuesto corriendo | 10,4 s / 10,7 s |
 | Primer 200 del monitor / de la sonda | 12,7 s / 12,4 s |
 | Consultas fallidas / interrupción | 2/77 / 7,06 s |
-| Convergencia de ventas | 0,474 s (0/0, sin carga) |
-| Vuelta manual al activo | `reports` arrancó y `/health` respondió 200 en `00:13:29.564Z` |
+| Estado de ventas | 0 pedidos y 0 ventas (sin carga); no se midió convergencia con trabajo pendiente |
+| Vuelta manual al activo | Primer HTTP 200 a las `00:13:28.271Z`; `reports running` y `reports-spare exited` a las `00:13:29.564Z` |
 
 El contenedor `reports-spare` arrancó a las `00:12:01.178Z` (inicio registrado
-por Docker). Con el nivel de log actual no imprime un banner de inicio: su
-sección `spare-logs.txt` registra únicamente mensajes `shutdownWrite` de Drogon
-(`errno=107`) mientras atiende y cierra las conexiones de la sonda; no hay
-errores de configuración, TLS, MongoDB ni AMQP, y el primer `/health` por el
-gateway respondió 200 a las `00:12:03.362Z`.
+por Docker). El arranque se acredita con `monitor.jsonl`: el monitor confirmó
+la activación a las `00:12:01.357Z` y recibió HTTP 200 del gateway a las
+`00:12:03.362Z`. `spare-logs.txt` contiene mensajes `shutdownWrite` de
+Drogon (`errno=107`), sin un desglose de la inicialización de TLS, MongoDB o
+AMQP. La vuelta manual quedó registrada en `failback.jsonl`.
 
 ---
 
@@ -456,7 +462,8 @@ gateway respondió 200 a las `00:12:03.362Z`.
   el gateway espera hasta `proxy_connect_timeout 5s` al intentar conectar con
   la IP caída, así que cada Ping/Echo agota su timeout de 2 s. Con el intervalo
   de 2 s, cada intento ocupa unos 4 s.
-- **Del arranque del repuesto al primer 200 pasan 5 a 6 s.** Es la
+- **En las tres corridas con carga, del arranque del repuesto al primer 200
+  del monitor pasan unos 6 s.** Influyen la
   re-resolución DNS del gateway (`resolver 127.0.0.11 valid=10s`) más el
   arranque de Drogon.
 - **La cola cumple su papel.** Entre 48 y 63 `order.closed` quedaron sin
@@ -474,8 +481,8 @@ gateway respondió 200 a las `00:12:03.362Z`.
 - Si MongoDB y `reports` caen a la vez, el repuesto arranca pero responde 503;
   el monitor no lo activa ante 503 por diseño.
 - La cola no tiene `x-max-length`: una caída larga la hace crecer sin límite.
-- Las mediciones se hicieron en Docker Desktop sobre Windows, no en el servidor
-  Linux del Lab 5. En esta máquina, `verify_network_segmentation.py` marca como
+- Las tres mediciones con carga se hicieron en Docker Desktop sobre Windows.
+  En ese entorno, `verify_network_segmentation.py` marca como
   fallidas las rutas bloqueadas que responden `EAI_NODATA` (DNS -5) en lugar de
   `EAI_NONAME`; las 38 comprobaciones restantes pasan, incluidas las de
   `reports-spare` sirviendo como `reports`.

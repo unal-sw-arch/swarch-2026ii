@@ -227,3 +227,8 @@ prometeolab06p3-postgres-1 0.00% 49.29MiB / 14.84GiB
 
 === compare.jsonl ===
 {"ts": "2026-12-15T00:13:04.934Z", "event": "comparison", "window": {"from": "2026-12-15T00:11:23Z", "to": "2026-12-15T00:13:08Z"}, "closed_in_postgres": 0, "sales_in_mongo": 0, "missing_in_reports": [], "unexpected_in_reports": [], "consistent": true, "elapsed_s": 0.478, "queue": {"messages": 0, "consumers": 1}}
+
+=== failback.jsonl ===
+{"ts": "2026-12-15T00:13:27.933Z", "event": "failback_started", "states": {"reports": "exited", "reports-spare": "running"}}
+{"ts": "2026-12-15T00:13:28.271Z", "event": "health_ok", "status": 200}
+{"ts": "2026-12-15T00:13:29.564Z", "event": "failback_finished", "states": {"reports": "running", "reports-spare": "exited"}}
