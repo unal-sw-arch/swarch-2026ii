@@ -1,0 +1,202 @@
+# Lab 6 - Parte B: Passive Redundancy (Warm Spare) de la BD de Pedidos.
+#   bd-pedidos-a : primaria inicial (atiende al gestor de pedidos)
+#   bd-pedidos-b : réplica en streaming (recibe el WAL de la primaria, NO atiende tráfico)
+#   db-pedidos   : Service que usa el gestor de pedidos. Su selector "member" apunta SOLO a la primaria;
+#                  el monitor de failover lo cambia al promover la réplica.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bd-pedidos-scripts
+  namespace: buffit
+data:
+  # Se ejecuta una sola vez, al crear la primaria (initdb): usuario de replicación + regla de acceso.
+  10-replicacion.sh: |
+    #!/bin/sh
+    set -e
+    psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
+      -c "CREATE ROLE replicator WITH REPLICATION LOGIN PASSWORD '$REPLICATION_PASSWORD';"
+    echo "host replication replicator all scram-sha-256" >> "$PGDATA/pg_hba.conf"
+  preparar-replica.sh: |
+    #!/bin/sh
+    set -e
+    if [ -s "$PGDATA/PG_VERSION" ]; then echo "[$MEMBER] ya hay datos, no se toca nada"; exit 0; fi
+    if [ -z "$INIT_FROM" ]; then echo "[$MEMBER] sin INIT_FROM: arranca como PRIMARIA (initdb)"; exit 0; fi
+    echo "[$MEMBER] arranca como REPLICA de $INIT_FROM"
+    until pg_isready -h "$INIT_FROM" -U "$POSTGRES_USER" -q; do echo "esperando a $INIT_FROM..."; sleep 2; done
+    mkdir -p "$PGDATA"
+    PGPASSWORD="$REPLICATION_PASSWORD" pg_basebackup -h "$INIT_FROM" -U replicator -D "$PGDATA" \
+      -R -X stream -C -S "slot_$MEMBER" --checkpoint=fast -v
+    chown -R postgres:postgres "$PGDATA"
+    chmod 700 "$PGDATA"
+    echo "[$MEMBER] copia base lista; standby.signal y primary_conninfo configurados"
+---
+# Un Service por miembro: lo usan el monitor (heartbeat) y la réplica (streaming).
+apiVersion: v1
+kind: Service
+metadata:
+  name: bd-pedidos-a
+  namespace: buffit
+spec:
+  publishNotReadyAddresses: true
+  selector: {app: bd-pedidos, member: "a"}
+  ports: [{port: 5432, targetPort: 5432}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bd-pedidos-b
+  namespace: buffit
+spec:
+  publishNotReadyAddresses: true
+  selector: {app: bd-pedidos, member: "b"}
+  ports: [{port: 5432, targetPort: 5432}]
+---
+# Service de CLIENTE: el gestor de pedidos solo conoce "db-pedidos".
+apiVersion: v1
+kind: Service
+metadata:
+  name: db-pedidos
+  namespace: buffit
+  labels: {app: bd-pedidos, rol: cliente}
+spec:
+  publishNotReadyAddresses: true
+  selector: {app: bd-pedidos, member: "a"}
+  ports: [{port: 5432, targetPort: 5432}]
+---
+# Miembro "a" del par primaria/réplica. Pod sin Deployment a propósito (ver README, Parte B):
+# si un miembro cae NO debe volver solo, porque podría reaparecer como una segunda primaria.
+# Quién es primaria lo decide el monitor de failover, no Kubernetes.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bd-pedidos-a
+  namespace: buffit
+  labels: {app: bd-pedidos, member: "a", tier: almacenamiento}
+spec:
+  enableServiceLinks: false
+  restartPolicy: Never
+  volumes:
+    - name: datos
+      emptyDir: {}
+    - name: scripts
+      configMap: {name: bd-pedidos-scripts, defaultMode: 0755}
+  initContainers:
+    # Si INIT_FROM tiene valor, el miembro nace como réplica: copia la primaria con pg_basebackup
+    # y deja configurada la replicación en streaming (-R). Si está vacío, nace como primaria (initdb).
+    - name: preparar-replica
+      image: postgres:15-alpine
+      imagePullPolicy: IfNotPresent
+      command: ["/scripts/preparar-replica.sh"]
+      env:
+        - {name: MEMBER, value: "a"}
+        - {name: INIT_FROM, value: ""}
+        - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+        - {name: POSTGRES_USER, valueFrom: {secretKeyRef: {name: buffit-secretos, key: POSTGRES_USER}}}
+        - {name: REPLICATION_PASSWORD, valueFrom: {secretKeyRef: {name: buffit-secretos, key: REPLICATION_PASSWORD}}}
+      volumeMounts:
+        - {name: datos, mountPath: /var/lib/postgresql/data}
+        - {name: scripts, mountPath: /scripts}
+  containers:
+    - name: postgres
+      image: postgres:15-alpine
+      imagePullPolicy: IfNotPresent
+      args:
+        - postgres
+        - -c
+        - wal_level=replica
+        - -c
+        - max_wal_senders=10
+        - -c
+        - max_replication_slots=10
+        - -c
+        - wal_keep_size=128MB
+        - -c
+        - hot_standby=on
+      env:
+        - {name: POSTGRES_DB, value: bd_pedidos}
+        - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+        - {name: POSTGRES_USER, valueFrom: {secretKeyRef: {name: buffit-secretos, key: POSTGRES_USER}}}
+        - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: buffit-secretos, key: POSTGRES_PASSWORD}}}
+        - {name: REPLICATION_PASSWORD, valueFrom: {secretKeyRef: {name: buffit-secretos, key: REPLICATION_PASSWORD}}}
+      ports: [{containerPort: 5432}]
+      volumeMounts:
+        - {name: datos, mountPath: /var/lib/postgresql/data}
+        - {name: scripts, mountPath: /docker-entrypoint-initdb.d/10-replicacion.sh, subPath: 10-replicacion.sh}
+      # Sonda TCP (barata). Solo es informativa: los Services de este archivo publican el Pod aunque
+      # no esté "Ready" (publishNotReadyAddresses), porque el ruteo lo decide el monitor de failover.
+      readinessProbe:
+        tcpSocket: {port: 5432}
+        periodSeconds: 5
+        timeoutSeconds: 3
+      resources:
+        requests: {cpu: 100m, memory: 128Mi}
+        limits: {cpu: "1", memory: 512Mi}
+---
+# Miembro "b" del par primaria/réplica. Pod sin Deployment a propósito (ver README, Parte B):
+# si un miembro cae NO debe volver solo, porque podría reaparecer como una segunda primaria.
+# Quién es primaria lo decide el monitor de failover, no Kubernetes.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bd-pedidos-b
+  namespace: buffit
+  labels: {app: bd-pedidos, member: "b", tier: almacenamiento}
+spec:
+  enableServiceLinks: false
+  restartPolicy: Never
+  volumes:
+    - name: datos
+      emptyDir: {}
+    - name: scripts
+      configMap: {name: bd-pedidos-scripts, defaultMode: 0755}
+  initContainers:
+    # Si INIT_FROM tiene valor, el miembro nace como réplica: copia la primaria con pg_basebackup
+    # y deja configurada la replicación en streaming (-R). Si está vacío, nace como primaria (initdb).
+    - name: preparar-replica
+      image: postgres:15-alpine
+      imagePullPolicy: IfNotPresent
+      command: ["/scripts/preparar-replica.sh"]
+      env:
+        - {name: MEMBER, value: "b"}
+        - {name: INIT_FROM, value: "bd-pedidos-a"}
+        - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+        - {name: POSTGRES_USER, valueFrom: {secretKeyRef: {name: buffit-secretos, key: POSTGRES_USER}}}
+        - {name: REPLICATION_PASSWORD, valueFrom: {secretKeyRef: {name: buffit-secretos, key: REPLICATION_PASSWORD}}}
+      volumeMounts:
+        - {name: datos, mountPath: /var/lib/postgresql/data}
+        - {name: scripts, mountPath: /scripts}
+  containers:
+    - name: postgres
+      image: postgres:15-alpine
+      imagePullPolicy: IfNotPresent
+      args:
+        - postgres
+        - -c
+        - wal_level=replica
+        - -c
+        - max_wal_senders=10
+        - -c
+        - max_replication_slots=10
+        - -c
+        - wal_keep_size=128MB
+        - -c
+        - hot_standby=on
+      env:
+        - {name: POSTGRES_DB, value: bd_pedidos}
+        - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+        - {name: POSTGRES_USER, valueFrom: {secretKeyRef: {name: buffit-secretos, key: POSTGRES_USER}}}
+        - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: buffit-secretos, key: POSTGRES_PASSWORD}}}
+        - {name: REPLICATION_PASSWORD, valueFrom: {secretKeyRef: {name: buffit-secretos, key: REPLICATION_PASSWORD}}}
+      ports: [{containerPort: 5432}]
+      volumeMounts:
+        - {name: datos, mountPath: /var/lib/postgresql/data}
+        - {name: scripts, mountPath: /docker-entrypoint-initdb.d/10-replicacion.sh, subPath: 10-replicacion.sh}
+      # Sonda TCP (barata). Solo es informativa: los Services de este archivo publican el Pod aunque
+      # no esté "Ready" (publishNotReadyAddresses), porque el ruteo lo decide el monitor de failover.
+      readinessProbe:
+        tcpSocket: {port: 5432}
+        periodSeconds: 5
+        timeoutSeconds: 3
+      resources:
+        requests: {cpu: 100m, memory: 128Mi}
+        limits: {cpu: "1", memory: 512Mi}

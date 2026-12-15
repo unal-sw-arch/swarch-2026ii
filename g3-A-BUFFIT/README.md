@@ -172,7 +172,43 @@ Además no se van a dejar de lado esas peticiones “excluidas”, implementando
 
 *Los cambios de esta arquitectura en los diagramas ya se aplican en las imagenes* 
 
+## Reliability architectural patterns: Cluster y Passive Redundancy (Warm Spare)
+
+En el Laboratorio 6 el sistema se desplegó en **Kubernetes** con dos patrones de confiabilidad:
+
+- **Cluster (Active/Active):** el Gestor de Pedidos corre con 2 réplicas detrás de un Service. Si una réplica cae, Kubernetes la reemplaza sola y la otra sigue atendiendo.
+- **Passive Redundancy (Warm Spare):** la base de datos de pedidos tiene una réplica que recibe todos los cambios de la principal pero no atiende tráfico. Si la principal cae, un monitor lo detecta por heartbeat, promueve la réplica y redirige al Gestor de Pedidos hacia ella. Los pedidos se reintentan con una clave de idempotencia para no duplicarse.
+
+La guía completa, los manifiestos, los diagramas y las evidencias están en [BUFFIT/k8s/README.md](BUFFIT/k8s/README.md).
+
 
 ## How to run
+Se requiere tener previamnente Docker Desktop instalado y abierto o Docker y Docker Compose instalados y en ejecucion.
+### WINDOWS
 
-Ejecutar el archivo iniciar.bat.
+* Dirigirse al directirio "BUFFIT"
+* Ejecutar el archivo iniciar.bat
+
+Tambien se puede iniciar si el .bat:
+* Dirigirse al directorio "BUFFIT"
+* Ejecutar *docker compose --build*
+### Mac y Linux
+
+* Dirigirse al directirio "BUFFIT"
+* Dar permisos de ejecución al archivo iniciar.sh mediante: *chmod +x iniciar.sh*
+* Ejecutar el archivo iniciar.sh
+
+Tambien se puede iniciar si el .sh:
+* Dirigirse al directorio "BUFFIT"
+* Ejecutar *docker compose --build*
+
+### Kubernetes (Laboratorio 6)
+
+Para correrlo en Kubernetes (Docker Desktop con Kubernetes activado), ver la sección 4 de [BUFFIT/k8s/README.md](BUFFIT/k8s/README.md).
+
+## Opciones de "iniciar"
+
+* **./iniciar.sh o ./iniciar.bat:** construye y levanta todo bases, servicios y portal, ejecutando *docker compose up --build*.
+* **./iniciar.sh stop o ./iniciar.bat stop:** detiene todo pero conservando los datos de los volumenes, ejecutando *docker compose down*.
+* **./iniciar.sh reset o ./iniciar.bat reset:** detiene todo y BORRA usuarios, pedidos e inventario de los volumenes, ejecutando *docker compose down -v*.
+* **./iniciar.sh logs o ./iniciar.bat logs:** muestra los logs en vivo (Ctrl+C para salir), ejecutando *docker compose logs -f*.

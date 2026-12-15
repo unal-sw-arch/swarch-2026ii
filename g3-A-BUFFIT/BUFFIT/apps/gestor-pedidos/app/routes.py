@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 
 from flask import Blueprint, request, jsonify, g
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.auth import login_required, is_staff
 from app.config import Config
@@ -44,6 +45,16 @@ def create_order():
         }), 400
 
     # ------------------------------------------------------------------
+    # REINTENTO IDEMPOTENTE (Lab 6): si esta clave ya creó un pedido, se devuelve
+    # ese mismo pedido sin volver a descontar inventario.
+    # ------------------------------------------------------------------
+    idem_key = (request.headers.get("Idempotency-Key") or "").strip()[:80] or None
+    if idem_key:
+        previous = _order_for_key(idem_key, user_id)
+        if previous is not None:
+            return previous
+
+    # ------------------------------------------------------------------
     # VALIDACIÓN Y DESCUENTO DE INVENTARIO VÍA gRPC
     # ------------------------------------------------------------------
     has_stock, stock_message = check_and_reserve_inventory(dining_hall, items_data)
@@ -58,32 +69,57 @@ def create_order():
     # Determinar tarifa fija por el tipo de usuario (0.0, 8400.0 o 16500.0)
     fixed_price = PRICE_MAP.get(user_type, PRICE_MAP["GENERAL"])
 
-    # Creación y confirmación de la orden en BD Pedidos
+    # Creación y confirmación de la orden con sus ítems en una sola transacción
     new_order = Order(
         user_id=str(user_id),
         user_type=user_type,
         dining_hall=dining_hall,
         pickup_time_slot=pickup_time_slot,
         total_price=fixed_price,
-        status="CONFIRMED"
+        status="CONFIRMED",
+        idempotency_key=idem_key,
     )
-
-    db.session.add(new_order)
-    db.session.commit()
-
-    # Guardar los ítems asociados al pedido
     for item in items_data:
-        order_item = OrderItem(
-            order_id=new_order.id,
+        new_order.items.append(OrderItem(
             product_name=item.get("product_name") or item.get("name"),
             category=item.get("category") or item.get("item_type"),
             quantity=item.get("quantity", 1)
-        )
-        db.session.add(order_item)
+        ))
+    db.session.add(new_order)
 
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        # Otra petición con la misma clave se guardó primero: se devuelve el stock reservado aquí
+        db.session.rollback()
+        restock_inventory(dining_hall, new_order.items)
+        previous = _order_for_key(idem_key, user_id) if idem_key else None
+        if previous is not None:
+            return previous
+        raise
+    except SQLAlchemyError:
+        # La BD cayó después de reservar inventario: se devuelve el stock y el cliente reintenta
+        db.session.rollback()
+        restock_inventory(dining_hall, new_order.items)
+        return jsonify({
+            "error": "La base de datos de pedidos no está disponible en este momento. Intenta de nuevo.",
+            "retryable": True,
+        }), 503
+
     publish_order_event(new_order, "pedido.creado")
     return jsonify(new_order.to_dict()), 201
+
+
+def _order_for_key(idem_key, user_id):
+    """Respuesta para una clave de idempotencia ya usada, o None si la clave es nueva."""
+    previous = Order.query.filter_by(idempotency_key=idem_key).first()
+    if previous is None:
+        return None
+    if str(previous.user_id) != str(user_id):
+        return jsonify({"error": "La clave de idempotencia ya fue usada por otro usuario."}), 409
+    response = jsonify(previous.to_dict())
+    response.headers["Idempotent-Replay"] = "true"
+    return response, 200
 
 
 @orders_bp.route("/", methods=["GET"])

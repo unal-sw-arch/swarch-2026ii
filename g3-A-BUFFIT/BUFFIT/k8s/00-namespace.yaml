@@ -1,0 +1,7 @@
+# Lab 6 - Todo BUFF/T en Kubernetes vive en este namespace
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: buffit
+  labels:
+    app.kubernetes.io/part-of: buffit
