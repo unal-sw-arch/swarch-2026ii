@@ -1,0 +1,20 @@
+Laboratorio 6 - Parte B - Build y pruebas de Identity
+Fecha: 2026-12-14 (hora local UTC-05:00)
+
+Build de imagen:
+  comando: docker build -t pantech-identity-service:lab6 ./identity-service
+  resultado: BUILD SUCCESSFUL
+  tarea Gradle: bootJar --no-daemon -x test
+
+Pruebas unitarias e integración:
+  comando: gradle test --no-daemon en gradle:8.10-jdk21 con identity-service montado
+  resultado: BUILD SUCCESSFUL
+  total: 13 tests; 0 failures; 0 errors; 0 skipped
+
+  JwtConfigTest: 2 tests; 0 failures
+  JwtServiceTest: 3 tests; 0 failures
+  IdentityApiIntegrationTest: 8 tests; 0 failures
+
+Las dependencias se resolvieron después de un fallo DNS intermitente desde
+Docker/BuildKit. Este registro incluye únicamente resultados y no contiene
+credenciales ni tokens.

@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity-active
+  labels:
+    app: identity
+    component: auth
+    role: active
+    pattern: warm-spare
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: identity
+      role: active
+  template:
+    metadata:
+      labels:
+        app: identity
+        component: auth
+        role: active
+        pattern: warm-spare
+    spec:
+      containers:
+        - name: identity-service
+          image: pantech-identity-service:lab6
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8002
+          envFrom:
+            - configMapRef:
+                name: identity-config
+            - secretRef:
+                name: identity-secret
+          env:
+            - name: SPARE_ROLE
+              value: active
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+            successThreshold: 1
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            - name: identity-keys
+              mountPath: /run/secrets
+      volumes:
+        - name: identity-keys
+          persistentVolumeClaim:
+            claimName: identity-keys
