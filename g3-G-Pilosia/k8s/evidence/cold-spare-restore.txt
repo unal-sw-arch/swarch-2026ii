@@ -1,0 +1,15 @@
+Lab 6 - Restauracion despues de la prueba de failover
+Fecha: 2026-12-13 (hora local UTC-05:00)
+
+2026-12-13T18:31:12.5863215-05:00: inicio de la restauracion.
+- Se escalo pilosia-gateway a dos replicas y se espero el rollout.
+- Se aplico service-primary.yaml para regresar el selector a role=primary.
+- Se escalo pilosia-gateway-cold a cero replicas.
+
+Estado verificado despues de la restauracion:
+- pilosia-gateway: 2/2 replicas listas.
+- pilosia-gateway-cold: 0/0 replicas.
+- Service pilosia-gateway: selector app=pilosia-gateway, role=primary.
+- El Service tuvo dos endpoints principales.
+- Docker Compose mantuvo activos courses-lb, courses-service, courses-db y
+  RabbitMQ; courses-db y RabbitMQ reportaron estado healthy.
