@@ -107,6 +107,7 @@ Notación: `<<tipo>>`, nombre y puertos con nombre en cada componente; en cada c
 - **Un contenedor por componente**, orquestados con **Docker Compose**.
 - **Segmentación de red** (patrón de seguridad, ver [Laboratorio 4](documentacion/lab04-seguridad/README.md)): zona pública, zona de servicios, red de mensajería y una red privada por base de datos; el API Gateway es el único puente entre la zona pública y los servicios.
 - **Balanceador de carga** (patrón de rendimiento, ver [Laboratorio 5](documentacion/lab05-rendimiento/README.md)): el Catalog Service corre en 3 réplicas detrás de Nginx (`least_conn`); el gateway, Orders y Notifications usan el balanceador, nunca una réplica directa.
+- **Cluster Pattern y redundancia pasiva** (patrones de confiabilidad, ver [Laboratorio 6](documentacion/lab06-confiabilidad/README.md)): en Kubernetes, el Catalog Service corre como Deployment con réplicas que se reemplazan solas, y la Catalog DB tiene una réplica en espera en otro nodo que un monitor promueve si la base activa falla.
 - **Estado en volúmenes con nombre**; los contenedores no guardan datos propios.
 - **Instalación local (on-premise)**: cada tienda tiene su propia copia del sistema.
 
@@ -227,6 +228,8 @@ En la ventana de ingreso, el campo **Servidor** debe apuntar al API Gateway: `ht
 │   ├── seguridad/                  ← pruebas de la segmentación de red (Laboratorio 4)
 │   ├── rendimiento/                ← plan de JMeter y scripts de medición (Laboratorio 5)
 │   ├── catalog-lb/                 ← balanceador del catálogo (Nginx)
+│   ├── k8s/                        ← manifiestos y scripts de Kubernetes (Laboratorio 6)
+│   ├── catalog-db-monitor/         ← monitor de la réplica en espera de la Catalog DB (Laboratorio 6)
 │   ├── web/                        ← Kanasta Web (Node.js, SSR)
 │   ├── admin-desktop/              ← Kanasta Admin (Python, PyQt5)
 │   ├── api-gateway/                ← API Gateway (Go)
@@ -242,6 +245,7 @@ En la ventana de ingreso, el campo **Servidor** debe apuntar al API Gateway: `ht
 │   ├── arquitectura/               ← las cuatro vistas (.dot / .png) y su descripción
 │   ├── lab04-seguridad/            ← guía técnica del Laboratorio 4 y evidencias
 │   ├── lab05-rendimiento/          ← guía técnica del Laboratorio 5, resultados y gráficas
+│   ├── lab06-confiabilidad/        ← guía técnica del Laboratorio 6, vistas y evidencias
 │   ├── manual-de-usuario.md
 │   └── capturas/
 ├── recorrido/                      ← recorrido interactivo por los requisitos no funcionales
@@ -258,5 +262,6 @@ En la ventana de ingreso, el campo **Servidor** debe apuntar al API Gateway: `ht
 - [Laboratorio 4: seguridad con segmentación de red](documentacion/lab04-seguridad/README.md): guía técnica, escenario, pruebas y evidencias.
 - [Recorrido del Laboratorio 4](recorrido%20lab%2004/index.html): abrir `recorrido lab 04/index.html` directamente en el navegador.
 - [Laboratorio 5: rendimiento con balanceador de carga](documentacion/lab05-rendimiento/README.md): escenario, pruebas con JMeter antes y después, gráficas y análisis.
+- [Laboratorio 6: confiabilidad con Kubernetes y réplica en espera](documentacion/lab06-confiabilidad/README.md): Catalog Service en Kubernetes (autorreparación y escalamiento) y conmutación de la Catalog DB a su réplica en espera.
 
 Las imágenes de los productos provienen de Wikimedia Commons con licencias libres; los créditos están en [CREDITOS.md](codigo/image-provider/images/CREDITOS.md).

@@ -1,0 +1,15 @@
+{"ts": "2026-12-14T23:24:38.333+00:00", "event": "inicio", "primaria": "a", "replica": "b", "intervalo_s": 1.0, "umbral_fallos": 3}
+{"ts": "2026-12-14T23:27:32.740+00:00", "event": "heartbeat_fallido", "primaria": "a", "fallos": 1, "error": "canceling statement due to statement timeout"}
+{"ts": "2026-12-14T23:27:34.609+00:00", "event": "heartbeat_fallido", "primaria": "a", "fallos": 2, "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: timeout expired"}
+{"ts": "2026-12-14T23:27:34.931+00:00", "event": "heartbeat_recuperado", "primaria": "a", "fallos_previos": 2}
+{"ts": "2026-12-14T23:28:24.811+00:00", "event": "heartbeat_fallido", "primaria": "a", "fallos": 1, "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: timeout expired"}
+{"ts": "2026-12-14T23:28:26.598+00:00", "event": "heartbeat_fallido", "primaria": "a", "fallos": 2, "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: timeout expired"}
+{"ts": "2026-12-14T23:28:28.573+00:00", "event": "heartbeat_fallido", "primaria": "a", "fallos": 3, "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: timeout expired"}
+{"ts": "2026-12-14T23:28:28.573+00:00", "event": "DETECCION_falla_primaria", "primaria": "a", "fallos": 3, "primer_fallo": "2026-12-14T23:28:24.811+00:00"}
+{"ts": "2026-12-14T23:28:28.734+00:00", "event": "replica_antes_de_promover", "replica": "b", "in_recovery": true, "replay_lsn": "0/305B448", "last_replayed_tx": "2026-12-14T23:27:36.069094+00:00", "orders": 0}
+{"ts": "2026-12-14T23:28:30.307+00:00", "event": "PROMOCION", "replica": "b", "resultado": "promovida"}
+{"ts": "2026-12-14T23:28:30.719+00:00", "event": "RECONFIGURACION_service", "service": "db-pedidos", "nueva_primaria": "b"}
+{"ts": "2026-12-14T23:28:31.728+00:00", "event": "FAILOVER_completo", "nueva_primaria": "b", "acepta_escrituras": true, "duracion_desde_primer_fallo_s": 6.918}
+{"ts": "2026-12-14T23:28:51.026+00:00", "event": "heartbeat_fallido", "primaria": "b", "fallos": 1, "error": "connection to server at \"bd-pedidos-b\" (10.110.222.130), port 5432 failed: timeout expired"}
+{"ts": "2026-12-14T23:28:52.915+00:00", "event": "heartbeat_fallido", "primaria": "b", "fallos": 2, "error": "canceling statement due to statement timeout"}
+{"ts": "2026-12-14T23:28:53.123+00:00", "event": "heartbeat_recuperado", "primaria": "b", "fallos_previos": 2}

@@ -1,19 +1,23 @@
 package com.panaderia.identity.config
 
 import com.nimbusds.jose.jwk.RSAKey
-import org.slf4j.LoggerFactory
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.PosixFilePermissions
 import java.security.KeyPairGenerator
 import java.security.interfaces.RSAPrivateKey
 import java.security.interfaces.RSAPublicKey
 import java.util.Base64
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 @ConfigurationProperties(prefix = "identity.jwt")
 class JwtProperties {
@@ -26,30 +30,55 @@ class JwtProperties {
 }
 
 /**
- * Carga el par RSA de desarrollo desde el volumen `identity_keys`.
- * Si los archivos no existen (o no se pueden leer) genera un par nuevo y lo
- * intenta persistir. En producción las claves se montan como secreto.
+ * Carga el par RSA desde el volumen compartido. La inicialización se bloquea
+ * entre hilos y procesos para que activo y standby no generen pares distintos.
  */
 @Configuration
 @EnableConfigurationProperties(JwtProperties::class)
 class JwtConfig {
-    private val log = LoggerFactory.getLogger(JwtConfig::class.java)
-
     @Bean
     fun rsaKey(properties: JwtProperties): RSAKey = loadOrCreate(properties)
 
     private fun loadOrCreate(properties: JwtProperties): RSAKey {
-        val privatePath = Path.of(properties.privateKeyPath)
-        val publicPath = Path.of(properties.publicKeyPath)
+        val privatePath = Path.of(properties.privateKeyPath).toAbsolutePath().normalize()
+        val publicPath = Path.of(properties.publicKeyPath).toAbsolutePath().normalize()
+        val lockPath = privatePath.resolveSibling("${privatePath.fileName}.lock")
+        Files.createDirectories(lockPath.parent)
 
-        if (Files.exists(privatePath) && Files.exists(publicPath)) {
-            runCatching {
-                val pem = Files.readString(privatePath) + "\n" + Files.readString(publicPath)
-                val parsed = RSAKey.parseFromPEMEncodedObjects(pem) as RSAKey
-                return withKeyId(parsed)
-            }.onFailure {
-                log.warn("No se pudieron leer las claves JWT; se genera un par nuevo: {}", it.message)
+        return processLocks.computeIfAbsent(lockPath) { ReentrantLock() }.withLock {
+            FileChannel.open(lockPath, StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { channel ->
+                channel.lock().use {
+                    loadOrCreateLocked(privatePath, publicPath)
+                }
             }
+        }
+    }
+
+    private fun loadOrCreateLocked(privatePath: Path, publicPath: Path): RSAKey {
+        val privateExists = Files.exists(privatePath)
+        val publicExists = Files.exists(publicPath)
+
+        if (privateExists != publicExists) {
+            throw IllegalStateException(
+                "Incomplete JWT key pair at $privatePath and $publicPath; restore both keys before starting Identity.",
+            )
+        }
+
+        if (privateExists) {
+            val parsed = try {
+                RSAKey.parseFromPEMEncodedObjects(Files.readString(privatePath)) as RSAKey
+            } catch (ex: Exception) {
+                throw IllegalStateException("Could not load the persisted JWT private key.", ex)
+            }
+            val persistedPublic = try {
+                RSAKey.parseFromPEMEncodedObjects(Files.readString(publicPath)) as RSAKey
+            } catch (ex: Exception) {
+                throw IllegalStateException("Could not load the persisted JWT public key.", ex)
+            }
+            if (parsed.toRSAPublicKey() != persistedPublic.toRSAPublicKey()) {
+                throw IllegalStateException("The persisted JWT public and private keys do not match.")
+            }
+            return withKeyId(parsed)
         }
 
         val generator = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }
@@ -81,12 +110,20 @@ class JwtConfig {
     }
 
     private fun writeKey(path: Path, content: String) {
+        Files.createDirectories(path.parent)
+        val temporaryPath = Files.createTempFile(path.parent, "${path.fileName}.", ".tmp")
         try {
-            path.parent?.let { Files.createDirectories(it) }
-            Files.writeString(path, content, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING)
-            runCatching { Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rw-------")) }
-        } catch (ex: Exception) {
-            log.warn("No se pudo persistir la clave JWT en {}: {}. Se usará en memoria.", path, ex.message)
+            Files.writeString(temporaryPath, content, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)
+            if (Files.getFileStore(path.parent).supportsFileAttributeView("posix")) {
+                Files.setPosixFilePermissions(temporaryPath, PosixFilePermissions.fromString("rw-------"))
+            }
+            Files.move(temporaryPath, path, StandardCopyOption.ATOMIC_MOVE)
+        } finally {
+            Files.deleteIfExists(temporaryPath)
         }
+    }
+
+    private companion object {
+        val processLocks = ConcurrentHashMap<Path, ReentrantLock>()
     }
 }

@@ -1,0 +1,25 @@
+Lab 6 - Parte A: auto-reparacion y escalado
+Fecha: 2026-12-13 (hora local UTC-05:00)
+
+Estado antes de la prueba
+- Deployment pilosia-gateway: 2/2 replicas listas.
+- Deployment pilosia-gateway-cold: 0/0 replicas.
+- Service pilosia-gateway: dos endpoints principales.
+- Sonda in-cluster: pilosia-gateway-probe-20261213183424069.
+
+Auto-reparacion
+- 2026-12-13T18:34:25.1259005-05:00: se elimino el Pod
+  pilosia-gateway-c77bb875b-jj7tj.
+- Kubernetes creo el reemplazo pilosia-gateway-c77bb875b-hhlc5.
+- El rollout regreso a 2/2 en 0.80 s.
+- Durante la sonda de 40 muestras no hubo fallas HTTP: 40/40 respuestas 200.
+- El CSV completo es gateway-probe-lifecycle-20261213-183422.csv.
+
+Escalado
+- 2026-12-13T18:34:26.1810879-05:00: se solicito escalar a 3.
+- El Deployment llego a 3/3; se observaron tres Pods listos.
+- 2026-12-13T18:34:27.1761416-05:00: se solicito volver a 2.
+- Tras converger el controlador, el estado final fue 2/2 y dos endpoints.
+- El Deployment Cold Spare permanecio en 0/0.
+
+El clúster de prueba es Docker Desktop Kubernetes de un solo nodo.

@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity-postgres
+  labels:
+    app: identity-postgres
+spec:
+  type: ClusterIP
+  selector:
+    app: identity-postgres
+  ports:
+    - name: pg
+      port: 5432
+      targetPort: pg

@@ -1,0 +1,28 @@
+{
+  "inicio_carga": "2026-12-14T23:42:21.326+00:00",
+  "fin_carga": "2026-12-14T23:43:52.841+00:00",
+  "usuarios_virtuales": 20,
+  "primaria_inicial": "bd-pedidos-a",
+  "primaria_final": "bd-pedidos-b",
+  "falla_inyectada": "2026-12-14T23:43:01.339+00:00",
+  "intentos_http": 884,
+  "pedidos_confirmados_al_cliente": 741,
+  "pedidos_abandonados_tras_reintentos": 5,
+  "respuestas_replay_idempotente": 3,
+  "claves_confirmadas_presentes_en_bd": 741,
+  "pedidos_perdidos": 0,
+  "claves_perdidas": [],
+  "intentos_fallidos_despues_de_la_falla": 143,
+  "status_fallidos": [
+    "0",
+    "429",
+    "503"
+  ],
+  "primer_intento_fallido": "2026-12-14T23:43:01.855+00:00",
+  "ultimo_intento_fallido": "2026-12-14T23:43:37.079+00:00",
+  "ventana_de_errores_s": 35.74,
+  "primera_respuesta_exitosa_tras_ventana": "2026-12-14T23:43:37.359+00:00",
+  "confirmados_en_ventana_falla_+-15s": 206,
+  "perdidos_en_ventana": 0,
+  "porcentaje_perdido_en_ventana": 0.0
+}

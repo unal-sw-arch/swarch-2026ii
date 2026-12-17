@@ -82,9 +82,12 @@ export const getMenuOpciones = async () => {
   return response.data;
 };
 
-// Petición para crear una nueva orden en el Gestor de Pedidos
-export const createOrder = async (orderData) => {
-  const response = await api.post('/pedidos/crearOrden', orderData);
+// Petición para crear una nueva orden en el Gestor de Pedidos.
+// idempotencyKey: la misma clave en todos los reintentos del mismo pedido, para que el
+// Gestor de Pedidos no lo duplique si el primer intento sí alcanzó a guardarse (Lab 6).
+export const createOrder = async (orderData, idempotencyKey) => {
+  const headers = idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {};
+  const response = await api.post('/pedidos/crearOrden', orderData, { headers });
   return response.data;
 };
 

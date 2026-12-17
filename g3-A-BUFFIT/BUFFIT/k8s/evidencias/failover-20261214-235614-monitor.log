@@ -1,0 +1,663 @@
+{"ts": "2026-12-14T23:51:42.939+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 23.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:51:43.942+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 26.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:51:44.934+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 17.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:51:44.952+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:51:45.944+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 27.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:51:46.942+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 25.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:51:47.949+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 29.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:51:48.971+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 51.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:51:49.955+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 30.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:51:50.037+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:51:50.956+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 29.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:51:51.954+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 27.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:51:52.946+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 19.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:51:53.938+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:51:54.959+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 30.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:51:55.059+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:51:55.939+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:51:56.949+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 20.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:51:57.943+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 14.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:51:58.940+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:51:59.941+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:51:59.953+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:52:00.938+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:01.938+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:02.938+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 9.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:03.941+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:04.960+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 32.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:04.984+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:52:05.945+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 16.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:06.944+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 15.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:07.940+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:08.943+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 14.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:09.941+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:09.951+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:52:10.940+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:11.948+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 18.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:12.941+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:13.941+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:14.972+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 42.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:15.066+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:52:15.961+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 30.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:16.949+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 19.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:17.947+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 17.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:18.945+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 14.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:19.987+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 56.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:20.000+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:52:20.951+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 20.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:21.942+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:22.942+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:23.945+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:24.971+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 39.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:24.999+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:52:25.960+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 24.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:26.955+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 18.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:27.948+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:28.947+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:29.947+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:29.958+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:52:30.945+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:31.948+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:32.947+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:33.945+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:34.968+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 33.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:35.000+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:52:35.964+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 28.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:36.958+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 22.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:37.963+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 27.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:38.946+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:39.946+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:39.957+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:52:40.947+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:41.949+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:42.963+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 26.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:43.946+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:44.971+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 34.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:45.000+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:52:45.948+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:46.959+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 22.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:47.947+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:48.948+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:49.948+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:49.959+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:52:50.949+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:51.948+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:52.950+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:53.952+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 14.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:54.985+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 34.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:55.019+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:52:55.964+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:56.966+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 15.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:57.964+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:58.963+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:59.961+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:52:59.973+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:53:00.960+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:01.960+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:02.960+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:03.979+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 29.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:04.977+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 27.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:04.999+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:53:05.975+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 20.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:06.976+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 21.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:07.967+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:08.965+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 9.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:09.969+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:09.980+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:53:10.967+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:11.970+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:12.968+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:13.967+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:14.981+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 24.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:15.016+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:53:15.968+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:16.976+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 19.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:17.970+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:18.968+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:19.968+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:19.979+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:53:20.971+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:21.972+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 14.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:22.972+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:23.972+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:24.987+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 28.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:25.008+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:53:25.971+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:26.978+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 19.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:27.971+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:28.975+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 15.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:29.974+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 14.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:29.990+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:53:30.970+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:31.971+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:32.970+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:33.978+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 18.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:34.981+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 22.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:35.050+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:53:35.973+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:36.976+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 16.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:37.979+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 19.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:38.971+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:39.989+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 29.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:40.016+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:53:40.973+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:41.972+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:42.972+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:43.973+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:44.995+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 34.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:45.073+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:53:45.973+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:46.981+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 19.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:47.975+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:48.974+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:49.977+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 14.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:49.990+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:53:50.972+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:51.974+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:52.973+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:53.976+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:54.984+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 21.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:55.002+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:53:55.976+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:56.980+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 16.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:57.975+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:58.976+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:59.974+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 9.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:53:59.985+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:54:00.972+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:01.974+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:02.977+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 15.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:03.975+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:04.993+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 29.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:05.014+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:54:05.975+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:06.981+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 17.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:07.975+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:08.975+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:09.977+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:09.988+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:54:10.977+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:11.977+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:12.977+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:13.979+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 14.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:15.009+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 43.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:15.036+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:54:15.982+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 16.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:16.989+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 23.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:17.976+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:18.977+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:19.980+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 14.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:19.992+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:54:20.977+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:21.980+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:22.982+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 15.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:23.981+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:24.990+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 22.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:25.013+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:54:25.981+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:26.990+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 21.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:27.979+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:28.983+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 14.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:29.981+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:29.992+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:54:30.977+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:31.983+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 15.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:32.979+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:33.978+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:34.984+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 16.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:35.004+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:54:35.978+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:36.983+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 15.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:37.980+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:38.987+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 18.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:39.979+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 9.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:39.989+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:54:40.984+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 14.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:41.981+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:42.983+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:43.981+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:45.009+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 39.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:54:45.031+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001C80", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:54:45.982+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 10.9}]}
+{"ts": "2026-12-14T23:54:46.992+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 22.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 10.9}]}
+{"ts": "2026-12-14T23:54:47.988+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 17.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 10.9}]}
+{"ts": "2026-12-14T23:54:48.982+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 10.9}]}
+{"ts": "2026-12-14T23:54:49.984+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 10.9}]}
+{"ts": "2026-12-14T23:54:49.994+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001D30", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:54:50.985+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 10.9}]}
+{"ts": "2026-12-14T23:54:51.984+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 10.9}]}
+{"ts": "2026-12-14T23:54:52.981+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 9.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 3.2}]}
+{"ts": "2026-12-14T23:54:53.982+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 3.2}]}
+{"ts": "2026-12-14T23:54:55.015+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 43.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 3.2}]}
+{"ts": "2026-12-14T23:54:55.042+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001D68", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:54:55.987+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 14.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 3.2}]}
+{"ts": "2026-12-14T23:54:56.987+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 14.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 3.2}]}
+{"ts": "2026-12-14T23:54:57.983+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 3.2}]}
+{"ts": "2026-12-14T23:54:58.988+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 14.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 3.2}]}
+{"ts": "2026-12-14T23:54:59.988+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 14.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 3.2}]}
+{"ts": "2026-12-14T23:55:00.000+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001D68", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:55:00.983+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 3.2}]}
+{"ts": "2026-12-14T23:55:01.982+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 3.2}]}
+{"ts": "2026-12-14T23:55:02.982+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:03.986+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 14.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:05.009+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 37.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:05.035+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001D68", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:55:06.025+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 53.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:07.013+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 40.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:07.984+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:08.983+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:09.983+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:09.995+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001D68", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:55:10.984+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:11.985+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:12.984+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:13.983+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:15.005+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 31.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:15.022+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001D68", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:55:15.984+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:16.989+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 15.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:17.992+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 18.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:18.987+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:19.988+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 14.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:20.000+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001D68", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:55:20.993+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 18.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:21.986+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:22.986+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:23.988+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:25.005+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 30.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:25.093+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001D68", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:55:26.008+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 32.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:26.999+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 24.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:27.990+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 14.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:28.998+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 22.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:29.987+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:29.999+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001D68", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:55:31.040+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 66.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:31.991+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 16.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:32.986+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:33.989+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 14.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:34.996+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 21.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:35.024+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001D68", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:55:35.986+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:37.000+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 24.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:37.986+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:38.987+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:39.986+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:39.997+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001D68", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:55:40.988+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:41.988+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:42.987+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:43.988+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:44.998+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 20.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:45.024+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001D68", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:55:45.993+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 16.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:46.998+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 21.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:47.988+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:48.990+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:50.005+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 27.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:50.028+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001D68", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:55:50.989+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:51.990+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:52.989+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:53.990+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:55.001+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 22.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:55.045+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001D68", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:55:55.990+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:56.994+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 15.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:57.992+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:59.016+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 36.9, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:55:59.990+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:56:00.001+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001D68", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:56:00.988+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 10.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:56:01.994+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 16.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:56:02.995+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 17.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:56:04.000+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 21.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:56:05.018+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 26.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:56:05.036+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001D68", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:56:06.038+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 27.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:56:07.032+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 20.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:56:08.030+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 19.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:56:09.027+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 15.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:56:10.040+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 28.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:56:10.067+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001D68", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:56:11.058+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 46.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:56:12.029+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 16.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:56:13.024+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:56:14.025+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 12.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:56:15.092+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 78.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:56:15.130+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7001D68", "last_replayed_tx": null, "orders": 1793}
+{"ts": "2026-12-14T23:56:17.196+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 1175.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:56:17.224+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 27.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:56:18.312+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 1240, "replay_lag_ms": 6.4}]}
+{"ts": "2026-12-14T23:56:19.314+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 15.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 6.8}]}
+{"ts": "2026-12-14T23:56:20.403+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 105.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 1.9}]}
+{"ts": "2026-12-14T23:56:20.472+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7032F38", "last_replayed_tx": "2026-12-14T23:56:19.986599+00:00", "orders": 1813}
+{"ts": "2026-12-14T23:56:21.440+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 59.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 1.9}]}
+{"ts": "2026-12-14T23:56:22.396+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 15.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 1.9}]}
+{"ts": "2026-12-14T23:56:23.532+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 147.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:56:24.418+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 33.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 2.1}]}
+{"ts": "2026-12-14T23:56:25.437+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 48.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 2000, "replay_lag_ms": 31.0}]}
+{"ts": "2026-12-14T23:56:25.500+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7037E78", "last_replayed_tx": "2026-12-14T23:56:25.318344+00:00", "orders": 1837}
+{"ts": "2026-12-14T23:56:26.791+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 397.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 24.3}]}
+{"ts": "2026-12-14T23:56:27.435+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 37.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 840, "replay_lag_ms": 17.2}]}
+{"ts": "2026-12-14T23:56:28.515+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 96.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 9.6}]}
+{"ts": "2026-12-14T23:56:29.485+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 66.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 13.6}]}
+{"ts": "2026-12-14T23:56:30.471+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 46.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 6.9}]}
+{"ts": "2026-12-14T23:56:30.511+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7040C60", "last_replayed_tx": "2026-12-14T23:56:30.034330+00:00", "orders": 1879}
+{"ts": "2026-12-14T23:56:31.474+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 53.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 7.4}]}
+{"ts": "2026-12-14T23:56:32.455+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 34.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 4.5}]}
+{"ts": "2026-12-14T23:56:33.452+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 30.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 5.3}]}
+{"ts": "2026-12-14T23:56:34.437+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 15.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 1.6}]}
+{"ts": "2026-12-14T23:56:35.435+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 13.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 2.3}]}
+{"ts": "2026-12-14T23:56:35.452+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/70506F8", "last_replayed_tx": "2026-12-14T23:56:35.275036+00:00", "orders": 1928}
+{"ts": "2026-12-14T23:56:36.437+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 14.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 1.9}]}
+{"ts": "2026-12-14T23:56:37.439+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 16.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 1.9}]}
+{"ts": "2026-12-14T23:56:38.437+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 14.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 2.6}]}
+{"ts": "2026-12-14T23:56:39.850+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 26.5, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 3.6}]}
+{"ts": "2026-12-14T23:56:40.868+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 44.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 5.4}]}
+{"ts": "2026-12-14T23:56:40.894+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/7051D48", "last_replayed_tx": "2026-12-14T23:56:39.356019+00:00", "orders": 1935}
+{"ts": "2026-12-14T23:56:42.425+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 19.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 284.2}]}
+{"ts": "2026-12-14T23:56:43.422+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 16.2, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 284.2}]}
+{"ts": "2026-12-14T23:56:44.417+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 816, "replay_lag_ms": 5.1}]}
+{"ts": "2026-12-14T23:56:45.791+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 379.4, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 9024, "replay_lag_ms": 2.2}]}
+{"ts": "2026-12-14T23:56:46.432+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 21.0, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 2.4}]}
+{"ts": "2026-12-14T23:56:46.456+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/70595F8", "last_replayed_tx": "2026-12-14T23:56:46.132877+00:00", "orders": 1963}
+{"ts": "2026-12-14T23:56:47.426+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 14.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 120, "replay_lag_ms": 2.1}]}
+{"ts": "2026-12-14T23:56:48.712+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 29.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 3.9}]}
+{"ts": "2026-12-14T23:56:50.257+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 318.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:56:50.988+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 48.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 17.8}]}
+{"ts": "2026-12-14T23:56:52.636+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 626.3, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 3.0}]}
+{"ts": "2026-12-14T23:56:52.656+00:00", "event": "estado_replica", "replica": "b", "in_recovery": true, "replay_lsn": "0/705DCB0", "last_replayed_tx": "2026-12-14T23:56:51.829766+00:00", "orders": 1985}
+{"ts": "2026-12-14T23:56:53.080+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 69.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 38.9}]}
+{"ts": "2026-12-14T23:56:54.036+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 25.6, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 2.6}]}
+{"ts": "2026-12-14T23:56:55.047+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 28.1, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 16.9}]}
+{"ts": "2026-12-14T23:56:58.425+00:00", "event": "heartbeat_fallido", "primaria": "a", "fallos": 1, "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: timeout expired"}
+{"ts": "2026-12-14T23:56:58.474+00:00", "event": "heartbeat_fallido", "primaria": "a", "fallos": 2, "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connection"}
+{"ts": "2026-12-14T23:56:59.462+00:00", "event": "heartbeat_fallido", "primaria": "a", "fallos": 3, "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connection"}
+{"ts": "2026-12-14T23:56:59.466+00:00", "event": "confirmacion_fallida", "primaria": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connection"}
+{"ts": "2026-12-14T23:56:59.466+00:00", "event": "DETECCION_falla_primaria", "primaria": "a", "fallos": 3, "primer_fallo": "2026-12-14T23:56:58.424+00:00"}
+{"ts": "2026-12-14T23:57:00.533+00:00", "event": "replica_antes_de_promover", "replica": "b", "in_recovery": true, "replay_lsn": "0/7062280", "last_replayed_tx": "2026-12-14T23:56:55.307706+00:00", "orders": 2001}
+{"ts": "2026-12-14T23:57:27.812+00:00", "event": "PROMOCION", "replica": "b", "resultado": "promovida"}
+{"ts": "2026-12-14T23:57:48.032+00:00", "event": "RECONFIGURACION_service", "service": "db-pedidos", "nueva_primaria": "b"}
+{"ts": "2026-12-14T23:57:48.331+00:00", "event": "FAILOVER_completo", "nueva_primaria": "b", "acepta_escrituras": true, "duracion_desde_primer_fallo_s": 49.823}
+{"ts": "2026-12-14T23:57:48.354+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 22.7, "replicacion": []}
+{"ts": "2026-12-14T23:57:49.351+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 19.4, "replicacion": []}
+{"ts": "2026-12-14T23:57:50.344+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.6, "replicacion": []}
+{"ts": "2026-12-14T23:57:51.343+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.8, "replicacion": []}
+{"ts": "2026-12-14T23:57:51.344+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:57:52.348+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 15.5, "replicacion": []}
+{"ts": "2026-12-14T23:57:53.351+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 18.5, "replicacion": []}
+{"ts": "2026-12-14T23:57:54.344+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.1, "replicacion": []}
+{"ts": "2026-12-14T23:57:55.343+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.2, "replicacion": []}
+{"ts": "2026-12-14T23:57:56.344+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.8, "replicacion": []}
+{"ts": "2026-12-14T23:57:56.345+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:57:57.344+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.5, "replicacion": []}
+{"ts": "2026-12-14T23:57:58.376+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 42.4, "replicacion": []}
+{"ts": "2026-12-14T23:57:59.518+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 154.5, "replicacion": []}
+{"ts": "2026-12-14T23:58:00.407+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 43.3, "replicacion": []}
+{"ts": "2026-12-14T23:58:01.427+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 64.8, "replicacion": []}
+{"ts": "2026-12-14T23:58:01.429+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:58:02.475+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 112.4, "replicacion": []}
+{"ts": "2026-12-14T23:58:03.375+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 12.3, "replicacion": []}
+{"ts": "2026-12-14T23:58:04.378+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 15.5, "replicacion": []}
+{"ts": "2026-12-14T23:58:05.422+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 59.3, "replicacion": []}
+{"ts": "2026-12-14T23:58:06.373+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.6, "replicacion": []}
+{"ts": "2026-12-14T23:58:06.374+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:58:07.374+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.5, "replicacion": []}
+{"ts": "2026-12-14T23:58:08.375+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.3, "replicacion": []}
+{"ts": "2026-12-14T23:58:09.385+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 21.9, "replicacion": []}
+{"ts": "2026-12-14T23:58:10.505+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 141.8, "replicacion": []}
+{"ts": "2026-12-14T23:58:11.376+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 12.7, "replicacion": []}
+{"ts": "2026-12-14T23:58:11.377+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:58:12.376+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 12.1, "replicacion": []}
+{"ts": "2026-12-14T23:58:13.383+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 19.4, "replicacion": []}
+{"ts": "2026-12-14T23:58:14.375+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.3, "replicacion": []}
+{"ts": "2026-12-14T23:58:15.377+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 13.0, "replicacion": []}
+{"ts": "2026-12-14T23:58:16.376+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.6, "replicacion": []}
+{"ts": "2026-12-14T23:58:16.377+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:58:17.378+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 13.6, "replicacion": []}
+{"ts": "2026-12-14T23:58:18.379+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 13.9, "replicacion": []}
+{"ts": "2026-12-14T23:58:19.381+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 15.9, "replicacion": []}
+{"ts": "2026-12-14T23:58:20.396+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 30.7, "replicacion": []}
+{"ts": "2026-12-14T23:58:21.394+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 28.4, "replicacion": []}
+{"ts": "2026-12-14T23:58:21.395+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:58:22.387+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 21.1, "replicacion": []}
+{"ts": "2026-12-14T23:58:23.378+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 12.2, "replicacion": []}
+{"ts": "2026-12-14T23:58:24.378+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 12.3, "replicacion": []}
+{"ts": "2026-12-14T23:58:25.381+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 15.3, "replicacion": []}
+{"ts": "2026-12-14T23:58:26.377+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.5, "replicacion": []}
+{"ts": "2026-12-14T23:58:26.378+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:58:27.378+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.8, "replicacion": []}
+{"ts": "2026-12-14T23:58:28.380+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 13.4, "replicacion": []}
+{"ts": "2026-12-14T23:58:29.382+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 14.9, "replicacion": []}
+{"ts": "2026-12-14T23:58:30.414+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 46.6, "replicacion": []}
+{"ts": "2026-12-14T23:58:31.376+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.1, "replicacion": []}
+{"ts": "2026-12-14T23:58:31.377+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:58:32.377+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.2, "replicacion": []}
+{"ts": "2026-12-14T23:58:33.381+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 15.6, "replicacion": []}
+{"ts": "2026-12-14T23:58:34.384+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 18.4, "replicacion": []}
+{"ts": "2026-12-14T23:58:35.376+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.1, "replicacion": []}
+{"ts": "2026-12-14T23:58:36.381+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 14.5, "replicacion": []}
+{"ts": "2026-12-14T23:58:36.382+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:58:37.378+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.7, "replicacion": []}
+{"ts": "2026-12-14T23:58:38.377+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.5, "replicacion": []}
+{"ts": "2026-12-14T23:58:39.383+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 15.7, "replicacion": []}
+{"ts": "2026-12-14T23:58:40.385+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 18.3, "replicacion": []}
+{"ts": "2026-12-14T23:58:41.378+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.3, "replicacion": []}
+{"ts": "2026-12-14T23:58:41.379+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:58:42.379+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.5, "replicacion": []}
+{"ts": "2026-12-14T23:58:43.378+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.7, "replicacion": []}
+{"ts": "2026-12-14T23:58:44.379+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.4, "replicacion": []}
+{"ts": "2026-12-14T23:58:45.381+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 13.1, "replicacion": []}
+{"ts": "2026-12-14T23:58:46.380+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.4, "replicacion": []}
+{"ts": "2026-12-14T23:58:46.381+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:58:47.380+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.8, "replicacion": []}
+{"ts": "2026-12-14T23:58:48.387+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 18.8, "replicacion": []}
+{"ts": "2026-12-14T23:58:49.389+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 20.3, "replicacion": []}
+{"ts": "2026-12-14T23:58:50.389+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 20.1, "replicacion": []}
+{"ts": "2026-12-14T23:58:51.380+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.0, "replicacion": []}
+{"ts": "2026-12-14T23:58:51.381+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:58:52.381+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.2, "replicacion": []}
+{"ts": "2026-12-14T23:58:53.380+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.6, "replicacion": []}
+{"ts": "2026-12-14T23:58:54.382+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 12.0, "replicacion": []}
+{"ts": "2026-12-14T23:58:55.381+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.4, "replicacion": []}
+{"ts": "2026-12-14T23:58:56.381+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.4, "replicacion": []}
+{"ts": "2026-12-14T23:58:56.381+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:58:57.382+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.5, "replicacion": []}
+{"ts": "2026-12-14T23:58:58.382+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.1, "replicacion": []}
+{"ts": "2026-12-14T23:58:59.385+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 13.7, "replicacion": []}
+{"ts": "2026-12-14T23:59:00.403+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 31.9, "replicacion": []}
+{"ts": "2026-12-14T23:59:01.380+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.1, "replicacion": []}
+{"ts": "2026-12-14T23:59:01.381+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:59:02.389+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 19.6, "replicacion": []}
+{"ts": "2026-12-14T23:59:03.381+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.3, "replicacion": []}
+{"ts": "2026-12-14T23:59:04.381+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.6, "replicacion": []}
+{"ts": "2026-12-14T23:59:05.382+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 12.3, "replicacion": []}
+{"ts": "2026-12-14T23:59:06.381+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.9, "replicacion": []}
+{"ts": "2026-12-14T23:59:06.382+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:59:07.381+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.5, "replicacion": []}
+{"ts": "2026-12-14T23:59:08.382+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.7, "replicacion": []}
+{"ts": "2026-12-14T23:59:09.388+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 17.5, "replicacion": []}
+{"ts": "2026-12-14T23:59:10.384+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 13.2, "replicacion": []}
+{"ts": "2026-12-14T23:59:11.385+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 13.9, "replicacion": []}
+{"ts": "2026-12-14T23:59:11.386+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:59:12.385+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 14.3, "replicacion": []}
+{"ts": "2026-12-14T23:59:13.386+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 15.2, "replicacion": []}
+{"ts": "2026-12-14T23:59:14.383+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.0, "replicacion": []}
+{"ts": "2026-12-14T23:59:15.384+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 12.3, "replicacion": []}
+{"ts": "2026-12-14T23:59:16.433+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 60.9, "replicacion": []}
+{"ts": "2026-12-14T23:59:16.434+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:59:17.383+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.6, "replicacion": []}
+{"ts": "2026-12-14T23:59:18.384+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.2, "replicacion": []}
+{"ts": "2026-12-14T23:59:19.394+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 21.1, "replicacion": []}
+{"ts": "2026-12-14T23:59:20.421+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 47.2, "replicacion": []}
+{"ts": "2026-12-14T23:59:21.392+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 18.1, "replicacion": []}
+{"ts": "2026-12-14T23:59:21.394+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:59:22.387+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 12.8, "replicacion": []}
+{"ts": "2026-12-14T23:59:23.389+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 14.7, "replicacion": []}
+{"ts": "2026-12-14T23:59:24.388+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 13.0, "replicacion": []}
+{"ts": "2026-12-14T23:59:25.386+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.0, "replicacion": []}
+{"ts": "2026-12-14T23:59:26.392+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 16.7, "replicacion": []}
+{"ts": "2026-12-14T23:59:26.393+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:59:27.390+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 14.5, "replicacion": []}
+{"ts": "2026-12-14T23:59:28.395+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 19.2, "replicacion": []}
+{"ts": "2026-12-14T23:59:29.398+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 22.5, "replicacion": []}
+{"ts": "2026-12-14T23:59:30.396+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 20.5, "replicacion": []}
+{"ts": "2026-12-14T23:59:31.392+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 17.8, "replicacion": []}
+{"ts": "2026-12-14T23:59:31.394+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:59:32.384+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.0, "replicacion": []}
+{"ts": "2026-12-14T23:59:33.399+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 24.2, "replicacion": []}
+{"ts": "2026-12-14T23:59:34.388+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 13.3, "replicacion": []}
+{"ts": "2026-12-14T23:59:35.385+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.1, "replicacion": []}
+{"ts": "2026-12-14T23:59:36.386+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.6, "replicacion": []}
+{"ts": "2026-12-14T23:59:36.387+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:59:37.385+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.1, "replicacion": []}
+{"ts": "2026-12-14T23:59:38.386+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.3, "replicacion": []}
+{"ts": "2026-12-14T23:59:39.391+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 15.9, "replicacion": []}
+{"ts": "2026-12-14T23:59:40.428+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 51.1, "replicacion": []}
+{"ts": "2026-12-14T23:59:41.416+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 39.0, "replicacion": []}
+{"ts": "2026-12-14T23:59:41.418+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:59:42.387+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.4, "replicacion": []}
+{"ts": "2026-12-14T23:59:43.389+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.6, "replicacion": []}
+{"ts": "2026-12-14T23:59:44.389+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.7, "replicacion": []}
+{"ts": "2026-12-14T23:59:45.388+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.8, "replicacion": []}
+{"ts": "2026-12-14T23:59:46.393+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 15.4, "replicacion": []}
+{"ts": "2026-12-14T23:59:46.394+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:59:47.397+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 19.6, "replicacion": []}
+{"ts": "2026-12-14T23:59:48.389+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.7, "replicacion": []}
+{"ts": "2026-12-14T23:59:49.407+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 27.7, "replicacion": []}
+{"ts": "2026-12-14T23:59:50.533+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 139.2, "replicacion": []}
+{"ts": "2026-12-14T23:59:51.427+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 33.3, "replicacion": []}
+{"ts": "2026-12-14T23:59:51.428+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:59:52.420+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 26.4, "replicacion": []}
+{"ts": "2026-12-14T23:59:53.480+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 38.1, "replicacion": []}
+{"ts": "2026-12-14T23:59:54.457+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 14.9, "replicacion": []}
+{"ts": "2026-12-14T23:59:55.457+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 15.2, "replicacion": []}
+{"ts": "2026-12-14T23:59:56.463+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 21.4, "replicacion": []}
+{"ts": "2026-12-14T23:59:56.465+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-14T23:59:57.478+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 35.6, "replicacion": []}
+{"ts": "2026-12-14T23:59:58.455+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 12.8, "replicacion": []}
+{"ts": "2026-12-14T23:59:59.476+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 33.5, "replicacion": []}
+{"ts": "2026-12-15T00:00:00.461+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 18.8, "replicacion": []}
+{"ts": "2026-12-15T00:00:01.468+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 27.3, "replicacion": []}
+{"ts": "2026-12-15T00:00:01.561+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-15T00:00:02.466+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 25.7, "replicacion": []}
+{"ts": "2026-12-15T00:00:03.470+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 29.4, "replicacion": []}
+{"ts": "2026-12-15T00:00:04.487+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 46.3, "replicacion": []}
+{"ts": "2026-12-15T00:00:05.467+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 25.6, "replicacion": []}
+{"ts": "2026-12-15T00:00:06.461+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 19.4, "replicacion": []}
+{"ts": "2026-12-15T00:00:06.462+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-15T00:00:07.474+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 32.4, "replicacion": []}
+{"ts": "2026-12-15T00:00:08.453+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.3, "replicacion": []}
+{"ts": "2026-12-15T00:00:09.466+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 24.5, "replicacion": []}
+{"ts": "2026-12-15T00:00:10.461+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 19.2, "replicacion": []}
+{"ts": "2026-12-15T00:00:11.455+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 12.3, "replicacion": []}
+{"ts": "2026-12-15T00:00:11.456+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-15T00:00:12.454+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.1, "replicacion": []}
+{"ts": "2026-12-15T00:00:13.454+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.4, "replicacion": []}
+{"ts": "2026-12-15T00:00:14.462+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 19.3, "replicacion": []}
+{"ts": "2026-12-15T00:00:15.462+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 18.7, "replicacion": []}
+{"ts": "2026-12-15T00:00:16.454+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.5, "replicacion": []}
+{"ts": "2026-12-15T00:00:16.455+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-15T00:00:17.456+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 12.5, "replicacion": []}
+{"ts": "2026-12-15T00:00:18.454+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.4, "replicacion": []}
+{"ts": "2026-12-15T00:00:19.459+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 15.1, "replicacion": []}
+{"ts": "2026-12-15T00:00:20.454+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.4, "replicacion": []}
+{"ts": "2026-12-15T00:00:21.455+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.2, "replicacion": []}
+{"ts": "2026-12-15T00:00:21.456+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-15T00:00:22.455+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.5, "replicacion": []}
+{"ts": "2026-12-15T00:00:23.457+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 12.9, "replicacion": []}
+{"ts": "2026-12-15T00:00:24.467+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 22.0, "replicacion": []}
+{"ts": "2026-12-15T00:00:25.461+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 16.8, "replicacion": []}
+{"ts": "2026-12-15T00:00:26.463+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 18.5, "replicacion": []}
+{"ts": "2026-12-15T00:00:26.465+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-15T00:00:27.459+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 14.4, "replicacion": []}
+{"ts": "2026-12-15T00:00:28.457+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.8, "replicacion": []}
+{"ts": "2026-12-15T00:00:29.463+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 17.6, "replicacion": []}
+{"ts": "2026-12-15T00:00:30.656+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 15.3, "replicacion": []}
+{"ts": "2026-12-15T00:00:31.653+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 13.9, "replicacion": []}
+{"ts": "2026-12-15T00:00:31.654+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-15T00:00:32.650+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.8, "replicacion": []}
+{"ts": "2026-12-15T00:00:33.649+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.0, "replicacion": []}
+{"ts": "2026-12-15T00:00:34.650+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.8, "replicacion": []}
+{"ts": "2026-12-15T00:00:35.663+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 23.5, "replicacion": []}
+{"ts": "2026-12-15T00:00:36.651+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.2, "replicacion": []}
+{"ts": "2026-12-15T00:00:36.652+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-15T00:00:37.744+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 13.5, "replicacion": []}
+{"ts": "2026-12-15T00:00:38.742+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.7, "replicacion": []}
+{"ts": "2026-12-15T00:00:39.749+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 18.5, "replicacion": []}
+{"ts": "2026-12-15T00:00:40.741+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.5, "replicacion": []}
+{"ts": "2026-12-15T00:00:41.747+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 16.8, "replicacion": []}
+{"ts": "2026-12-15T00:00:41.749+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-15T00:00:42.743+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.7, "replicacion": []}
+{"ts": "2026-12-15T00:00:43.744+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 12.7, "replicacion": []}
+{"ts": "2026-12-15T00:00:44.758+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 26.9, "replicacion": []}
+{"ts": "2026-12-15T00:00:45.757+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 25.2, "replicacion": []}
+{"ts": "2026-12-15T00:00:46.743+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.8, "replicacion": []}
+{"ts": "2026-12-15T00:00:46.744+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-15T00:00:47.743+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.6, "replicacion": []}
+{"ts": "2026-12-15T00:00:48.751+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 18.5, "replicacion": []}
+{"ts": "2026-12-15T00:00:49.752+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 19.4, "replicacion": []}
+{"ts": "2026-12-15T00:00:50.743+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.1, "replicacion": []}
+{"ts": "2026-12-15T00:00:51.743+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.1, "replicacion": []}
+{"ts": "2026-12-15T00:00:51.744+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-15T00:00:52.745+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.5, "replicacion": []}
+{"ts": "2026-12-15T00:00:53.743+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.1, "replicacion": []}
+{"ts": "2026-12-15T00:00:54.763+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 29.8, "replicacion": []}
+{"ts": "2026-12-15T00:00:55.766+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 32.2, "replicacion": []}
+{"ts": "2026-12-15T00:00:56.759+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 25.7, "replicacion": []}
+{"ts": "2026-12-15T00:00:56.761+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-15T00:00:57.748+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 14.5, "replicacion": []}
+{"ts": "2026-12-15T00:00:58.766+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 32.2, "replicacion": []}
+{"ts": "2026-12-15T00:00:59.758+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 24.2, "replicacion": []}
+{"ts": "2026-12-15T00:01:00.761+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 26.2, "replicacion": []}
+{"ts": "2026-12-15T00:01:01.751+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 18.6, "replicacion": []}
+{"ts": "2026-12-15T00:01:01.752+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-15T00:01:02.747+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 14.4, "replicacion": []}
+{"ts": "2026-12-15T00:01:03.750+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 17.8, "replicacion": []}
+{"ts": "2026-12-15T00:01:04.746+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 13.6, "replicacion": []}
+{"ts": "2026-12-15T00:01:05.814+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 81.1, "replicacion": []}
+{"ts": "2026-12-15T00:01:06.765+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 32.2, "replicacion": []}
+{"ts": "2026-12-15T00:01:06.781+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-15T00:01:07.764+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 30.4, "replicacion": []}
+{"ts": "2026-12-15T00:01:08.770+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 36.2, "replicacion": []}
+{"ts": "2026-12-15T00:01:09.782+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 45.4, "replicacion": []}
+{"ts": "2026-12-15T00:01:10.770+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 32.6, "replicacion": []}
+{"ts": "2026-12-15T00:01:11.752+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 15.0, "replicacion": []}
+{"ts": "2026-12-15T00:01:11.753+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-15T00:01:12.751+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 13.2, "replicacion": []}
+{"ts": "2026-12-15T00:01:13.750+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 11.9, "replicacion": []}
+{"ts": "2026-12-15T00:01:14.748+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.5, "replicacion": []}
+{"ts": "2026-12-15T00:01:15.751+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 13.1, "replicacion": []}
+{"ts": "2026-12-15T00:01:16.751+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 12.8, "replicacion": []}
+{"ts": "2026-12-15T00:01:16.752+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-15T00:01:17.776+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 37.7, "replicacion": []}
+{"ts": "2026-12-15T00:01:18.765+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 26.4, "replicacion": []}
+{"ts": "2026-12-15T00:01:19.912+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 172.9, "replicacion": []}
+{"ts": "2026-12-15T00:01:20.982+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 242.6, "replicacion": []}
+{"ts": "2026-12-15T00:01:21.803+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 59.9, "replicacion": []}
+{"ts": "2026-12-15T00:01:21.810+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-15T00:01:22.780+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 36.3, "replicacion": []}
+{"ts": "2026-12-15T00:01:23.777+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 33.3, "replicacion": []}
+{"ts": "2026-12-15T00:01:24.783+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 39.6, "replicacion": []}
+{"ts": "2026-12-15T00:01:25.775+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 31.2, "replicacion": []}
+{"ts": "2026-12-15T00:01:26.761+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 17.3, "replicacion": []}
+{"ts": "2026-12-15T00:01:26.763+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-15T00:01:27.755+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 10.4, "replicacion": []}
+{"ts": "2026-12-15T00:01:28.757+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 12.3, "replicacion": []}
+{"ts": "2026-12-15T00:01:29.784+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 39.0, "replicacion": []}
+{"ts": "2026-12-15T00:01:30.806+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 60.8, "replicacion": []}
+{"ts": "2026-12-15T00:01:31.773+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 30.0, "replicacion": []}
+{"ts": "2026-12-15T00:01:31.775+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-15T00:01:32.767+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 23.8, "replicacion": []}
+{"ts": "2026-12-15T00:01:33.759+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 15.4, "replicacion": []}
+{"ts": "2026-12-15T00:01:34.757+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 13.7, "replicacion": []}
+{"ts": "2026-12-15T00:01:35.761+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 18.0, "replicacion": []}
+{"ts": "2026-12-15T00:01:36.774+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 30.6, "replicacion": []}
+{"ts": "2026-12-15T00:01:36.776+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}
+{"ts": "2026-12-15T00:01:37.765+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 21.1, "replicacion": []}
+{"ts": "2026-12-15T00:01:38.757+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 13.3, "replicacion": []}
+{"ts": "2026-12-15T00:01:39.781+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 36.9, "replicacion": []}
+{"ts": "2026-12-15T00:01:40.775+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 30.8, "replicacion": []}
+{"ts": "2026-12-15T00:01:41.788+00:00", "event": "heartbeat_ok", "primaria": "b", "latencia_ms": 43.8, "replicacion": []}
+{"ts": "2026-12-15T00:01:41.796+00:00", "event": "replica_no_disponible", "replica": "a", "error": "connection to server at \"bd-pedidos-a\" (10.100.211.13), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?"}

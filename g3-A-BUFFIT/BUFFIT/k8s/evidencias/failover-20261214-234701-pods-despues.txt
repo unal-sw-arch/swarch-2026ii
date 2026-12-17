@@ -1,0 +1,3 @@
+NAME           READY   STATUS    RESTARTS   AGE     IP          NODE             NOMINATED NODE   READINESS GATES
+bd-pedidos-a   1/1     Running   0          4m34s   10.1.0.43   docker-desktop   <none>           <none>
+bd-pedidos-b   0/1     Error     0          18m     10.1.0.32   docker-desktop   <none>           <none>

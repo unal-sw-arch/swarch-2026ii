@@ -1,0 +1,19 @@
+Lab 6 - Parte B: activacion manual del Cold Spare
+Fecha: 2026-12-13 (hora local UTC-05:00)
+
+Estado normal observado antes de la prueba: principal 2/2, Cold Spare 0/0,
+Service pilosia-gateway dirigido a role=primary.
+
+Cronologia observada
+- 2026-12-13T18:29:46.6487977-05:00: se escalo el principal a cero replicas.
+- 2026-12-13T18:29:47.2465791-05:00: los endpoints principales quedaron vacios.
+- 2026-12-13T18:29:47.3508035-05:00: se activo el Cold Spare.
+- 2026-12-13T18:29:48.2143546-05:00: se aplico service-cold.yaml.
+- 2026-12-13T18:29:49.8184927-05:00: una solicitud end-to-end al Service tuvo exito.
+- 2026-12-13T18:29:50.1390441-05:00: primera muestra HTTP 200 de la sonda
+  despues de inyectar el fallo; recuperacion medida: 3.49 s.
+
+La sonda registro 56 respuestas HTTP 200 de 57 muestras (98.25 %) y una
+muestra fallida. El fallo consta en gateway-probe-20261213-182925-907.csv:
+2026-12-13T18:29:46.9808539-05:00, status ERROR, elapsed_ms 3147.
+El mecanismo es manual; no se afirma deteccion ni promocion automatica.

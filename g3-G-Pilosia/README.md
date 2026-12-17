@@ -315,12 +315,291 @@ Principales rutas:
 | GET | `/stats/courses` | stats-service | Inscripciones y cancelaciones por asignatura |
 | GET | `/stats/events` | stats-service | Últimos eventos recibidos |
 
+## Lab 6 — Kubernetes y redundancia
+
+Esta guía despliega el API Gateway de Pilosia en Kubernetes y usa un *Cold Spare*
+para demostrar failover. La imagen del Gateway se ejecuta en Kubernetes; los
+servicios de cursos y sus dependencias siguen en Docker Compose. La configuración
+del Gateway apunta al puerto publicado por `courses-lb` en el host de Docker
+Desktop.
+
+### Vista A: Cluster Pattern
+
+```mermaid
+flowchart LR
+    subgraph Cluster["Docker Desktop Kubernetes"]
+        subgraph Node["Node desktop-control-plane (single node)"]
+            Client[Pod sonda temporal] -->|HTTP, DNS pilosia-gateway| Service[Service ClusterIP pilosia-gateway]
+            Service -->|selector role=primary| Primary[Deployment pilosia-gateway]
+            Primary --> Pod1[Pod Gateway 1]
+            Primary --> Pod2[Pod Gateway 2]
+        end
+    end
+    Pod1 -->|HTTP host.docker.internal:8002| LB[courses-lb en Docker Compose]
+    Pod2 -->|HTTP host.docker.internal:8002| LB
+    LB --> Courses[courses-service]
+    Courses --> DB[(courses-db)]
+```
+
+### Vista B: redundancia Cold Spare
+
+```mermaid
+flowchart LR
+    Probe[Pod sonda: GET /api/courses] -->|fallo observado| Operator[Operador, failover manual]
+    Operator -->|escala principal a 0 y activa respaldo| Spare[Deployment cold spare, 0 Pods]
+    Spare --> Ready[Cold spare, 1 Pod listo]
+    Operator -->|kubectl apply service-cold.yaml| Service[Service pilosia-gateway]
+    Service -->|normal: role=primary| Primary[Deployment principal, 2 Pods]
+    Primary --> Courses[Catálogo real de Pilosia]
+    Service -->|failover: role=cold-spare| Ready
+    Ready --> Courses
+```
+
+El Gateway no conserva estado de negocio: al activar el respaldo no hay estado
+propio que replicar. El failover de esta guía es **manual**: primero se activa
+el Deployment de respaldo, se espera a que esté listo y después se cambia el
+selector del Service. Esto es independiente de la auto-reparación de Kubernetes,
+que se prueba borrando un solo Pod del Deployment principal. Se elige *Cold
+Spare* porque el Gateway es stateless y el respaldo no consume recursos mientras
+está en cero réplicas; el costo es el tiempo de arranque y la intervención manual.
+
+### Escenario de confiabilidad (seis partes)
+
+| Elemento | Escenario de Pilosia |
+|---|---|
+| **Fuente** | El operador simula la caída completa del API Gateway principal. |
+| **Estímulo** | Escalar el Deployment principal de 2 réplicas a 0 durante solicitudes periódicas. |
+| **Artefacto** | API Gateway; se protege la consulta real `GET /api/courses`. |
+| **Entorno** | Docker Desktop Kubernetes de un nodo; backend de cursos permanece en Compose; una sonda interna consulta el Service aproximadamente cada segundo. |
+| **Respuesta** | El operador activa el Deployment frío, espera su readiness y aplica `service-cold.yaml` para cambiar el selector del Service. La detección y promoción son manuales. |
+| **Medida/objetivo** | Primera muestra HTTP 200 dentro de 10 s y al menos 95 % de muestras exitosas en una ventana de 60 s. Medir también las solicitudes fallidas. |
+
+El Gateway no tiene estado de negocio y la operación probada es de solo lectura;
+no hay estado del Gateway que sincronizar ni trabajo de escritura que perder.
+La prueba no representa una falla del nodo: las réplicas principal y fría
+comparten el único nodo local.
+
+### Preparación y despliegue
+
+Requisitos: Docker Desktop con Kubernetes habilitado, `docker`, `kubectl` y
+PowerShell. Desde la raíz del proyecto:
+
+1. Levantar en Compose el balanceador de cursos y sus dependencias:
+
+   ```powershell
+   docker compose up -d courses-lb
+   ```
+
+   Compose publica `courses-lb` en el puerto `8002` del host. En Docker Desktop,
+   los Pods acceden al host mediante `host.docker.internal`. Si ese nombre no
+   resuelve desde el clúster, no continúes con la prueba: revisa la conectividad
+   del clúster antes de registrar resultados.
+
+2. Construir la imagen local del Gateway:
+
+   ```powershell
+   docker build -t pilosia/api-gateway:lab6 .\api-gateway
+   ```
+
+3. Aplicar los manifiestos:
+
+   ```powershell
+   kubectl apply -f .\k8s\api-gateway.yaml
+   kubectl rollout status deployment/pilosia-gateway
+   kubectl get deployments,pods,services -o wide
+   kubectl get endpointslice -l kubernetes.io/service-name=pilosia-gateway -o wide
+   ```
+
+   El Deployment principal debe tener `2/2` Pods listos y el Deployment
+   `pilosia-gateway-cold` debe permanecer en `0/0`. El Service es `ClusterIP`.
+   Para una comprobación manual inicial, abrir un *port-forward* en una terminal:
+
+   ```powershell
+   kubectl port-forward service/pilosia-gateway 18080:80
+   ```
+
+   En otra terminal:
+
+   ```powershell
+   Invoke-RestMethod http://localhost:18080/health
+   Invoke-RestMethod http://localhost:18080/api/courses
+   ```
+
+`/health` comprueba que el Gateway responde; `/api/courses` valida además la ruta
+real hasta el catálogo. La *readiness probe* usa esta última ruta.
+`RATE_LIMIT_ENABLED=false` se limita al despliegue de laboratorio para que el
+limitador en memoria independiente de cada réplica no distorsione las medidas.
+El *port-forward* sirve solo para esta comprobación inicial; para medir failover
+se usa el cliente dentro del clúster que consulta el Service por DNS.
+
+### Parte A: auto-reparación y escalado
+
+Registrar el estado inicial y los nombres reales de los Pods:
+
+```powershell
+kubectl get pods -l app=pilosia-gateway,role=primary -o wide
+kubectl get endpointslice -l kubernetes.io/service-name=pilosia-gateway -o wide
+```
+
+Eliminar **un** Pod principal y observar cómo el Deployment repone las dos
+réplicas. Antes de borrarlo, iniciar la sonda en una segunda terminal para
+medir si el catálogo sigue disponible durante la reposición:
+
+```powershell
+.\k8s\probe-gateway.ps1 -DurationSeconds 60
+```
+
+En la terminal de control:
+
+```powershell
+$pod = kubectl get pods -l app=pilosia-gateway,role=primary -o jsonpath='{.items[0].metadata.name}'
+kubectl delete pod $pod
+kubectl get pods -l app=pilosia-gateway,role=primary --watch
+```
+
+Conservar la salida y el CSV de la sonda junto con el retorno a `2/2` Pods
+listos:
+
+```powershell
+kubectl get deployment pilosia-gateway
+```
+
+Demostrar escalado y regresar al estado normal:
+
+```powershell
+kubectl scale deployment/pilosia-gateway --replicas=3
+kubectl rollout status deployment/pilosia-gateway
+kubectl get pods -l app=pilosia-gateway,role=primary -o wide
+kubectl scale deployment/pilosia-gateway --replicas=2
+kubectl rollout status deployment/pilosia-gateway
+```
+
+Las dos réplicas principales son un clúster de tipo **Active/Active**: ambas
+están listas detrás del Service. La reposición del Pod y el escalado demuestran
+la Parte A, no el *Cold Spare* de la Parte B.
+
+### Parte B: prueba de failover Cold Spare
+
+El respaldo debe estar inactivo al comenzar (`0` réplicas). Para obtener una
+traza de solicitudes durante el cambio, iniciar en una terminal la sonda de
+PowerShell y dejarla ejecutándose mientras se realizan los pasos de failover:
+
+```powershell
+.\k8s\probe-gateway.ps1 -DurationSeconds 120
+```
+
+La sonda crea un Pod cliente temporal y consulta `http://pilosia-gateway/api/courses`
+por el DNS del Service con un intervalo nominal de un segundo. Guarda timestamps,
+códigos HTTP, errores y latencias observadas —incluido el tiempo de `kubectl exec`—
+en un CSV nuevo dentro de `k8s\evidence`, y elimina el Pod al terminar. En una
+segunda terminal:
+
+1. Confirmar que el Service apunta a los Pods principales y registrar la hora:
+
+   ```powershell
+   Get-Date -Format o
+   kubectl get endpointslice -l kubernetes.io/service-name=pilosia-gateway -o wide
+   ```
+
+2. Simular la caída total del Gateway principal. Este paso es distinto de borrar
+   un Pod: se escala a cero para que Kubernetes no lo reponga durante esta
+   prueba.
+
+   ```powershell
+   kubectl scale deployment/pilosia-gateway --replicas=0
+   kubectl get endpointslice -l kubernetes.io/service-name=pilosia-gateway -o wide
+   ```
+
+3. Activar el respaldo frío y esperar a que su *readiness probe* confirme que el
+   catálogo real es accesible:
+
+   ```powershell
+   kubectl scale deployment/pilosia-gateway-cold --replicas=1
+   kubectl rollout status deployment/pilosia-gateway-cold
+   kubectl get pods -l app=pilosia-gateway,role=cold-spare -o wide
+   ```
+
+4. Cambiar explícitamente el destino del Service al manifiesto del respaldo y
+   comprobar sus endpoints:
+
+   ```powershell
+   kubectl apply -f .\k8s\service-cold.yaml
+   kubectl get endpointslice -l kubernetes.io/service-name=pilosia-gateway -o wide
+   ```
+
+5. Registrar la hora de la primera respuesta exitosa posterior a la falla y
+   conservar el CSV, los estados de Deployment/Pods/endpoints y la salida de las
+   solicitudes. El tiempo de recuperación se mide desde la orden que detiene el
+   principal hasta la primera respuesta `200` de `/api/courses`. Reportar también
+   cuántas solicitudes fallaron; no asumir disponibilidad continua.
+
+Para regresar al estado normal, primero restaurar y verificar el principal,
+después revertir el Service y finalmente apagar el respaldo:
+
+```powershell
+kubectl scale deployment/pilosia-gateway --replicas=2
+kubectl rollout status deployment/pilosia-gateway
+kubectl apply -f .\k8s\service-primary.yaml
+kubectl scale deployment/pilosia-gateway-cold --replicas=0
+kubectl get deployments,pods -o wide
+kubectl get endpointslice -l kubernetes.io/service-name=pilosia-gateway -o wide
+```
+
+El limitador de solicitudes del Gateway vive en memoria por instancia; por ello
+cada réplica mantiene su propio contador. La prueba desactiva ese limitador para
+medir failover, no para afirmar que exista un límite global distribuido.
+
+### Resultados medidos y evidencia
+
+Resultados observados en Docker Desktop Kubernetes el 13 de diciembre de 2026:
+
+Informe del equipo: [Laboratorio 6 - Pilosia (PDF)](Lab6_Pilosia_Reliability_Report.pdf).
+
+| Prueba | Resultado observado |
+|---|---|
+| Estado normal | Principal `2/2`; Cold Spare `0/0`; Service con dos endpoints principales. |
+| Borrado de Pod | `pilosia-gateway-c77bb875b-jj7tj` eliminado; reemplazo `pilosia-gateway-c77bb875b-hhlc5`; Deployment volvió a `2/2` en 0.80 s. Durante la sonda de 40 muestras se observaron 40 respuestas 200 y ninguna fallida. |
+| Escalado | Se solicitó 3 y se observó `3/3`; después se restauró a `2/2`. |
+| Inyección del fallo Parte B | `2026-12-13T18:29:46.6487977-05:00`; endpoints principales vacíos a las `18:29:47.2465791-05:00`. |
+| Primera muestra 200 tras failover | `2026-12-13T18:29:50.1390441-05:00`. |
+| Tiempo medido de recuperación | 3.49 s desde la inyección hasta la primera muestra exitosa. |
+| Solicitudes durante la ventana de 60 s | 56/57 respuestas 200 (98.25 %); 1 muestra fallida. |
+| Estado final | Service selector `role=primary`; principal `2/2`; Cold Spare `0/0`. |
+
+CSVs y registros de resultados que respaldan las medidas:
+
+- [Sonda de auto-reparación y escalado](k8s/evidence/gateway-probe-lifecycle-20261213-183422.csv)
+- [Registro de auto-reparación y escalado](k8s/evidence/part-a-lifecycle.txt)
+- [Sonda de failover](k8s/evidence/gateway-probe-20261213-182925-907.csv)
+- [Control del failover](k8s/evidence/cold-spare-control-success.txt)
+- [Restauración del estado normal](k8s/evidence/cold-spare-restore.txt)
+
+### Limitaciones y recomendaciones
+
+- El clúster de laboratorio tiene un solo nodo; no tolera una falla del host o del nodo.
+- El failover es manual y requiere que un operador aplique el manifiesto de ruta.
+- Solo se probaron solicitudes de lectura del catálogo; el test no mide escrituras ni carga alta.
+- Los servicios backend y la base de datos siguen en Compose, fuera del clúster.
+
+Recomendaciones para aumentar la confiabilidad de Pilosia:
+
+1. Añadir detección y promoción automatizadas si el tiempo de respuesta manual no cumple el objetivo operativo.
+2. Si el Gateway adquiere estado local, moverlo a un almacén compartido o diseñar replicación explícita antes de escalar o activar respaldos.
+3. Centralizar el rate limit si debe ser global: hoy cada réplica del Gateway conserva contadores independientes en memoria.
+
 ### Estructura del proyecto
 
 ```
 .
 ├── README.md
+├── Lab6_Pilosia_Reliability_Report.pdf
 ├── docker-compose.yml
+├── k8s/
+│   ├── api-gateway.yaml        # principal, Cold Spare y Service
+│   ├── service-cold.yaml       # selector para activar el respaldo
+│   ├── service-primary.yaml    # selector para restaurar el principal
+│   ├── probe-gateway.ps1       # sonda in-cluster y salida CSV
+│   └── evidence/               # resultados medidos del Lab 6
 ├── docs/                       # logo y diagramas (draw.io + PNG)
 ├── frontend/                   # Next.js (SSR)
 │   ├── app/page.jsx            # página que se arma en el servidor

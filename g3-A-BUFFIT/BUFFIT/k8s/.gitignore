@@ -1,0 +1,2 @@
+# Credenciales locales: se crean con "kubectl create secret" (ver README, sección 4)
+01-secretos.yaml

@@ -288,3 +288,17 @@ Cada laboratorio resumido en el alcance de la entrega (MVP3) tiene su guía, su 
 | **Lab 6 — Confiabilidad:** Cluster Pattern en Kubernetes y Warm Spare de Metadata DB | [lab06_reliability/README.md](lab06_reliability/README.md) | `lab06_reliability/k8s/`, `lab06_reliability/failover/`, `streaming_service/src/clients/postgres.client.js` |
 
 El proxy de borde Nginx con TLS que se menciona en el Lab 4 como escenario complementario está en la rama `feat/security-tls-edge` del repositorio del equipo. No forma parte de este despliegue porque cambia los puertos y las URL públicas que usan Studio, HAProxy y el acceso con Google.
+El API Gateway aplica un throttle por capacidad a `/api/recommendations`
+(token bucket de 300 req/s, ráfaga 50, máximo 64 peticiones en curso, `429` con
+`Retry-After`). Consultar [lab05_throttling/README.md](lab05_throttling/README.md)
+para el escenario, los diagramas, la configuración y los resultados, y
+[lab05_throttling/VALIDATION.md](lab05_throttling/VALIDATION.md) para la
+validación. Datos, análisis y gráficas en
+[performance_lab05_throttling/](performance_lab05_throttling/).
+
+## Laboratorio 6 — Confiabilidad
+
+- **Parte A (Cluster Pattern):** Streaming Service desplegado en Kubernetes (kind) como un Deployment de 2 réplicas detrás de un Service ClusterIP, con evidencia de self-healing al borrar un Pod y de escalado 2 → 4 → 2.
+- **Parte B (Warm Spare):** la Metadata DB (PostgreSQL) funciona como primaria más un standby tibio, con replicación de WAL. Un controlador de failover detecta la caída de la primaria, la aísla, promueve el standby y redirige el Service. En 3 failovers medidos: failover en 3,2–3,7 s, catálogo restablecido en 5,3–6,2 s y 0 escrituras confirmadas perdidas.
+
+La guía completa (vistas, escenario, manifiestos, evidencia y recomendaciones) está en [lab06_reliability/README.md](lab06_reliability/README.md).
