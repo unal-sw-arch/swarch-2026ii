@@ -1,0 +1,10 @@
+[2026-12-14T15:13:52.143Z] streaming-service-5865454b6d-l2dmp Running true;streaming-service-5865454b6d-m6rs4 Pending false;
+[2026-12-14T15:13:52.471Z] streaming-service-5865454b6d-l2dmp Running true;streaming-service-5865454b6d-m6rs4 Pending false;
+[2026-12-14T15:13:52.786Z] streaming-service-5865454b6d-l2dmp Running true;streaming-service-5865454b6d-m6rs4 Running false;
+[2026-12-14T15:13:53.122Z] streaming-service-5865454b6d-l2dmp Running true;streaming-service-5865454b6d-m6rs4 Running false;
+[2026-12-14T15:13:53.465Z] streaming-service-5865454b6d-l2dmp Running true;streaming-service-5865454b6d-m6rs4 Running false;
+[2026-12-14T15:13:53.793Z] streaming-service-5865454b6d-l2dmp Running true;streaming-service-5865454b6d-m6rs4 Running false;
+[2026-12-14T15:13:54.112Z] streaming-service-5865454b6d-l2dmp Running true;streaming-service-5865454b6d-m6rs4 Running false;
+[2026-12-14T15:13:54.431Z] streaming-service-5865454b6d-l2dmp Running true;streaming-service-5865454b6d-m6rs4 Running false;
+[2026-12-14T15:13:54.764Z] streaming-service-5865454b6d-l2dmp Running true;streaming-service-5865454b6d-m6rs4 Running false;
+[2026-12-14T15:13:55.178Z] streaming-service-5865454b6d-l2dmp Running true;streaming-service-5865454b6d-m6rs4 Running true;

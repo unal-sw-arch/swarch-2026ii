@@ -1,0 +1,13 @@
+fault (pod deletion): 2026-12-14T15:12:51.975Z
+victim: streaming-service-5865454b6d-2snxf
+replacement created after: 64 ms
+deployment back to 2/2 ready after: 3100 ms
+requests: 288  ok (200): 288  failed: 0  availability: 100.00 %
+window: 2026-12-14T15:12:41.623Z -> 2026-12-14T15:13:10.363Z
+latency ms (200): p50 5  p95 11  max 51
+served by:
+  streaming-service-5865454b6d-2snxf: 55
+  streaming-service-5865454b6d-d7qsg: 80
+  streaming-service-5865454b6d-l2dmp: 153
+after fault (2026-12-14T15:12:51.975000+00:00): 184 requests, 0 failed
+longest run of consecutive failures after fault: 0

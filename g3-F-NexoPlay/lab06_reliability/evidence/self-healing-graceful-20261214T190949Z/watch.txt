@@ -1,0 +1,12 @@
+[2026-12-14T19:10:00.627Z] streaming-service-74b7ddf4b6-7q54d Running true;streaming-service-74b7ddf4b6-hm4h9 Pending false;streaming-service-74b7ddf4b6-slmjd Running true;
+[2026-12-14T19:10:00.935Z] streaming-service-74b7ddf4b6-7q54d Running true;streaming-service-74b7ddf4b6-hm4h9 Pending false;streaming-service-74b7ddf4b6-slmjd Running true;
+[2026-12-14T19:10:01.234Z] streaming-service-74b7ddf4b6-7q54d Running true;streaming-service-74b7ddf4b6-hm4h9 Running false;streaming-service-74b7ddf4b6-slmjd Running true;
+[2026-12-14T19:10:01.537Z] streaming-service-74b7ddf4b6-7q54d Running true;streaming-service-74b7ddf4b6-hm4h9 Running false;streaming-service-74b7ddf4b6-slmjd Running true;
+[2026-12-14T19:10:01.845Z] streaming-service-74b7ddf4b6-7q54d Running true;streaming-service-74b7ddf4b6-hm4h9 Running false;streaming-service-74b7ddf4b6-slmjd Running true;
+[2026-12-14T19:10:02.153Z] streaming-service-74b7ddf4b6-7q54d Running true;streaming-service-74b7ddf4b6-hm4h9 Running false;streaming-service-74b7ddf4b6-slmjd Running true;
+[2026-12-14T19:10:02.475Z] streaming-service-74b7ddf4b6-7q54d Running true;streaming-service-74b7ddf4b6-hm4h9 Running false;streaming-service-74b7ddf4b6-slmjd Running true;
+[2026-12-14T19:10:02.785Z] streaming-service-74b7ddf4b6-7q54d Running true;streaming-service-74b7ddf4b6-hm4h9 Running false;streaming-service-74b7ddf4b6-slmjd Running true;
+[2026-12-14T19:10:03.104Z] streaming-service-74b7ddf4b6-7q54d Running true;streaming-service-74b7ddf4b6-hm4h9 Running false;streaming-service-74b7ddf4b6-slmjd Running true;
+[2026-12-14T19:10:03.428Z] streaming-service-74b7ddf4b6-7q54d Running true;streaming-service-74b7ddf4b6-hm4h9 Running false;streaming-service-74b7ddf4b6-slmjd Running true;
+[2026-12-14T19:10:03.752Z] streaming-service-74b7ddf4b6-7q54d Running true;streaming-service-74b7ddf4b6-hm4h9 Running false;streaming-service-74b7ddf4b6-slmjd Running true;
+[2026-12-14T19:10:04.064Z] streaming-service-74b7ddf4b6-7q54d Running true;streaming-service-74b7ddf4b6-hm4h9 Running true;streaming-service-74b7ddf4b6-slmjd Running true;

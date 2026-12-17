@@ -1,0 +1,18 @@
+# Stable endpoint for the Streaming replicas inside the cluster:
+# http://streaming-service.nexoplay.svc.cluster.local
+apiVersion: v1
+kind: Service
+metadata:
+  name: streaming-service
+  namespace: nexoplay
+  labels:
+    app: streaming-service
+    app.kubernetes.io/part-of: nexoplay
+spec:
+  type: ClusterIP
+  selector:
+    app: streaming-service
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

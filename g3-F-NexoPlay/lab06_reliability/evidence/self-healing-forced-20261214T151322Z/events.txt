@@ -1,0 +1,25 @@
+2m31s       Normal    Pulled              pod/probe                                 Container image "nexoplay/streaming-service:lab06" already present on machine and can be accessed by the pod
+2m          Normal    Killing             pod/probe                                 Stopping container probe
+89s         Normal    Scheduled           pod/probe                                 Successfully assigned nexoplay/probe to nexoplay-worker2
+89s         Normal    Started             pod/probe                                 Container started
+89s         Normal    Created             pod/probe                                 Container created
+89s         Normal    Pulled              pod/probe                                 Container image "nexoplay/streaming-service:lab06" already present on machine and can be accessed by the pod
+78s         Normal    SuccessfulCreate    replicaset/streaming-service-5865454b6d   Created pod: streaming-service-5865454b6d-d7qsg
+78s         Normal    Pulled              pod/streaming-service-5865454b6d-d7qsg    Container image "nexoplay/streaming-service:lab06" already present on machine and can be accessed by the pod
+78s         Normal    Created             pod/streaming-service-5865454b6d-d7qsg    Container created
+78s         Normal    Started             pod/streaming-service-5865454b6d-d7qsg    Container started
+78s         Normal    Scheduled           pod/streaming-service-5865454b6d-d7qsg    Successfully assigned nexoplay/streaming-service-5865454b6d-d7qsg to nexoplay-worker2
+78s         Normal    Killing             pod/streaming-service-5865454b6d-2snxf    Stopping container streaming
+60s         Normal    Killing             pod/probe                                 Stopping container probe
+29s         Normal    Scheduled           pod/probe                                 Successfully assigned nexoplay/probe to nexoplay-worker
+29s         Normal    Started             pod/probe                                 Container started
+29s         Normal    Created             pod/probe                                 Container created
+29s         Normal    Pulled              pod/probe                                 Container image "nexoplay/streaming-service:lab06" already present on machine and can be accessed by the pod
+18s         Normal    Killing             pod/streaming-service-5865454b6d-d7qsg    Stopping container streaming
+18s         Normal    Created             pod/streaming-service-5865454b6d-m6rs4    Container created
+18s         Normal    Started             pod/streaming-service-5865454b6d-m6rs4    Container started
+18s         Normal    Pulled              pod/streaming-service-5865454b6d-m6rs4    Container image "nexoplay/streaming-service:lab06" already present on machine and can be accessed by the pod
+18s         Normal    Scheduled           pod/streaming-service-5865454b6d-m6rs4    Successfully assigned nexoplay/streaming-service-5865454b6d-m6rs4 to nexoplay-worker2
+18s         Normal    SuccessfulCreate    replicaset/streaming-service-5865454b6d   Created pod: streaming-service-5865454b6d-m6rs4
+17s         Warning   FailedPreStopHook   pod/streaming-service-5865454b6d-d7qsg    PreStopHook failed
+0s          Normal    Killing             pod/probe                                 Stopping container probe
