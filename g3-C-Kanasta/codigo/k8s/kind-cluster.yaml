@@ -1,0 +1,20 @@
+# Local cluster: one control plane and three workers.
+# kanasta-worker and kanasta-worker2 run the application; the two Catalog DB copies live on different hosts.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: kanasta
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30081
+        hostPort: 30081
+  - role: worker
+    labels:
+      kanasta/apps: "true"
+  - role: worker
+    labels:
+      kanasta/apps: "true"
+      kanasta/db: b
+  - role: worker
+    labels:
+      kanasta/db: a

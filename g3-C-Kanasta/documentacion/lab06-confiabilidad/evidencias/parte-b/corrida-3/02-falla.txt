@@ -1,0 +1,2 @@
+2026-12-14T23:14:22.378Z  FALLA: se apaga el nodo kanasta-worker3, que aloja catalog-db-a-0 (docker stop)
+2026-12-14T23:14:23.201Z  nodo apagado

@@ -1,13 +1,23 @@
+import socket
 from typing import Optional
 
 import psycopg
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
+from app.database import pool
 from app.repositories import category_repository, product_repository, review_repository, store_repository
 from app.services.catalog_service import check_product_unit
 
 app = FastAPI(title="Kanasta Catalog Service")
+
+
+# Shows which instance answered (useful behind a balancer or a Kubernetes Service).
+@app.middleware("http")
+async def add_served_by(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Served-By"] = socket.gethostname()
+    return response
 
 
 class StoreIn(BaseModel):
@@ -48,6 +58,20 @@ class ReviewIn(BaseModel):
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/health/live")
+def health_live():
+    return {"status": "ok"}
+
+
+# Ready when the process can accept requests. It does not depend on the database,
+# so a database outage does not take every replica out of the Service at once.
+@app.get("/health/ready")
+def health_ready():
+    if pool.closed:
+        raise HTTPException(status_code=503, detail="not ready")
+    return {"status": "ready"}
 
 
 # ---------- store settings ----------

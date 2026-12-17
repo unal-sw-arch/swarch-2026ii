@@ -128,6 +128,7 @@ Todo lo demás queda bloqueado: por ejemplo, el API Gateway no llega a ninguna b
 - **Orquestación con Docker Compose**: un solo archivo declara contenedores, redes, volúmenes, variables y el orden de arranque (con revisiones de salud para las bases de datos y el broker).
 - **Segmentación de red** (patrón de seguridad): nueve redes de Docker separan la zona pública, los servicios, la mensajería, cada base de datos y la salida a Internet. Cada contenedor solo está en las redes que necesita (mínimo privilegio en la red).
 - **Balanceador de carga** (patrón de rendimiento): el Catalog Service, el servicio más consultado, corre en 3 réplicas sin estado detrás de un Nginx (`catalog-lb`, algoritmo `least_conn`) que reparte las peticiones y retira una réplica que falla. Las réplicas comparten `catalog-db` y usan un pool de 20 conexiones cada una. Mediciones y análisis en el [Laboratorio 5](../lab05-rendimiento/README.md).
+- **Cluster Pattern y redundancia pasiva** (patrones de confiabilidad): el Catalog Service y la Catalog DB también se despliegan en Kubernetes (`codigo/k8s/`). El Catalog Service corre como Deployment (Activo/Activo) y la Catalog DB como dos StatefulSets en nodos distintos: una base activa y una réplica en espera por replicación de PostgreSQL, que el Catalog DB Failover Monitor promueve si la activa falla. Detalle en el [Laboratorio 6](../lab06-confiabilidad/README.md).
 - **Datos en volúmenes** (*externalized state*): los contenedores no guardan estado propio; todo el estado está en volúmenes con nombre.
 - **Despliegue local (on-premise)**: cada tienda tiene su propia copia completa, sin depender de una nube; solo el envío de correos sale a Internet.
 
@@ -179,6 +180,7 @@ El sistema se divide en **subsistemas** (uno por capa), cada subsistema en **mó
 | Presentación | Kanasta Admin | `codigo/admin-desktop/` | `main.py`, `app/main_window.py` (ventana), `app/api.py` (cliente del gateway), `app/*_tab.py` y `app/login_dialog.py` (pantallas) |
 | Comunicación | API Gateway | `codigo/api-gateway/` | `main.go`: tabla de rutas (`routes`), sesión (`currentUser`) y permisos (`access`) |
 | Comunicación | Catalog Load Balancer | `codigo/catalog-lb/` | `nginx.conf`: réplicas, algoritmo `least_conn`, reintentos y tiempos de espera |
+| Confiabilidad | Catalog DB Failover Monitor | `codigo/catalog-db-monitor/` | `monitor.py`: chequeo de la base activa, aislamiento, promoción de la réplica y cambio de ruta (solo en Kubernetes) |
 | Lógica | Catalog Service | `codigo/catalog-service/` | `app/main.py` (API REST), `app/services/` (reglas), `app/repositories/` (consultas SQL), `app/database.py` (pool de conexiones), `db/init.sql` (tablas y datos) |
 | Lógica | Orders Service | `codigo/orders-service/` | `src/schema.js` (esquema GraphQL), `src/resolvers.js` (entrada GraphQL), `src/services/` (reglas), `src/repositories/` (datos), `src/catalogClient.js`, `src/publisher.js`, `src/db.js` |
 | Lógica | Accounts Service | `codigo/accounts-service/` | `AccountController.java` (API REST), `UserService.java` (reglas), `UserRepository.java` (datos), `NotificationPublisher.java` (eventos), `DataSeeder.java` (cuentas de ejemplo) |

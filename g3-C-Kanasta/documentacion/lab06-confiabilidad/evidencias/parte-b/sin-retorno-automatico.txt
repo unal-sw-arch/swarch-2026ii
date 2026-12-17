@@ -1,0 +1,19 @@
+== 2026-12-14T23:15:38.879Z Vuelve el nodo kanasta-worker3 (docker start), después de la corrida 3
+node/kanasta-worker3 condition met
+NAME                    STATUS   ROLES           AGE   VERSION
+kanasta-control-plane   Ready    control-plane   13m   v1.31.0
+kanasta-worker          Ready    <none>          13m   v1.31.0
+kanasta-worker2         Ready    <none>          13m   v1.31.0
+kanasta-worker3         Ready    <none>          13m   v1.31.0
+NAME           READY   AGE
+catalog-db-a   0/0     3m1s
+catalog-db-b   1/1     3m1s
+NAME             READY   STATUS    RESTARTS   AGE    IP            NODE              NOMINATED NODE   READINESS GATES   MEMBER   ACTIVE
+catalog-db-b-0   1/1     Running   0          3m1s   10.244.1.17   kanasta-worker2   <none>           <none>            b        true
+NAME               ADDRESSTYPE   PORTS   ENDPOINTS     AGE
+catalog-db-79xdd   IPv4          5432    10.244.1.17   3m2s
+
+Registro del monitor desde la promoción:
+{"time": "2026-12-14T23:15:41.565+00:00", "event": "replication", "primary": "catalog-db-b-0", "wal_lsn": null, "standbys": []}
+{"time": "2026-12-14T23:15:47.532+00:00", "event": "replication", "primary": "catalog-db-b-0", "wal_lsn": null, "standbys": []}
+{"time": "2026-12-14T23:15:53.539+00:00", "event": "replication", "primary": "catalog-db-b-0", "wal_lsn": null, "standbys": []}

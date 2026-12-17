@@ -1,0 +1,34 @@
+// Kanasta - Lab 6 View B: passive redundancy (warm spare) for the Catalog DB
+digraph redundancy_view {
+  graph [rankdir=TB, fontname="Helvetica", bgcolor="white", pad=0.3, nodesep=0.35, ranksep=0.6, compound=true, newrank=true, labelloc=t, label=<<font point-size="18"><b>Kanasta - Vista B: Redundancia pasiva (Warm Spare) de la Catalog DB</b></font>>];
+  node [fontname="Helvetica", fontsize=11];
+  edge [fontname="Helvetica", fontsize=9, color="#455A64"];
+  shop [shape=box, style="rounded,filled", fillcolor="#F5F5F5", label="<<external client>>\nCliente de la tienda\nver catálogo · publicar opinión · reservar existencias"];
+  subgraph cluster_k8s { label=<<b>Clúster Kubernetes · namespace kanasta</b>>; style="rounded"; color="#1f8a5b"; penwidth=2;
+    cat [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#E8F5E9"><tr><td><font point-size="9">&lt;&lt;Deployment&gt;&gt;</font></td></tr><tr><td><b>Catalog Service (2 Pods)</b></td></tr><tr><td><font point-size="9">pool de conexiones con revisión antes de usar</font></td></tr><tr><td><font point-size="9">timeouts: conexión 3 s · TCP 3 s · pool 5 s</font></td></tr></table>>];
+    dbsvc [shape=box, style="rounded,filled", fillcolor="#FFF8E1", label="<<Service>> catalog-db\nruta del cliente\nselector active=true"];
+    subgraph cluster_w3 { label=<<b>&lt;&lt;node&gt;&gt; kanasta-worker3</b>>; style="rounded,filled"; fillcolor="#FBF6FC"; color="#BA68C8";
+      dba [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#F3E5F5"><tr><td><font point-size="9">&lt;&lt;database&gt;&gt;</font></td></tr><tr><td><b>catalog-db-a-0  ·  ACTIVA</b></td></tr><tr><td><font point-size="9">StatefulSet catalog-db-a · PVC propio</font></td></tr><tr><td><font point-size="9">lee y escribe · label active=true</font></td></tr><tr><td><font point-size="9">envía WAL a la réplica</font></td></tr></table>>]; }
+    subgraph cluster_w2 { label=<<b>&lt;&lt;node&gt;&gt; kanasta-worker2</b>>; style="rounded,filled"; fillcolor="#F6FBF6"; color="#66BB6A";
+      dbb [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#EDE7F6"><tr><td><font point-size="9">&lt;&lt;database&gt;&gt;</font></td></tr><tr><td><b>catalog-db-b-0  ·  EN ESPERA (warm)</b></td></tr><tr><td><font point-size="9">StatefulSet catalog-db-b · PVC propio</font></td></tr><tr><td><font point-size="9">en recuperación: aplica el WAL</font></td></tr><tr><td><font point-size="9">NO atiende clientes (0 conexiones de la app)</font></td></tr></table>>]; }
+    subgraph cluster_w1 { label=<<b>&lt;&lt;node&gt;&gt; kanasta-worker</b>>; style="rounded,filled"; fillcolor="#FFFAF2"; color="#FFB74D";
+      mon [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="3" style="rounded" bgcolor="#FFF3E0"><tr><td><font point-size="9">&lt;&lt;failure detector&gt;&gt;</font></td></tr><tr><td><b>catalog-db-monitor</b></td></tr><tr><td><font point-size="9">detector: SELECT pg_is_in_recovery() cada 1 s</font></td></tr><tr><td><font point-size="9">falla = 3 chequeos fallidos seguidos</font></td></tr><tr><td><font point-size="9">1) aislar (StatefulSet a → 0 réplicas)</font></td></tr><tr><td><font point-size="9">2) promover b: SELECT pg_promote()</font></td></tr><tr><td><font point-size="9">3) mover label active=true a b</font></td></tr></table>>]; }
+    api [shape=box, style="rounded,filled", fillcolor="#ECEFF1", label="<<control plane>>\nkube-apiserver"];
+  }
+  shop -> cat [label="HTTP (NodePort 30081)"];
+  cat -> dbsvc [label="SQL"];
+  dbsvc -> dba [label="ruta normal", penwidth=2, color="#1f8a5b"];
+  dbsvc -> dbb [label="ruta después de la conmutación", style=dashed, color="#E65100", penwidth=2];
+  dba -> dbb [label="<<streaming replication>>\nWAL asíncrono (slot standby_b)", color="#6A1B9A", penwidth=2];
+  mon -> dba [label="ping/eco (heartbeat)", style=dotted];
+  mon -> dbb [label="promoción", style=dashed, color="#E65100"];
+  mon -> api [label="aislar a · mover label", style=dashed, color="#E65100"];
+  { rank=same; dba; dbb; }
+  legend [shape=none, margin=0, label=<<table border="1" cellborder="0" cellspacing="2" cellpadding="3" bgcolor="white">
+    <tr><td colspan="2"><b>Convenciones</b></td></tr>
+    <tr><td><font color="#1f8a5b">——▶</font></td><td align="left">ruta normal del negocio</td></tr>
+    <tr><td><font color="#6A1B9A">——▶</font></td><td align="left">sincronización de estado (activa → espera)</td></tr>
+    <tr><td><font color="#E65100">- - ▶</font></td><td align="left">acciones de la conmutación (failover)</td></tr>
+    <tr><td><font color="#455A64">· · ▶</font></td><td align="left">detección de fallas</td></tr>
+  </table>>];
+}

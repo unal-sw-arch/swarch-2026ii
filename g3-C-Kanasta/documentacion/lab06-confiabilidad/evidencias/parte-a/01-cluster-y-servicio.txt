@@ -1,0 +1,39 @@
+== Clúster (18:07:41.086)
+Kubernetes control plane is running at https://127.0.0.1:35455
+CoreDNS is running at https://127.0.0.1:35455/api/v1/namespaces/kube-system/services/kube-dns:dns/proxy
+
+To further debug and diagnose cluster problems, use 'kubectl cluster-info dump'.
+NAME                    STATUS   ROLES           AGE     VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                         KERNEL-VERSION         CONTAINER-RUNTIME
+kanasta-control-plane   Ready    control-plane   5m12s   v1.31.0   172.20.0.5    <none>        Debian GNU/Linux 12 (bookworm)   6.12.117+deb13-amd64   containerd://1.7.18
+kanasta-worker          Ready    <none>          4m58s   v1.31.0   172.20.0.2    <none>        Debian GNU/Linux 12 (bookworm)   6.12.117+deb13-amd64   containerd://1.7.18
+kanasta-worker2         Ready    <none>          4m59s   v1.31.0   172.20.0.3    <none>        Debian GNU/Linux 12 (bookworm)   6.12.117+deb13-amd64   containerd://1.7.18
+kanasta-worker3         Ready    <none>          4m59s   v1.31.0   172.20.0.4    <none>        Debian GNU/Linux 12 (bookworm)   6.12.117+deb13-amd64   containerd://1.7.18
+
+== Estado normal: Deployment, ReplicaSet, Pods y Service
+NAME                              READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS        IMAGES                          SELECTOR
+deployment.apps/catalog-service   2/2     2            2           2m53s   catalog-service   kanasta/catalog-service:lab06   app=catalog-service
+
+NAME                                        DESIRED   CURRENT   READY   AGE     CONTAINERS        IMAGES                          SELECTOR
+replicaset.apps/catalog-service-7d674d64d   0         0         0       2m53s   catalog-service   kanasta/catalog-service:lab06   app=catalog-service,pod-template-hash=7d674d64d
+replicaset.apps/catalog-service-88958687    2         2         2       102s    catalog-service   kanasta/catalog-service:lab06   app=catalog-service,pod-template-hash=88958687
+
+NAME                                 READY   STATUS    RESTARTS   AGE   IP           NODE              NOMINATED NODE   READINESS GATES
+pod/catalog-service-88958687-trd7v   1/1     Running   0          97s   10.244.3.6   kanasta-worker    <none>           <none>
+pod/catalog-service-88958687-xrwn5   1/1     Running   0          73s   10.244.1.8   kanasta-worker2   <none>           <none>
+NAME              TYPE       CLUSTER-IP    EXTERNAL-IP   PORT(S)          AGE     SELECTOR
+catalog-service   NodePort   10.96.40.72   <none>        8001:30081/TCP   2m53s   app=catalog-service
+NAME                    ADDRESSTYPE   PORTS   ENDPOINTS               AGE
+catalog-service-hhq65   IPv4          8001    10.244.3.6,10.244.1.8   2m53s
+
+== Prueba de la ruta: 10 peticiones al Service por el NodePort 30081 (cliente externo)
+  HTTP 200  atendió catalog-service-88958687-xrwn5
+  HTTP 200  atendió catalog-service-88958687-xrwn5
+  HTTP 200  atendió catalog-service-88958687-trd7v
+  HTTP 200  atendió catalog-service-88958687-trd7v
+  HTTP 200  atendió catalog-service-88958687-xrwn5
+  HTTP 200  atendió catalog-service-88958687-trd7v
+  HTTP 200  atendió catalog-service-88958687-trd7v
+  HTTP 200  atendió catalog-service-88958687-xrwn5
+  HTTP 200  atendió catalog-service-88958687-xrwn5
+  HTTP 200  atendió catalog-service-88958687-xrwn5
+  Salud: {"status":"ready"}

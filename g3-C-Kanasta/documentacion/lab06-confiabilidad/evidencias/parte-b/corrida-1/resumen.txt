@@ -1,0 +1,19 @@
+Falla inyectada:                         2026-12-14T23:08:56.579Z
+Primer chequeo fallido del monitor:        2.56 s
+Falla detectada (3 chequeos fallidos):     8.83 s
+Primario anterior aislado (fencing):       9.06 s
+Réplica promovida:                         9.22 s
+Service catalog-db apunta a la réplica:    9.26 s
+Primera petición fallida del cliente:      0.14 s
+Última petición fallida del cliente:       6.25 s
+Primera lectura correcta (respuesta):     10.08 s
+Primera escritura correcta (respuesta):    9.97 s
+Mayor tiempo sin respuestas correctas:     9.93 s (desde 0.04 s)
+
+Peticiones del cliente: 960 (480 lecturas, 480 escrituras)
+Fallidas después de la falla: 3 (2 lecturas, 1 escrituras)
+
+Escrituras confirmadas al cliente (201): 479
+Confirmadas que están en la base activa después de la falla: 479
+Confirmadas PERDIDAS: 0 []
+Escrituras sin confirmar que igual quedaron guardadas: 0 (el cliente puede reintentarlas sin duplicar: una opinión por usuario)

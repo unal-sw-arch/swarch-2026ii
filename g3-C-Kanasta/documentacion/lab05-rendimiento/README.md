@@ -11,7 +11,7 @@ Guía técnica de la integración del patrón **Balanceador de carga** (*Load Ba
 | **Equipo** | 3-C |
 | **Proyecto** | Kanasta |
 | **Patrón elegido** | Balanceador de carga (*Load Balancer*) |
-| **Pull Request** | *(pegar aquí la URL del Pull Request)* |
+| **Pull Request** | [https://github.com/unal-sw-arch/swarch-2026ii/pull/39](https://github.com/unal-sw-arch/swarch-2026ii/pull/39) |
 
 | Integrantes |
 |---|
