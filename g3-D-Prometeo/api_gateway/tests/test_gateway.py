@@ -216,8 +216,16 @@ class GatewayTests(unittest.TestCase):
         self.assertEqual(status, 404)
         config = Path("/etc/nginx/conf.d/default.conf").read_text()
         self.assertIn("proxy_ssl_name reports;", config)
-        self.assertIn("proxy_pass https://reports:8080/health;", config)
-        self.assertIn("proxy_pass https://reports:8080;", config)
+        self.assertIn("proxy_pass https://reports_pool/health;", config)
+        self.assertIn("proxy_pass https://reports_pool;", config)
+        self.assertNotIn("proxy_pass https://reports:8080", config)
+
+    def test_reports_pool_resolves_cold_spare(self):
+        config = Path("/etc/nginx/conf.d/default.conf").read_text()
+        pool = config.split("upstream reports_pool {", 1)[1].split("}", 1)[0]
+        self.assertIn("zone reports_pool", pool)
+        # El alias "reports" se vuelve a resolver: el repuesto entra sin reiniciar.
+        self.assertIn("server reports:8080 resolve;", pool)
 
     def test_access_log_does_not_include_query_or_proof(self):
         self.request("GET", "/unknown?token=do-not-log-query",

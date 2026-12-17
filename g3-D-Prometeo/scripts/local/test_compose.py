@@ -396,6 +396,29 @@ class ComposeTests(unittest.TestCase):
                 self.assertEqual(set(self.config["services"][name]["networks"]),
                                  memberships)
 
+    def test_reports_cold_spare_is_inactive_and_mirrors_reports(self):
+        # Sin el perfil cold-spare el repuesto ni siquiera se renderiza.
+        self.assertNotIn("reports-spare", self.config["services"])
+        rendered = subprocess.run([
+            "docker", "compose", "--env-file", str(self.output / "dev.env"),
+            "--profile", "realtime", "--profile", "cold-spare",
+            "config", "--format", "json",
+        ], cwd=ROOT, env=self.environment, check=True, capture_output=True, text=True)
+        services = json.loads(rendered.stdout)["services"]
+        spare, active = services["reports-spare"], services["reports"]
+        self.assertEqual(spare["profiles"], ["cold-spare"])
+        self.assertFalse(spare.get("ports"))
+        self.assertNotIn("restart", spare)
+        self.assertNotIn("restart", active)
+        self.assertEqual(spare["build"]["context"], active["build"]["context"])
+        self.assertEqual(spare["environment"], active["environment"])
+        self.assertEqual(spare["volumes"], active["volumes"])
+        self.assertEqual(spare["user"], active["user"])
+        self.assertEqual(set(spare["networks"]), set(active["networks"]))
+        for network, settings in spare["networks"].items():
+            with self.subTest(network=network):
+                self.assertEqual(settings["aliases"], ["reports"])
+
     def test_rabbitmq_uses_dedicated_named_volume(self):
         volume = self.config["volumes"]["rabbitmq_data"]
         self.assertEqual(volume["name"], "prometeologin_rabbitmq_data")

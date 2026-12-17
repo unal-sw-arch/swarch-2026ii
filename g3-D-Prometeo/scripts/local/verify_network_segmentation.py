@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PROBE_IMAGE = "python:3.12-bookworm"
 EDGE_NETWORK = {"gateway": "https_edge", "realtime": "wss_edge"}
 REST = ("identity", "catalog", "operation", "reports")
+SPARE = "reports-spare"
 PORTS = {
     **dict.fromkeys(REST, 8080),
     "gateway": 443,
@@ -75,25 +76,39 @@ def main():
     parser.add_argument("--project-name")
     args = parser.parse_args()
     compose = ["docker", "compose", "--env-file", str(args.env_file.resolve()),
-               "--profile", "realtime"]
+               "--profile", "realtime", "--profile", "cold-spare"]
     if args.project_name:
         compose.extend(["--project-name", args.project_name])
 
-    containers = {}
-    for service in PORTS:
-        ids = subprocess.check_output(
+    def running(service):
+        return subprocess.check_output(
             [*compose, "ps", "--status", "running", "-q", service], cwd=ROOT, text=True,
         ).split()
-        if len(ids) != 1:
+
+    containers = {}
+    for service in PORTS:
+        ids = running(service)
+        if not ids and service == "reports":
+            # Tras un failover del Lab 6, el repuesto frío atiende como reports.
+            ids = running(SPARE)
+        if not ids:
             parser.exit(1, f"Se requiere un contenedor activo para {service}.\n")
+        # operation tiene réplicas (Lab 5): todas comparten redes, basta una.
         containers[service] = ids[0]
+    # El repuesto frío de reports solo se comprueba si está en servicio; cuando
+    # corre debe cumplir los mismos límites que el activo.
+    spare = running(SPARE)
+    if spare and spare[0] != containers["reports"]:
+        containers[SPARE] = spare[0]
+        ALLOWED[SPARE] = ALLOWED["reports"]
+        BLOCKED[SPARE] = BLOCKED["reports"]
 
     networks = {
         service: inspect_json("container", container, ".NetworkSettings.Networks")
         for service, container in containers.items()
     }
     failed = False
-    for service in (*REST, "postgres", "mongo", "rabbitmq"):
+    for service in (*REST, "postgres", "mongo", "rabbitmq", *([SPARE] if SPARE in containers else [])):
         ports = inspect_json("container", containers[service], ".NetworkSettings.Ports") or {}
         published = any(ports.values())
         print(f"{'FAIL' if published else 'PASS'} {service}: "

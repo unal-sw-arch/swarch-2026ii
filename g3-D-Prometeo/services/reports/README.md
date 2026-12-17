@@ -82,6 +82,15 @@ almacenamiento y reconexión) y MongoDB real opt-in. `reports_mongo` devuelve
 **77/omitido** si falta `REPORTS_TEST_MONGO_URL`; el arnés crea un contenedor
 nuevo sin puertos, con tmpfs, y lo elimina al terminar.
 
+## Repuesto frío (Lab 6)
+
+Compose define `reports-spare` en el perfil `cold-spare`: mismo build, secretos
+y redes, con el alias de red `reports`. Se crea apagado y solo lo arranca el
+monitor de `laboratory_06/cold_spare` cuando el activo deja de responder. El
+servicio no cambia: no guarda estado propio y la cola durable conserva los
+`order.closed` hasta que una instancia los confirma. Ver la
+[decisión 0008](../../docs/arquitectura/decisiones/0008_cold_spare_reports_lab06.md).
+
 ## Límites operativos
 
 Dos workers de persistencia, 32 trabajos en espera, rechazo por saturación 503;

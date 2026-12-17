@@ -1,6 +1,6 @@
-# 1. Team 3-D-Prometeo
+# Team 3-D-Prometeo
 
-![Components and conectors view](diagrams/Prometeo_banner.png)
+![Prometeo](diagrams/Prometeo_banner.png)
 
 ## Members
 
@@ -11,432 +11,259 @@
 - Cristian Camilo Castillo Meneses
 
 ## Project
-Prometeo es un sistema de operación y administración de restaurante que funciona
+
+Prometeo es un sistema de operación y administración de restaurante que corre
 en la red local del establecimiento. Un servidor levanta el backend con Docker
-Compose y los clientes Flutter (operativo para meseros y cajeros,
-administrativo para configuración y métricas) lo descubren por la LAN. El
-backend son **servicios locales independientes en C++/Drogon**, uno por dominio,
-detrás de un **gateway NGINX** que hace de reverse proxy HTTPS sin reglas de
-negocio. Cada servicio es dueño exclusivo de sus datos y la comunicación entre
-servicios es **asíncrona por RabbitMQ**, no por llamadas directas.
+Compose y los clientes Flutter lo encuentran por la LAN. El backend son cinco
+servicios C++/Drogon (cuatro de dominio y uno de tiempo real) detrás de un
+gateway NGINX, más un servicio de descubrimiento LAN en Python. Cada
+servicio es dueño de sus datos (PostgreSQL por dominio y MongoDB para
+reportes) y los servicios se comunican por RabbitMQ.
 
+El backend anterior (Cloudflare Workers, D1 y Durable Objects) fue retirado del
+repositorio y no forma parte del sistema.
 
-- **Patrón arquitectónico seleccionado:** microservicios locales por dominio
-  detrás de un *API gateway* (reverse proxy), con comunicación interservicio
-  **orientada a eventos** sobre un broker de mensajería. El escenario de calidad
-  de este entregable se concentra en la **táctica de seguridad "limitar el
-  acceso"** mediante **segmentación de red** (redes Docker internas por zona) y
-  propiedad exclusiva de datos por servicio.
+## Laboratorios
 
+Cada laboratorio tiene su guía con el detalle del patrón, la implementación y
+la evidencia:
 
+| Laboratorio | Atributo | Patrón o táctica | Guía |
+| :--- | :--- | :--- | :--- |
+| Lab 4 | Seguridad | Segmentación de red (táctica "limitar el acceso") | [laboratory_04/README.md](laboratory_04/README.md) |
+| Lab 5 | Rendimiento y escalabilidad | Load Balancer sobre `operation` (3 réplicas, `least_conn`) | [laboratory_05/README.md](laboratory_05/README.md) |
+| Lab 6 | Confiabilidad | Cluster en Kubernetes (Parte A) y Cold Spare de `reports` (Parte B) | [laboratory_06/README.md](laboratory_06/README.md) |
 
-> **Nota de evolución:** el backend anterior basado en **Cloudflare Workers, D1
-> y Durable Objects fue retirado por completo**. No forma parte del backend en
-> ejecución y no debe usarse como referencia. Cualquier resto en disco
-> (`apps/cloud_api`, `database/d1`, `.wrangler`) es inactivo.
+### Cambios por laboratorio
 
----
+- **Lab 4, cambio de arquitectura:** se retiró el backend serverless (Cloudflare
+  Worker, D1 y Durable Object) y se reemplazó por cinco servicios C++/Drogon
+  (`identity`, `catalog`, `operation`, `reports` y `realtime`) detrás de un
+  gateway NGINX. La base única D1 pasó a tres
+  bases PostgreSQL por dominio, cada una con su propio usuario, más MongoDB
+  para reportes. La coordinación del Durable Object pasó a eventos por
+  RabbitMQ, y se agregó `discovery` para encontrar el servidor en la LAN sin
+  DNS ni IP fija.
+- **Lab 4, segmentación de red:** Compose define dos redes de borde
+  (`https_edge`, `wss_edge`) y cinco internas (`private_api`, `database`,
+  `analytics`, `messaging`, `wss_messaging`). `realtime` dejó de compartir redes
+  con las API REST y solo alcanza a RabbitMQ por `wss_messaging`. PostgreSQL,
+  MongoDB, RabbitMQ y los servicios REST no publican puertos. La sonda
+  `scripts/local/verify_network_segmentation.py` comprueba las rutas permitidas
+  y bloqueadas. Guía en
+  [`docs/security/network_segmentation.md`](docs/security/network_segmentation.md).
+- **Lab 5:** `operation` pasó de una instancia a tres réplicas
+  (`OPERATION_REPLICAS`, 3 por defecto). El gateway las reparte con el
+  `upstream operation_pool` (`least_conn`, health check pasivo y sin reenvío de
+  POST). Se agregó el plan de carga JMeter con firma DPoP en
+  [`tests/performance`](tests/performance/README.md). Decisión
+  [0007](docs/arquitectura/decisiones/0007_balanceo_operation_lab05.md).
+- **Lab 6, Parte A:** `operation` y PostgreSQL se desplegaron en un clúster
+  `kind` de 3 nodos, con un Deployment de 2 réplicas y un Service. Manifiestos
+  en [`infrastructure/kubernetes/lab06`](infrastructure/kubernetes/lab06/README.md).
+- **Lab 6, Parte B:** se agregó `reports-spare`, un repuesto frío de `reports`
+  que se crea apagado y que arranca un monitor externo cuando el activo deja de
+  responder. El gateway enruta reportes con un `upstream` que vuelve a resolver
+  el nombre. Herramientas en [`laboratory_06/cold_spare`](laboratory_06/cold_spare/README.md)
+  y decisión [0008](docs/arquitectura/decisiones/0008_cold_spare_reports_lab06.md).
 
-# 2. Architectural View
+# Architectural Structures
 
 ## Component-and-Connector (C&C) Structure
 
-![Vista de componentes y conectores](diagrams/Components-and-connectors-view.png)
+### C&C View
 
-> El diagrama representa la arquitectura objetivo. El sincronizador y
-> las copias a Cloudflare que aparecen en el margen del diagrama **no están
-> implementados** y no forman parte del sistema en ejecución.
+![Components and connectors view](diagrams/Components-and-connectors-view.png)
 
 ### Description of architectural elements and relations
 
-#### 2.2 Elementos principales
+#### Elementos principales
 
-| Componente | Tecnología | Responsabilidad | Persistencia |
-|---|---|---|---|
-| Cliente operativo | Flutter/Dart | Operación del salón: layout, pedidos, cobros, cuentas divididas, propinas, traslados, historial | — |
-| Cliente administrativo | Flutter/Dart | Catálogo, configuración, métricas e historial; reutiliza la vista en vivo del operativo | — |
-| `api_gateway` | NGINX | Reverse proxy HTTPS. Enruta a cada servicio dueño del comportamiento; sin lógica de negocio | — |
-| `identity` | C++/Drogon | Identidad y acceso; emite JWT con prueba de posesión DPoP | PostgreSQL `prometeo_identity` |
-| `catalog` | C++/Drogon | Catálogo de productos (solo admin); publica cambios como eventos | PostgreSQL `prometeo_catalog` |
-| `operation` | C++/Drogon | Salones, layout, pedidos, pagos, historial; consume el catálogo por eventos | PostgreSQL `prometeo_operation` |
-| `reports` | C++/Drogon | Proyecciones de reportes de ventas (`summary`, `sales`, `overview`) | MongoDB `prometeo_reports` |
-| `realtime` | C++/Drogon | Tiempo real WSS: handshake autenticado y suscripciones por salón | — (valida sesión/permisos por RabbitMQ) |
-| `discovery` | C++/Drogon | Descubrimiento LAN por UDP broadcast (puerto 5354) | — |
-| PostgreSQL | postgres | Fuente de verdad transaccional, una base por dominio | — |
-| MongoDB | mongo 8 | Proyecciones de lectura para reportes | — |
-| RabbitMQ | rabbitmq 4 | Bus de eventos AMQP 0-9-1 sobre TLS entre servicios | — |
+| Componente | Tecnología | Responsabilidad | Datos |
+| :--- | :--- | :--- | :--- |
+| Cliente operativo | Flutter/Dart | Operación del salón: layout, pedidos, cobros, cuentas divididas, propinas, traslados e historial | — |
+| Cliente administrativo | Flutter/Dart | Catálogo, salones, empleados, métricas, actividades e historial | — |
+| API Gateway | NGINX | Reverse proxy HTTPS y única entrada a las API REST. Balancea `operation` y enruta `reports` a su activo o al repuesto; no tiene lógica de negocio | — |
+| `identity` | C++/Drogon | Login, sesiones persistentes y empleados; emite JWT ligados a la clave de la instalación (DPoP) | PostgreSQL `prometeo_identity` |
+| `catalog` | C++/Drogon | Catálogo de productos, solo administrador; publica sus cambios como eventos | PostgreSQL `prometeo_catalog` |
+| `operation` | C++/Drogon | Salones, layout, pedidos, pagos, historial y actividades; 3 réplicas | PostgreSQL `prometeo_operation` |
+| `reports` | C++/Drogon | Métricas de ventas (`summary`, `sales`, `overview`) a partir de `order.closed` | MongoDB `prometeo_reports` |
+| `reports-spare` | C++/Drogon | Repuesto frío de `reports`: mismo build, apagado hasta que el monitor lo arranca | MongoDB `prometeo_reports` |
+| `realtime` | C++/Drogon | Tiempo real por WSS con suscripciones por salón | — |
+| `discovery` | Python | Anuncia el servidor en la LAN por UDP broadcast (puerto `5354`) | — |
+| RabbitMQ | RabbitMQ 4.4 | Broker AMQP 0-9-1 sobre TLS: eventos y petición/respuesta entre servicios | Colas durables |
+| PostgreSQL | PostgreSQL | Una instancia con tres bases, una por dominio y con usuario propio | — |
+| MongoDB | MongoDB 8 | Proyección de ventas para reportes | — |
+| Monitor de fallas | Python | Herramienta del operador (Lab 6): Ping/Echo a reportes y arranque del repuesto. Corre fuera del stack | — |
 
-`discovery` no aparece en el diagrama C&C: es un servicio auxiliar de
-despliegue para que los clientes encuentren el servidor en la LAN.
+#### Relaciones
 
-#### 2.3 Relaciones
+- **Clientes → gateway:** HTTPS REST en `/api/v1/*` (puerto `8443` del host).
+- **Clientes → `realtime`:** WSS directo (puerto `9443`), con handshake DPoP y
+  suscripción por salón.
+- **Clientes → `discovery`:** UDP broadcast en `5354` para obtener la IP del
+  servidor sin DNS ni IP fija.
+- **Gateway → servicios REST:** HTTPS con verificación de la CA y del nombre de
+  cada servicio.
+- **`identity`, `catalog` y `operation` → PostgreSQL:** TLS
+  `verify-full`; cada uno abre solo su base.
+- **`reports` → MongoDB:** `mongodb://` con usuario de aplicación, **sin TLS**,
+  dentro de la red interna `analytics`.
+- **Servicios ↔ RabbitMQ:** AMQP sobre TLS.
+  - *Eventos:* `catalog` publica `product.upserted` y `operation` lo consume;
+    `operation` publica eventos de layout y pedidos, que `realtime` reenvía y
+    `reports` consume (`order.closed`); `identity` publica revocaciones de
+    sesión.
+  - *Petición/respuesta:* `realtime` consulta a `identity` la sesión y a
+    `operation` los permisos por salón.
+- **Monitor → gateway → `reports-spare`:** el monitor consulta
+  `/api/v1/reports/health` y, si el activo no responde, arranca el repuesto con
+  la API de Docker.
 
-- **Clientes ↔ gateway:** HTTPS/TLS (REST) hacia `api_gateway:443` (publicado
-  en `8443` del host). Es la única entrada a las API REST.
-- **Clientes ↔ realtime:** WSS directo (por defecto `wss://…:9443`), con
-  handshake DPoP y suscripciones por salón.
-- **Clientes → discovery:** UDP broadcast en `5354` para encontrar el servidor
-  sin DNS ni IP fija; la respuesta indica la IP y los puertos HTTPS y WSS.
-- **Gateway → servicios:** HTTPS/TLS interno a `identity`, `catalog`,
-  `operation` y `reports`, con verificación de CA y nombre del servicio.
-- **identity, catalog y operation ↔ PostgreSQL:** cada uno abre solo su base,
-  con su propio usuario y `sslmode=verify-full` contra la CA de desarrollo.
-  Ninguno accede a la base de otro dominio.
-- **reports → MongoDB:** conexión interna `mongodb://` con usuario de
-  aplicación, sin TLS hoy (red Docker interna `analytics`).
-- **Servicios ↔ RabbitMQ (AMQP 0-9-1 sobre TLS):**
-  - *Eventos:* `catalog` publica `product.upserted` y `operation` lo consume
-    para mantener su proyección local del catálogo. `operation` publica
-    eventos de layout y de pedidos; `realtime` los reenvía a los clientes
-    suscritos y `reports` consume `order.closed`. `identity` publica
-    revocaciones de sesión que consume `realtime`.
-  - *Petición/respuesta:* `realtime` consulta a `identity` el estado de la
-    sesión y a `operation` los permisos por salón.
+### Description of architectural styles and patterns used
 
-#### 2.4 Zonas de red (segmentación Docker)
+- **Cliente-servidor:** dos clientes Flutter consumen el backend; toda regla de
+  negocio se valida en los servicios.
+- **Microservicios por dominio:** cada servicio se despliega por separado y es
+  dueño exclusivo de su base; ninguno lee la base de otro.
+- **API Gateway:** NGINX es la única entrada REST, enruta al servicio dueño de
+  cada ruta y balancea las réplicas de `operation`.
+- **API REST sobre HTTPS:** recursos versionados bajo `/api/v1`, autenticados
+  con JWT y prueba DPoP por petición.
+- **Publicación-suscripción por un broker:** los servicios se integran por
+  eventos de RabbitMQ, no por llamadas directas. La publicación es
+  *best-effort*: no hay outbox ni reintento.
+- **Petición/respuesta sobre el broker:** `realtime` valida sesiones y permisos
+  con colas de petición y respuesta.
 
-El [Docker Compose](docker-compose.yml) define dos redes de borde y cinco
-redes privadas con `internal: true`.
+## Deployment Structure
 
-| Red | `internal` | Miembros | Propósito |
-|---|---|---|---|
-| `https_edge` | no | gateway | Entrada HTTPS de la API |
-| `wss_edge` | no | realtime | Entrada WSS directa |
-| `private_api` | sí | gateway, identity, catalog, operation, reports | HTTPS interno hacia las cuatro API |
-| `database` | sí | postgres, identity, catalog, operation | Acceso a PostgreSQL |
-| `analytics` | sí | mongo, reports | Proyecciones de reportes |
-| `messaging` | sí | rabbitmq, identity, catalog, operation, reports | Mensajería de las API |
-| `wss_messaging` | sí | rabbitmq, realtime | Mensajería de Realtime |
+### Deployment View
 
-Realtime comparte `wss_messaging` únicamente con RabbitMQ. Las API usan
-`messaging` para conectarse al mismo broker. Los siete servicios internos
-carecen de puertos publicados. Identidad, Catálogo y Operación comparten
-el servidor PostgreSQL en `database`. Cada rol tiene permisos para su base.
+![Deployment view](diagrams/DeploymentV2.png)
 
-[Vista de despliegue](docs/security/network_segmentation.md) y
-[evidencia del laboratorio](docs/security/evidence/network_segmentation.md).
+### Description of architectural elements and relations
 
-#### 2.5 Cambios introducidos frente a la arquitectura anterior
+- **Dispositivos cliente:** tablets o PC con los clientes Flutter. Encuentran
+  el servidor por UDP y conservan el nombre lógico `prometeo` para TLS y DPoP.
+- **Servidor local:** una máquina Linux con Docker Engine. `docker-compose.yml`
+  (proyecto `prometeologin`) levanta todos los contenedores.
+- **Redes Docker:** dos redes de borde (`https_edge`, `wss_edge`) y cinco
+  internas (`private_api`, `database`, `analytics`, `messaging`,
+  `wss_messaging`) con `internal: true`. Solo el gateway (`8443`), `realtime`
+  (`9443`) y `discovery` (`5354/udp`) son accesibles desde fuera del host.
+- **Volúmenes:** PostgreSQL, MongoDB y RabbitMQ guardan sus datos en volúmenes
+  nombrados. El material TLS, JWT y las credenciales se generan en `.local/` y
+  se montan de solo lectura.
+- **Clúster Kubernetes (Lab 6, Parte A):** despliegue alternativo de
+  `operation` y PostgreSQL en `kind`; ver la
+  [guía del Lab 6](laboratory_06/README.md#21-vista-a--cluster-parte-a).
 
-- **Backend serverless → servicios locales.** Se retiró el Worker Cloudflare,
-  D1 y el Durable Object. En su lugar hay seis servicios C++/Drogon por dominio.
-- **Base única → una base por dominio.** D1 (SQLite único) se reemplazó por tres
-  bases PostgreSQL separadas (`prometeo_identity`, `prometeo_catalog`,
-  `prometeo_operation`) y MongoDB para proyecciones.
-- **Coordinación en Durable Object → eventos por RabbitMQ.** La comunicación
-  interservicio pasó a ser asíncrona por el broker; no hay llamadas directas.
-- **URL estable en el edge → descubrimiento LAN.** Se añadió `discovery` (UDP
-  `5354`); los clientes encuentran el servidor en la red local sin DNS ni IP
-  fija.
-- **Gateway NGINX** como único punto de entrada HTTPS en lugar del router del
-  Worker.
+### Description of architectural patterns used
 
-#### 2.6 Controles de seguridad complementarios
+- **Contenedorización:** cada componente es un contenedor con su imagen, sin
+  `root` y con secretos montados de solo lectura.
+- **Segmentación de red (Lab 4):** cada servicio solo pertenece a las redes que
+  necesita; los almacenes y el broker no publican puertos.
+- **Load Balancer (Lab 5):** 3 réplicas de `operation` detrás de NGINX.
+- **Cold Spare (Lab 6):** `reports-spare` inactivo hasta la falla del activo.
+- **Cluster (Lab 6):** Deployment de Kubernetes con self-healing y escalado.
 
-**Network Segmentation** realiza la táctica de limitar el acceso en este
-entregable. El despliegue también usa estos controles:
+## Layered Structure
 
-- **Canales cifrados.** HTTPS protege el tramo cliente–Gateway y el tramo
-  Gateway–API. Realtime usa WSS, PostgreSQL usa TLS con `sslmode=verify-full`
-  y RabbitMQ usa AMQP sobre TLS. Reports accede a MongoDB mediante
-  `mongodb://` dentro de `analytics`. Discovery usa UDP broadcast.
-- **Reverse proxy.** NGINX es la entrada HTTPS de las cuatro API REST y
-  verifica los certificados de sus servicios internos. Realtime expone
-  su propia entrada WSS.
-- **JWT con DPoP.** Los tokens duran 12 horas y están ligados a la clave de
-  instalación. La prueba de posesión es necesaria para usarlos.
-- **Gestión de secretos y permisos.** El material privado de desarrollo se
-  genera en `.local/` con permisos restringidos. Los archivos de claves
-  que requieren los servicios se montan en solo lectura. PostgreSQL usa
-  credenciales por dominio y RabbitMQ aplica permisos por cuenta.
+### Layered View
 
----
+**Backend**
 
-# 3. Pattern description and tactic
+![Layered view - backend](diagrams/Layered_View_Backend.png)
 
-### 3.1 Rol del patrón
+**Clientes (Flutter)**
 
-El sistema usa **microservicios por dominio detrás de un gateway**, con
-**mensajería orientada a eventos** para la integración interservicio. Para el
-atributo de calidad de este entregable (seguridad) el elemento central es la
-**segmentación de red con propiedad exclusiva de datos**: cada servicio es dueño
-de su base y solo las redes Docker estrictamente necesarias conectan un servicio
-con su almacén. Es la realización de la táctica de seguridad **"limitar el
-acceso"** (restringir rutas de comunicación y aislar recursos).
+![Layered view - clients](diagrams/Layered_View_Clients.png)
 
-### 3.2 Beneficio esperado
+### Description of architectural elements and relations
 
-- **Contención de un servicio comprometido.** Si un atacante toma el control de
-  `catalog`, la segmentación limita a qué otros recursos puede siquiera intentar
-  conectarse. No comparte la red `analytics`, por lo que no alcanza MongoDB.
-- **Sin exposición externa de los almacenes.** Las redes de datos y mensajería
-  son internas; PostgreSQL, MongoDB y RabbitMQ no publican puertos al host ni a
-  la LAN.
-- **Evolución independiente.** Cada dominio se despliega, prueba y versiona por
-  separado; el gateway mantiene estable el punto de entrada.
+- **Tiers:** la presentación solo habla con la entrada (`discovery`, gateway y
+  `realtime`);
+  la entrada no tiene lógica de negocio; los servicios no se llaman entre sí y
+  se integran por el broker; cada servicio accede solo a su almacén. `realtime`
+  no tiene base propia: valida sesiones y permisos por RabbitMQ.
+- **Servicios:** cada capacidad de `services/<servicio>/features/` separa el
+  transporte (HTTP o AMQP), las reglas de dominio y la persistencia.
+- **Clientes:** `features` usa `services`, y ambos usan `models`, `utils` y los
+  paquetes compartidos de `apps/packages`.
+- **Excepción conocida:** en el cliente administrativo, `services/admin_api.dart`
+  importa dos modelos de `features/dashboard` (`room_layout_models.dart` y
+  `catalog_models.dart`). Es una dependencia ascendente pendiente de corregir
+  moviendo esos modelos a una capa inferior.
 
-### 3.3 Trade-offs arquitectónicos
+### Description of architectural patterns used
 
-- **Complejidad operativa.** Varios procesos, redes, certificados TLS y
-  provisión de colas en vez de un único backend. Más piezas que orquestar.
-- **Consistencia eventual.** La integración por eventos es *best-effort*: hoy no
-  hay outbox ni reintento; si RabbitMQ falla tras confirmar en PostgreSQL, ese
-  evento no se reintenta. La reparación es una recarga por HTTPS.
-- **Aislamiento parcial hoy.** La red `database` es compartida por `identity`,
-  `catalog` y `operation` (un solo clúster PostgreSQL con tres bases). El
-  aislamiento **entre dominios** se apoya además en credenciales/usuario por base
-  (`PROMETEO_*_DB_USER`), no solo en la red. Separar físicamente un clúster por
-  dominio endurecería la frontera a costa de más recursos (ver §7, limitaciones).
-- **Latencia extra** por el salto del gateway y por la indirección del broker,
-  aceptable en una LAN.
+- **Arquitectura por tiers:** presentación, entrada, lógica, integración y
+  datos, con dependencias solo hacia el tier inferior.
+- **Arquitectura por capas dentro de cada componente:** transporte, negocio y
+  persistencia en los servicios; presentación, servicios y modelos en los
+  clientes.
+- **Organización por features:** el código se agrupa por capacidad de negocio.
 
----
+## Decomposition Structure
 
-# 4. Quality scenario:
+### Decomposition View
 
-| Elemento | Descripción |
-|---|---|
-| **Fuente (Source)** | Un atacante que tomó control del servicio `catalog` (servicio interno comprometido). |
-| **Estímulo (Stimulus)** | Intenta abrir una conexión directa a la base de otro dominio (p. ej. `catalog` → `prometeo_operation`), o un cliente intenta conectarse directamente a PostgreSQL. |
-| **Artefacto (Artifact)** | La base PostgreSQL de un dominio / la red `database`. |
-| **Entorno (Environment)** | Operación normal en la LAN. |
-| **Respuesta (Response)** | La red Docker deniega la conexión porque el origen no comparte esa red. |
-| **Medida de respuesta (Response measure)** | **Prueba denegada:** en 5 de 5 intentos desde un origen que no comparte la red, la conexión falla en menos de 5 s (p. ej. "nombre no resuelto"). **Prueba legítima:** en 5 de 5 intentos `operation` ejecuta `SELECT 1` en su propia base y responde bien, y sigue recibiendo el catálogo por eventos de RabbitMQ. **Exposición externa:** el puerto `5432` no es accesible desde fuera de Docker (otra máquina de la LAN). |
+**Sistema completo**
 
-### Justificación del patrón elegido
+![Decomposition view - Prometeo](diagrams/Decomposition_View_Prometeo.png)
 
-La segmentación por redes Docker internas realiza la medida de respuesta de
-forma **observable y verificable**:
+**Backend**
 
-- Un **cliente de la LAN** no está en ninguna red Docker interna, así que no
-  puede resolver ni alcanzar `postgres`; además ningún puerto `5432` está
-  publicado al host. Esto satisface "exposición externa" de forma garantizada
-  por la topología.
-- `reports` (en `analytics`, no en `database`) no puede abrir PostgreSQL, y
-  ningún servicio fuera de `analytics` puede abrir MongoDB. El aislamiento es
-  estructural, no depende de una regla de aplicación.
-- La ruta legítima (`operation` → su propia base por `sslmode=verify-full`, y
-  catálogo por eventos) sigue funcionando sin cambios.
+![Decomposition view - backend](diagrams/Decomposition_View_Backend.png)
 
-Alcance honesto de la frontera actual: `catalog` y `operation` **comparten** la
-red `database` (un clúster PostgreSQL con tres bases), por lo que a nivel de red
-`catalog` sí puede resolver el host `postgres`. La frontera `catalog →
-prometeo_operation` se refuerza hoy con **credenciales por base** (el usuario de
-`catalog` no tiene permisos sobre `prometeo_operation`). La verificación por
-red "pura" aplica de lleno a `reports`→Postgres, a cualquier servicio→MongoDB y
-a cliente externo→Postgres. En §7 se indica cómo endurecer `catalog→operation`
-a aislamiento de red completo.
+**Cliente operativo**
 
----
+![Decomposition view - operational client](diagrams/Decomposition_View_Operational_Client.png)
 
-# 5. Implementation steps (local)
+**Cliente administrativo**
 
-### 5.1 Prerrequisitos
+![Decomposition view - admin client](diagrams/Decomposition_View_Admin_Client.png)
 
-- **Linux nativo sin root** (los binds `0600` y el `USER` no root lo requieren).
-- **Docker Engine** y **Docker Compose**.
-- **Python 3** y **OpenSSL** (para generar TLS/JWT/credenciales).
-- **Flutter / Dart** (SDK `^3.12.2`) para ejecutar los clientes.
+### Description of architectural elements and relations
 
-### 5.2 Clonar el repositorio
+| Módulo | Ruta | Responsabilidad |
+| :--- | :--- | :--- |
+| Cliente operativo | `apps/operational_client` | Operación del salón para meseros y cajeros |
+| Cliente administrativo | `apps/admin_client` | Configuración, catálogo, empleados, métricas e historial |
+| `device_auth` | `apps/packages/device_auth` | Clave de la instalación, firma DPoP, transporte TLS y descubrimiento LAN |
+| `hall_layout_editor` | `apps/packages/hall_layout_editor` | Canvas de mesas, paredes y grupos, reutilizado por ambos clientes |
+| Gateway | `api_gateway` | Configuración NGINX de rutas y upstreams |
+| `identity` | `services/identity` | Autenticación, sesiones y empleados |
+| `catalog` | `services/catalog` | Catálogo administrativo y publicación de cambios |
+| `operation` | `services/operation` | Salones, pedidos, pagos, proyección de catálogo, eventos y permisos |
+| `reports` | `services/reports` | Proyección y consultas de ventas |
+| `realtime` | `services/realtime` | Conexiones WSS, suscripciones y reenvío de eventos |
+| `discovery` | `services/discovery` | Anuncio del servidor por UDP |
+
+Los clientes no comparten código entre sí: la reutilización pasa por
+`apps/packages`. El esquema de PostgreSQL vive en
+`database/postgres/migrations`, con migraciones acumulativas por dominio.
+
+# Prototype
+
+## Instructions for deploying the software system locally
+
+### Prerrequisitos
+
+- Linux nativo sin `root` (los archivos privados `0600` y el usuario no root lo
+  requieren). En Windows, usar el contenedor de herramientas de
+  [`laboratory_05/environment`](laboratory_05/environment/README.md).
+- Docker Engine y Docker Compose, Python 3 y OpenSSL.
+- Flutter (SDK `^3.12.2`) para los clientes.
+
+### Clonar el repositorio
 
 ```bash
 git clone https://github.com/unal-sw-arch/swarch-2026ii.git
 cd swarch-2026ii/g3-D-Prometeo
 ```
-
-Todos los comandos siguientes se ejecutan desde `g3-D-Prometeo/`.
-
-### 5.3 Preparar secretos y arrancar el stack
-
-`start_stack.sh --prepare` ejecuta `prepare_dev.py` para generar certificados,
-claves JWT y credenciales en `.local/`. Luego espera a PostgreSQL y RabbitMQ,
-aplica las migraciones pendientes, provisiona AMQP y arranca el despliegue
-completo con el perfil `realtime`.
-
-Para un laboratorio en el mismo equipo:
-
-```bash
-bash scripts/local/start_stack.sh --prepare --host localhost
-```
-
-Para clientes en la LAN, sustituye `DIRECCION_LAN` por la IP o el nombre de
-red del servidor. El primer `--host` establece el origen de HTTPS y WSS.
-
-```bash
-bash scripts/local/start_stack.sh --prepare --host prometeo --host DIRECCION_LAN
-```
-
-Agrega `--enable-development-fixtures` al preparar un laboratorio nuevo si
-necesitas los usuarios de prueba de la sección 5.6. Tras cambiar a la rama
-con la implementación, vuelve a arrancar con los secretos y volúmenes
-existentes. Compose crea `private_api` y vuelve a conectar los contenedores
-a la nueva topología.
-
-```bash
-bash scripts/local/start_stack.sh
-docker compose --env-file .local/dev.env --profile realtime ps
-```
-
-`--no-build` permite reutilizar imágenes ya construidas. La
-[guía de segmentación](docs/security/network_segmentation.md) reúne el
-procedimiento de verificación en un laboratorio.
-
-### 5.4 Puertos publicados
-
-| Puerto del host | Servicio de Compose | Implementación |
-|---|---|---|
-| `8443/tcp` | `gateway` (NGINX) | HTTPS de la API, publicado hacia el puerto `443` del contenedor |
-| `9443/tcp` | `realtime` | WSS directo con el perfil `realtime`, publicado hacia el puerto `8443` del contenedor |
-| `5354/udp` | `discovery` | Difusión UDP mediante `network_mode: host` |
-
-Gateway publica en las interfaces del host con la configuración predeterminada.
-El bind de Realtime se configura en `REALTIME_HTTPS_BIND`: la preparación
-usa `127.0.0.1` si el primer `--host` es loopback y `0.0.0.0` para una
-dirección o nombre de LAN. Discovery escucha directamente en la red del
-host. Los cuatro servicios REST, PostgreSQL, MongoDB y RabbitMQ carecen de
-mapeos de puertos.
-
-Para verificar desde un solo equipo, restringe el acceso desde la LAN mediante
-el firewall del laboratorio. El tráfico requerido para el despliegue en la LAN
-usa HTTPS y WSS desde los clientes y difusión UDP para el descubrimiento.
-
-### 5.5 Lanzar un cliente Flutter
-
-```bash
-scripts/local/run_flutter.sh admin        # o: operational
-```
-
-El lanzador toma la dirección y el certificado de `.local/`, comprueba que el
-servidor responde y ejecuta `flutter run -d linux`. Usa `--device` para otro
-dispositivo (`-d chrome`) y `--dry-run` para ver la orden sin ejecutarla. En web
-hay que declarar los orígenes permitidos con `--cors-origin`; no hay CORS
-abierto por defecto y no se debe desactivar la validación de certificados.
-
-### 5.6 Usuarios de prueba
-
-Credenciales de desarrollo, creadas solo con opt-in
-(`--enable-development-fixtures`) al inicializar el volumen nuevo. **Inseguras,
-nunca de producción.**
-
-| Usuario | Contraseña | Cliente |
-|---|---|---|
-| `admin` | `admin` | Administrativo |
-| `daguilastro` | `1234567890@Bc` | Operativo |
-
-El token JWT dura 12 horas y exige prueba DPoP con la clave de esa instalación;
-copiar solo el token no permite reutilizarlo en otro dispositivo.
-
-### 5.7 Decisiones reproducibles por otro equipo
-
-- El aislamiento de datos se consigue marcando las redes de datos/mensajería
-  como `internal: true` y **no publicando** sus puertos al host.
-- Cada servicio recibe su base por `*_DATABASE_URL` con un **usuario distinto
-  por dominio**; no se comparte una superusuario entre servicios.
-- El material TLS/JWT no se versiona: se genera en `.local/` con
-  `prepare_dev.py` y se monta de solo lectura.
-- La provisión de exchanges/colas de RabbitMQ es **idempotente**
-  (`scripts/local/provision_*`), así que re-arrancar no duplica topología.
-
----
-
-# 6. Relevant code/configuration:
-
-Los extractos corresponden al [Docker Compose de Prometeo](docker-compose.yml).
-
-### 6.1 Declaración de segmentos
-
-```yaml
-networks:
-  # Cada entrada publicada tiene su propia red de borde.
-  https_edge:
-  wss_edge:
-  private_api:
-    internal: true
-  database:
-    internal: true
-  messaging:
-    internal: true
-  # RabbitMQ es el único punto común entre WSS y la mensajería de las API.
-  wss_messaging:
-    internal: true
-  analytics:
-    internal: true
-```
-
-### 6.2 Pertenencia de red por servicio
-
-```yaml
-services:
-  gateway:
-    networks:
-      - https_edge
-      - private_api
-
-  realtime:
-    networks:
-      - wss_edge
-      - wss_messaging
-
-  rabbitmq:
-    networks:
-      - messaging
-      - wss_messaging
-
-  reports:
-    networks:
-      - private_api
-      - analytics
-      - messaging
-
-  operation:
-    networks:
-      - private_api
-      - database
-      - messaging
-```
-
-### 6.3 Conexión por dominio con TLS verificado
-
-```yaml
-services:
-  operation:
-    environment:
-      OPERATION_DATABASE_URL: >-
-        host=postgres port=5432 dbname=prometeo_operation
-        user=${PROMETEO_OPERATION_DB_USER:?Falta usuario operación}
-        password=${PROMETEO_OPERATION_DB_PASSWORD:?Falta secreto operación}
-        sslmode=verify-full sslrootcert=/run/tls/ca.crt connect_timeout=5
-```
-
-`operation` autentica la conexión con su usuario y verifica la identidad de
-PostgreSQL mediante la CA. `catalog` también alcanza el listener `postgres:5432`
-por la red compartida `database`. Una denegación de acceso de ese usuario a
-`prometeo_operation` corresponde a la política de PostgreSQL.
-La sonda comprueba la frontera de red desde Reports hacia PostgreSQL.
-[Ver evidencia](docs/security/evidence/network_segmentation.md).
-
-### 6.4 Entradas HTTPS, WSS y descubrimiento
-
-```yaml
-services:
-  gateway:
-    ports:
-      - "${PUBLIC_HTTPS_PORT:-8443}:443"
-
-  realtime:
-    profiles:
-      - realtime
-    ports:
-      - "${REALTIME_HTTPS_BIND:-127.0.0.1}:${REALTIME_HTTPS_PORT:-9443}:8443"
-
-  discovery:
-    network_mode: host
-```
-
----
-
-# 7. Verificación y resultados
 
 La evidencia se generó con
 [`scripts/local/collect_security_evidence.sh`](scripts/local/collect_security_evidence.sh)
@@ -596,7 +423,7 @@ nc -vz -w 5 192.168.40.97 5432   # debe fallar
 
 En el servidor, la IP se confirma con `ip a`.
 
-### 7.3 Comportamiento observado
+### Usuarios de prueba
 
 **Resultado de la corrida *después*** (comando:
 `bash scripts/local/collect_security_evidence.sh after --lan-host 192.168.40.97`).
@@ -687,15 +514,16 @@ corresponde a un puerto no publicado y no a una caída de red.
 | ![Después](docs/security/evidence/screenshots/logs_after.png) | Salida de `collect_security_evidence.sh after --lan-host 192.168.40.97`: T4 y T5 bloqueadas, 0 pruebas distintas de lo esperado |
 | ![Comparativa](docs/security/evidence/screenshots/comparativa.png) | Salida de `collect_security_evidence.sh compare …`: T4 y T5 son las dos filas con `Cambió = sí` |
 
-### 7.4 Verificaciones del código presente
+| Usuario | Contraseña | Cliente |
+| :--- | :--- | :--- |
+| `admin` | `admin` | Administrativo |
+| `daguilastro` | `1234567890@Bc` | Operativo |
 
-En `apps/operational_client/` y `apps/admin_client/`:
+### Verificación
 
 ```bash
-flutter pub get
-flutter analyze
-flutter test
-```
+# En apps/operational_client y apps/admin_client
+flutter pub get && flutter analyze && flutter test
 
 Las pruebas de los servicios C++ viven en `services/<nombre>/tests`; las de
 scripts/infra en `scripts/` y `database/postgres/tests`.
@@ -766,9 +594,8 @@ Aplicando la táctica de seguridad de Prometeo ("limitar el acceso"):
 - [Índice documental](docs/README.md)
 - [Requisitos y pendientes](docs/requisitos/README.md)
 - [Arquitectura objetivo](docs/arquitectura/README.md)
-- [Datos y copias](docs/arquitectura/datos.md)
 - [Decisiones arquitectónicas](docs/arquitectura/decisiones/README.md)
+- [Segmentación de red](docs/security/network_segmentation.md)
 - [Reglas de contribución](CONTRIBUTING.md)
-- [Organización por funcionalidades](docs/development/adding-a-feature.md)
 - [Verificación](docs/development/testing.md)
 - [Preparación, certificados y comandos Flutter](scripts/local/README.md)

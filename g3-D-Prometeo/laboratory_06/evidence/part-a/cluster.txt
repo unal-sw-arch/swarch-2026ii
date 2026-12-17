@@ -1,0 +1,24 @@
+=== date -u ===
+2026-12-15T00:07:45Z
+=== kind version ===
+kind v0.30.0 go1.24.6 linux/amd64
+=== kubectl version --client ===
+Client Version: v1.37.4
+Kustomize Version: v5.8.1
+=== kind get clusters ===
+prometeo-lab06
+=== kind get nodes ===
+prometeo-lab06-worker2
+prometeo-lab06-worker
+prometeo-lab06-control-plane
+=== kubectl get nodes -o wide ===
+NAME                           STATUS   ROLES           AGE     VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                         KERNEL-VERSION   CONTAINER-RUNTIME
+prometeo-lab06-control-plane   Ready    control-plane   3m31s   v1.34.0   172.23.0.2    <none>        Debian GNU/Linux 12 (bookworm)   7.3.6-arch1-2    containerd://2.1.3
+prometeo-lab06-worker          Ready    <none>          3m17s   v1.34.0   172.23.0.4    <none>        Debian GNU/Linux 12 (bookworm)   7.3.6-arch1-2    containerd://2.1.3
+prometeo-lab06-worker2         Ready    <none>          3m17s   v1.34.0   172.23.0.3    <none>        Debian GNU/Linux 12 (bookworm)   7.3.6-arch1-2    containerd://2.1.3
+=== kubectl get namespaces ===
+NAME             STATUS   AGE
+prometeo-lab06   Active   2m55s
+=== images loaded into kind nodes ===
+docker.io/library/prometeo-operation            lab06                9938d6bd90291       34.4MB
+docker.io/library/prometeo-postgres             lab06                f5f8c40b84e15       174MB

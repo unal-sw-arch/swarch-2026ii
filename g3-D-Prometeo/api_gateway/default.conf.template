@@ -39,6 +39,14 @@ upstream operation_pool {
     server operation:8080 resolve max_fails=2 fail_timeout=10s;
 }
 
+# Lab 6 (Cold Spare): reports y su repuesto inactivo reports-spare comparten el
+# alias de red "reports". El nombre se vuelve a resolver cada 10 s, así que al
+# arrancar el repuesto el gateway le envía el tráfico sin reiniciarse.
+upstream reports_pool {
+    zone reports_pool 64k;
+    server reports:8080 resolve;
+}
+
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
@@ -147,7 +155,7 @@ server {
         if ($duplicate_dpop) { return 401 '{"error":"INVALID_DPOP_PROOF"}'; }
         if ($duplicate_session_header) { return 401 '{"error":"INVALID_SESSION"}'; }
         proxy_ssl_name reports;
-        proxy_pass https://reports:8080/health;
+        proxy_pass https://reports_pool/health;
     }
     location ~ ^/api/v1/reports(?:/|$) {
         if ($cors_rejected) { return 403; }
@@ -155,7 +163,7 @@ server {
         if ($duplicate_dpop) { return 401 '{"error":"INVALID_DPOP_PROOF"}'; }
         if ($duplicate_session_header) { return 401 '{"error":"INVALID_SESSION"}'; }
         proxy_ssl_name reports;
-        proxy_pass https://reports:8080;
+        proxy_pass https://reports_pool;
     }
 
     location = /health {

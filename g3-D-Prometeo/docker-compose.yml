@@ -288,6 +288,59 @@ services:
       - analytics
       - messaging
 
+  # Lab 6 (Cold Spare): repuesto inactivo de reports. Mismo build, secretos y
+  # redes, y el alias "reports", así que hereda el certificado (SAN reports) y
+  # la ruta del gateway. Solo existe con el perfil cold-spare: se crea apagado
+  # (docker compose create) y lo arranca laboratory_06/cold_spare/monitor.py al
+  # detectar la caída del activo. Sin restart ni puertos publicados.
+  reports-spare:
+    build:
+      context: ./services/reports
+    profiles:
+      - cold-spare
+    user: "${PROMETEO_RUNTIME_UID:?Falta UID no root preparado}:${PROMETEO_RUNTIME_GID:?Falta GID preparado}"
+    environment:
+      PROMETEO_ENV: ${PROMETEO_ENV:?Se requiere entorno explícito}
+      REPORTS_TLS_CERT_FILE: /run/tls/reports.crt
+      REPORTS_TLS_KEY_FILE: /run/tls/reports.key
+      JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public.pem
+      JWT_KEY_ID: ${JWT_KEY_ID:?Falta kid}
+      JWT_ISSUER: ${JWT_ISSUER:?Falta emisor}
+      PUBLIC_API_ORIGIN: ${PUBLIC_API_ORIGIN:?Falta origen HTTPS externo}
+      DPOP_MAX_AGE_SECONDS: ${DPOP_MAX_AGE_SECONDS:-60}
+    env_file:
+      - path: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/rabbitmq/services.env
+        required: false
+    volumes:
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/tls/reports
+        target: /run/tls
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/jwt/public.pem
+        target: /run/secrets/jwt_public.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROMETEO_LOCAL_DIR:?Falta directorio preparado}/ca/ca.crt
+        target: /run/tls-rabbitmq/ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      private_api:
+        aliases:
+          - reports
+      analytics:
+        aliases:
+          - reports
+      messaging:
+        aliases:
+          - reports
+
   realtime:
     build:
       context: ./services/realtime

@@ -2,12 +2,6 @@
 
 ![Prometeo](../diagrams/Prometeo_banner.png)
 
-> **Estado del documento.** Las secciones 1 a 6 describen el patrón
-> implementado y verificado en la rama `lab05-performance-and-scalability`. Las
-> secciones 7 a 10 documentan el método acordado y las mediciones ejecutadas en
-> el entorno de la sección 7; todos los valores de la sección 8 provienen de los
-> `.jtl` de esa corrida.
-
 ---
 
 # 1. Team information
@@ -46,7 +40,7 @@ el cliente administrativo.
 # 2. Architectural view
 
 El diagrama C&C completo del sistema está en el
-[README principal](../README.md#2-architectural-view). Este laboratorio solo
+[README principal](../README.md#component-and-connector-cc-structure). Este laboratorio solo
 cambia el tramo que va del gateway al servicio `operation`.
 
 ## 2.1 Antes y después
@@ -367,9 +361,6 @@ El log sigue sin guardar la query, el token ni la prueba DPoP.
 ---
 
 # 7. Load-testing method
-
-> **A cargo de P2 y P3.** Esta sección fija el método acordado. Lo que está entre
-> corchetes se completa con los datos reales del entorno.
 
 ## 7.1 Funcionalidad probada
 

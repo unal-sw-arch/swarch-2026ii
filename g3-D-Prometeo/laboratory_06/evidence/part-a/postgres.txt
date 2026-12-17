@@ -1,0 +1,117 @@
+=== date -u ===
+2026-12-15T00:07:46Z
+=== kubectl -n prometeo-lab06 get deploy,svc,rs,pods -o wide ===
+NAME                        READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS   IMAGES                     SELECTOR
+deployment.apps/operation   2/2     2            2           2m55s   operation    prometeo-operation:lab06   app.kubernetes.io/name=operation
+deployment.apps/postgres    1/1     1            1           2m55s   postgres     prometeo-postgres:lab06    app.kubernetes.io/name=postgres
+
+NAME                TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)          AGE     SELECTOR
+service/operation   NodePort    10.96.239.174   <none>        8080:30080/TCP   2m55s   app.kubernetes.io/name=operation
+service/postgres    ClusterIP   10.96.250.225   <none>        5432/TCP         2m55s   app.kubernetes.io/name=postgres
+
+NAME                                   DESIRED   CURRENT   READY   AGE     CONTAINERS   IMAGES                     SELECTOR
+replicaset.apps/operation-65fffbdb9f   2         2         2       54s     operation    prometeo-operation:lab06   app.kubernetes.io/name=operation,pod-template-hash=65fffbdb9f
+replicaset.apps/operation-7649f68478   0         0         0       2m55s   operation    prometeo-operation:lab06   app.kubernetes.io/name=operation,pod-template-hash=7649f68478
+replicaset.apps/operation-88cb747fb    0         0         0       2m40s   operation    prometeo-operation:lab06   app.kubernetes.io/name=operation,pod-template-hash=88cb747fb
+replicaset.apps/postgres-764df56b87    1         1         1       2m55s   postgres     prometeo-postgres:lab06    app.kubernetes.io/name=postgres,pod-template-hash=764df56b87
+
+NAME                             READY   STATUS    RESTARTS   AGE     IP           NODE                     NOMINATED NODE   READINESS GATES
+pod/operation-65fffbdb9f-h926c   1/1     Running   0          47s     10.244.1.4   prometeo-lab06-worker2   <none>           <none>
+pod/operation-65fffbdb9f-sbtcd   1/1     Running   0          54s     10.244.2.4   prometeo-lab06-worker    <none>           <none>
+pod/postgres-764df56b87-dxzbx    1/1     Running   0          2m55s   10.244.1.2   prometeo-lab06-worker2   <none>           <none>
+=== Service postgres and EndpointSlice ===
+NAME       TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE     SELECTOR
+postgres   ClusterIP   10.96.250.225   <none>        5432/TCP   2m55s   app.kubernetes.io/name=postgres
+NAME             ADDRESSTYPE   PORTS   ENDPOINTS    AGE
+postgres-vdhs4   IPv4          5432    10.244.1.2   2m55s
+=== PostgreSQL startup log (wrapper + entrypoint) ===
+The files belonging to this database system will be owned by user "postgres".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+fixing permissions on existing directory /var/lib/postgresql/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Etc/UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+
+initdb: warning: enabling "trust" authentication for local connections
+initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+Success. You can now start the database server using:
+
+    pg_ctl -D /var/lib/postgresql/data -l logfile start
+
+waiting for server to start....2026-12-15 00:04:53.157 UTC [57] LOG:  starting PostgreSQL 17.12 (Debian 17.12-1.pgdg12+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+2026-12-15 00:04:53.159 UTC [57] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-12-15 00:04:53.166 UTC [60] LOG:  database system was shut down at 2026-12-15 00:04:52 UTC
+2026-12-15 00:04:53.203 UTC [57] LOG:  database system is ready to accept connections
+ done
+server started
+
+/usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/10_prometeo.sh
+Inicialización PostgreSQL completada; semillas no aplicadas.
+
+waiting for server to shut down...2026-12-15 00:04:54.725 UTC [57] LOG:  received fast shutdown request
+.2026-12-15 00:04:54.726 UTC [57] LOG:  aborting any active transactions
+2026-12-15 00:04:54.728 UTC [57] LOG:  background worker "logical replication launcher" (PID 63) exited with exit code 1
+2026-12-15 00:04:54.728 UTC [58] LOG:  shutting down
+2026-12-15 00:04:54.730 UTC [58] LOG:  checkpoint starting: shutdown immediate
+2026-12-15 00:04:55.153 UTC [58] LOG:  checkpoint complete: wrote 2901 buffers (17.7%); 0 WAL file(s) added, 0 removed, 1 recycled; write=0.083 s, sync=0.331 s, total=0.425 s; sync files=1064, longest=0.003 s, average=0.001 s; distance=13848 kB, estimate=13848 kB; lsn=0/227F068, redo lsn=0/227F068
+2026-12-15 00:04:55.163 UTC [57] LOG:  database system is shut down
+ done
+server stopped
+
+PostgreSQL init process complete; ready for start up.
+
+2026-12-15 00:04:55.250 UTC [1] LOG:  starting PostgreSQL 17.12 (Debian 17.12-1.pgdg12+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+2026-12-15 00:04:55.250 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-12-15 00:04:55.250 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-12-15 00:04:55.254 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-12-15 00:04:55.260 UTC [109] LOG:  database system was shut down at 2026-12-15 00:04:55 UTC
+2026-12-15 00:04:55.266 UTC [1] LOG:  database system is ready to accept connections
+=== SHOW ssl; databases; migration versions ===
+ ssl 
+-----
+ on
+(1 row)
+
+      datname       
+--------------------
+ prometeo_catalog
+ prometeo_identity
+ prometeo_operation
+(3 rows)
+
+ version |          applied_at           
+---------+-------------------------------
+ 0001    | 2026-12-15 00:04:54.251986+00
+ 0002    | 2026-12-15 00:04:54.339529+00
+ 0003    | 2026-12-15 00:04:54.425039+00
+ 0004    | 2026-12-15 00:04:54.4579+00
+ 0005    | 2026-12-15 00:04:54.542238+00
+ 0006    | 2026-12-15 00:04:54.624906+00
+ 0007    | 2026-12-15 00:04:54.659804+00
+(7 rows)
+
+=== TLS verify-full client connection as operation role ===
+ ssl | version 
+-----+---------
+ t   | TLSv1.3
+(1 row)
+
+        current_user        |  current_database  
+----------------------------+--------------------
+ prometeo_operation_service | prometeo_operation
+(1 row)
+
