@@ -1,0 +1,72 @@
+# Lab 6 - Parte B: detector de fallas + gestor de failover de la BD de Pedidos.
+# Permisos mínimos: solo leer y modificar Services del namespace buffit (para mover "db-pedidos").
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: monitor-failover
+  namespace: buffit
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: monitor-failover
+  namespace: buffit
+rules:
+  - apiGroups: [""]
+    resources: ["services"]
+    resourceNames: ["db-pedidos"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: monitor-failover
+  namespace: buffit
+subjects:
+  - kind: ServiceAccount
+    name: monitor-failover
+    namespace: buffit
+roleRef:
+  kind: Role
+  name: monitor-failover
+  apiGroup: rbac.authorization.k8s.io
+---
+# El monitor no guarda estado propio (lee del Service quién es la primaria),
+# así que basta un Deployment de 1 réplica: si se cae, Kubernetes lo recrea.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: monitor-failover
+  namespace: buffit
+  labels: {app: monitor-failover, tier: logica}
+spec:
+  replicas: 1
+  # Recreate: nunca puede haber dos monitores a la vez (los dos podrían promover/reconfigurar)
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: monitor-failover}
+  template:
+    metadata:
+      labels: {app: monitor-failover, tier: logica}
+    spec:
+      serviceAccountName: monitor-failover
+      terminationGracePeriodSeconds: 3
+      enableServiceLinks: false
+      containers:
+        - name: monitor
+          image: buffit/monitor-failover:lab6
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: NAMESPACE, value: buffit}
+            - {name: CLIENT_SERVICE, value: db-pedidos}
+            - {name: MEMBERS, value: "a,b"}
+            - {name: HEARTBEAT_INTERVAL, value: "1"}
+            - {name: FAILURE_THRESHOLD, value: "3"}
+            - {name: CONNECT_TIMEOUT, value: "2"}
+            - {name: CONFIRM_TIMEOUT, value: "5"}
+            - {name: POSTGRES_DB, value: bd_pedidos}
+            - {name: POSTGRES_USER, valueFrom: {secretKeyRef: {name: buffit-secretos, key: POSTGRES_USER}}}
+            - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: buffit-secretos, key: POSTGRES_PASSWORD}}}
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {cpu: 200m, memory: 128Mi}

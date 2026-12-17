@@ -1,0 +1,31 @@
+=== Estado normal del Warm Spare (2026-12-14T23:50:02.824Z)
+NAME           READY   STATUS    RESTARTS   AGE     IP          NODE             NOMINATED NODE   READINESS GATES   MEMBER
+bd-pedidos-a   1/1     Running   0          4m57s   10.1.0.43   docker-desktop   <none>           <none>            a
+bd-pedidos-b   1/1     Running   0          21s     10.1.0.46   docker-desktop   <none>           <none>            b
+
+--- Service de cliente db-pedidos: selector y endpoints (solo la primaria)
+selector={"app":"bd-pedidos","member":"a"}
+NAME               ADDRESSTYPE   PORTS   ENDPOINTS   AGE
+db-pedidos-jg94q   IPv4          5432    10.1.0.43   42m
+
+--- Replicación vista desde la primaria (bd-pedidos-a)
+ application_name | client_addr |   state   | sync_state | lag_bytes 
+------------------+-------------+-----------+------------+-----------
+ walreceiver      | 10.1.0.46   | streaming | async      |         0
+(1 row)
+
+--- La réplica (bd-pedidos-b) está en recuperación y NO acepta escrituras
+ es_replica | ultima_tx_aplicada | pedidos 
+------------+--------------------+---------
+ t          |                    |    1793
+(1 row)
+
+command terminated with exit code 1
+
+--- Recursos (docker stats, en reposo)
+k8s_postgres_bd-pedidos-b CPU=0.15% MEM=18.57MiB / 512MiB
+k8s_monitor_monitor-failover-79f8f7f89-zw9l7 CPU=0.68% MEM=12.46MiB / 128MiB
+k8s_postgres_bd-pedidos-a CPU=2.63% MEM=44.84MiB / 512MiB
+ERROR:  cannot execute INSERT in a read-only transaction
+{"ts": "2026-12-14T23:50:13.489+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 11.8, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}
+{"ts": "2026-12-14T23:50:14.494+00:00", "event": "heartbeat_ok", "primaria": "a", "latencia_ms": 16.7, "replicacion": [{"replica": "walreceiver", "state": "streaming", "lag_bytes": 0, "replay_lag_ms": 0.0}]}

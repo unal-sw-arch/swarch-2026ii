@@ -4,8 +4,16 @@ import { createOrder } from '../services/api';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Clave única por pedido (Idempotency-Key). crypto.randomUUID solo existe en contextos seguros
+// (https o localhost), por eso hay respaldo.
+const newIdempotencyKey = () =>
+  (window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+
 export default function OrderSummary() {
   const isMountedRef = useRef(true);
+  // Se genera una sola vez por pedido: si el estudiante vuelve a pulsar "Confirmar" tras un error,
+  // se reutiliza y el servidor devuelve el pedido ya creado en vez de crear otro.
+  const idempotencyKeyRef = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -50,10 +58,12 @@ export default function OrderSummary() {
       items: draftOrder.items || []
       };
 
+    if (!idempotencyKeyRef.current) idempotencyKeyRef.current = newIdempotencyKey();
+
     try {
       for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
         try {
-          const createdOrder = await createOrder(payload);
+          const createdOrder = await createOrder(payload, idempotencyKeyRef.current);
           if (!isMountedRef.current) return;
           setCompletedOrder(createdOrder);
           return;
@@ -70,6 +80,14 @@ export default function OrderSummary() {
               `${data.error || 'Sistema con alta demanda. '} Reintentando automáticamente (${attempt + 1}/${MAX_RETRIES})...`
             );
             await sleep(waitMs);
+            if (!isMountedRef.current) return;
+            continue;
+          }
+          // BD de pedidos en failover (503 reintentable) o sin respuesta del servidor: se reintenta
+          // con la MISMA clave, así que no hay riesgo de crear el pedido dos veces (Lab 6).
+          if ((status === 503 || !err.response) && attempt < MAX_RETRIES) {
+            setErrorMsg(`El sistema se está recuperando de una falla. Reintentando (${attempt + 1}/${MAX_RETRIES})...`);
+            await sleep(2000 * (attempt + 1));
             if (!isMountedRef.current) return;
             continue;
           }

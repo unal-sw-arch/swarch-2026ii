@@ -1,0 +1,26 @@
+=== 5. Escalado a 4 réplicas (2026-12-14T23:27:18.959Z)
+deployment.apps/gestor-pedidos scaled
+Waiting for deployment "gestor-pedidos" rollout to finish: 2 of 4 updated replicas are available...
+Waiting for deployment "gestor-pedidos" rollout to finish: 3 of 4 updated replicas are available...
+deployment "gestor-pedidos" successfully rolled out
+2026-12-14T23:27:38.614Z
+NAME                              READY   STATUS    RESTARTS   AGE     IP          NODE             NOMINATED NODE   READINESS GATES
+gestor-pedidos-5dd6789c66-9s7tn   0/1     Error     0          5m13s   10.1.0.24   docker-desktop   <none>           <none>
+gestor-pedidos-5dd6789c66-dlnjn   1/1     Running   0          21s     10.1.0.31   docker-desktop   <none>           <none>
+gestor-pedidos-5dd6789c66-g27cc   1/1     Running   0          4m55s   10.1.0.25   docker-desktop   <none>           <none>
+gestor-pedidos-5dd6789c66-pcpf4   1/1     Running   0          21s     10.1.0.30   docker-desktop   <none>           <none>
+gestor-pedidos-5dd6789c66-wjp4p   1/1     Running   0          48s     10.1.0.29   docker-desktop   <none>           <none>
+NAME                   ADDRESSTYPE   PORTS   ENDPOINTS                                   AGE
+gestor-pedidos-hbccb   IPv4          8004    10.1.0.25,10.1.0.29,10.1.0.30 + 1 more...   18m
+
+=== 6. Regreso al estado normal: 2 réplicas (2026-12-14T23:27:41.229Z)
+deployment.apps/gestor-pedidos scaled
+deployment "gestor-pedidos" successfully rolled out
+2026-12-14T23:27:46.124Z
+NAME                              READY   STATUS        RESTARTS   AGE    IP          NODE             NOMINATED NODE   READINESS GATES
+gestor-pedidos-5dd6789c66-dlnjn   1/1     Terminating   0          27s    10.1.0.31   docker-desktop   <none>           <none>
+gestor-pedidos-5dd6789c66-g27cc   1/1     Running       0          5m1s   10.1.0.25   docker-desktop   <none>           <none>
+gestor-pedidos-5dd6789c66-pcpf4   1/1     Terminating   0          27s    10.1.0.30   docker-desktop   <none>           <none>
+gestor-pedidos-5dd6789c66-wjp4p   1/1     Running       0          54s    10.1.0.29   docker-desktop   <none>           <none>
+NAME             READY   UP-TO-DATE   AVAILABLE   AGE
+gestor-pedidos   2/2     2            2           18m

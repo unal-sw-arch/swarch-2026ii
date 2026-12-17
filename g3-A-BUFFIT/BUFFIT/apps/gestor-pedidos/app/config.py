@@ -7,6 +7,22 @@ class Config:
     PORT = int(os.getenv("PORT", 8002))
     SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL", "sqlite:///orders.db")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    # Lab 6 (Warm Spare): si la BD primaria cae y se promueve la réplica, las conexiones
+    # viejas del pool quedan muertas. pool_pre_ping las descarta antes de usarlas y
+    # connect_timeout evita que una petición se quede colgada esperando a la BD caída.
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
+    if SQLALCHEMY_DATABASE_URI.startswith("postgresql"):
+        SQLALCHEMY_ENGINE_OPTIONS = {
+            "pool_pre_ping": True,
+            "pool_recycle": 300,
+            "connect_args": {
+                "connect_timeout": int(os.getenv("DB_CONNECT_TIMEOUT", 3)),
+                "keepalives": 1,
+                "keepalives_idle": 5,
+                "keepalives_interval": 2,
+                "keepalives_count": 2,
+            },
+        }
 
     # gRPC hacia el Gestor de Inventario (docker-compose define INVENTORY_GRPC_TARGET)
     INVENTORY_GRPC_HOST = os.getenv("INVENTORY_GRPC_TARGET", "localhost:50051")
