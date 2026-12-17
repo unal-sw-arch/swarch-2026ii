@@ -1,0 +1,5 @@
+{
+  "branch": "main",
+  "commit": "c4a912d48f05ee4ad9e0e95e9663f9c5065e74f4",
+  "note": "Before is measured with this main commit (no throttle); after with feature/lab05-recommendations-throttling."
+}

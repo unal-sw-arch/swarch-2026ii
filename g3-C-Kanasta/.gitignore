@@ -1,0 +1,8 @@
+# Raw JMeter output is kept compressed (.jtl.gz)
+*.jtl
+*.log
+report-*/
+__pycache__/
+*.py[cod]
+node_modules/
+target/

@@ -1,0 +1,1274 @@
+2026-12-07 14:52:06,598 INFO o.a.j.u.JMeterUtils: Setting Locale to en_EN
+2026-12-07 14:52:06,611 INFO o.a.j.JMeter: Loading user properties from: /opt/jmeter/bin/user.properties
+2026-12-07 14:52:06,612 INFO o.a.j.JMeter: Loading system properties from: /opt/jmeter/bin/system.properties
+2026-12-07 14:52:06,612 INFO o.a.j.JMeter: Loading additional properties from: lab05_throttling/jmeter/lab05.properties
+2026-12-07 14:52:06,613 INFO o.a.j.JMeter: Setting JMeter property: host=api-gateway
+2026-12-07 14:52:06,613 INFO o.a.j.JMeter: Setting JMeter property: port=6767
+2026-12-07 14:52:06,613 INFO o.a.j.JMeter: Setting JMeter property: users=400
+2026-12-07 14:52:06,613 INFO o.a.j.JMeter: Setting JMeter property: ramp_seconds=30
+2026-12-07 14:52:06,613 INFO o.a.j.JMeter: Setting JMeter property: steady_seconds=120
+2026-12-07 14:52:06,614 INFO o.a.j.JMeter: Setting JMeter property: requests_per_minute=60
+2026-12-07 14:52:06,614 INFO o.a.j.JMeter: Setting JMeter property: tokens_file=lab05_throttling/work/tokens.csv
+2026-12-07 14:52:06,614 INFO o.a.j.JMeter: Setting JMeter property: run_id=before-400-r1-20261207T145205Z
+2026-12-07 14:52:06,618 INFO o.a.j.JMeter: Copyright (c) 1998-2024 The Apache Software Foundation
+2026-12-07 14:52:06,618 INFO o.a.j.JMeter: Version 5.6.3
+2026-12-07 14:52:06,618 INFO o.a.j.JMeter: java.version=17.0.21.1
+2026-12-07 14:52:06,618 INFO o.a.j.JMeter: java.vm.name=OpenJDK 64-Bit Server VM
+2026-12-07 14:52:06,618 INFO o.a.j.JMeter: os.name=Linux
+2026-12-07 14:52:06,618 INFO o.a.j.JMeter: os.arch=aarch64
+2026-12-07 14:52:06,618 INFO o.a.j.JMeter: os.version=7.0.14-linuxkit
+2026-12-07 14:52:06,618 INFO o.a.j.JMeter: file.encoding=UTF-8
+2026-12-07 14:52:06,618 INFO o.a.j.JMeter: java.awt.headless=true
+2026-12-07 14:52:06,618 INFO o.a.j.JMeter: Max memory     =1610612736
+2026-12-07 14:52:06,619 INFO o.a.j.JMeter: Available Processors =2
+2026-12-07 14:52:06,623 INFO o.a.j.JMeter: Default Locale=English (EN)
+2026-12-07 14:52:06,624 INFO o.a.j.JMeter: JMeter  Locale=English (EN)
+2026-12-07 14:52:06,624 INFO o.a.j.JMeter: JMeterHome=/opt/jmeter
+2026-12-07 14:52:06,624 INFO o.a.j.JMeter: user.dir  =/work
+2026-12-07 14:52:06,624 INFO o.a.j.JMeter: PWD       =/work
+2026-12-07 14:52:06,625 INFO o.a.j.JMeter: IP: 172.21.0.5 Name: e0cfe56ffba6 FullName: e0cfe56ffba6
+2026-12-07 14:52:06,641 INFO o.a.j.s.FileServer: Default base='/work'
+2026-12-07 14:52:06,642 INFO o.a.j.s.FileServer: Set new base='/work/lab05_throttling/jmeter'
+2026-12-07 14:52:06,760 INFO o.a.j.s.SaveService: Testplan (JMX) version: 2.2. Testlog (JTL) version: 2.2
+2026-12-07 14:52:06,784 INFO o.a.j.s.SaveService: Using SaveService properties version 5.0
+2026-12-07 14:52:06,785 INFO o.a.j.s.SaveService: Using SaveService properties file encoding UTF-8
+2026-12-07 14:52:06,787 INFO o.a.j.s.SaveService: Loading file: lab05_throttling/jmeter/recommendations.jmx
+2026-12-07 14:52:06,824 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for text/html is org.apache.jmeter.protocol.http.parser.LagartoBasedHtmlParser
+2026-12-07 14:52:06,825 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for application/xhtml+xml is org.apache.jmeter.protocol.http.parser.LagartoBasedHtmlParser
+2026-12-07 14:52:06,825 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for application/xml is org.apache.jmeter.protocol.http.parser.LagartoBasedHtmlParser
+2026-12-07 14:52:06,825 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for text/xml is org.apache.jmeter.protocol.http.parser.LagartoBasedHtmlParser
+2026-12-07 14:52:06,825 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for text/vnd.wap.wml is org.apache.jmeter.protocol.http.parser.RegexpHTMLParser
+2026-12-07 14:52:06,825 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for text/css is org.apache.jmeter.protocol.http.parser.CssParser
+2026-12-07 14:52:06,840 INFO o.a.j.JMeter: Creating summariser <summary>
+2026-12-07 14:52:06,848 INFO o.a.j.e.StandardJMeterEngine: Running the test!
+2026-12-07 14:52:06,849 INFO o.a.j.s.SampleEvent: List of sample_variables: [run_id]
+2026-12-07 14:52:06,849 INFO o.a.j.s.SampleEvent: List of sample_variables: [run_id]
+2026-12-07 14:52:06,852 INFO o.a.j.e.u.CompoundVariable: Note: Function class names must contain the string: '.functions.'
+2026-12-07 14:52:06,852 INFO o.a.j.e.u.CompoundVariable: Note: Function class names must not contain the string: '.gui.'
+2026-12-07 14:52:06,966 INFO o.a.j.JMeter: Running test (1796655126966)
+2026-12-07 14:52:06,978 INFO o.a.j.e.StandardJMeterEngine: Starting ThreadGroup: 1 : Catalog visitors
+2026-12-07 14:52:06,978 INFO o.a.j.e.StandardJMeterEngine: Starting 400 threads for group Catalog visitors.
+2026-12-07 14:52:06,978 INFO o.a.j.e.StandardJMeterEngine: Thread will continue on error
+2026-12-07 14:52:06,978 INFO o.a.j.t.ThreadGroup: Starting thread group... number=1 threads=400 ramp-up=30 delayedStart=false
+2026-12-07 14:52:06,984 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-1
+2026-12-07 14:52:06,986 INFO o.a.j.s.FileServer: Stored: lab05_throttling/work/tokens.csv
+2026-12-07 14:52:07,007 INFO o.a.j.p.h.s.HTTPHCAbstractImpl: Local host = e0cfe56ffba6
+2026-12-07 14:52:07,011 INFO o.a.j.p.h.s.HTTPHC4Impl: HTTP request retry count = 0
+2026-12-07 14:52:07,012 INFO o.a.j.s.SampleResult: Note: Sample TimeStamps are START times
+2026-12-07 14:52:07,012 INFO o.a.j.s.SampleResult: sampleresult.default.encoding is set to UTF-8
+2026-12-07 14:52:07,012 INFO o.a.j.s.SampleResult: sampleresult.useNanoTime=true
+2026-12-07 14:52:07,012 INFO o.a.j.s.SampleResult: sampleresult.nanoThreadSleep=5000
+2026-12-07 14:52:07,058 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-2
+2026-12-07 14:52:07,132 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-3
+2026-12-07 14:52:07,172 INFO o.a.j.t.ThreadGroup: Started thread group number 1
+2026-12-07 14:52:07,172 INFO o.a.j.e.StandardJMeterEngine: All thread groups have been started
+2026-12-07 14:52:07,206 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-4
+2026-12-07 14:52:07,281 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-5
+2026-12-07 14:52:07,357 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-6
+2026-12-07 14:52:07,430 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-7
+2026-12-07 14:52:07,505 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-8
+2026-12-07 14:52:07,579 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-9
+2026-12-07 14:52:07,659 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-10
+2026-12-07 14:52:07,734 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-11
+2026-12-07 14:52:07,809 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-12
+2026-12-07 14:52:07,882 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-13
+2026-12-07 14:52:07,955 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-14
+2026-12-07 14:52:08,032 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-15
+2026-12-07 14:52:08,105 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-16
+2026-12-07 14:52:08,179 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-17
+2026-12-07 14:52:08,255 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-18
+2026-12-07 14:52:08,329 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-19
+2026-12-07 14:52:08,405 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-20
+2026-12-07 14:52:08,479 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-21
+2026-12-07 14:52:08,558 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-22
+2026-12-07 14:52:08,630 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-23
+2026-12-07 14:52:08,704 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-24
+2026-12-07 14:52:08,783 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-25
+2026-12-07 14:52:08,854 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-26
+2026-12-07 14:52:08,931 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-27
+2026-12-07 14:52:09,004 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-28
+2026-12-07 14:52:09,079 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-29
+2026-12-07 14:52:09,153 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-30
+2026-12-07 14:52:09,228 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-31
+2026-12-07 14:52:09,305 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-32
+2026-12-07 14:52:09,380 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-33
+2026-12-07 14:52:09,456 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-34
+2026-12-07 14:52:09,531 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-35
+2026-12-07 14:52:09,605 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-36
+2026-12-07 14:52:09,679 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-37
+2026-12-07 14:52:09,756 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-38
+2026-12-07 14:52:09,832 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-39
+2026-12-07 14:52:09,903 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-40
+2026-12-07 14:52:09,981 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-41
+2026-12-07 14:52:10,056 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-42
+2026-12-07 14:52:10,133 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-43
+2026-12-07 14:52:10,203 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-44
+2026-12-07 14:52:10,281 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-45
+2026-12-07 14:52:10,353 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-46
+2026-12-07 14:52:10,431 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-47
+2026-12-07 14:52:10,503 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-48
+2026-12-07 14:52:10,579 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-49
+2026-12-07 14:52:10,658 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-50
+2026-12-07 14:52:10,729 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-51
+2026-12-07 14:52:10,805 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-52
+2026-12-07 14:52:10,879 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-53
+2026-12-07 14:52:10,954 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-54
+2026-12-07 14:52:11,031 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-55
+2026-12-07 14:52:11,104 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-56
+2026-12-07 14:52:11,179 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-57
+2026-12-07 14:52:11,253 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-58
+2026-12-07 14:52:11,329 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-59
+2026-12-07 14:52:11,407 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-60
+2026-12-07 14:52:11,481 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-61
+2026-12-07 14:52:11,554 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-62
+2026-12-07 14:52:11,629 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-63
+2026-12-07 14:52:11,705 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-64
+2026-12-07 14:52:11,781 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-65
+2026-12-07 14:52:11,856 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-66
+2026-12-07 14:52:11,928 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-67
+2026-12-07 14:52:12,005 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-68
+2026-12-07 14:52:12,080 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-69
+2026-12-07 14:52:12,154 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-70
+2026-12-07 14:52:12,229 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-71
+2026-12-07 14:52:12,304 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-72
+2026-12-07 14:52:12,378 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-73
+2026-12-07 14:52:12,457 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-74
+2026-12-07 14:52:12,532 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-75
+2026-12-07 14:52:12,605 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-76
+2026-12-07 14:52:12,679 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-77
+2026-12-07 14:52:12,757 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-78
+2026-12-07 14:52:12,831 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-79
+2026-12-07 14:52:12,903 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-80
+2026-12-07 14:52:12,980 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-81
+2026-12-07 14:52:13,055 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-82
+2026-12-07 14:52:13,132 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-83
+2026-12-07 14:52:13,203 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-84
+2026-12-07 14:52:13,311 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-85
+2026-12-07 14:52:13,354 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-86
+2026-12-07 14:52:13,430 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-87
+2026-12-07 14:52:13,503 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-88
+2026-12-07 14:52:13,580 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-89
+2026-12-07 14:52:13,656 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-90
+2026-12-07 14:52:13,729 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-91
+2026-12-07 14:52:13,806 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-92
+2026-12-07 14:52:13,882 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-93
+2026-12-07 14:52:13,956 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-94
+2026-12-07 14:52:14,030 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-95
+2026-12-07 14:52:14,104 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-96
+2026-12-07 14:52:14,179 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-97
+2026-12-07 14:52:14,253 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-98
+2026-12-07 14:52:14,330 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-99
+2026-12-07 14:52:14,405 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-100
+2026-12-07 14:52:14,481 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-101
+2026-12-07 14:52:14,554 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-102
+2026-12-07 14:52:14,629 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-103
+2026-12-07 14:52:14,703 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-104
+2026-12-07 14:52:14,781 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-105
+2026-12-07 14:52:14,853 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-106
+2026-12-07 14:52:14,929 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-107
+2026-12-07 14:52:15,005 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-108
+2026-12-07 14:52:15,078 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-109
+2026-12-07 14:52:15,154 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-110
+2026-12-07 14:52:15,229 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-111
+2026-12-07 14:52:15,306 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-112
+2026-12-07 14:52:15,382 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-113
+2026-12-07 14:52:15,453 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-114
+2026-12-07 14:52:15,530 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-115
+2026-12-07 14:52:15,605 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-116
+2026-12-07 14:52:15,681 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-117
+2026-12-07 14:52:15,756 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-118
+2026-12-07 14:52:15,832 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-119
+2026-12-07 14:52:15,903 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-120
+2026-12-07 14:52:15,982 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-121
+2026-12-07 14:52:16,055 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-122
+2026-12-07 14:52:16,130 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-123
+2026-12-07 14:52:16,205 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-124
+2026-12-07 14:52:16,280 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-125
+2026-12-07 14:52:16,355 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-126
+2026-12-07 14:52:16,429 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-127
+2026-12-07 14:52:16,503 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-128
+2026-12-07 14:52:16,579 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-129
+2026-12-07 14:52:16,654 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-130
+2026-12-07 14:52:16,729 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-131
+2026-12-07 14:52:16,804 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-132
+2026-12-07 14:52:16,879 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-133
+2026-12-07 14:52:16,953 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-134
+2026-12-07 14:52:17,031 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-135
+2026-12-07 14:52:17,103 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-136
+2026-12-07 14:52:17,180 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-137
+2026-12-07 14:52:17,254 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-138
+2026-12-07 14:52:17,331 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-139
+2026-12-07 14:52:17,404 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-140
+2026-12-07 14:52:17,481 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-141
+2026-12-07 14:52:17,554 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-142
+2026-12-07 14:52:17,631 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-143
+2026-12-07 14:52:17,705 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-144
+2026-12-07 14:52:17,779 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-145
+2026-12-07 14:52:17,853 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-146
+2026-12-07 14:52:17,931 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-147
+2026-12-07 14:52:18,005 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-148
+2026-12-07 14:52:18,079 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-149
+2026-12-07 14:52:18,155 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-150
+2026-12-07 14:52:18,228 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-151
+2026-12-07 14:52:18,304 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-152
+2026-12-07 14:52:18,381 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-153
+2026-12-07 14:52:18,456 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-154
+2026-12-07 14:52:18,529 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-155
+2026-12-07 14:52:18,606 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-156
+2026-12-07 14:52:18,679 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-157
+2026-12-07 14:52:18,754 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-158
+2026-12-07 14:52:18,831 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-159
+2026-12-07 14:52:18,904 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-160
+2026-12-07 14:52:18,979 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-161
+2026-12-07 14:52:19,056 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-162
+2026-12-07 14:52:19,129 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-163
+2026-12-07 14:52:19,206 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-164
+2026-12-07 14:52:19,280 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-165
+2026-12-07 14:52:19,354 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-166
+2026-12-07 14:52:19,430 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-167
+2026-12-07 14:52:19,503 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-168
+2026-12-07 14:52:19,579 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-169
+2026-12-07 14:52:19,654 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-170
+2026-12-07 14:52:19,730 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-171
+2026-12-07 14:52:19,807 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-172
+2026-12-07 14:52:19,879 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-173
+2026-12-07 14:52:19,955 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-174
+2026-12-07 14:52:20,032 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-175
+2026-12-07 14:52:20,103 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-176
+2026-12-07 14:52:20,180 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-177
+2026-12-07 14:52:20,254 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-178
+2026-12-07 14:52:20,330 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-179
+2026-12-07 14:52:20,405 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-180
+2026-12-07 14:52:20,478 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-181
+2026-12-07 14:52:20,554 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-182
+2026-12-07 14:52:20,632 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-183
+2026-12-07 14:52:20,705 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-184
+2026-12-07 14:52:20,781 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-185
+2026-12-07 14:52:20,853 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-186
+2026-12-07 14:52:20,929 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-187
+2026-12-07 14:52:21,004 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-188
+2026-12-07 14:52:21,078 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-189
+2026-12-07 14:52:21,154 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-190
+2026-12-07 14:52:21,231 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-191
+2026-12-07 14:52:21,305 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-192
+2026-12-07 14:52:21,381 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-193
+2026-12-07 14:52:21,454 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-194
+2026-12-07 14:52:21,531 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-195
+2026-12-07 14:52:21,604 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-196
+2026-12-07 14:52:21,678 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-197
+2026-12-07 14:52:21,756 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-198
+2026-12-07 14:52:21,832 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-199
+2026-12-07 14:52:21,904 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-200
+2026-12-07 14:52:21,980 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-201
+2026-12-07 14:52:22,054 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-202
+2026-12-07 14:52:22,132 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-203
+2026-12-07 14:52:22,206 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-204
+2026-12-07 14:52:22,279 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-205
+2026-12-07 14:52:22,355 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-206
+2026-12-07 14:52:22,429 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-207
+2026-12-07 14:52:22,504 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-208
+2026-12-07 14:52:22,579 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-209
+2026-12-07 14:52:22,656 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-210
+2026-12-07 14:52:22,730 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-211
+2026-12-07 14:52:22,803 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-212
+2026-12-07 14:52:22,882 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-213
+2026-12-07 14:52:22,956 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-214
+2026-12-07 14:52:23,030 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-215
+2026-12-07 14:52:23,104 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-216
+2026-12-07 14:52:23,180 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-217
+2026-12-07 14:52:23,254 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-218
+2026-12-07 14:52:23,330 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-219
+2026-12-07 14:52:23,403 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-220
+2026-12-07 14:52:23,478 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-221
+2026-12-07 14:52:23,553 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-222
+2026-12-07 14:52:23,629 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-223
+2026-12-07 14:52:23,704 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-224
+2026-12-07 14:52:23,779 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-225
+2026-12-07 14:52:23,853 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-226
+2026-12-07 14:52:23,930 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-227
+2026-12-07 14:52:24,003 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-228
+2026-12-07 14:52:24,079 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-229
+2026-12-07 14:52:24,153 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-230
+2026-12-07 14:52:24,229 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-231
+2026-12-07 14:52:24,304 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-232
+2026-12-07 14:52:24,379 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-233
+2026-12-07 14:52:24,454 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-234
+2026-12-07 14:52:24,528 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-235
+2026-12-07 14:52:24,603 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-236
+2026-12-07 14:52:24,678 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-237
+2026-12-07 14:52:24,753 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-238
+2026-12-07 14:52:24,829 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-239
+2026-12-07 14:52:24,904 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-240
+2026-12-07 14:52:24,980 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-241
+2026-12-07 14:52:25,055 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-242
+2026-12-07 14:52:25,128 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-243
+2026-12-07 14:52:25,204 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-244
+2026-12-07 14:52:25,279 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-245
+2026-12-07 14:52:25,355 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-246
+2026-12-07 14:52:25,429 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-247
+2026-12-07 14:52:25,504 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-248
+2026-12-07 14:52:25,580 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-249
+2026-12-07 14:52:25,654 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-250
+2026-12-07 14:52:25,729 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-251
+2026-12-07 14:52:25,805 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-252
+2026-12-07 14:52:25,880 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-253
+2026-12-07 14:52:25,953 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-254
+2026-12-07 14:52:26,028 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-255
+2026-12-07 14:52:26,103 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-256
+2026-12-07 14:52:26,179 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-257
+2026-12-07 14:52:26,255 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-258
+2026-12-07 14:52:26,328 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-259
+2026-12-07 14:52:26,404 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-260
+2026-12-07 14:52:26,480 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-261
+2026-12-07 14:52:26,555 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-262
+2026-12-07 14:52:26,629 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-263
+2026-12-07 14:52:26,704 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-264
+2026-12-07 14:52:26,780 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-265
+2026-12-07 14:52:26,853 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-266
+2026-12-07 14:52:26,929 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-267
+2026-12-07 14:52:27,005 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-268
+2026-12-07 14:52:27,078 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-269
+2026-12-07 14:52:27,153 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-270
+2026-12-07 14:52:27,230 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-271
+2026-12-07 14:52:27,304 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-272
+2026-12-07 14:52:27,381 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-273
+2026-12-07 14:52:27,457 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-274
+2026-12-07 14:52:27,531 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-275
+2026-12-07 14:52:27,606 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-276
+2026-12-07 14:52:27,681 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-277
+2026-12-07 14:52:27,757 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-278
+2026-12-07 14:52:27,833 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-279
+2026-12-07 14:52:27,906 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-280
+2026-12-07 14:52:27,982 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-281
+2026-12-07 14:52:28,056 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-282
+2026-12-07 14:52:28,129 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-283
+2026-12-07 14:52:28,206 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-284
+2026-12-07 14:52:28,279 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-285
+2026-12-07 14:52:28,354 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-286
+2026-12-07 14:52:28,429 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-287
+2026-12-07 14:52:28,505 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-288
+2026-12-07 14:52:28,579 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-289
+2026-12-07 14:52:28,653 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-290
+2026-12-07 14:52:28,730 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-291
+2026-12-07 14:52:28,807 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-292
+2026-12-07 14:52:28,878 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-293
+2026-12-07 14:52:28,955 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-294
+2026-12-07 14:52:29,029 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-295
+2026-12-07 14:52:29,104 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-296
+2026-12-07 14:52:29,179 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-297
+2026-12-07 14:52:29,255 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-298
+2026-12-07 14:52:29,329 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-299
+2026-12-07 14:52:29,405 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-300
+2026-12-07 14:52:29,478 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-301
+2026-12-07 14:52:29,554 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-302
+2026-12-07 14:52:29,631 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-303
+2026-12-07 14:52:29,704 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-304
+2026-12-07 14:52:29,778 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-305
+2026-12-07 14:52:29,853 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-306
+2026-12-07 14:52:29,929 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-307
+2026-12-07 14:52:30,003 INFO o.a.j.r.Summariser: summary +   3696 in 00:00:23 =  160.5/s Avg:     9 Min:     4 Max:    90 Err:     0 (0.00%) Active: 307 Started: 307 Finished: 0
+2026-12-07 14:52:30,005 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-308
+2026-12-07 14:52:30,079 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-309
+2026-12-07 14:52:30,154 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-310
+2026-12-07 14:52:30,229 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-311
+2026-12-07 14:52:30,305 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-312
+2026-12-07 14:52:30,380 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-313
+2026-12-07 14:52:30,455 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-314
+2026-12-07 14:52:30,530 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-315
+2026-12-07 14:52:30,605 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-316
+2026-12-07 14:52:30,680 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-317
+2026-12-07 14:52:30,755 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-318
+2026-12-07 14:52:30,830 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-319
+2026-12-07 14:52:30,904 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-320
+2026-12-07 14:52:30,978 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-321
+2026-12-07 14:52:31,053 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-322
+2026-12-07 14:52:31,130 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-323
+2026-12-07 14:52:31,204 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-324
+2026-12-07 14:52:31,278 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-325
+2026-12-07 14:52:31,354 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-326
+2026-12-07 14:52:31,428 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-327
+2026-12-07 14:52:31,503 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-328
+2026-12-07 14:52:31,580 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-329
+2026-12-07 14:52:31,654 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-330
+2026-12-07 14:52:31,728 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-331
+2026-12-07 14:52:31,805 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-332
+2026-12-07 14:52:31,880 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-333
+2026-12-07 14:52:31,953 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-334
+2026-12-07 14:52:32,028 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-335
+2026-12-07 14:52:32,148 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-336
+2026-12-07 14:52:32,179 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-337
+2026-12-07 14:52:32,254 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-338
+2026-12-07 14:52:32,331 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-339
+2026-12-07 14:52:32,405 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-340
+2026-12-07 14:52:32,480 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-341
+2026-12-07 14:52:32,554 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-342
+2026-12-07 14:52:32,628 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-343
+2026-12-07 14:52:32,705 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-344
+2026-12-07 14:52:32,779 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-345
+2026-12-07 14:52:32,854 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-346
+2026-12-07 14:52:32,929 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-347
+2026-12-07 14:52:33,004 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-348
+2026-12-07 14:52:33,079 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-349
+2026-12-07 14:52:33,154 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-350
+2026-12-07 14:52:33,229 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-351
+2026-12-07 14:52:33,303 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-352
+2026-12-07 14:52:33,380 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-353
+2026-12-07 14:52:33,454 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-354
+2026-12-07 14:52:33,530 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-355
+2026-12-07 14:52:33,606 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-356
+2026-12-07 14:52:33,680 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-357
+2026-12-07 14:52:33,755 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-358
+2026-12-07 14:52:33,830 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-359
+2026-12-07 14:52:33,903 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-360
+2026-12-07 14:52:33,978 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-361
+2026-12-07 14:52:34,054 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-362
+2026-12-07 14:52:34,129 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-363
+2026-12-07 14:52:34,203 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-364
+2026-12-07 14:52:34,278 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-365
+2026-12-07 14:52:34,354 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-366
+2026-12-07 14:52:34,429 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-367
+2026-12-07 14:52:34,503 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-368
+2026-12-07 14:52:34,578 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-369
+2026-12-07 14:52:34,653 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-370
+2026-12-07 14:52:34,729 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-371
+2026-12-07 14:52:34,804 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-372
+2026-12-07 14:52:34,878 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-373
+2026-12-07 14:52:34,954 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-374
+2026-12-07 14:52:35,029 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-375
+2026-12-07 14:52:35,104 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-376
+2026-12-07 14:52:35,180 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-377
+2026-12-07 14:52:35,254 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-378
+2026-12-07 14:52:35,329 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-379
+2026-12-07 14:52:35,405 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-380
+2026-12-07 14:52:35,479 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-381
+2026-12-07 14:52:35,553 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-382
+2026-12-07 14:52:35,629 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-383
+2026-12-07 14:52:35,705 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-384
+2026-12-07 14:52:35,779 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-385
+2026-12-07 14:52:35,853 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-386
+2026-12-07 14:52:35,928 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-387
+2026-12-07 14:52:36,004 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-388
+2026-12-07 14:52:36,079 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-389
+2026-12-07 14:52:36,154 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-390
+2026-12-07 14:52:36,229 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-391
+2026-12-07 14:52:36,305 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-392
+2026-12-07 14:52:36,378 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-393
+2026-12-07 14:52:36,454 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-394
+2026-12-07 14:52:36,529 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-395
+2026-12-07 14:52:36,605 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-396
+2026-12-07 14:52:36,679 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-397
+2026-12-07 14:52:36,766 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-398
+2026-12-07 14:52:36,829 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-399
+2026-12-07 14:52:36,904 INFO o.a.j.t.JMeterThread: Thread started: Catalog visitors 1-400
+2026-12-07 14:53:00,003 INFO o.a.j.r.Summariser: summary +  10424 in 00:00:30 =  347.5/s Avg:   883 Min:     3 Max:  1582 Err:     0 (0.00%) Active: 400 Started: 400 Finished: 0
+2026-12-07 14:53:00,006 INFO o.a.j.r.Summariser: summary =  14120 in 00:00:53 =  266.2/s Avg:   654 Min:     3 Max:  1582 Err:     0 (0.00%)
+2026-12-07 14:53:30,035 INFO o.a.j.r.Summariser: summary +  10730 in 00:00:30 =  357.3/s Avg:  1117 Min:   925 Max:  1581 Err:     0 (0.00%) Active: 400 Started: 400 Finished: 0
+2026-12-07 14:53:30,036 INFO o.a.j.r.Summariser: summary =  24850 in 00:01:23 =  299.2/s Avg:   854 Min:     3 Max:  1582 Err:     0 (0.00%)
+2026-12-07 14:54:00,030 INFO o.a.j.r.Summariser: summary +  11007 in 00:00:30 =  367.0/s Avg:  1084 Min:   908 Max:  1447 Err:     0 (0.00%) Active: 400 Started: 400 Finished: 0
+2026-12-07 14:54:00,033 INFO o.a.j.r.Summariser: summary =  35857 in 00:01:53 =  317.1/s Avg:   925 Min:     3 Max:  1582 Err:     0 (0.00%)
+2026-12-07 14:54:30,024 INFO o.a.j.r.Summariser: summary +  11114 in 00:00:30 =  370.5/s Avg:  1074 Min:   914 Max:  1446 Err:     0 (0.00%) Active: 400 Started: 400 Finished: 0
+2026-12-07 14:54:30,026 INFO o.a.j.r.Summariser: summary =  46971 in 00:02:23 =  328.3/s Avg:   960 Min:     3 Max:  1582 Err:     0 (0.00%)
+2026-12-07 14:54:37,025 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-32
+2026-12-07 14:54:37,026 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-32
+2026-12-07 14:54:37,035 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-85
+2026-12-07 14:54:37,037 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-85
+2026-12-07 14:54:37,049 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-59
+2026-12-07 14:54:37,049 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-59
+2026-12-07 14:54:37,052 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-73
+2026-12-07 14:54:37,052 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-73
+2026-12-07 14:54:37,052 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-18
+2026-12-07 14:54:37,052 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-18
+2026-12-07 14:54:37,065 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-86
+2026-12-07 14:54:37,065 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-86
+2026-12-07 14:54:37,073 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-112
+2026-12-07 14:54:37,073 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-46
+2026-12-07 14:54:37,073 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-112
+2026-12-07 14:54:37,073 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-46
+2026-12-07 14:54:37,074 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-5
+2026-12-07 14:54:37,076 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-5
+2026-12-07 14:54:37,086 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-60
+2026-12-07 14:54:37,086 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-60
+2026-12-07 14:54:37,090 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-139
+2026-12-07 14:54:37,090 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-126
+2026-12-07 14:54:37,090 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-139
+2026-12-07 14:54:37,090 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-126
+2026-12-07 14:54:37,094 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-219
+2026-12-07 14:54:37,094 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-152
+2026-12-07 14:54:37,094 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-219
+2026-12-07 14:54:37,094 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-152
+2026-12-07 14:54:37,101 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-6
+2026-12-07 14:54:37,101 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-100
+2026-12-07 14:54:37,101 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-6
+2026-12-07 14:54:37,101 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-100
+2026-12-07 14:54:37,104 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-113
+2026-12-07 14:54:37,104 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-113
+2026-12-07 14:54:37,104 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-181
+2026-12-07 14:54:37,104 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-181
+2026-12-07 14:54:37,105 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-205
+2026-12-07 14:54:37,105 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-205
+2026-12-07 14:54:37,124 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-99
+2026-12-07 14:54:37,125 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-99
+2026-12-07 14:54:37,129 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-233
+2026-12-07 14:54:37,130 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-233
+2026-12-07 14:54:37,137 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-193
+2026-12-07 14:54:37,137 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-193
+2026-12-07 14:54:37,139 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-235
+2026-12-07 14:54:37,139 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-235
+2026-12-07 14:54:37,142 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-19
+2026-12-07 14:54:37,142 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-19
+2026-12-07 14:54:37,145 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-327
+2026-12-07 14:54:37,145 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-287
+2026-12-07 14:54:37,145 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-327
+2026-12-07 14:54:37,146 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-287
+2026-12-07 14:54:37,146 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-140
+2026-12-07 14:54:37,146 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-140
+2026-12-07 14:54:37,150 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-47
+2026-12-07 14:54:37,150 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-220
+2026-12-07 14:54:37,150 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-47
+2026-12-07 14:54:37,150 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-220
+2026-12-07 14:54:37,154 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-33
+2026-12-07 14:54:37,155 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-33
+2026-12-07 14:54:37,155 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-166
+2026-12-07 14:54:37,155 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-166
+2026-12-07 14:54:37,160 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-260
+2026-12-07 14:54:37,160 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-114
+2026-12-07 14:54:37,160 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-260
+2026-12-07 14:54:37,160 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-114
+2026-12-07 14:54:37,161 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-273
+2026-12-07 14:54:37,161 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-273
+2026-12-07 14:54:37,164 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-167
+2026-12-07 14:54:37,165 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-167
+2026-12-07 14:54:37,165 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-206
+2026-12-07 14:54:37,165 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-206
+2026-12-07 14:54:37,165 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-180
+2026-12-07 14:54:37,165 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-180
+2026-12-07 14:54:37,168 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-154
+2026-12-07 14:54:37,168 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-154
+2026-12-07 14:54:37,168 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-194
+2026-12-07 14:54:37,168 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-194
+2026-12-07 14:54:37,169 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-87
+2026-12-07 14:54:37,169 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-87
+2026-12-07 14:54:37,172 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-261
+2026-12-07 14:54:37,172 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-261
+2026-12-07 14:54:37,175 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-101
+2026-12-07 14:54:37,175 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-101
+2026-12-07 14:54:37,175 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-234
+2026-12-07 14:54:37,176 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-234
+2026-12-07 14:54:37,179 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-247
+2026-12-07 14:54:37,179 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-247
+2026-12-07 14:54:37,179 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-88
+2026-12-07 14:54:37,179 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-88
+2026-12-07 14:54:37,179 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-128
+2026-12-07 14:54:37,179 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-128
+2026-12-07 14:54:37,179 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-208
+2026-12-07 14:54:37,180 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-208
+2026-12-07 14:54:37,184 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-127
+2026-12-07 14:54:37,185 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-127
+2026-12-07 14:54:37,185 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-8
+2026-12-07 14:54:37,185 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-8
+2026-12-07 14:54:37,189 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-20
+2026-12-07 14:54:37,190 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-300
+2026-12-07 14:54:37,190 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-300
+2026-12-07 14:54:37,190 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-20
+2026-12-07 14:54:37,194 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-34
+2026-12-07 14:54:37,195 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-34
+2026-12-07 14:54:37,197 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-354
+2026-12-07 14:54:37,198 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-354
+2026-12-07 14:54:37,198 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-274
+2026-12-07 14:54:37,198 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-274
+2026-12-07 14:54:37,198 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-207
+2026-12-07 14:54:37,198 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-207
+2026-12-07 14:54:37,198 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-7
+2026-12-07 14:54:37,199 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-7
+2026-12-07 14:54:37,199 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-369
+2026-12-07 14:54:37,199 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-369
+2026-12-07 14:54:37,203 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-355
+2026-12-07 14:54:37,204 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-355
+2026-12-07 14:54:37,223 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-301
+2026-12-07 14:54:37,223 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-301
+2026-12-07 14:54:37,223 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-395
+2026-12-07 14:54:37,223 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-395
+2026-12-07 14:54:37,228 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-342
+2026-12-07 14:54:37,228 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-342
+2026-12-07 14:54:37,228 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-48
+2026-12-07 14:54:37,229 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-48
+2026-12-07 14:54:37,232 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-368
+2026-12-07 14:54:37,233 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-368
+2026-12-07 14:54:37,233 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-288
+2026-12-07 14:54:37,233 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-288
+2026-12-07 14:54:37,237 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-195
+2026-12-07 14:54:37,237 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-195
+2026-12-07 14:54:37,237 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-141
+2026-12-07 14:54:37,238 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-141
+2026-12-07 14:54:37,238 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-248
+2026-12-07 14:54:37,238 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-248
+2026-12-07 14:54:37,238 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-61
+2026-12-07 14:54:37,238 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-341
+2026-12-07 14:54:37,239 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-341
+2026-12-07 14:54:37,239 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-61
+2026-12-07 14:54:37,242 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-275
+2026-12-07 14:54:37,242 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-275
+2026-12-07 14:54:37,246 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-75
+2026-12-07 14:54:37,246 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-75
+2026-12-07 14:54:37,246 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-221
+2026-12-07 14:54:37,246 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-221
+2026-12-07 14:54:37,249 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-168
+2026-12-07 14:54:37,249 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-168
+2026-12-07 14:54:37,249 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-142
+2026-12-07 14:54:37,249 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-142
+2026-12-07 14:54:37,254 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-315
+2026-12-07 14:54:37,255 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-9
+2026-12-07 14:54:37,255 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-315
+2026-12-07 14:54:37,255 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-9
+2026-12-07 14:54:37,258 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-236
+2026-12-07 14:54:37,259 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-236
+2026-12-07 14:54:37,259 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-381
+2026-12-07 14:54:37,259 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-381
+2026-12-07 14:54:37,259 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-129
+2026-12-07 14:54:37,260 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-129
+2026-12-07 14:54:37,260 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-302
+2026-12-07 14:54:37,261 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-302
+2026-12-07 14:54:37,272 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-155
+2026-12-07 14:54:37,272 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-74
+2026-12-07 14:54:37,272 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-155
+2026-12-07 14:54:37,272 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-74
+2026-12-07 14:54:37,272 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-396
+2026-12-07 14:54:37,272 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-396
+2026-12-07 14:54:37,272 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-36
+2026-12-07 14:54:37,273 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-36
+2026-12-07 14:54:37,276 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-328
+2026-12-07 14:54:37,276 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-328
+2026-12-07 14:54:37,276 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-249
+2026-12-07 14:54:37,276 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-249
+2026-12-07 14:54:37,327 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-22
+2026-12-07 14:54:37,327 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-356
+2026-12-07 14:54:37,327 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-22
+2026-12-07 14:54:37,327 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-356
+2026-12-07 14:54:37,330 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-21
+2026-12-07 14:54:37,330 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-21
+2026-12-07 14:54:37,331 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-169
+2026-12-07 14:54:37,331 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-169
+2026-12-07 14:54:37,335 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-209
+2026-12-07 14:54:37,335 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-209
+2026-12-07 14:54:37,338 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-264
+2026-12-07 14:54:37,338 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-264
+2026-12-07 14:54:37,338 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-222
+2026-12-07 14:54:37,338 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-222
+2026-12-07 14:54:37,339 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-35
+2026-12-07 14:54:37,339 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-35
+2026-12-07 14:54:37,341 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-115
+2026-12-07 14:54:37,341 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-115
+2026-12-07 14:54:37,341 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-143
+2026-12-07 14:54:37,341 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-143
+2026-12-07 14:54:37,342 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-49
+2026-12-07 14:54:37,342 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-49
+2026-12-07 14:54:37,345 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-329
+2026-12-07 14:54:37,345 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-329
+2026-12-07 14:54:37,345 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-343
+2026-12-07 14:54:37,346 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-343
+2026-12-07 14:54:37,350 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-277
+2026-12-07 14:54:37,350 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-289
+2026-12-07 14:54:37,350 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-277
+2026-12-07 14:54:37,350 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-289
+2026-12-07 14:54:37,354 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-62
+2026-12-07 14:54:37,354 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-62
+2026-12-07 14:54:37,358 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-182
+2026-12-07 14:54:37,358 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-116
+2026-12-07 14:54:37,358 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-116
+2026-12-07 14:54:37,358 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-182
+2026-12-07 14:54:37,358 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-89
+2026-12-07 14:54:37,358 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-89
+2026-12-07 14:54:37,358 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-183
+2026-12-07 14:54:37,358 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-183
+2026-12-07 14:54:37,359 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-156
+2026-12-07 14:54:37,359 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-156
+2026-12-07 14:54:37,362 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-196
+2026-12-07 14:54:37,362 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-76
+2026-12-07 14:54:37,362 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-196
+2026-12-07 14:54:37,362 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-76
+2026-12-07 14:54:37,369 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-276
+2026-12-07 14:54:37,369 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-102
+2026-12-07 14:54:37,369 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-276
+2026-12-07 14:54:37,369 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-102
+2026-12-07 14:54:37,369 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-90
+2026-12-07 14:54:37,370 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-90
+2026-12-07 14:54:37,374 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-170
+2026-12-07 14:54:37,374 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-170
+2026-12-07 14:54:37,375 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-263
+2026-12-07 14:54:37,375 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-263
+2026-12-07 14:54:37,378 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-330
+2026-12-07 14:54:37,378 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-330
+2026-12-07 14:54:37,381 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-382
+2026-12-07 14:54:37,381 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-382
+2026-12-07 14:54:37,381 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-103
+2026-12-07 14:54:37,382 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-103
+2026-12-07 14:54:37,382 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-250
+2026-12-07 14:54:37,382 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-250
+2026-12-07 14:54:37,384 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-262
+2026-12-07 14:54:37,384 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-262
+2026-12-07 14:54:37,388 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-23
+2026-12-07 14:54:37,388 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-23
+2026-12-07 14:54:37,388 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-197
+2026-12-07 14:54:37,388 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-197
+2026-12-07 14:54:37,391 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-224
+2026-12-07 14:54:37,391 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-223
+2026-12-07 14:54:37,391 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-224
+2026-12-07 14:54:37,391 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-223
+2026-12-07 14:54:37,391 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-316
+2026-12-07 14:54:37,391 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-316
+2026-12-07 14:54:37,394 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-91
+2026-12-07 14:54:37,394 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-91
+2026-12-07 14:54:37,399 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-383
+2026-12-07 14:54:37,400 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-383
+2026-12-07 14:54:37,399 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-385
+2026-12-07 14:54:37,400 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-385
+2026-12-07 14:54:37,402 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-303
+2026-12-07 14:54:37,402 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-303
+2026-12-07 14:54:37,402 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-24
+2026-12-07 14:54:37,403 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-24
+2026-12-07 14:54:37,403 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-117
+2026-12-07 14:54:37,403 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-117
+2026-12-07 14:54:37,403 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-370
+2026-12-07 14:54:37,403 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-370
+2026-12-07 14:54:37,406 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-10
+2026-12-07 14:54:37,406 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-10
+2026-12-07 14:54:37,423 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-77
+2026-12-07 14:54:37,424 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-77
+2026-12-07 14:54:37,427 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-157
+2026-12-07 14:54:37,427 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-157
+2026-12-07 14:54:37,427 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-37
+2026-12-07 14:54:37,428 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-37
+2026-12-07 14:54:37,433 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-51
+2026-12-07 14:54:37,433 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-50
+2026-12-07 14:54:37,433 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-50
+2026-12-07 14:54:37,433 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-51
+2026-12-07 14:54:37,437 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-130
+2026-12-07 14:54:37,437 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-130
+2026-12-07 14:54:37,437 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-318
+2026-12-07 14:54:37,438 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-318
+2026-12-07 14:54:37,444 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-63
+2026-12-07 14:54:37,444 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-344
+2026-12-07 14:54:37,446 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-63
+2026-12-07 14:54:37,446 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-344
+2026-12-07 14:54:37,448 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-290
+2026-12-07 14:54:37,448 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-290
+2026-12-07 14:54:37,448 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-144
+2026-12-07 14:54:37,448 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-144
+2026-12-07 14:54:37,451 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-237
+2026-12-07 14:54:37,452 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-237
+2026-12-07 14:54:37,455 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-251
+2026-12-07 14:54:37,455 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-251
+2026-12-07 14:54:37,456 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-357
+2026-12-07 14:54:37,456 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-357
+2026-12-07 14:54:37,460 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-210
+2026-12-07 14:54:37,461 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-210
+2026-12-07 14:54:37,461 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-11
+2026-12-07 14:54:37,462 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-11
+2026-12-07 14:54:37,464 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-291
+2026-12-07 14:54:37,464 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-291
+2026-12-07 14:54:37,464 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-371
+2026-12-07 14:54:37,465 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-212
+2026-12-07 14:54:37,465 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-212
+2026-12-07 14:54:37,465 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-371
+2026-12-07 14:54:37,468 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-184
+2026-12-07 14:54:37,468 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-65
+2026-12-07 14:54:37,468 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-184
+2026-12-07 14:54:37,468 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-65
+2026-12-07 14:54:37,468 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-104
+2026-12-07 14:54:37,469 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-104
+2026-12-07 14:54:37,476 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-331
+2026-12-07 14:54:37,477 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-331
+2026-12-07 14:54:37,477 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-171
+2026-12-07 14:54:37,477 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-345
+2026-12-07 14:54:37,477 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-345
+2026-12-07 14:54:37,477 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-171
+2026-12-07 14:54:37,480 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-384
+2026-12-07 14:54:37,481 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-384
+2026-12-07 14:54:37,481 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-398
+2026-12-07 14:54:37,481 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-398
+2026-12-07 14:54:37,481 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-397
+2026-12-07 14:54:37,481 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-397
+2026-12-07 14:54:37,482 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-317
+2026-12-07 14:54:37,482 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-317
+2026-12-07 14:54:37,485 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-211
+2026-12-07 14:54:37,486 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-211
+2026-12-07 14:54:37,489 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-131
+2026-12-07 14:54:37,489 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-64
+2026-12-07 14:54:37,489 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-64
+2026-12-07 14:54:37,489 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-131
+2026-12-07 14:54:37,492 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-304
+2026-12-07 14:54:37,492 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-304
+2026-12-07 14:54:37,493 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-198
+2026-12-07 14:54:37,493 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-198
+2026-12-07 14:54:37,493 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-158
+2026-12-07 14:54:37,493 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-158
+2026-12-07 14:54:37,526 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-238
+2026-12-07 14:54:37,526 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-238
+2026-12-07 14:54:37,526 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-265
+2026-12-07 14:54:37,526 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-265
+2026-12-07 14:54:37,529 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-319
+2026-12-07 14:54:37,530 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-319
+2026-12-07 14:54:37,532 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-386
+2026-12-07 14:54:37,532 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-386
+2026-12-07 14:54:37,532 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-372
+2026-12-07 14:54:37,532 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-372
+2026-12-07 14:54:37,535 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-225
+2026-12-07 14:54:37,535 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-225
+2026-12-07 14:54:37,535 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-52
+2026-12-07 14:54:37,535 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-52
+2026-12-07 14:54:37,536 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-278
+2026-12-07 14:54:37,536 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-278
+2026-12-07 14:54:37,542 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-118
+2026-12-07 14:54:37,542 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-53
+2026-12-07 14:54:37,542 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-118
+2026-12-07 14:54:37,542 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-53
+2026-12-07 14:54:37,545 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-305
+2026-12-07 14:54:37,545 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-305
+2026-12-07 14:54:37,545 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-332
+2026-12-07 14:54:37,545 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-332
+2026-12-07 14:54:37,546 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-25
+2026-12-07 14:54:37,546 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-25
+2026-12-07 14:54:37,546 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-186
+2026-12-07 14:54:37,546 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-186
+2026-12-07 14:54:37,552 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-66
+2026-12-07 14:54:37,552 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-292
+2026-12-07 14:54:37,552 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-66
+2026-12-07 14:54:37,552 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-292
+2026-12-07 14:54:37,556 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-185
+2026-12-07 14:54:37,556 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-185
+2026-12-07 14:54:37,557 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-358
+2026-12-07 14:54:37,557 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-358
+2026-12-07 14:54:37,562 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-145
+2026-12-07 14:54:37,562 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-38
+2026-12-07 14:54:37,563 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-38
+2026-12-07 14:54:37,562 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-199
+2026-12-07 14:54:37,562 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-145
+2026-12-07 14:54:37,563 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-199
+2026-12-07 14:54:37,569 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-360
+2026-12-07 14:54:37,569 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-360
+2026-12-07 14:54:37,569 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-105
+2026-12-07 14:54:37,569 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-105
+2026-12-07 14:54:37,569 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-132
+2026-12-07 14:54:37,570 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-132
+2026-12-07 14:54:37,570 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-159
+2026-12-07 14:54:37,570 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-159
+2026-12-07 14:54:37,570 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-133
+2026-12-07 14:54:37,570 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-133
+2026-12-07 14:54:37,570 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-12
+2026-12-07 14:54:37,570 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-12
+2026-12-07 14:54:37,576 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-26
+2026-12-07 14:54:37,576 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-26
+2026-12-07 14:54:37,579 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-306
+2026-12-07 14:54:37,579 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-39
+2026-12-07 14:54:37,579 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-306
+2026-12-07 14:54:37,579 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-39
+2026-12-07 14:54:37,579 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-266
+2026-12-07 14:54:37,579 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-266
+2026-12-07 14:54:37,582 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-399
+2026-12-07 14:54:37,582 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-399
+2026-12-07 14:54:37,625 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-92
+2026-12-07 14:54:37,625 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-92
+2026-12-07 14:54:37,625 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-78
+2026-12-07 14:54:37,625 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-78
+2026-12-07 14:54:37,625 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-172
+2026-12-07 14:54:37,626 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-172
+2026-12-07 14:54:37,628 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-239
+2026-12-07 14:54:37,629 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-239
+2026-12-07 14:54:37,629 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-346
+2026-12-07 14:54:37,629 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-346
+2026-12-07 14:54:37,633 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-226
+2026-12-07 14:54:37,634 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-226
+2026-12-07 14:54:37,638 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-93
+2026-12-07 14:54:37,638 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-93
+2026-12-07 14:54:37,638 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-252
+2026-12-07 14:54:37,638 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-252
+2026-12-07 14:54:37,638 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-279
+2026-12-07 14:54:37,638 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-279
+2026-12-07 14:54:37,638 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-359
+2026-12-07 14:54:37,639 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-359
+2026-12-07 14:54:37,642 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-79
+2026-12-07 14:54:37,642 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-79
+2026-12-07 14:54:37,646 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-267
+2026-12-07 14:54:37,646 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-267
+2026-12-07 14:54:37,646 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-187
+2026-12-07 14:54:37,646 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-187
+2026-12-07 14:54:37,646 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-106
+2026-12-07 14:54:37,646 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-106
+2026-12-07 14:54:37,646 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-119
+2026-12-07 14:54:37,646 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-119
+2026-12-07 14:54:37,650 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-240
+2026-12-07 14:54:37,650 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-240
+2026-12-07 14:54:37,653 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-333
+2026-12-07 14:54:37,653 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-333
+2026-12-07 14:54:37,653 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-373
+2026-12-07 14:54:37,653 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-373
+2026-12-07 14:54:37,653 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-253
+2026-12-07 14:54:37,653 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-253
+2026-12-07 14:54:37,659 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-174
+2026-12-07 14:54:37,659 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-174
+2026-12-07 14:54:37,660 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-27
+2026-12-07 14:54:37,660 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-27
+2026-12-07 14:54:37,660 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-120
+2026-12-07 14:54:37,661 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-120
+2026-12-07 14:54:37,664 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-347
+2026-12-07 14:54:37,664 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-80
+2026-12-07 14:54:37,665 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-80
+2026-12-07 14:54:37,665 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-347
+2026-12-07 14:54:37,665 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-13
+2026-12-07 14:54:37,666 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-13
+2026-12-07 14:54:37,664 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-334
+2026-12-07 14:54:37,667 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-334
+2026-12-07 14:54:37,669 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-387
+2026-12-07 14:54:37,669 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-173
+2026-12-07 14:54:37,670 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-173
+2026-12-07 14:54:37,670 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-387
+2026-12-07 14:54:37,670 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-374
+2026-12-07 14:54:37,670 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-374
+2026-12-07 14:54:37,675 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-320
+2026-12-07 14:54:37,675 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-320
+2026-12-07 14:54:37,675 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-294
+2026-12-07 14:54:37,675 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-294
+2026-12-07 14:54:37,679 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-213
+2026-12-07 14:54:37,679 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-213
+2026-12-07 14:54:37,679 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-147
+2026-12-07 14:54:37,679 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-321
+2026-12-07 14:54:37,679 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-321
+2026-12-07 14:54:37,679 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-147
+2026-12-07 14:54:37,679 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-227
+2026-12-07 14:54:37,680 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-227
+2026-12-07 14:54:37,680 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-28
+2026-12-07 14:54:37,680 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-28
+2026-12-07 14:54:37,683 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-293
+2026-12-07 14:54:37,683 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-293
+2026-12-07 14:54:37,683 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-146
+2026-12-07 14:54:37,683 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-146
+2026-12-07 14:54:37,684 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-214
+2026-12-07 14:54:37,684 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-214
+2026-12-07 14:54:37,688 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-200
+2026-12-07 14:54:37,688 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-200
+2026-12-07 14:54:37,688 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-107
+2026-12-07 14:54:37,688 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-107
+2026-12-07 14:54:37,693 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-400
+2026-12-07 14:54:37,693 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-400
+2026-12-07 14:54:37,693 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-40
+2026-12-07 14:54:37,693 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-40
+2026-12-07 14:54:37,693 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-254
+2026-12-07 14:54:37,693 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-254
+2026-12-07 14:54:37,698 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-1
+2026-12-07 14:54:37,698 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-14
+2026-12-07 14:54:37,699 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-14
+2026-12-07 14:54:37,699 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-1
+2026-12-07 14:54:37,699 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-67
+2026-12-07 14:54:37,700 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-67
+2026-12-07 14:54:37,700 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-55
+2026-12-07 14:54:37,701 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-55
+2026-12-07 14:54:37,708 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-228
+2026-12-07 14:54:37,708 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-228
+2026-12-07 14:54:37,726 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-307
+2026-12-07 14:54:37,726 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-94
+2026-12-07 14:54:37,726 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-94
+2026-12-07 14:54:37,726 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-307
+2026-12-07 14:54:37,726 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-160
+2026-12-07 14:54:37,728 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-160
+2026-12-07 14:54:37,726 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-308
+2026-12-07 14:54:37,728 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-308
+2026-12-07 14:54:37,730 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-361
+2026-12-07 14:54:37,730 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-361
+2026-12-07 14:54:37,730 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-201
+2026-12-07 14:54:37,731 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-201
+2026-12-07 14:54:37,731 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-134
+2026-12-07 14:54:37,731 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-134
+2026-12-07 14:54:37,731 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-388
+2026-12-07 14:54:37,732 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-388
+2026-12-07 14:54:37,732 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-241
+2026-12-07 14:54:37,732 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-241
+2026-12-07 14:54:37,744 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-121
+2026-12-07 14:54:37,744 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-122
+2026-12-07 14:54:37,744 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-122
+2026-12-07 14:54:37,744 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-121
+2026-12-07 14:54:37,744 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-81
+2026-12-07 14:54:37,746 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-81
+2026-12-07 14:54:37,745 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-255
+2026-12-07 14:54:37,748 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-255
+2026-12-07 14:54:37,746 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-148
+2026-12-07 14:54:37,748 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-148
+2026-12-07 14:54:37,750 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-95
+2026-12-07 14:54:37,750 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-95
+2026-12-07 14:54:37,750 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-268
+2026-12-07 14:54:37,750 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-268
+2026-12-07 14:54:37,750 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-108
+2026-12-07 14:54:37,750 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-108
+2026-12-07 14:54:37,755 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-362
+2026-12-07 14:54:37,755 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-335
+2026-12-07 14:54:37,756 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-335
+2026-12-07 14:54:37,756 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-68
+2026-12-07 14:54:37,755 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-362
+2026-12-07 14:54:37,756 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-68
+2026-12-07 14:54:37,760 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-280
+2026-12-07 14:54:37,760 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-280
+2026-12-07 14:54:37,761 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-82
+2026-12-07 14:54:37,761 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-82
+2026-12-07 14:54:37,769 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-215
+2026-12-07 14:54:37,769 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-41
+2026-12-07 14:54:37,770 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-348
+2026-12-07 14:54:37,770 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-348
+2026-12-07 14:54:37,769 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-215
+2026-12-07 14:54:37,770 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-41
+2026-12-07 14:54:37,770 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-202
+2026-12-07 14:54:37,774 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-202
+2026-12-07 14:54:37,788 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-189
+2026-12-07 14:54:37,788 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-189
+2026-12-07 14:54:37,788 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-161
+2026-12-07 14:54:37,789 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-161
+2026-12-07 14:54:37,789 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-281
+2026-12-07 14:54:37,789 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-281
+2026-12-07 14:54:37,796 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-376
+2026-12-07 14:54:37,796 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-376
+2026-12-07 14:54:37,796 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-242
+2026-12-07 14:54:37,797 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-242
+2026-12-07 14:54:37,797 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-15
+2026-12-07 14:54:37,797 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-15
+2026-12-07 14:54:37,798 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-42
+2026-12-07 14:54:37,798 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-42
+2026-12-07 14:54:37,831 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-54
+2026-12-07 14:54:37,831 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-349
+2026-12-07 14:54:37,831 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-349
+2026-12-07 14:54:37,831 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-54
+2026-12-07 14:54:37,831 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-135
+2026-12-07 14:54:37,831 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-135
+2026-12-07 14:54:37,832 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-149
+2026-12-07 14:54:37,832 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-149
+2026-12-07 14:54:37,837 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-123
+2026-12-07 14:54:37,837 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-350
+2026-12-07 14:54:37,838 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-175
+2026-12-07 14:54:37,838 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-123
+2026-12-07 14:54:37,838 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-350
+2026-12-07 14:54:37,838 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-175
+2026-12-07 14:54:37,838 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-216
+2026-12-07 14:54:37,839 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-136
+2026-12-07 14:54:37,839 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-136
+2026-12-07 14:54:37,839 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-216
+2026-12-07 14:54:37,844 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-243
+2026-12-07 14:54:37,844 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-243
+2026-12-07 14:54:37,845 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-296
+2026-12-07 14:54:37,845 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-296
+2026-12-07 14:54:37,845 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-3
+2026-12-07 14:54:37,845 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-3
+2026-12-07 14:54:37,852 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-2
+2026-12-07 14:54:37,852 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-96
+2026-12-07 14:54:37,852 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-2
+2026-12-07 14:54:37,852 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-96
+2026-12-07 14:54:37,853 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-203
+2026-12-07 14:54:37,854 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-203
+2026-12-07 14:54:37,854 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-188
+2026-12-07 14:54:37,854 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-188
+2026-12-07 14:54:37,855 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-390
+2026-12-07 14:54:37,855 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-390
+2026-12-07 14:54:37,855 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-295
+2026-12-07 14:54:37,855 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-295
+2026-12-07 14:54:37,859 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-256
+2026-12-07 14:54:37,860 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-256
+2026-12-07 14:54:37,860 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-176
+2026-12-07 14:54:37,860 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-176
+2026-12-07 14:54:37,861 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-324
+2026-12-07 14:54:37,861 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-324
+2026-12-07 14:54:37,861 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-375
+2026-12-07 14:54:37,861 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-375
+2026-12-07 14:54:37,863 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-163
+2026-12-07 14:54:37,863 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-163
+2026-12-07 14:54:37,867 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-310
+2026-12-07 14:54:37,867 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-310
+2026-12-07 14:54:37,867 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-162
+2026-12-07 14:54:37,867 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-162
+2026-12-07 14:54:37,868 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-29
+2026-12-07 14:54:37,868 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-29
+2026-12-07 14:54:37,868 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-282
+2026-12-07 14:54:37,868 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-282
+2026-12-07 14:54:37,869 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-269
+2026-12-07 14:54:37,869 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-269
+2026-12-07 14:54:37,869 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-229
+2026-12-07 14:54:37,869 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-229
+2026-12-07 14:54:37,870 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-16
+2026-12-07 14:54:37,870 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-16
+2026-12-07 14:54:37,874 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-322
+2026-12-07 14:54:37,874 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-309
+2026-12-07 14:54:37,874 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-322
+2026-12-07 14:54:37,874 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-309
+2026-12-07 14:54:37,875 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-323
+2026-12-07 14:54:37,876 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-323
+2026-12-07 14:54:37,881 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-69
+2026-12-07 14:54:37,881 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-69
+2026-12-07 14:54:37,881 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-283
+2026-12-07 14:54:37,882 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-283
+2026-12-07 14:54:37,882 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-56
+2026-12-07 14:54:37,882 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-56
+2026-12-07 14:54:37,883 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-109
+2026-12-07 14:54:37,883 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-109
+2026-12-07 14:54:37,889 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-137
+2026-12-07 14:54:37,889 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-137
+2026-12-07 14:54:37,890 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-231
+2026-12-07 14:54:37,890 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-231
+2026-12-07 14:54:37,890 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-83
+2026-12-07 14:54:37,890 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-83
+2026-12-07 14:54:37,890 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-150
+2026-12-07 14:54:37,891 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-150
+2026-12-07 14:54:37,891 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-217
+2026-12-07 14:54:37,891 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-217
+2026-12-07 14:54:37,891 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-57
+2026-12-07 14:54:37,892 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-57
+2026-12-07 14:54:37,892 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-257
+2026-12-07 14:54:37,892 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-257
+2026-12-07 14:54:37,899 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-43
+2026-12-07 14:54:37,900 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-43
+2026-12-07 14:54:37,900 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-363
+2026-12-07 14:54:37,900 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-363
+2026-12-07 14:54:37,935 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-30
+2026-12-07 14:54:37,936 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-30
+2026-12-07 14:54:37,936 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-44
+2026-12-07 14:54:37,936 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-44
+2026-12-07 14:54:37,936 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-337
+2026-12-07 14:54:37,936 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-110
+2026-12-07 14:54:37,936 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-337
+2026-12-07 14:54:37,937 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-110
+2026-12-07 14:54:37,937 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-177
+2026-12-07 14:54:37,937 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-177
+2026-12-07 14:54:37,937 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-111
+2026-12-07 14:54:37,937 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-111
+2026-12-07 14:54:37,941 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-377
+2026-12-07 14:54:37,941 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-284
+2026-12-07 14:54:37,941 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-377
+2026-12-07 14:54:37,941 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-284
+2026-12-07 14:54:37,942 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-17
+2026-12-07 14:54:37,942 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-17
+2026-12-07 14:54:37,942 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-270
+2026-12-07 14:54:37,942 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-270
+2026-12-07 14:54:37,943 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-164
+2026-12-07 14:54:37,943 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-164
+2026-12-07 14:54:37,943 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-230
+2026-12-07 14:54:37,943 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-230
+2026-12-07 14:54:37,947 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-364
+2026-12-07 14:54:37,947 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-364
+2026-12-07 14:54:37,947 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-58
+2026-12-07 14:54:37,948 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-58
+2026-12-07 14:54:37,948 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-389
+2026-12-07 14:54:37,948 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-389
+2026-12-07 14:54:37,949 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-190
+2026-12-07 14:54:37,949 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-190
+2026-12-07 14:54:37,949 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-336
+2026-12-07 14:54:37,949 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-336
+2026-12-07 14:54:37,955 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-124
+2026-12-07 14:54:37,955 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-124
+2026-12-07 14:54:37,955 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-84
+2026-12-07 14:54:37,955 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-84
+2026-12-07 14:54:37,955 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-297
+2026-12-07 14:54:37,955 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-297
+2026-12-07 14:54:37,956 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-4
+2026-12-07 14:54:37,956 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-4
+2026-12-07 14:54:37,956 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-325
+2026-12-07 14:54:37,956 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-325
+2026-12-07 14:54:37,957 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-391
+2026-12-07 14:54:37,957 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-391
+2026-12-07 14:54:37,957 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-71
+2026-12-07 14:54:37,957 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-71
+2026-12-07 14:54:37,958 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-98
+2026-12-07 14:54:37,958 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-98
+2026-12-07 14:54:37,958 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-138
+2026-12-07 14:54:37,958 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-138
+2026-12-07 14:54:37,960 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-285
+2026-12-07 14:54:37,960 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-285
+2026-12-07 14:54:37,961 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-72
+2026-12-07 14:54:37,961 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-72
+2026-12-07 14:54:37,961 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-244
+2026-12-07 14:54:37,961 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-244
+2026-12-07 14:54:37,961 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-45
+2026-12-07 14:54:37,961 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-45
+2026-12-07 14:54:37,962 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-192
+2026-12-07 14:54:37,962 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-192
+2026-12-07 14:54:37,962 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-351
+2026-12-07 14:54:37,962 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-351
+2026-12-07 14:54:37,962 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-204
+2026-12-07 14:54:37,962 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-204
+2026-12-07 14:54:37,962 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-151
+2026-12-07 14:54:37,962 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-151
+2026-12-07 14:54:37,963 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-218
+2026-12-07 14:54:37,963 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-218
+2026-12-07 14:54:37,963 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-365
+2026-12-07 14:54:37,963 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-365
+2026-12-07 14:54:37,980 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-232
+2026-12-07 14:54:37,980 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-191
+2026-12-07 14:54:37,981 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-31
+2026-12-07 14:54:37,980 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-298
+2026-12-07 14:54:37,980 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-271
+2026-12-07 14:54:37,981 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-298
+2026-12-07 14:54:37,980 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-70
+2026-12-07 14:54:37,981 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-271
+2026-12-07 14:54:37,980 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-299
+2026-12-07 14:54:37,980 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-338
+2026-12-07 14:54:37,982 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-311
+2026-12-07 14:54:37,983 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-338
+2026-12-07 14:54:37,982 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-378
+2026-12-07 14:54:37,983 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-378
+2026-12-07 14:54:37,981 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-258
+2026-12-07 14:54:37,981 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-31
+2026-12-07 14:54:37,981 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-312
+2026-12-07 14:54:37,981 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-191
+2026-12-07 14:54:37,984 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-312
+2026-12-07 14:54:37,981 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-272
+2026-12-07 14:54:37,981 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-97
+2026-12-07 14:54:37,984 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-272
+2026-12-07 14:54:37,981 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-232
+2026-12-07 14:54:37,983 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-258
+2026-12-07 14:54:37,983 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-70
+2026-12-07 14:54:37,984 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-311
+2026-12-07 14:54:37,983 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-259
+2026-12-07 14:54:37,985 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-259
+2026-12-07 14:54:37,983 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-299
+2026-12-07 14:54:37,984 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-97
+2026-12-07 14:54:37,987 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-153
+2026-12-07 14:54:37,987 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-153
+2026-12-07 14:54:37,987 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-352
+2026-12-07 14:54:37,987 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-352
+2026-12-07 14:54:37,988 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-125
+2026-12-07 14:54:37,988 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-125
+2026-12-07 14:54:37,988 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-245
+2026-12-07 14:54:37,988 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-245
+2026-12-07 14:54:37,989 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-326
+2026-12-07 14:54:37,989 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-326
+2026-12-07 14:54:37,989 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-179
+2026-12-07 14:54:37,989 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-179
+2026-12-07 14:54:37,990 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-392
+2026-12-07 14:54:37,990 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-392
+2026-12-07 14:54:37,990 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-393
+2026-12-07 14:54:37,990 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-393
+2026-12-07 14:54:37,991 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-366
+2026-12-07 14:54:37,991 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-366
+2026-12-07 14:54:37,991 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-165
+2026-12-07 14:54:37,991 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-165
+2026-12-07 14:54:37,995 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-286
+2026-12-07 14:54:37,995 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-286
+2026-12-07 14:54:37,996 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-339
+2026-12-07 14:54:37,996 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-339
+2026-12-07 14:54:37,996 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-379
+2026-12-07 14:54:37,996 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-379
+2026-12-07 14:54:37,997 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-178
+2026-12-07 14:54:37,997 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-178
+2026-12-07 14:54:37,997 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-380
+2026-12-07 14:54:37,997 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-380
+2026-12-07 14:54:37,998 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-353
+2026-12-07 14:54:37,998 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-353
+2026-12-07 14:54:37,999 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-394
+2026-12-07 14:54:37,999 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-394
+2026-12-07 14:54:37,999 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-314
+2026-12-07 14:54:37,999 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-314
+2026-12-07 14:54:38,000 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-367
+2026-12-07 14:54:38,000 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-367
+2026-12-07 14:54:38,000 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-246
+2026-12-07 14:54:38,000 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-246
+2026-12-07 14:54:38,001 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-340
+2026-12-07 14:54:38,001 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-340
+2026-12-07 14:54:38,021 INFO o.a.j.t.JMeterThread: Stopping because end time detected by thread: Catalog visitors 1-313
+2026-12-07 14:54:38,022 INFO o.a.j.t.JMeterThread: Thread finished: Catalog visitors 1-313
+2026-12-07 14:54:38,022 INFO o.a.j.e.StandardJMeterEngine: Notifying test listeners of end of test
+2026-12-07 14:54:38,023 INFO o.a.j.s.FileServer: Close: lab05_throttling/work/tokens.csv
+2026-12-07 14:54:38,030 INFO o.a.j.r.Summariser: summary +   2990 in 00:00:08 =  373.5/s Avg:  1104 Min:   857 Max:  1297 Err:     0 (0.00%) Active: 0 Started: 400 Finished: 400
+2026-12-07 14:54:38,031 INFO o.a.j.r.Summariser: summary =  49961 in 00:02:31 =  330.7/s Avg:   968 Min:     3 Max:  1582 Err:     0 (0.00%)

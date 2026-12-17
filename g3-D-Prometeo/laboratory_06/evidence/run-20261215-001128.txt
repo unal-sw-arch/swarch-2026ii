@@ -1,0 +1,234 @@
+=== injection.jsonl ===
+{"ts":"2026-12-15T00:11:28.353Z","event":"run_started","hall_id":1,"delay_s":20,"duration_s":90}
+{"ts":"2026-12-15T00:11:50.620Z","event":"fault_injected","container":"374e9794709f","signal":"KILL"}
+{"ts":"2026-12-15T00:12:04.445Z","event":"converged","consistent":1}
+{"ts":"2026-12-15T00:13:01.739Z","event":"run_finished"}
+{"ts":"2026-12-15T00:13:04.945Z","event":"compared","consistent":1}
+
+=== states-before.txt ===
+catalog running
+discovery running
+gateway running
+identity running
+mongo running
+operation running
+operation running
+operation running
+postgres running
+rabbitmq running
+realtime running
+reports running
+reports-spare created
+
+=== stats-before.txt ===
+prometeolab06p3-gateway-1 0.00% 15.4MiB / 14.84GiB
+prometeolab06p3-reports-1 0.02% 10.88MiB / 14.84GiB
+prometeolab06p3-realtime-1 0.03% 11.25MiB / 14.84GiB
+prometeolab06p3-mongo-1 0.39% 174.4MiB / 14.84GiB
+prometeolab06p3-catalog-1 0.01% 12.03MiB / 14.84GiB
+prometeolab06p3-identity-1 0.03% 10.87MiB / 14.84GiB
+prometeolab06p3-operation-1 0.03% 11.77MiB / 14.84GiB
+prometeolab06p3-operation-3 0.03% 3.891MiB / 14.84GiB
+prometeolab06p3-operation-2 0.03% 3.777MiB / 14.84GiB
+prometeolab06p3-discovery-1 0.00% 12.68MiB / 14.84GiB
+prometeolab06p3-rabbitmq-1 0.08% 149.9MiB / 14.84GiB
+prometeolab06p3-postgres-1 0.01% 48.86MiB / 14.84GiB
+
+=== monitor.jsonl ===
+{"ts": "2026-12-15T00:11:30.635Z", "event": "baseline", "states": {"reports": "running", "reports-spare": "created"}}
+{"ts": "2026-12-15T00:11:30.635Z", "event": "watching", "interval_s": 2.0, "threshold": 3}
+{"ts": "2026-12-15T00:11:53.052Z", "event": "probe_failed", "attempt": 1, "status": null, "error": "TimeoutError"}
+{"ts": "2026-12-15T00:11:57.056Z", "event": "probe_failed", "attempt": 2, "status": null, "error": "TimeoutError"}
+{"ts": "2026-12-15T00:12:01.060Z", "event": "probe_failed", "attempt": 3, "status": null, "error": "TimeoutError"}
+{"ts": "2026-12-15T00:12:01.060Z", "event": "fault_detected", "consecutive_failures": 3}
+{"ts": "2026-12-15T00:12:01.060Z", "event": "spare_activation_started", "service": "reports-spare"}
+{"ts": "2026-12-15T00:12:01.357Z", "event": "spare_activation_finished", "service": "reports-spare"}
+{"ts": "2026-12-15T00:12:03.362Z", "event": "restored", "status": 200, "seconds_since_activation": 2.004}
+{"ts": "2026-12-15T00:12:03.405Z", "event": "final_states", "states": {"reports": "exited", "reports-spare": "running"}}
+
+=== probe.jsonl ===
+{"ts": "2026-12-15T00:11:31.002Z", "event": "probe_started", "hall_id": 1, "date": "2026-12-15", "interval_s": 1.0, "duration_s": 90.0}
+{"ts": "2026-12-15T00:11:31.053Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 51.5}
+{"ts": "2026-12-15T00:11:32.103Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 49.5}
+{"ts": "2026-12-15T00:11:33.154Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 50.8}
+{"ts": "2026-12-15T00:11:34.206Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 51.1}
+{"ts": "2026-12-15T00:11:35.256Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 49.9}
+{"ts": "2026-12-15T00:11:36.307Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 50.8}
+{"ts": "2026-12-15T00:11:37.356Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 49.5}
+{"ts": "2026-12-15T00:11:38.408Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 51.7}
+{"ts": "2026-12-15T00:11:39.457Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.8}
+{"ts": "2026-12-15T00:11:40.506Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.8}
+{"ts": "2026-12-15T00:11:41.555Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 49.0}
+{"ts": "2026-12-15T00:11:42.605Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 49.6}
+{"ts": "2026-12-15T00:11:43.654Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.8}
+{"ts": "2026-12-15T00:11:44.703Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.7}
+{"ts": "2026-12-15T00:11:45.755Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 52.0}
+{"ts": "2026-12-15T00:11:46.805Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 49.6}
+{"ts": "2026-12-15T00:11:47.854Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.8}
+{"ts": "2026-12-15T00:11:48.903Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.8}
+{"ts": "2026-12-15T00:11:49.953Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 49.8}
+{"ts": "2026-12-15T00:11:55.961Z", "event": "query", "status": 504, "error": null, "ok": false, "latency_ms": 5007.8}
+{"ts": "2026-12-15T00:12:01.969Z", "event": "query", "status": 504, "error": null, "ok": false, "latency_ms": 5008.1}
+{"ts": "2026-12-15T00:12:03.021Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 51.7}
+{"ts": "2026-12-15T00:12:04.070Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.8}
+{"ts": "2026-12-15T00:12:05.120Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 49.7}
+{"ts": "2026-12-15T00:12:06.171Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 50.9}
+{"ts": "2026-12-15T00:12:07.221Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 49.8}
+{"ts": "2026-12-15T00:12:08.273Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 51.8}
+{"ts": "2026-12-15T00:12:09.323Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 49.7}
+{"ts": "2026-12-15T00:12:10.373Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 49.9}
+{"ts": "2026-12-15T00:12:11.422Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.8}
+{"ts": "2026-12-15T00:12:12.470Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 47.9}
+{"ts": "2026-12-15T00:12:13.521Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 50.8}
+{"ts": "2026-12-15T00:12:14.570Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.8}
+{"ts": "2026-12-15T00:12:15.619Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.7}
+{"ts": "2026-12-15T00:12:16.670Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 50.9}
+{"ts": "2026-12-15T00:12:17.721Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 50.8}
+{"ts": "2026-12-15T00:12:18.770Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.7}
+{"ts": "2026-12-15T00:12:19.822Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 51.1}
+{"ts": "2026-12-15T00:12:20.870Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.5}
+{"ts": "2026-12-15T00:12:21.919Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.9}
+{"ts": "2026-12-15T00:12:22.968Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.6}
+{"ts": "2026-12-15T00:12:24.017Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.8}
+{"ts": "2026-12-15T00:12:25.069Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 51.1}
+{"ts": "2026-12-15T00:12:26.118Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.8}
+{"ts": "2026-12-15T00:12:27.167Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.9}
+{"ts": "2026-12-15T00:12:28.218Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 50.7}
+{"ts": "2026-12-15T00:12:29.268Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 49.8}
+{"ts": "2026-12-15T00:12:30.317Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.8}
+{"ts": "2026-12-15T00:12:31.366Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.8}
+{"ts": "2026-12-15T00:12:32.415Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.8}
+{"ts": "2026-12-15T00:12:33.464Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.8}
+{"ts": "2026-12-15T00:12:34.514Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 49.9}
+{"ts": "2026-12-15T00:12:35.563Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.8}
+{"ts": "2026-12-15T00:12:36.613Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 49.8}
+{"ts": "2026-12-15T00:12:37.666Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 52.8}
+{"ts": "2026-12-15T00:12:38.716Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 49.6}
+{"ts": "2026-12-15T00:12:39.764Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.0}
+{"ts": "2026-12-15T00:12:40.813Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.8}
+{"ts": "2026-12-15T00:12:41.862Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.6}
+{"ts": "2026-12-15T00:12:42.911Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.9}
+{"ts": "2026-12-15T00:12:43.923Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 11.3}
+{"ts": "2026-12-15T00:12:44.973Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 50.3}
+{"ts": "2026-12-15T00:12:46.023Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 49.8}
+{"ts": "2026-12-15T00:12:47.073Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 49.0}
+{"ts": "2026-12-15T00:12:48.121Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.5}
+{"ts": "2026-12-15T00:12:49.170Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.8}
+{"ts": "2026-12-15T00:12:50.220Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 49.8}
+{"ts": "2026-12-15T00:12:51.270Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 49.8}
+{"ts": "2026-12-15T00:12:52.322Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 51.2}
+{"ts": "2026-12-15T00:12:53.370Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.3}
+{"ts": "2026-12-15T00:12:54.420Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 49.8}
+{"ts": "2026-12-15T00:12:55.469Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.9}
+{"ts": "2026-12-15T00:12:56.519Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 49.8}
+{"ts": "2026-12-15T00:12:57.568Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 49.0}
+{"ts": "2026-12-15T00:12:58.619Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 50.6}
+{"ts": "2026-12-15T00:12:59.670Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 51.0}
+{"ts": "2026-12-15T00:13:00.719Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 48.5}
+{"ts": "2026-12-15T00:13:01.720Z", "event": "summary", "queries": 77, "failed": 2, "first_failure": "2026-12-15T00:11:55.961Z", "first_success_after_failure": "2026-12-15T00:12:03.021Z", "longest_outage_s": 7.06, "unrecovered": false}
+
+=== queue.jsonl ===
+{"ts":"2026-12-15T00:11:31.094Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:11:33.545Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:11:36.011Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:11:38.446Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:11:40.892Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:11:43.330Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:11:45.824Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:11:48.258Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:11:50.727Z","event":"queue","messages":0,"consumers":0}
+{"ts":"2026-12-15T00:11:53.169Z","event":"queue","messages":0,"consumers":0}
+{"ts":"2026-12-15T00:11:55.607Z","event":"queue","messages":0,"consumers":0}
+{"ts":"2026-12-15T00:11:58.081Z","event":"queue","messages":0,"consumers":0}
+{"ts":"2026-12-15T00:12:00.572Z","event":"queue","messages":0,"consumers":0}
+{"ts":"2026-12-15T00:12:03.064Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:12:05.501Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:12:08.007Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:12:10.457Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:12:12.889Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:12:15.321Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:12:17.770Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:12:20.201Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:12:22.641Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:12:25.103Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:12:27.670Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:12:30.139Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:12:32.618Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:12:35.159Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:12:37.679Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:12:40.109Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:12:42.546Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:12:44.988Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:12:47.465Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:12:49.919Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:12:52.380Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:12:54.843Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:12:57.305Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-15T00:12:59.782Z","event":"queue","messages":0,"consumers":1}
+
+=== convergence.jsonl ===
+{"ts": "2026-12-15T00:12:04.434Z", "event": "comparison", "window": {"from": "2026-12-15T00:11:23Z", "to": "2026-12-15T00:12:03Z"}, "closed_in_postgres": 0, "sales_in_mongo": 0, "missing_in_reports": [], "unexpected_in_reports": [], "consistent": true, "elapsed_s": 0.474, "queue": {"messages": 0, "consumers": 1}}
+
+=== states-after.txt ===
+catalog running
+discovery running
+gateway running
+identity running
+mongo running
+operation running
+operation running
+operation running
+postgres running
+rabbitmq running
+realtime running
+reports exited
+reports-spare running
+
+=== stats-after.txt ===
+prometeolab06p3-reports-spare-1 0.02% 3.777MiB / 14.84GiB
+prometeolab06p3-gateway-1 0.00% 19.76MiB / 14.84GiB
+prometeolab06p3-realtime-1 0.04% 11.25MiB / 14.84GiB
+prometeolab06p3-mongo-1 0.34% 176.2MiB / 14.84GiB
+prometeolab06p3-catalog-1 0.01% 12.03MiB / 14.84GiB
+prometeolab06p3-identity-1 0.02% 11.25MiB / 14.84GiB
+prometeolab06p3-operation-1 0.03% 11.57MiB / 14.84GiB
+prometeolab06p3-operation-3 0.03% 4.387MiB / 14.84GiB
+prometeolab06p3-operation-2 0.03% 3.777MiB / 14.84GiB
+prometeolab06p3-discovery-1 0.00% 12.68MiB / 14.84GiB
+prometeolab06p3-rabbitmq-1 0.10% 150.3MiB / 14.84GiB
+prometeolab06p3-postgres-1 0.00% 49.29MiB / 14.84GiB
+
+=== spare-logs.txt ===
+2026-12-15T00:12:03.021736301Z 20261215 00:12:03.021596 UTC 13 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:12:04.070638662Z 20261215 00:12:04.070553 UTC 12 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:12:05.120551606Z 20261215 00:12:05.120493 UTC 12 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:12:13.521591413Z 20261215 00:12:13.521500 UTC 12 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:12:15.619565392Z 20261215 00:12:15.619491 UTC 12 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:12:17.721740218Z 20261215 00:12:17.721636 UTC 12 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:12:18.770583456Z 20261215 00:12:18.770511 UTC 12 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:12:20.870575159Z 20261215 00:12:20.870506 UTC 13 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:12:22.968616411Z 20261215 00:12:22.968536 UTC 12 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:12:27.167579546Z 20261215 00:12:27.167506 UTC 13 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:12:29.268604423Z 20261215 00:12:29.268519 UTC 12 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:12:31.366614837Z 20261215 00:12:31.366546 UTC 13 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:12:33.464605632Z 20261215 00:12:33.464509 UTC 13 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:12:34.514666686Z 20261215 00:12:34.514592 UTC 12 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:12:35.563644395Z 20261215 00:12:35.563525 UTC 12 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:12:36.613632025Z 20261215 00:12:36.613536 UTC 13 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:12:37.666645839Z 20261215 00:12:37.666570 UTC 13 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:12:47.072762510Z 20261215 00:12:47.072636 UTC 12 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:12:48.121912824Z 20261215 00:12:48.121472 UTC 12 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:12:49.170545661Z 20261215 00:12:49.170475 UTC 13 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:12:53.370542464Z 20261215 00:12:53.370480 UTC 12 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:12:54.420566713Z 20261215 00:12:54.420499 UTC 13 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:12:57.568657684Z 20261215 00:12:57.568564 UTC 12 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:12:59.670877341Z 20261215 00:12:59.670685 UTC 12 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+2026-12-15T00:13:00.719584918Z 20261215 00:13:00.719506 UTC 13 FATAL Transport endpoint is not connected (errno=107) sockets::shutdownWrite - Socket.cc:110
+
+=== compare.jsonl ===
+{"ts": "2026-12-15T00:13:04.934Z", "event": "comparison", "window": {"from": "2026-12-15T00:11:23Z", "to": "2026-12-15T00:13:08Z"}, "closed_in_postgres": 0, "sales_in_mongo": 0, "missing_in_reports": [], "unexpected_in_reports": [], "consistent": true, "elapsed_s": 0.478, "queue": {"messages": 0, "consumers": 1}}
+
+=== failback.jsonl ===
+{"ts": "2026-12-15T00:13:27.933Z", "event": "failback_started", "states": {"reports": "exited", "reports-spare": "running"}}
+{"ts": "2026-12-15T00:13:28.271Z", "event": "health_ok", "status": 200}
+{"ts": "2026-12-15T00:13:29.564Z", "event": "failback_finished", "states": {"reports": "running", "reports-spare": "exited"}}

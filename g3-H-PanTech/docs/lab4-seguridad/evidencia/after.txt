@@ -1,0 +1,41 @@
+﻿Laboratorio 4 - Modo: segmented
+Fecha: 2026-12-04 21:51:41 -05:00
+
+==============================================================================
+0. Contenedores requeridos
+==============================================================================
+[OK] panaderia-p2-web-ssr esta en ejecucion
+[OK] panaderia-p2-api-gateway esta en ejecucion
+
+==============================================================================
+1. Pertenencia a redes (docker inspect)
+==============================================================================
+panaderia-p2-web-ssr: edge-net
+panaderia-p2-api-gateway: app-net, cache-net, edge-net
+[PASS] web-ssr solo en edge-net: redes observadas: edge-net
+[PASS] gateway sin acceso a data-net: redes observadas: app-net, cache-net, edge-net
+
+==============================================================================
+2. Intentos directos desde web-ssr hacia datos y mensajeria
+==============================================================================
+[PASS] segmentado web-ssr -> postgres:5432: resultado: TIMEOUT (se esperaba DENIED/TIMEOUT)
+[PASS] segmentado web-ssr -> mongodb:27017: resultado: TIMEOUT (se esperaba DENIED/TIMEOUT)
+[PASS] segmentado web-ssr -> redis:6379: resultado: TIMEOUT (se esperaba DENIED/TIMEOUT)
+[PASS] segmentado web-ssr -> rabbitmq:5672: resultado: TIMEOUT (se esperaba DENIED/TIMEOUT)
+[PASS] segmentado web-ssr -> rustfs:9000: resultado: TIMEOUT (se esperaba DENIED/TIMEOUT)
+
+==============================================================================
+3. Rutas legitimas que deben seguir funcionando
+==============================================================================
+[PASS] web-ssr -> api-gateway:8080/health: HTTP_OK
+[SKIP] identity-service no esta en ejecucion
+[SKIP] order-service no esta en ejecucion
+[PASS] gateway -> kitchen-service: HTTP_OK
+[SKIP] reporting-service no esta en ejecucion
+
+==============================================================================
+Resumen
+==============================================================================
+Servicios de datos alcanzables desde web-ssr: 0/5
+En el estado segmentado se espera 0 alcanzables desde web-ssr.
+Resultado: todas las comprobaciones pasaron.

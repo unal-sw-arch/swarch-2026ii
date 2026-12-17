@@ -1,0 +1,82 @@
+# Lab 6 Part B: fault detector and failover trigger of the Metadata DB warm
+# spare. It checks the primary every second; after 3 consecutive failed checks
+# it fences the old primary (scales its StatefulSet to 0), promotes the standby
+# with pg_promote() and points the metadata-db Service to it.
+# Code: lab06_reliability/failover/controller.mjs (ConfigMap failover-controller,
+# created by scripts/up-partb.sh). It runs on the control-plane node, outside
+# the data nodes it watches.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: metadata-db-failover
+  namespace: nexoplay
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: metadata-db-failover
+  namespace: nexoplay
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [metadata-db-state]
+    verbs: [get, patch]
+  - apiGroups: [discovery.k8s.io]
+    resources: [endpointslices]
+    verbs: [get, create, patch]
+  - apiGroups: [apps]
+    resources: [statefulsets/scale]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: metadata-db-failover
+  namespace: nexoplay
+subjects: [{ kind: ServiceAccount, name: metadata-db-failover, namespace: nexoplay }]
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: metadata-db-failover }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: metadata-db-failover
+  namespace: nexoplay
+  labels: { app: metadata-db-failover, app.kubernetes.io/part-of: nexoplay }
+spec:
+  replicas: 1          # one decider: two controllers could promote twice
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: metadata-db-failover }
+  template:
+    metadata:
+      labels: { app: metadata-db-failover }
+    spec:
+      serviceAccountName: metadata-db-failover
+      nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+      tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+      containers:
+        - name: controller
+          # Reuses the Streaming image for its Node runtime and the pg driver
+          # (no registry in this local setup).
+          image: nexoplay/streaming-service:lab06
+          imagePullPolicy: Never
+          command: ["node", "/controller/controller.mjs"]
+          env:
+            - { name: NAMESPACE, value: nexoplay }
+            - { name: SERVICE, value: metadata-db }
+            - { name: STATE_CONFIGMAP, value: metadata-db-state }
+            - { name: PERIOD_MS, value: "1000" }
+            - { name: CHECK_TIMEOUT_MS, value: "800" }
+            - { name: FAILURE_THRESHOLD, value: "3" }
+            - { name: POSTGRES_DB, value: metadataba_db }
+            - { name: POSTGRES_USER, valueFrom: { secretKeyRef: { name: metadata-db-credentials, key: POSTGRES_USER } } }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: metadata-db-credentials, key: POSTGRES_PASSWORD } } }
+          resources:
+            requests: { cpu: 20m, memory: 48Mi }
+            limits: { cpu: 200m, memory: 128Mi }
+          volumeMounts: [{ name: code, mountPath: /controller }]
+      volumes:
+        - { name: code, configMap: { name: failover-controller } }

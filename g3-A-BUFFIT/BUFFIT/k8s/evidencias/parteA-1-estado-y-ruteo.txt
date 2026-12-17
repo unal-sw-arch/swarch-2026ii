@@ -1,0 +1,28 @@
+=== 1. Clúster y nodos (2026-12-14T23:26:38.803Z)
+docker-desktop
+NAME             STATUS   ROLES           AGE   VERSION   INTERNAL-IP    EXTERNAL-IP   OS-IMAGE         KERNEL-VERSION                     CONTAINER-RUNTIME
+docker-desktop   Ready    control-plane   35m   v1.34.1   192.168.65.3   <none>        Docker Desktop   6.6.87.2-microsoft-standard-WSL2   docker://28.4.0
+Kubernetes control plane is running at https://kubernetes.docker.internal:6443
+CoreDNS is running at https://kubernetes.docker.internal:6443/api/v1/namespaces/kube-system/services/kube-dns:dns/proxy
+
+=== 2. Estado normal: Deployment, ReplicaSet, Pods y Service (2026-12-14T23:26:40.768Z)
+NAME                             READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS       IMAGES                       SELECTOR
+deployment.apps/gestor-pedidos   2/2     2            2           17m   gestor-pedidos   buffit/gestor-pedidos:lab6   app=gestor-pedidos
+
+NAME                                        DESIRED   CURRENT   READY   AGE     CONTAINERS       IMAGES                       SELECTOR
+replicaset.apps/gestor-pedidos-5dd6789c66   2         2         2       4m14s   gestor-pedidos   buffit/gestor-pedidos:lab6   app=gestor-pedidos,pod-template-hash=5dd6789c66
+replicaset.apps/gestor-pedidos-796d959f6    0         0         0       7m44s   gestor-pedidos   buffit/gestor-pedidos:lab6   app=gestor-pedidos,pod-template-hash=796d959f6
+replicaset.apps/gestor-pedidos-7fcb869667   0         0         0       7m48s   gestor-pedidos   buffit/gestor-pedidos:lab6   app=gestor-pedidos,pod-template-hash=7fcb869667
+replicaset.apps/gestor-pedidos-7ffbd5c5d5   0         0         0       17m     gestor-pedidos   buffit/gestor-pedidos:lab6   app=gestor-pedidos,pod-template-hash=7ffbd5c5d5
+NAME                              READY   STATUS    RESTARTS   AGE     IP          NODE             NOMINATED NODE   READINESS GATES
+gestor-pedidos-5dd6789c66-9s7tn   1/1     Running   0          4m14s   10.1.0.24   docker-desktop   <none>           <none>
+gestor-pedidos-5dd6789c66-g27cc   1/1     Running   0          3m56s   10.1.0.25   docker-desktop   <none>           <none>
+NAME             TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE   SELECTOR
+gestor-pedidos   ClusterIP   10.108.44.195   <none>        8004/TCP   17m   app=gestor-pedidos
+NAME                   ADDRESSTYPE   PORTS   ENDPOINTS             AGE
+gestor-pedidos-hbccb   IPv4          8004    10.1.0.24,10.1.0.25   17m
+
+=== 3. Prueba de ruteo: 20 peticiones al Service desde otro Pod (api-gateway) (2026-12-14T23:26:42.391Z)
+20 peticiones enviadas a http://gestor-pedidos:8004 (una conexión nueva por petición)
+pod/gestor-pedidos-5dd6789c66-9s7tn atendió 11 peticiones
+pod/gestor-pedidos-5dd6789c66-g27cc atendió 9 peticiones

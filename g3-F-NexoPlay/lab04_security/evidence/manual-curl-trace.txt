@@ -1,0 +1,26 @@
+$ curl -s -o /dev/null -w "%{http_code}\n" --interface 127.0.0.1 http://127.0.0.1:6767/api/recommendations
+200
+$ for i in $(seq 1 35); do curl -s -o /dev/null -w "%{http_code} " --interface 127.0.0.2 http://127.0.0.1:6767/api/recommendations; done
+200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 200 429 429 429 429 429 
+$ curl -si --interface 127.0.0.2 http://127.0.0.1:6767/api/recommendations
+HTTP/1.1 429 Too Many Requests
+Retry-After: 10
+Content-Type: application/json; charset=utf-8
+{"error":"Too many requests"}
+
+$ curl -s -o /dev/null -w "%{http_code}\n" --interface 127.0.0.2 -H "X-Forwarded-For: 10.9.9.9" http://127.0.0.1:6767/api/recommendations
+429
+$ curl -s -o /dev/null -w "%{http_code}\n" --interface 127.0.0.1 http://127.0.0.1:6767/api/recommendations
+200
+$ curl -s http://127.0.0.1:6767/health | jq "{status, waf: (.waf|del(.config))}"
+{
+  "status": "ok",
+  "waf": {
+    "allowed": 33,
+    "blocked": 7,
+    "capacityRejected": 0,
+    "detections": 1,
+    "activeClients": 3,
+    "lastDetectionAt": "2026-11-30T04:05:15.245Z"
+  }
+}

@@ -2,13 +2,6 @@
 
 Implementación del patrón arquitectónico de seguridad **Network Segmentation** en el proyecto **UNDesparche** (`g3-B-UNDesparche`), como entrega del Laboratorio 4 de Arquitectura de Software (2026-II).
 
-> **Alcance de las evidencias:** las tablas, diagramas y verificaciones de las
-> secciones 2–7 documentan la topología de siete redes comprobada para el Lab 4
-> en noviembre de 2026. La rama de Load Balancer conserva esas redes y agrega
-> `events_backend` como octava red interna. La topología desplegada actual se
-> describe en la [guía de Load Balancer](../../performance/load-balancer.md);
-> las evidencias históricas de este informe no verifican esa ampliación.
-
 ---
 
 ## 1. Información del equipo y entrega
@@ -27,7 +20,7 @@ Implementación del patrón arquitectónico de seguridad **Network Segmentation*
 
 ## 2. Vista arquitectónica de despliegue
 
-### 2.1 Diagrama de despliegue del Lab 4
+### 2.1 Diagrama de despliegue
 
 La vista de despliegue actualiza el diagrama de infraestructura del proyecto (`Client`, `Local Host Docker` y `Cloud SaaS`) incorporando las zonas DMZ (`public`), interna (`backend`), de mensajería (`messaging`), restringida de datos (`data`) y las interfaces de salida dedicadas (`egress_*`), junto con las políticas de publicación (`ports:` frente a `expose:`).
 
@@ -42,7 +35,7 @@ La vista de despliegue actualiza el diagrama de infraestructura del proyecto (`C
 - **Publicaciones en el host:** las redes `internal: true` no tienen publicaciones propias de los servicios internos; el API Gateway pertenece tanto a `backend` como a `public`, y expone únicamente `:8000` hacia el exterior a través de `public`.
 - **Controles de aplicación complementarios:** la validación de ID Tokens de Firebase, el rechazo HTTP `401` ante tokens inválidos/demo o cabeceras suplantadas (`X-From-Gateway`, `X-User-*`) y la persistencia en `postgres_data` / `rabbitmq_data` complementan la segmentación en capa de red.
 
-### 2.2 Diferencias entre el despliegue inicial y el segmentado del Lab 4
+### 2.2 Diferencias entre el despliegue inicial y el segmentado
 
 | Aspecto | Despliegue inicial (`bc935d9`) | Despliegue segmentado (actual) |
 |---|---|---|
@@ -52,7 +45,7 @@ La vista de despliegue actualiza el diagrama de infraestructura del proyecto (`C
 | **Tokens de demostración (`demo_user_*`, `mock_*`)** | Siempre habilitados en `gateway/app/deps.py` | **Desactivados por defecto** (`ALLOW_DEMO_AUTH=false`); responden `401` salvo activación explícita con advertencia en arranque |
 | **Acceso desde segundo equipo en LAN** | Frontend apuntaba a `127.0.0.1:8000` y CORS fijo en `localhost`/`127.0.0.1` | `client.ts` resuelve dinámicamente el host del navegador si la URL configurada es loopback y `gateway` incluye `CORS_ORIGIN_REGEX` para redes privadas en puertos `5172`/`3000` |
 
-### 2.3 Redes, membresías y salidas externas del Lab 4
+### 2.3 Redes, membresías y salidas externas
 
 | Red | Política | Miembros |
 |---|---|---|
@@ -94,7 +87,7 @@ La vista de despliegue actualiza el diagrama de infraestructura del proyecto (`C
 - **Decisiones y compromiso (*trade-offs*):**
   1. `frontend` solo accede a las API a través de `gateway` (no comparte `backend`, `data`, `messaging` ni `egress_*`).
   2. `gateway` no pertenece a `data` ni a `messaging` (sin acceso directo a PostgreSQL ni RabbitMQ).
-  3. La segmentación en sí no micro-segmenta por servicio dentro de una misma red (`backend`, `data` o `messaging`); el cifrado y la autenticación mutua del canal Gateway↔servicios se cubren con el patrón [Secure Channel](../secure-channel/README.md).
+  3. Las comunicaciones entre pares que comparten una misma red (`backend`, `data` o `messaging`) permanecen permitidas en esta entrega (sin mTLS ni microsegmentación por servicio).
   4. Las redes `egress_*` y `public` permiten salida externa sin *allowlists* DNS/IP, mitigándose al mantener cardinalidad 1:1 en `egress_*` y sin puertos entrantes.
   5. Las direcciones IP se asignan dinámicamente por Docker IPAM y se descubren en tiempo de ejecución mediante inspección.
   6. El escenario excluye amenazas con control sobre el host, el daemon de Docker o un componente interno ya comprometido.
@@ -196,7 +189,7 @@ python tests/security/verify_network_segmentation.py \
 
 ## 6. Extractos relevantes de configuración y código
 
-- **Redes y exposición en [`docker-compose.yml`](../../../docker-compose.yml):** solo `frontend` (`5172:5172`) y `gateway` (`8000:8000`) declaran `ports:`. La topología actual de ocho redes y el camino `gateway → events-lb → events/events-replica` se detallan en la [guía de Load Balancer](../../performance/load-balancer.md).
+- **Redes y exposición en [`docker-compose.yml`](../../../docker-compose.yml):** solo `frontend` (`5172:5172`) y `gateway` (`8000:8000`) declaran `ports:`; los 6 servicios internos usan únicamente `expose:` y pertenecen a redes `internal: true` (`backend`, `data`, `messaging`) más `egress_*` dedicadas (`events`, `inventory`, `notifications_service`).
 - **Interruptor `ALLOW_DEMO_AUTH` y CORS LAN en [`gateway/app/config.py`](../../../gateway/app/config.py) y [`gateway/app/deps.py`](../../../gateway/app/deps.py):**
   ```python
   ALLOW_DEMO_AUTH = os.getenv("ALLOW_DEMO_AUTH", "false").strip().lower() in {"1", "true", "yes", "on"}
@@ -207,6 +200,8 @@ python tests/security/verify_network_segmentation.py \
   ```
 - **Advertencia al arrancar en [`gateway/app/main.py`](../../../gateway/app/main.py):** registra `logger.warning(...)` si `config.ALLOW_DEMO_AUTH` está activo y configura `CORSMiddleware` con `allow_origin_regex=CORS_ORIGIN_REGEX`.
 - **Resolución dinámica del gateway en LAN en [`frontend_web/src/api/client.ts`](../../../frontend_web/src/api/client.ts):** `resolveGatewayUrl()` conserva `http://127.0.0.1:8000` en acceso local y sustituye el host por `window.location.hostname` cuando la aplicación se abre desde otra IP de la LAN.
+
+---
 
 ## 7. Verificación, resultados observados y limitaciones
 
@@ -225,14 +220,16 @@ El detalle completo y las evidencias se encuentran en [`evidence/verification-re
 ### 7.2 Limitaciones
 
 - La segmentación L2/L3 en Docker Compose no impide comunicación lateral entre microservicios que comparten la misma red (`backend`, `data` o `messaging`).
+- Las cabeceras `X-From-Gateway` y `X-User-*` aún no están protegidas criptográficamente entre servicios (si un atacante comprometiera un contenedor dentro de `backend`, podría forjar cabeceras hacia sus pares).
 - Las redes de salida `public` y `egress_*` no restringen destinos salientes por dominio o IP.
 
 ---
 
 ## 8. Recomendaciones
 
-1. **Controles de egreso con *allowlists* (proxy HTTP/HTTPS o políticas DNS/L7):** restringir las redes de salida únicamente hacia los dominios estrictamente requeridos (`googleapis.com`, `firebasestorage.app`, `api.brevo.com`) mediante `NetworkPolicy`/Envoy/Squid.
-2. **Principio de mínimo privilegio en PostgreSQL:** crear roles y credenciales separados para `users`, `events` e `inventory` limitados únicamente a su respectiva base de datos (`undesparche_users`, `undesparche_events`, `undesparche_inventory`), evitando compartir el superusuario `undesparche`.
+1. **Autenticación criptográfica entre servicios (mTLS o secreto/JWT firmado interno):** complementar el aislamiento de red con mTLS o firmas HMAC/JWT para `X-From-Gateway` y `X-User-*`, aplicable también a despliegues en Kubernetes, ECS o VMs independientes.
+2. **Controles de egreso con *allowlists* (proxy HTTP/HTTPS o políticas DNS/L7):** restringir las redes de salida únicamente hacia los dominios estrictamente requeridos (`googleapis.com`, `firebasestorage.app`, `api.brevo.com`) mediante `NetworkPolicy`/Envoy/Squid.
+3. **Principio de mínimo privilegio en PostgreSQL:** crear roles y credenciales separados para `users`, `events` e `inventory` limitados únicamente a su respectiva base de datos (`undesparche_users`, `undesparche_events`, `undesparche_inventory`), evitando compartir el superusuario `undesparche`.
 
 ---
 
@@ -245,39 +242,3 @@ El detalle completo y las evidencias se encuentran en [`evidence/verification-re
 - **Referencias externas:**
   - [Docker Compose Networking (`internal: true`)](https://docs.docker.com/reference/compose-file/networks/)
   - [UNAL Software Architecture Patterns — Network Segmentation](https://github.com/unal-sw-arch/swarch-patterns/tree/main/security/network-segmentation)
-
----
-
-## 10. Topología actual tras Load Balancer
-
-El despliegue conserva las siete redes del Lab 4 y añade `events_backend`
-(`internal: true`). El Gateway solo puede llegar a Events a través de HAProxy;
-las dos instancias HTTP conservan sus accesos a EventsDB, RabbitMQ y Firebase
-Storage.
-
-| Red | Política | Miembros actuales |
-|---|---|---|
-| `public` | `bridge`, salida al host | `frontend`, `gateway` |
-| `backend` | `bridge`, `internal: true` | `gateway`, `users`, `inventory`, `events-lb` |
-| `events_backend` | `bridge`, `internal: true` | `events-lb`, `events`, `events-replica` |
-| `data` | `bridge`, `internal: true` | `users`, `events`, `events-replica`, `inventory`, `db`, `events-worker`, `events-migrate` |
-| `messaging` | `bridge`, `internal: true` | `events`, `events-replica`, `inventory`, `rabbitmq`, `notifications_service`, `events-worker` |
-| `egress_events` | `bridge`, salida externa dedicada | `events`, `events-replica` |
-| `egress_inventory` | `bridge`, salida externa dedicada | `inventory` |
-| `egress_notifications` | `bridge`, salida externa dedicada | `notifications_service` |
-
-El Gateway no comparte `events_backend`, y Events no comparte `backend`. HAProxy
-es el único componente que está conectado a ambas redes. El worker y el proceso
-de migración tienen acceso a `data`; solo el worker comparte `messaging`.
-Ninguno de estos servicios publica puertos al host.
-
-El perfil ampliado se puede comprobar con:
-
-```bash
-python tests/security/verify_network_segmentation.py --mode local --profile load-balancer
-```
-
-La ejecución del 12 de diciembre de 2026 pasó las seis
-comprobaciones: puertos, ocho redes, migración, acceso del Gateway al monitor de
-HAProxy y bloqueo de Events por DNS e IP. El [resumen de evidencia](evidence/load-balancer-20261212T173736Z.json)
-omite nombres del equipo e IP de sus interfaces.

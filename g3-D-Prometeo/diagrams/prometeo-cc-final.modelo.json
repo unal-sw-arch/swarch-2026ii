@@ -1,0 +1,2137 @@
+{
+  "nodes": {
+    "operational": {
+      "name": "Cliente operativo",
+      "type": "UI / Native App",
+      "detail": "Flutter",
+      "cylinder": false,
+      "x": 1700,
+      "y": 280,
+      "w": 650,
+      "h": 220
+    },
+    "administrative": {
+      "name": "Cliente administrativo",
+      "type": "UI / Native App",
+      "detail": "Flutter",
+      "cylinder": false,
+      "x": 3100,
+      "y": 280,
+      "w": 650,
+      "h": 220
+    },
+    "gateway": {
+      "name": "API Gateway",
+      "type": "orchestration",
+      "detail": "NGINX · Reverse Proxy",
+      "cylinder": false,
+      "x": 1200,
+      "y": 1200,
+      "w": 1400,
+      "h": 250
+    },
+    "realtime": {
+      "name": "Servicio de tiempo real",
+      "type": "service",
+      "detail": "C++ / Drogon · WSS",
+      "cylinder": false,
+      "x": 4500,
+      "y": 1200,
+      "w": 1050,
+      "h": 250
+    },
+    "identity": {
+      "name": "Identidad y acceso",
+      "type": "identity provider / service",
+      "detail": "C++ / Drogon · REST",
+      "cylinder": false,
+      "x": 500,
+      "y": 2100,
+      "w": 800,
+      "h": 260
+    },
+    "catalog": {
+      "name": "Catálogo",
+      "type": "service",
+      "detail": "C++ / Drogon · REST",
+      "cylinder": false,
+      "x": 1900,
+      "y": 2100,
+      "w": 800,
+      "h": 260
+    },
+    "operation": {
+      "name": "Operación del restaurante",
+      "type": "service",
+      "detail": "C++ / Drogon · REST",
+      "cylinder": false,
+      "x": 3300,
+      "y": 2100,
+      "w": 800,
+      "h": 260
+    },
+    "reports": {
+      "name": "Reportes",
+      "type": "service",
+      "detail": "C++ / Drogon · REST",
+      "cylinder": false,
+      "x": 4700,
+      "y": 2100,
+      "w": 800,
+      "h": 260
+    },
+    "identity_db": {
+      "name": "Identidad_db",
+      "type": "RDBMS",
+      "detail": "PostgreSQL",
+      "cylinder": true,
+      "x": 550,
+      "y": 2720,
+      "w": 700,
+      "h": 260
+    },
+    "catalog_db": {
+      "name": "Catalogo_db",
+      "type": "RDBMS",
+      "detail": "PostgreSQL",
+      "cylinder": true,
+      "x": 1950,
+      "y": 2720,
+      "w": 700,
+      "h": 260
+    },
+    "operation_db": {
+      "name": "Operacion_db",
+      "type": "RDBMS",
+      "detail": "PostgreSQL · incluye historial",
+      "cylinder": true,
+      "x": 3350,
+      "y": 2720,
+      "w": 700,
+      "h": 260
+    },
+    "reports_db": {
+      "name": "Reportes_db",
+      "type": "NoSQL / Document Store",
+      "detail": "MongoDB · proyecciones",
+      "cylinder": true,
+      "x": 4750,
+      "y": 2720,
+      "w": 700,
+      "h": 260
+    },
+    "broker": {
+      "name": "RabbitMQ",
+      "type": "orchestration / broker",
+      "detail": "AMQP 0-9-1 · pub/sub y petición/respuesta",
+      "cylinder": false,
+      "x": 1800,
+      "y": 3300,
+      "w": 1600,
+      "h": 340
+    },
+    "sync": {
+      "name": "Sincronizador / respaldo local",
+      "type": "background",
+      "detail": "Copia periódica · sin reglas de negocio",
+      "cylinder": false,
+      "x": 4500,
+      "y": 3700,
+      "w": 1250,
+      "h": 520
+    },
+    "identity_copy": {
+      "name": "Identidad_copy",
+      "type": "RDBMS / Cloudflare D1",
+      "detail": "SQLite · copia lógica",
+      "cylinder": true,
+      "x": 550,
+      "y": 4970,
+      "w": 700,
+      "h": 300
+    },
+    "catalog_copy": {
+      "name": "Catalogo_copy",
+      "type": "RDBMS / Cloudflare D1",
+      "detail": "SQLite · copia lógica",
+      "cylinder": true,
+      "x": 1950,
+      "y": 4970,
+      "w": 700,
+      "h": 300
+    },
+    "operation_copy": {
+      "name": "Operacion_copy",
+      "type": "RDBMS / Cloudflare D1",
+      "detail": "SQLite · copia lógica",
+      "cylinder": true,
+      "x": 3350,
+      "y": 4970,
+      "w": 700,
+      "h": 300
+    },
+    "reports_copy": {
+      "name": "Reportes_copy",
+      "type": "NoSQL / Key-value",
+      "detail": "Cloudflare Workers KV · JSON",
+      "cylinder": true,
+      "x": 4750,
+      "y": 4970,
+      "w": 700,
+      "h": 300
+    }
+  },
+  "ports": {
+    "co_http": {
+      "owner": "operational",
+      "name": "GatewayPort",
+      "role": "R",
+      "x": 1830,
+      "y": 500,
+      "side": "bottom",
+      "label": {
+        "x": 1726.0,
+        "y": 519.0,
+        "w": 208,
+        "h": 50,
+        "cx": 1830,
+        "cy": 544,
+        "text": "GatewayPort [R]",
+        "size": 22
+      }
+    },
+    "co_rt": {
+      "owner": "operational",
+      "name": "RealtimePort",
+      "role": "R",
+      "x": 2200,
+      "y": 500,
+      "side": "bottom",
+      "label": {
+        "x": 2096.0,
+        "y": 519.0,
+        "w": 208,
+        "h": 50,
+        "cx": 2200,
+        "cy": 544,
+        "text": "RealtimePort [R]",
+        "size": 22
+      }
+    },
+    "ca_http": {
+      "owner": "administrative",
+      "name": "GatewayPort",
+      "role": "R",
+      "x": 3200,
+      "y": 500,
+      "side": "bottom",
+      "label": {
+        "x": 3096.0,
+        "y": 519.0,
+        "w": 208,
+        "h": 50,
+        "cx": 3200,
+        "cy": 544,
+        "text": "GatewayPort [R]",
+        "size": 22
+      }
+    },
+    "ca_rt": {
+      "owner": "administrative",
+      "name": "RealtimePort",
+      "role": "R",
+      "x": 3630,
+      "y": 500,
+      "side": "bottom",
+      "label": {
+        "x": 3526.0,
+        "y": 519.0,
+        "w": 208,
+        "h": 50,
+        "cx": 3630,
+        "cy": 544,
+        "text": "RealtimePort [R]",
+        "size": 22
+      }
+    },
+    "gw_co": {
+      "owner": "gateway",
+      "name": "OperationalPort",
+      "role": "P",
+      "x": 1550,
+      "y": 1200,
+      "side": "top",
+      "label": {
+        "x": 1431.5,
+        "y": 1131.0,
+        "w": 237,
+        "h": 50,
+        "cx": 1550,
+        "cy": 1156,
+        "text": "OperationalPort [P]",
+        "size": 22
+      }
+    },
+    "gw_ca": {
+      "owner": "gateway",
+      "name": "AdminPort",
+      "role": "P",
+      "x": 2150,
+      "y": 1200,
+      "side": "top",
+      "label": {
+        "x": 2060.5,
+        "y": 1131.0,
+        "w": 179,
+        "h": 50,
+        "cx": 2150,
+        "cy": 1156,
+        "text": "AdminPort [P]",
+        "size": 22
+      }
+    },
+    "rt_co": {
+      "owner": "realtime",
+      "name": "OperationalPort",
+      "role": "P",
+      "x": 4700,
+      "y": 1200,
+      "side": "top",
+      "label": {
+        "x": 4581.5,
+        "y": 1131.0,
+        "w": 237,
+        "h": 50,
+        "cx": 4700,
+        "cy": 1156,
+        "text": "OperationalPort [P]",
+        "size": 22
+      }
+    },
+    "rt_ca": {
+      "owner": "realtime",
+      "name": "AdminPort",
+      "role": "P",
+      "x": 5250,
+      "y": 1200,
+      "side": "top",
+      "label": {
+        "x": 5160.5,
+        "y": 1131.0,
+        "w": 179,
+        "h": 50,
+        "cx": 5250,
+        "cy": 1156,
+        "text": "AdminPort [P]",
+        "size": 22
+      }
+    },
+    "gw_identity": {
+      "owner": "gateway",
+      "name": "IdPort",
+      "role": "R",
+      "x": 1400,
+      "y": 1450,
+      "side": "bottom",
+      "label": {
+        "x": 1334.5,
+        "y": 1469.0,
+        "w": 131,
+        "h": 50,
+        "cx": 1400,
+        "cy": 1494,
+        "text": "IdPort [R]",
+        "size": 22
+      }
+    },
+    "identity_api": {
+      "owner": "identity",
+      "name": "GatewayPort",
+      "role": "P",
+      "x": 900,
+      "y": 2100,
+      "side": "top",
+      "label": {
+        "x": 797.0,
+        "y": 2031.0,
+        "w": 206,
+        "h": 50,
+        "cx": 900,
+        "cy": 2056,
+        "text": "GatewayPort [P]",
+        "size": 22
+      }
+    },
+    "identity_db": {
+      "owner": "identity",
+      "name": "DbPort",
+      "role": "R",
+      "x": 900,
+      "y": 2360,
+      "side": "bottom",
+      "label": {
+        "x": 829.0,
+        "y": 2379.0,
+        "w": 142,
+        "h": 50,
+        "cx": 900,
+        "cy": 2404,
+        "text": "DbPort [R]",
+        "size": 22
+      }
+    },
+    "identity_db_service": {
+      "owner": "identity_db",
+      "name": "ServicePort",
+      "role": "P",
+      "x": 900,
+      "y": 2720,
+      "side": "top",
+      "label": {
+        "x": 804.5,
+        "y": 2651.0,
+        "w": 191,
+        "h": 50,
+        "cx": 900,
+        "cy": 2676,
+        "text": "ServicePort [P]",
+        "size": 22
+      }
+    },
+    "gw_catalog": {
+      "owner": "gateway",
+      "name": "CatalogPort",
+      "role": "R",
+      "x": 1720,
+      "y": 1450,
+      "side": "bottom",
+      "label": {
+        "x": 1623.0,
+        "y": 1469.0,
+        "w": 194,
+        "h": 50,
+        "cx": 1720,
+        "cy": 1494,
+        "text": "CatalogPort [R]",
+        "size": 22
+      }
+    },
+    "catalog_api": {
+      "owner": "catalog",
+      "name": "GatewayPort",
+      "role": "P",
+      "x": 2300,
+      "y": 2100,
+      "side": "top",
+      "label": {
+        "x": 2197.0,
+        "y": 2031.0,
+        "w": 206,
+        "h": 50,
+        "cx": 2300,
+        "cy": 2056,
+        "text": "GatewayPort [P]",
+        "size": 22
+      }
+    },
+    "catalog_db": {
+      "owner": "catalog",
+      "name": "DbPort",
+      "role": "R",
+      "x": 2300,
+      "y": 2360,
+      "side": "bottom",
+      "label": {
+        "x": 2229.0,
+        "y": 2379.0,
+        "w": 142,
+        "h": 50,
+        "cx": 2300,
+        "cy": 2404,
+        "text": "DbPort [R]",
+        "size": 22
+      }
+    },
+    "catalog_db_service": {
+      "owner": "catalog_db",
+      "name": "ServicePort",
+      "role": "P",
+      "x": 2300,
+      "y": 2720,
+      "side": "top",
+      "label": {
+        "x": 2204.5,
+        "y": 2651.0,
+        "w": 191,
+        "h": 50,
+        "cx": 2300,
+        "cy": 2676,
+        "text": "ServicePort [P]",
+        "size": 22
+      }
+    },
+    "gw_operation": {
+      "owner": "gateway",
+      "name": "OrdersPort",
+      "role": "R",
+      "x": 2040,
+      "y": 1450,
+      "side": "bottom",
+      "label": {
+        "x": 1947.5,
+        "y": 1469.0,
+        "w": 185,
+        "h": 50,
+        "cx": 2040,
+        "cy": 1494,
+        "text": "OrdersPort [R]",
+        "size": 22
+      }
+    },
+    "operation_api": {
+      "owner": "operation",
+      "name": "GatewayPort",
+      "role": "P",
+      "x": 3700,
+      "y": 2100,
+      "side": "top",
+      "label": {
+        "x": 3597.0,
+        "y": 2031.0,
+        "w": 206,
+        "h": 50,
+        "cx": 3700,
+        "cy": 2056,
+        "text": "GatewayPort [P]",
+        "size": 22
+      }
+    },
+    "operation_db": {
+      "owner": "operation",
+      "name": "DbPort",
+      "role": "R",
+      "x": 3700,
+      "y": 2360,
+      "side": "bottom",
+      "label": {
+        "x": 3629.0,
+        "y": 2379.0,
+        "w": 142,
+        "h": 50,
+        "cx": 3700,
+        "cy": 2404,
+        "text": "DbPort [R]",
+        "size": 22
+      }
+    },
+    "operation_db_service": {
+      "owner": "operation_db",
+      "name": "ServicePort",
+      "role": "P",
+      "x": 3700,
+      "y": 2720,
+      "side": "top",
+      "label": {
+        "x": 3604.5,
+        "y": 2651.0,
+        "w": 191,
+        "h": 50,
+        "cx": 3700,
+        "cy": 2676,
+        "text": "ServicePort [P]",
+        "size": 22
+      }
+    },
+    "gw_reports": {
+      "owner": "gateway",
+      "name": "ReportsPort",
+      "role": "R",
+      "x": 2360,
+      "y": 1450,
+      "side": "bottom",
+      "label": {
+        "x": 2262.5,
+        "y": 1469.0,
+        "w": 195,
+        "h": 50,
+        "cx": 2360,
+        "cy": 1494,
+        "text": "ReportsPort [R]",
+        "size": 22
+      }
+    },
+    "reports_api": {
+      "owner": "reports",
+      "name": "GatewayPort",
+      "role": "P",
+      "x": 5100,
+      "y": 2100,
+      "side": "top",
+      "label": {
+        "x": 4997.0,
+        "y": 2031.0,
+        "w": 206,
+        "h": 50,
+        "cx": 5100,
+        "cy": 2056,
+        "text": "GatewayPort [P]",
+        "size": 22
+      }
+    },
+    "reports_db": {
+      "owner": "reports",
+      "name": "DbPort",
+      "role": "R",
+      "x": 5100,
+      "y": 2360,
+      "side": "bottom",
+      "label": {
+        "x": 5029.0,
+        "y": 2379.0,
+        "w": 142,
+        "h": 50,
+        "cx": 5100,
+        "cy": 2404,
+        "text": "DbPort [R]",
+        "size": 22
+      }
+    },
+    "reports_db_service": {
+      "owner": "reports_db",
+      "name": "ServicePort",
+      "role": "P",
+      "x": 5100,
+      "y": 2720,
+      "side": "top",
+      "label": {
+        "x": 5004.5,
+        "y": 2651.0,
+        "w": 191,
+        "h": 50,
+        "cx": 5100,
+        "cy": 2676,
+        "text": "ServicePort [P]",
+        "size": 22
+      }
+    },
+    "id_events": {
+      "owner": "identity",
+      "name": "PublishReplyPort",
+      "role": "R",
+      "x": 1300,
+      "y": 2290,
+      "side": "right",
+      "label": {
+        "x": 1326.0,
+        "y": 2233.0,
+        "w": 250,
+        "h": 50,
+        "cx": 1451.0,
+        "cy": 2258,
+        "text": "PublishReplyPort [R]",
+        "size": 22
+      }
+    },
+    "cat_events": {
+      "owner": "catalog",
+      "name": "PublishPort",
+      "role": "R",
+      "x": 2700,
+      "y": 2290,
+      "side": "right",
+      "label": {
+        "x": 2726.0,
+        "y": 2233.0,
+        "w": 189,
+        "h": 50,
+        "cx": 2820.5,
+        "cy": 2258,
+        "text": "PublishPort [R]",
+        "size": 22
+      }
+    },
+    "op_events": {
+      "owner": "operation",
+      "name": "PubSubReplyPort",
+      "role": "R",
+      "x": 3300,
+      "y": 2290,
+      "side": "left",
+      "label": {
+        "x": 3019.0,
+        "y": 2233.0,
+        "w": 255,
+        "h": 50,
+        "cx": 3146.5,
+        "cy": 2258,
+        "text": "PubSubReplyPort [R]",
+        "size": 22
+      }
+    },
+    "rep_events": {
+      "owner": "reports",
+      "name": "PubSubPort",
+      "role": "R",
+      "x": 4700,
+      "y": 2290,
+      "side": "left",
+      "label": {
+        "x": 4480.0,
+        "y": 2233.0,
+        "w": 194,
+        "h": 50,
+        "cx": 4577.0,
+        "cy": 2258,
+        "text": "PubSubPort [R]",
+        "size": 22
+      }
+    },
+    "rt_events": {
+      "owner": "realtime",
+      "name": "SubscribeRequestPort",
+      "role": "R",
+      "x": 5550,
+      "y": 1340,
+      "side": "right",
+      "label": {
+        "x": 5576.0,
+        "y": 1283.0,
+        "w": 309,
+        "h": 50,
+        "cx": 5730.5,
+        "cy": 1308,
+        "text": "SubscribeRequestPort [R]",
+        "size": 22
+      }
+    },
+    "broker_identity": {
+      "owner": "broker",
+      "name": "IdentityPort",
+      "role": "P",
+      "x": 1800,
+      "y": 3400,
+      "side": "left",
+      "label": {
+        "x": 1580.0,
+        "y": 3343.0,
+        "w": 194,
+        "h": 50,
+        "cx": 1677.0,
+        "cy": 3368,
+        "text": "IdentityPort [P]",
+        "size": 22
+      }
+    },
+    "broker_catalog": {
+      "owner": "broker",
+      "name": "CatalogPort",
+      "role": "P",
+      "x": 2200,
+      "y": 3300,
+      "side": "top",
+      "label": {
+        "x": 2104.0,
+        "y": 3231.0,
+        "w": 192,
+        "h": 50,
+        "cx": 2200,
+        "cy": 3256,
+        "text": "CatalogPort [P]",
+        "size": 22
+      }
+    },
+    "broker_operation": {
+      "owner": "broker",
+      "name": "OperationPort",
+      "role": "P",
+      "x": 3000,
+      "y": 3300,
+      "side": "top",
+      "label": {
+        "x": 2891.0,
+        "y": 3231.0,
+        "w": 218,
+        "h": 50,
+        "cx": 3000,
+        "cy": 3256,
+        "text": "OperationPort [P]",
+        "size": 22
+      }
+    },
+    "broker_reports": {
+      "owner": "broker",
+      "name": "ReportsPort",
+      "role": "P",
+      "x": 3400,
+      "y": 3450,
+      "side": "right",
+      "label": {
+        "x": 3426.0,
+        "y": 3393.0,
+        "w": 193,
+        "h": 50,
+        "cx": 3522.5,
+        "cy": 3418,
+        "text": "ReportsPort [P]",
+        "size": 22
+      }
+    },
+    "broker_realtime": {
+      "owner": "broker",
+      "name": "RealtimePort",
+      "role": "P",
+      "x": 3400,
+      "y": 3560,
+      "side": "right",
+      "label": {
+        "x": 3426.0,
+        "y": 3503.0,
+        "w": 206,
+        "h": 50,
+        "cx": 3529.0,
+        "cy": 3528,
+        "text": "RealtimePort [P]",
+        "size": 22
+      }
+    },
+    "id_copy_read": {
+      "owner": "identity_db",
+      "name": "CopyReadPort",
+      "role": "P",
+      "x": 900,
+      "y": 2980,
+      "side": "bottom",
+      "label": {
+        "x": 790.5,
+        "y": 2999.0,
+        "w": 219,
+        "h": 50,
+        "cx": 900,
+        "cy": 3024,
+        "text": "CopyReadPort [P]",
+        "size": 22
+      }
+    },
+    "cat_copy_read": {
+      "owner": "catalog_db",
+      "name": "CopyReadPort",
+      "role": "P",
+      "x": 1950,
+      "y": 2940,
+      "side": "left",
+      "label": {
+        "x": 1705.0,
+        "y": 2883.0,
+        "w": 219,
+        "h": 50,
+        "cx": 1814.5,
+        "cy": 2908,
+        "text": "CopyReadPort [P]",
+        "size": 22
+      }
+    },
+    "op_copy_read": {
+      "owner": "operation_db",
+      "name": "CopyReadPort",
+      "role": "P",
+      "x": 3700,
+      "y": 2980,
+      "side": "bottom",
+      "label": {
+        "x": 3590.5,
+        "y": 2999.0,
+        "w": 219,
+        "h": 50,
+        "cx": 3700,
+        "cy": 3024,
+        "text": "CopyReadPort [P]",
+        "size": 22
+      }
+    },
+    "rep_copy_read": {
+      "owner": "reports_db",
+      "name": "CopyReadPort",
+      "role": "P",
+      "x": 5100,
+      "y": 2980,
+      "side": "bottom",
+      "label": {
+        "x": 4990.5,
+        "y": 2999.0,
+        "w": 219,
+        "h": 50,
+        "cx": 5100,
+        "cy": 3024,
+        "text": "CopyReadPort [P]",
+        "size": 22
+      }
+    },
+    "sync_identity": {
+      "owner": "sync",
+      "name": "IdDbPort",
+      "role": "R",
+      "x": 4500,
+      "y": 3790,
+      "side": "left",
+      "label": {
+        "x": 4312.0,
+        "y": 3733.0,
+        "w": 162,
+        "h": 50,
+        "cx": 4393.0,
+        "cy": 3758,
+        "text": "IdDbPort [R]",
+        "size": 22
+      }
+    },
+    "sync_catalog": {
+      "owner": "sync",
+      "name": "CatalogDbPort",
+      "role": "R",
+      "x": 4500,
+      "y": 3910,
+      "side": "left",
+      "label": {
+        "x": 4249.0,
+        "y": 3853.0,
+        "w": 225,
+        "h": 50,
+        "cx": 4361.5,
+        "cy": 3878,
+        "text": "CatalogDbPort [R]",
+        "size": 22
+      }
+    },
+    "sync_operation": {
+      "owner": "sync",
+      "name": "OrdersDbPort",
+      "role": "R",
+      "x": 4500,
+      "y": 4030,
+      "side": "left",
+      "label": {
+        "x": 4258.0,
+        "y": 3973.0,
+        "w": 216,
+        "h": 50,
+        "cx": 4366.0,
+        "cy": 3998,
+        "text": "OrdersDbPort [R]",
+        "size": 22
+      }
+    },
+    "sync_reports": {
+      "owner": "sync",
+      "name": "ReportsDbPort",
+      "role": "R",
+      "x": 5400,
+      "y": 3700,
+      "side": "top",
+      "label": {
+        "x": 5287.0,
+        "y": 3631.0,
+        "w": 226,
+        "h": 50,
+        "cx": 5400,
+        "cy": 3656,
+        "text": "ReportsDbPort [R]",
+        "size": 22
+      }
+    },
+    "sync_d1": {
+      "owner": "sync",
+      "name": "D1SyncPort",
+      "role": "R",
+      "x": 4600,
+      "y": 4220,
+      "side": "bottom",
+      "label": {
+        "x": 4502.5,
+        "y": 4239.0,
+        "w": 195,
+        "h": 50,
+        "cx": 4600,
+        "cy": 4264,
+        "text": "D1SyncPort [R]",
+        "size": 22
+      }
+    },
+    "sync_kv": {
+      "owner": "sync",
+      "name": "KVSyncPort",
+      "role": "R",
+      "x": 5500,
+      "y": 4220,
+      "side": "bottom",
+      "label": {
+        "x": 5403.5,
+        "y": 4239.0,
+        "w": 193,
+        "h": 50,
+        "cx": 5500,
+        "cy": 4264,
+        "text": "KVSyncPort [R]",
+        "size": 22
+      }
+    },
+    "identity_copy_api": {
+      "owner": "identity_copy",
+      "name": "SyncApiPort",
+      "role": "P",
+      "x": 900,
+      "y": 4970,
+      "side": "top",
+      "label": {
+        "x": 801.5,
+        "y": 4901.0,
+        "w": 197,
+        "h": 50,
+        "cx": 900,
+        "cy": 4926,
+        "text": "SyncApiPort [P]",
+        "size": 22
+      }
+    },
+    "catalog_copy_api": {
+      "owner": "catalog_copy",
+      "name": "SyncApiPort",
+      "role": "P",
+      "x": 2300,
+      "y": 4970,
+      "side": "top",
+      "label": {
+        "x": 2201.5,
+        "y": 4901.0,
+        "w": 197,
+        "h": 50,
+        "cx": 2300,
+        "cy": 4926,
+        "text": "SyncApiPort [P]",
+        "size": 22
+      }
+    },
+    "operation_copy_api": {
+      "owner": "operation_copy",
+      "name": "SyncApiPort",
+      "role": "P",
+      "x": 3700,
+      "y": 4970,
+      "side": "top",
+      "label": {
+        "x": 3601.5,
+        "y": 4901.0,
+        "w": 197,
+        "h": 50,
+        "cx": 3700,
+        "cy": 4926,
+        "text": "SyncApiPort [P]",
+        "size": 22
+      }
+    },
+    "reports_copy_api": {
+      "owner": "reports_copy",
+      "name": "SyncApiPort",
+      "role": "P",
+      "x": 5100,
+      "y": 4970,
+      "side": "top",
+      "label": {
+        "x": 5001.5,
+        "y": 4901.0,
+        "w": 197,
+        "h": 50,
+        "cx": 5100,
+        "cy": 4926,
+        "text": "SyncApiPort [P]",
+        "size": 22
+      }
+    }
+  },
+  "connectors": [
+    {
+      "id": "C01",
+      "required": "co_http",
+      "provided": "gw_co",
+      "type": "HTTPS / TLS",
+      "roles": "requester / provider",
+      "points": [
+        [
+          1830,
+          500
+        ],
+        [
+          1830,
+          850
+        ],
+        [
+          1550,
+          850
+        ],
+        [
+          1550,
+          1200
+        ]
+      ],
+      "label": {
+        "x": 1569.5,
+        "y": 822.0,
+        "w": 241,
+        "h": 56,
+        "cx": 1690.0,
+        "cy": 850.0,
+        "text": "«HTTPS(TLS)»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 1,
+      "group": null,
+      "assembly": {
+        "x": 1550.0,
+        "y": 915.8,
+        "angle": 90,
+        "path_fraction": 0.71
+      }
+    },
+    {
+      "id": "C02",
+      "required": "ca_http",
+      "provided": "gw_ca",
+      "type": "HTTPS / TLS",
+      "roles": "requester / provider",
+      "points": [
+        [
+          3200,
+          500
+        ],
+        [
+          3200,
+          700
+        ],
+        [
+          2150,
+          700
+        ],
+        [
+          2150,
+          1200
+        ]
+      ],
+      "label": {
+        "x": 2404.5,
+        "y": 672.0,
+        "w": 241,
+        "h": 56,
+        "cx": 2525.0,
+        "cy": 700.0,
+        "text": "«HTTPS(TLS)»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 1,
+      "group": null,
+      "assembly": {
+        "x": 2367.5,
+        "y": 700.0,
+        "angle": 0,
+        "path_fraction": 0.59
+      }
+    },
+    {
+      "id": "C03",
+      "required": "co_rt",
+      "provided": "rt_co",
+      "type": "WebSocket / WSS",
+      "roles": "client subscriber / realtime server",
+      "points": [
+        [
+          2200,
+          500
+        ],
+        [
+          2200,
+          1000
+        ],
+        [
+          4700,
+          1000
+        ],
+        [
+          4700,
+          1200
+        ]
+      ],
+      "label": {
+        "x": 3141.0,
+        "y": 972.0,
+        "w": 318,
+        "h": 56,
+        "cx": 3300.0,
+        "cy": 1000.0,
+        "text": "«WebSocket(WSS)»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 1,
+      "group": null,
+      "assembly": {
+        "x": 3108.0,
+        "y": 1000.0,
+        "angle": 0,
+        "path_fraction": 0.44
+      }
+    },
+    {
+      "id": "C04",
+      "required": "ca_rt",
+      "provided": "rt_ca",
+      "type": "WebSocket / WSS",
+      "roles": "client subscriber / realtime server",
+      "points": [
+        [
+          3630,
+          500
+        ],
+        [
+          3630,
+          650
+        ],
+        [
+          5250,
+          650
+        ],
+        [
+          5250,
+          1200
+        ]
+      ],
+      "label": {
+        "x": 4481.0,
+        "y": 622.0,
+        "w": 318,
+        "h": 56,
+        "cx": 4640.0,
+        "cy": 650.0,
+        "text": "«WebSocket(WSS)»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 1,
+      "group": null,
+      "assembly": {
+        "x": 4848.8,
+        "y": 650.0,
+        "angle": 0,
+        "path_fraction": 0.59
+      }
+    },
+    {
+      "id": "C05",
+      "required": "gw_identity",
+      "provided": "identity_api",
+      "type": "HTTPS / TLS",
+      "roles": "reverse proxy upstream / REST server",
+      "points": [
+        [
+          1400,
+          1450
+        ],
+        [
+          1400,
+          1820
+        ],
+        [
+          900,
+          1820
+        ],
+        [
+          900,
+          2100
+        ]
+      ],
+      "label": {
+        "x": 1074.5,
+        "y": 1792.0,
+        "w": 241,
+        "h": 56,
+        "cx": 1195.0,
+        "cy": 1820.0,
+        "text": "«HTTPS(TLS)»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 1,
+      "group": null,
+      "assembly": {
+        "x": 1356.0,
+        "y": 1820.0,
+        "angle": 0,
+        "path_fraction": 0.36
+      }
+    },
+    {
+      "id": "C06",
+      "required": "gw_catalog",
+      "provided": "catalog_api",
+      "type": "HTTPS / TLS",
+      "roles": "reverse proxy upstream / REST server",
+      "points": [
+        [
+          1720,
+          1450
+        ],
+        [
+          1720,
+          1900
+        ],
+        [
+          2300,
+          1900
+        ],
+        [
+          2300,
+          2100
+        ]
+      ],
+      "label": {
+        "x": 1764.5,
+        "y": 1872.0,
+        "w": 241,
+        "h": 56,
+        "cx": 1885.0,
+        "cy": 1900.0,
+        "text": "«HTTPS(TLS)»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 1,
+      "group": null,
+      "assembly": {
+        "x": 2044.9,
+        "y": 1900.0,
+        "angle": 0,
+        "path_fraction": 0.63
+      }
+    },
+    {
+      "id": "C07",
+      "required": "gw_operation",
+      "provided": "operation_api",
+      "type": "HTTPS / TLS",
+      "roles": "reverse proxy upstream / REST server",
+      "points": [
+        [
+          2040,
+          1450
+        ],
+        [
+          2040,
+          1700
+        ],
+        [
+          3700,
+          1700
+        ],
+        [
+          3700,
+          2100
+        ]
+      ],
+      "label": {
+        "x": 2824.5,
+        "y": 1672.0,
+        "w": 241,
+        "h": 56,
+        "cx": 2945.0,
+        "cy": 1700.0,
+        "text": "«HTTPS(TLS)»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 1,
+      "group": null,
+      "assembly": {
+        "x": 3106.7,
+        "y": 1700.0,
+        "angle": 0,
+        "path_fraction": 0.57
+      }
+    },
+    {
+      "id": "C08",
+      "required": "gw_reports",
+      "provided": "reports_api",
+      "type": "HTTPS / TLS",
+      "roles": "reverse proxy upstream / REST server",
+      "points": [
+        [
+          2360,
+          1450
+        ],
+        [
+          2360,
+          1580
+        ],
+        [
+          5100,
+          1580
+        ],
+        [
+          5100,
+          2100
+        ]
+      ],
+      "label": {
+        "x": 3804.5,
+        "y": 1552.0,
+        "w": 241,
+        "h": 56,
+        "cx": 3925.0,
+        "cy": 1580.0,
+        "text": "«HTTPS(TLS)»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 1,
+      "group": null,
+      "assembly": {
+        "x": 3755.5,
+        "y": 1580.0,
+        "angle": 0,
+        "path_fraction": 0.45
+      }
+    },
+    {
+      "id": "C10",
+      "required": "identity_db",
+      "provided": "identity_db_service",
+      "type": "PostgreSQL / TLS",
+      "roles": "database client / datastore",
+      "points": [
+        [
+          900,
+          2360
+        ],
+        [
+          900,
+          2720
+        ]
+      ],
+      "label": {
+        "x": 741.5,
+        "y": 2512.0,
+        "w": 317,
+        "h": 56,
+        "cx": 900.0,
+        "cy": 2540.0,
+        "text": "«PostgreSQL / TLS»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 0,
+      "group": null,
+      "assembly": {
+        "x": 900.0,
+        "y": 2478.8,
+        "angle": 90,
+        "path_fraction": 0.33
+      }
+    },
+    {
+      "id": "C11",
+      "required": "catalog_db",
+      "provided": "catalog_db_service",
+      "type": "PostgreSQL / TLS",
+      "roles": "database client / datastore",
+      "points": [
+        [
+          2300,
+          2360
+        ],
+        [
+          2300,
+          2720
+        ]
+      ],
+      "label": {
+        "x": 2141.5,
+        "y": 2512.0,
+        "w": 317,
+        "h": 56,
+        "cx": 2300.0,
+        "cy": 2540.0,
+        "text": "«PostgreSQL / TLS»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 0,
+      "group": null,
+      "assembly": {
+        "x": 2300.0,
+        "y": 2478.8,
+        "angle": 90,
+        "path_fraction": 0.33
+      }
+    },
+    {
+      "id": "C12",
+      "required": "operation_db",
+      "provided": "operation_db_service",
+      "type": "PostgreSQL / TLS",
+      "roles": "database client / datastore",
+      "points": [
+        [
+          3700,
+          2360
+        ],
+        [
+          3700,
+          2720
+        ]
+      ],
+      "label": {
+        "x": 3541.5,
+        "y": 2512.0,
+        "w": 317,
+        "h": 56,
+        "cx": 3700.0,
+        "cy": 2540.0,
+        "text": "«PostgreSQL / TLS»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 0,
+      "group": null,
+      "assembly": {
+        "x": 3700.0,
+        "y": 2478.8,
+        "angle": 90,
+        "path_fraction": 0.33
+      }
+    },
+    {
+      "id": "C13",
+      "required": "reports_db",
+      "provided": "reports_db_service",
+      "type": "MongoDB Wire / TLS",
+      "roles": "database client / datastore",
+      "points": [
+        [
+          5100,
+          2360
+        ],
+        [
+          5100,
+          2720
+        ]
+      ],
+      "label": {
+        "x": 4918.5,
+        "y": 2512.0,
+        "w": 363,
+        "h": 56,
+        "cx": 5100.0,
+        "cy": 2540.0,
+        "text": "«MongoDB Wire / TLS»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 0,
+      "group": null,
+      "assembly": {
+        "x": 5100.0,
+        "y": 2478.8,
+        "angle": 90,
+        "path_fraction": 0.33
+      }
+    },
+    {
+      "id": "C14",
+      "required": "id_events",
+      "provided": "broker_identity",
+      "type": "AMQP 0-9-1 / TLS",
+      "roles": "publisher + responder / broker",
+      "points": [
+        [
+          1300,
+          2290
+        ],
+        [
+          1500,
+          2290
+        ],
+        [
+          1500,
+          3400
+        ],
+        [
+          1800,
+          3400
+        ]
+      ],
+      "label": {
+        "x": 1383.5,
+        "y": 2867.0,
+        "w": 233,
+        "h": 56,
+        "cx": 1500.0,
+        "cy": 2895.0,
+        "text": "«AMQP(TLS)»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 1,
+      "group": null,
+      "assembly": {
+        "x": 1500.0,
+        "y": 2830.6,
+        "angle": 90,
+        "path_fraction": 0.46
+      }
+    },
+    {
+      "id": "C15",
+      "required": "cat_events",
+      "provided": "broker_catalog",
+      "type": "AMQP 0-9-1 / TLS",
+      "roles": "publisher / broker",
+      "points": [
+        [
+          2700,
+          2290
+        ],
+        [
+          2850,
+          2290
+        ],
+        [
+          2850,
+          3190
+        ],
+        [
+          2200,
+          3190
+        ],
+        [
+          2200,
+          3300
+        ]
+      ],
+      "label": {
+        "x": 2733.5,
+        "y": 3017.0,
+        "w": 233,
+        "h": 56,
+        "cx": 2850.0,
+        "cy": 3045.0,
+        "text": "«AMQP(TLS)»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 1,
+      "group": null,
+      "assembly": {
+        "x": 2850.0,
+        "y": 2972.6,
+        "angle": 90,
+        "path_fraction": 0.46
+      }
+    },
+    {
+      "id": "C16",
+      "required": "op_events",
+      "provided": "broker_operation",
+      "type": "AMQP 0-9-1 / TLS",
+      "roles": "publisher + subscriber + responder / broker",
+      "points": [
+        [
+          3300,
+          2290
+        ],
+        [
+          3150,
+          2290
+        ],
+        [
+          3150,
+          3070
+        ],
+        [
+          3000,
+          3070
+        ],
+        [
+          3000,
+          3300
+        ]
+      ],
+      "label": {
+        "x": 3033.5,
+        "y": 2767.0,
+        "w": 233,
+        "h": 56,
+        "cx": 3150.0,
+        "cy": 2795.0,
+        "text": "«AMQP(TLS)»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 1,
+      "group": null,
+      "assembly": {
+        "x": 3150.0,
+        "y": 2729.5,
+        "angle": 90,
+        "path_fraction": 0.45
+      }
+    },
+    {
+      "id": "C17",
+      "required": "rep_events",
+      "provided": "broker_reports",
+      "type": "AMQP 0-9-1 / TLS",
+      "roles": "subscriber + publisher / broker",
+      "points": [
+        [
+          4700,
+          2290
+        ],
+        [
+          4500,
+          2290
+        ],
+        [
+          4500,
+          3450
+        ],
+        [
+          3400,
+          3450
+        ]
+      ],
+      "label": {
+        "x": 4383.5,
+        "y": 3292.0,
+        "w": 233,
+        "h": 56,
+        "cx": 4500.0,
+        "cy": 3320.0,
+        "text": "«AMQP(TLS)»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 1,
+      "group": null,
+      "assembly": {
+        "x": 4500.0,
+        "y": 3246.2,
+        "angle": 90,
+        "path_fraction": 0.47
+      }
+    },
+    {
+      "id": "C18",
+      "required": "rt_events",
+      "provided": "broker_realtime",
+      "type": "AMQP 0-9-1 / TLS",
+      "roles": "subscriber + requester / broker",
+      "points": [
+        [
+          5550,
+          1340
+        ],
+        [
+          5750,
+          1340
+        ],
+        [
+          5750,
+          3560
+        ],
+        [
+          3400,
+          3560
+        ]
+      ],
+      "label": {
+        "x": 5633.5,
+        "y": 3497.0,
+        "w": 233,
+        "h": 56,
+        "cx": 5750.0,
+        "cy": 3525.0,
+        "text": "«AMQP(TLS)»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 1,
+      "group": null,
+      "assembly": {
+        "x": 5750.0,
+        "y": 3429.6,
+        "angle": 90,
+        "path_fraction": 0.48
+      }
+    },
+    {
+      "id": "C19",
+      "required": "sync_identity",
+      "provided": "id_copy_read",
+      "type": "PostgreSQL / TLS",
+      "roles": "read-only backup client / datastore",
+      "points": [
+        [
+          4500,
+          3790
+        ],
+        [
+          900,
+          3790
+        ],
+        [
+          900,
+          2980
+        ]
+      ],
+      "label": {
+        "x": 2136.5,
+        "y": 3762.0,
+        "w": 317,
+        "h": 56,
+        "cx": 2295.0,
+        "cy": 3790.0,
+        "text": "«PostgreSQL / TLS»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 0,
+      "group": null,
+      "assembly": {
+        "x": 2515.5,
+        "y": 3790.0,
+        "angle": 0,
+        "path_fraction": 0.45
+      }
+    },
+    {
+      "id": "C20",
+      "required": "sync_catalog",
+      "provided": "cat_copy_read",
+      "type": "PostgreSQL / TLS",
+      "roles": "read-only backup client / datastore",
+      "points": [
+        [
+          4500,
+          3910
+        ],
+        [
+          1350,
+          3910
+        ],
+        [
+          1350,
+          2940
+        ],
+        [
+          1950,
+          2940
+        ]
+      ],
+      "label": {
+        "x": 1981.5,
+        "y": 3882.0,
+        "w": 317,
+        "h": 56,
+        "cx": 2140.0,
+        "cy": 3910.0,
+        "text": "«PostgreSQL / TLS»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 0,
+      "group": null,
+      "assembly": {
+        "x": 2376.0,
+        "y": 3910.0,
+        "angle": 0,
+        "path_fraction": 0.45
+      }
+    },
+    {
+      "id": "C21",
+      "required": "sync_operation",
+      "provided": "op_copy_read",
+      "type": "PostgreSQL / TLS",
+      "roles": "read-only backup client / datastore",
+      "points": [
+        [
+          4500,
+          4030
+        ],
+        [
+          3900,
+          4030
+        ],
+        [
+          3900,
+          3100
+        ],
+        [
+          3700,
+          3100
+        ],
+        [
+          3700,
+          2980
+        ]
+      ],
+      "label": {
+        "x": 3741.5,
+        "y": 3677.0,
+        "w": 317,
+        "h": 56,
+        "cx": 3900.0,
+        "cy": 3705.0,
+        "text": "«PostgreSQL / TLS»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 1,
+      "group": null,
+      "assembly": {
+        "x": 3900.0,
+        "y": 3631.0,
+        "angle": 90,
+        "path_fraction": 0.54
+      }
+    },
+    {
+      "id": "C22",
+      "required": "sync_reports",
+      "provided": "rep_copy_read",
+      "type": "MongoDB Wire / TLS",
+      "roles": "read-only backup client / datastore",
+      "points": [
+        [
+          5400,
+          3700
+        ],
+        [
+          5400,
+          3630
+        ],
+        [
+          5100,
+          3630
+        ],
+        [
+          5100,
+          2980
+        ]
+      ],
+      "label": {
+        "x": 4918.5,
+        "y": 3462.0,
+        "w": 363,
+        "h": 56,
+        "cx": 5100.0,
+        "cy": 3490.0,
+        "text": "«MongoDB Wire / TLS»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 2,
+      "group": null,
+      "assembly": {
+        "x": 5100.0,
+        "y": 3428.8,
+        "angle": 90,
+        "path_fraction": 0.56
+      }
+    },
+    {
+      "id": "C23",
+      "required": "sync_d1",
+      "provided": "identity_copy_api",
+      "type": "HTTPS / D1 REST API",
+      "roles": "copy writer / D1 API",
+      "points": [
+        [
+          4600,
+          4220
+        ],
+        [
+          4600,
+          4580
+        ],
+        [
+          900,
+          4580
+        ],
+        [
+          900,
+          4970
+        ]
+      ],
+      "label": {
+        "x": 2514.0,
+        "y": 4552.0,
+        "w": 442,
+        "h": 56,
+        "cx": 2735.0,
+        "cy": 4580.0,
+        "text": "«HTTPS(TLS) / D1 REST API»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 1,
+      "group": "d1",
+      "assembly": {
+        "x": 900,
+        "y": 4775,
+        "angle": 90,
+        "path_fraction": 0.9561797752808989
+      }
+    },
+    {
+      "id": "C24",
+      "required": "sync_d1",
+      "provided": "catalog_copy_api",
+      "type": "HTTPS / D1 REST API",
+      "roles": "copy writer / D1 API",
+      "points": [
+        [
+          4600,
+          4220
+        ],
+        [
+          4600,
+          4580
+        ],
+        [
+          2300,
+          4580
+        ],
+        [
+          2300,
+          4970
+        ]
+      ],
+      "label": {
+        "x": 3214.0,
+        "y": 4552.0,
+        "w": 442,
+        "h": 56,
+        "cx": 3435.0,
+        "cy": 4580.0,
+        "text": "«HTTPS(TLS) / D1 REST API»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 1,
+      "group": "d1",
+      "assembly": {
+        "x": 2300,
+        "y": 4775,
+        "angle": 90,
+        "path_fraction": 0.9360655737704918
+      }
+    },
+    {
+      "id": "C25",
+      "required": "sync_d1",
+      "provided": "operation_copy_api",
+      "type": "HTTPS / D1 REST API",
+      "roles": "copy writer / D1 API",
+      "points": [
+        [
+          4600,
+          4220
+        ],
+        [
+          4600,
+          4580
+        ],
+        [
+          3700,
+          4580
+        ],
+        [
+          3700,
+          4970
+        ]
+      ],
+      "label": {
+        "x": 3914.0,
+        "y": 4552.0,
+        "w": 442,
+        "h": 56,
+        "cx": 4135.0,
+        "cy": 4580.0,
+        "text": "«HTTPS(TLS) / D1 REST API»",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 1,
+      "group": "d1",
+      "assembly": {
+        "x": 3700,
+        "y": 4775,
+        "angle": 90,
+        "path_fraction": 0.8818181818181818
+      }
+    },
+    {
+      "id": "C26",
+      "required": "sync_kv",
+      "provided": "reports_copy_api",
+      "type": "HTTPS / Workers KV REST API",
+      "roles": "copy writer / KV API",
+      "points": [
+        [
+          5500,
+          4220
+        ],
+        [
+          5500,
+          4595
+        ],
+        [
+          5100,
+          4595
+        ],
+        [
+          5100,
+          4970
+        ]
+      ],
+      "label": {
+        "x": 5131.0,
+        "y": 4547.0,
+        "w": 338,
+        "h": 96,
+        "cx": 5300.0,
+        "cy": 4595.0,
+        "text": "«HTTPS(TLS)»\nWorkers KV REST API",
+        "size": 28
+      },
+      "label_fraction": 0.5,
+      "middle_segment": 1,
+      "group": null,
+      "assembly": {
+        "x": 5100.0,
+        "y": 4636.5,
+        "angle": 90,
+        "path_fraction": 0.71
+      }
+    }
+  ],
+  "canvas": {
+    "width": 6000,
+    "height": 5900
+  },
+  "layout_checks": {
+    "protocol_midpoints": true,
+    "label_collisions": 0,
+    "topology_preserved": true
+  }
+}

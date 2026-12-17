@@ -1,0 +1,20 @@
+[2026-12-14T19:04:15.730Z] primary rows=1 lsn=0/3039C60 repl=[metadata-db-b streaming lag_bytes=0 replay_lag=00:00:00.000506]
+[2026-12-14T19:04:15.859Z] standby rows=2 replay_lsn=0/3039C60 recovery=t client_sessions=0
+[2026-12-14T19:04:17.050Z] primary rows=8 lsn=0/303A308 repl=[metadata-db-b streaming lag_bytes=0 replay_lag=00:00:00.000462]
+[2026-12-14T19:04:17.245Z] standby rows=9 replay_lsn=0/303A420 recovery=t client_sessions=0
+[2026-12-14T19:04:18.435Z] primary rows=15 lsn=0/303AAE8 repl=[metadata-db-b streaming lag_bytes=0 replay_lag=00:00:00.000376]
+[2026-12-14T19:04:18.641Z] standby rows=16 replay_lsn=0/303AC00 recovery=t client_sessions=0
+[2026-12-14T19:04:19.831Z] primary rows=22 lsn=0/303B290 repl=[metadata-db-b streaming lag_bytes=0 replay_lag=00:00:00.000735]
+[2026-12-14T19:04:19.976Z] standby rows=22 replay_lsn=0/303B3A8 recovery=t client_sessions=0
+[2026-12-14T19:04:21.161Z] primary rows=29 lsn=0/303BA38 repl=[metadata-db-b streaming lag_bytes=0 replay_lag=00:00:00.00064]
+[2026-12-14T19:04:21.364Z] standby rows=29 replay_lsn=0/303BB50 recovery=t client_sessions=0
+[2026-12-14T19:04:22.544Z] primary rows=36 lsn=0/303C1F8 repl=[metadata-db-b streaming lag_bytes=0 replay_lag=00:00:00.00058]
+[2026-12-14T19:04:22.741Z] standby rows=36 replay_lsn=0/303C1F8 recovery=t client_sessions=0
+[2026-12-14T19:04:23.922Z] primary rows=42 lsn=0/303C9A0 repl=[metadata-db-b streaming lag_bytes=0 replay_lag=00:00:00.000398]
+[2026-12-14T19:04:24.111Z] standby rows=43 replay_lsn=0/303C9A0 recovery=t client_sessions=0
+[2026-12-14T19:04:25.287Z] primary rows=49 lsn=0/303D030 repl=[metadata-db-b streaming lag_bytes=0 replay_lag=00:00:00.000453]
+[2026-12-14T19:04:25.472Z] standby rows=50 replay_lsn=0/303D148 recovery=t client_sessions=0
+[2026-12-14T19:04:26.649Z] primary rows=56 lsn=0/303D7D8 repl=[metadata-db-b streaming lag_bytes=0 replay_lag=00:00:00.000498]
+[2026-12-14T19:04:26.826Z] standby rows=57 replay_lsn=0/303D8F0 recovery=t client_sessions=0
+[2026-12-14T19:04:28.017Z] primary rows=63 lsn=0/303DF80 repl=[metadata-db-b streaming lag_bytes=0 replay_lag=00:00:00.000603]
+[2026-12-14T19:04:28.188Z] standby rows=63 replay_lsn=0/303E0B0 recovery=t client_sessions=0

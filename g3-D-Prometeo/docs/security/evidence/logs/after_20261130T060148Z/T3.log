@@ -1,0 +1,9 @@
+# T3 — reports → postgres:5432 (no comparte 'database')
+# fecha: 2026-11-30T06:01:54Z  modo: after
+# origen: namespace de red del servicio 'reports'  destino: postgres:5432
+# comando: docker run --rm -i --network container:<reports> --entrypoint bash <imagen postgres del proyecto> -s  (HOST=postgres PORT=5432; getent + /dev/tcp, timeout 5 s)
+ATTEMPT 1 rc=2 class=DNS_FAIL t=0.003
+ATTEMPT 2 rc=2 class=DNS_FAIL t=0.002
+ATTEMPT 3 rc=2 class=DNS_FAIL t=0.002
+ATTEMPT 4 rc=2 class=DNS_FAIL t=0.002
+ATTEMPT 5 rc=2 class=DNS_FAIL t=0.002

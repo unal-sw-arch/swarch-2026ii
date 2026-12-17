@@ -1,0 +1,48 @@
+[2026-12-14T15:12:10.394Z] desired replicas: 2
+NAME                                READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES                             SELECTOR
+deployment.apps/streaming-service   2/2     2            2           40s   streaming    nexoplay/streaming-service:lab06   app=streaming-service
+
+NAME                                           DESIRED   CURRENT   READY   AGE   CONTAINERS   IMAGES                             SELECTOR
+replicaset.apps/streaming-service-5865454b6d   2         2         2       40s   streaming    nexoplay/streaming-service:lab06   app=streaming-service,pod-template-hash=5865454b6d
+
+NAME                                     READY   STATUS        RESTARTS   AGE   IP           NODE               NOMINATED NODE   READINESS GATES
+pod/probe                                1/1     Terminating   0          32s   10.244.1.4   nexoplay-worker    <none>           <none>
+pod/streaming-service-5865454b6d-2snxf   1/1     Running       0          40s   10.244.2.2   nexoplay-worker2   <none>           <none>
+pod/streaming-service-5865454b6d-l2dmp   1/1     Running       0          40s   10.244.1.3   nexoplay-worker    <none>           <none>
+
+NAME                        TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)   AGE   SELECTOR
+service/streaming-service   ClusterIP   10.96.118.15   <none>        80/TCP    40s   app=streaming-service
+
+NAME                                                     ADDRESSTYPE   PORTS   ENDPOINTS               AGE
+endpointslice.discovery.k8s.io/streaming-service-rcntt   IPv4          8082    10.244.2.2,10.244.1.3   40s
+[2026-12-14T15:12:41.655Z] probe running
+[2026-12-14T15:12:51.951Z] deleting pod streaming-service-5865454b6d-2snxf (node nexoplay-worker2)
+pod "streaming-service-5865454b6d-2snxf" deleted from nexoplay namespace
+[2026-12-14T15:12:52.132Z] replacement pod streaming-service-5865454b6d-d7qsg created (+64 ms)
+[2026-12-14T15:12:55.174Z] replacement streaming-service-5865454b6d-d7qsg ready, deployment 2/2 ready (+3100 ms)
+NAME                                READY   UP-TO-DATE   AVAILABLE   AGE    CONTAINERS   IMAGES                             SELECTOR
+deployment.apps/streaming-service   2/2     2            2           100s   streaming    nexoplay/streaming-service:lab06   app=streaming-service
+
+NAME                                           DESIRED   CURRENT   READY   AGE    CONTAINERS   IMAGES                             SELECTOR
+replicaset.apps/streaming-service-5865454b6d   2         2         2       100s   streaming    nexoplay/streaming-service:lab06   app=streaming-service,pod-template-hash=5865454b6d
+
+NAME                                     READY   STATUS        RESTARTS   AGE    IP           NODE               NOMINATED NODE   READINESS GATES
+pod/probe                                1/1     Terminating   0          29s    10.244.2.3   nexoplay-worker2   <none>           <none>
+pod/streaming-service-5865454b6d-d7qsg   1/1     Running       0          18s    10.244.2.4   nexoplay-worker2   <none>           <none>
+pod/streaming-service-5865454b6d-l2dmp   1/1     Running       0          100s   10.244.1.3   nexoplay-worker    <none>           <none>
+
+NAME                                                     ADDRESSTYPE   PORTS   ENDPOINTS               AGE
+endpointslice.discovery.k8s.io/streaming-service-rcntt   IPv4          8082    10.244.1.3,10.244.2.4   100s
+fault (pod deletion): 2026-12-14T15:12:51.975Z
+victim: streaming-service-5865454b6d-2snxf
+replacement created after: 64 ms
+deployment back to 2/2 ready after: 3100 ms
+requests: 288  ok (200): 288  failed: 0  availability: 100.00 %
+window: 2026-12-14T15:12:41.623Z -> 2026-12-14T15:13:10.363Z
+latency ms (200): p50 5  p95 11  max 51
+served by:
+  streaming-service-5865454b6d-2snxf: 55
+  streaming-service-5865454b6d-d7qsg: 80
+  streaming-service-5865454b6d-l2dmp: 153
+after fault (2026-12-14T15:12:51.975000+00:00): 184 requests, 0 failed
+longest run of consecutive failures after fault: 0

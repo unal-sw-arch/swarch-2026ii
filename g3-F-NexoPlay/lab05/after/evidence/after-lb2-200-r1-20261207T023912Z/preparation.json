@@ -1,0 +1,84 @@
+{
+  "verified_at_utc": "2026-12-07T02:39:22.673694+00:00",
+  "application": {
+    "id": "7a5040313a4666944b5883362f2495b2293e8e4a7539f2a789b2e833c521cb0e",
+    "image_id": "sha256:5d715106b68a029faa6abfe80395c8a00d25544f0741d2124b23e99c0c11ffd5",
+    "name": "/mvp1-streaming-service-2",
+    "cpu_nanos": 2000000000,
+    "memory_bytes": 2147483648,
+    "running": true,
+    "ports": {
+      "8082/tcp": null
+    }
+  },
+  "applications": [
+    {
+      "id": "7a5040313a4666944b5883362f2495b2293e8e4a7539f2a789b2e833c521cb0e",
+      "image_id": "sha256:5d715106b68a029faa6abfe80395c8a00d25544f0741d2124b23e99c0c11ffd5",
+      "name": "/mvp1-streaming-service-2",
+      "cpu_nanos": 2000000000,
+      "memory_bytes": 2147483648,
+      "running": true,
+      "ports": {
+        "8082/tcp": null
+      }
+    },
+    {
+      "id": "62a501532b9416ba813cd9c60cd765bab9cf7f23061a607b113ce8152c4cbeb6",
+      "image_id": "sha256:5d715106b68a029faa6abfe80395c8a00d25544f0741d2124b23e99c0c11ffd5",
+      "name": "/mvp1-streaming-service-1",
+      "cpu_nanos": 2000000000,
+      "memory_bytes": 2147483648,
+      "running": true,
+      "ports": {
+        "8082/tcp": null
+      }
+    }
+  ],
+  "load_balancer": {
+    "id": "1cfb997d2c8d567dd9ca4a432b647c2a7ff6ae29157a95af7bb01c7fe5b1b07a",
+    "image_id": "sha256:6e68cf7542cc9e23f052ce6bf95af9d3373685fe1f766caa58a6620188f34099",
+    "name": "/mvp1-streaming-load-balancer-1",
+    "cpu_nanos": 1000000000,
+    "memory_bytes": 268435456,
+    "running": true,
+    "ports": {
+      "8082/tcp": [
+        {
+          "HostIp": "127.0.0.1",
+          "HostPort": "8082"
+        }
+      ]
+    }
+  },
+  "load_balancer_running": true,
+  "source_files_verified_against_feature": [
+    "env.js",
+    "package-lock.json",
+    "package.json",
+    "src/.dockerignore",
+    "src/app.js",
+    "src/clients/minio.client.js",
+    "src/clients/postgres.client.js",
+    "src/clients/redis.client.js",
+    "src/controllers/streaming.controller.js",
+    "src/middleware/error.middleware.js",
+    "src/repositories/cache.repository.js",
+    "src/repositories/metadata.repository.js",
+    "src/repositories/storage.repository.js",
+    "src/routes/streaming.routes.js",
+    "src/server.js",
+    "src/services/streaming.service.js"
+  ],
+  "comparison_normalizes_crlf": true,
+  "application_revision": "8aa4437fac5e2abd79676a2cdb0c308d4f47a93f",
+  "generator_image": "sha256:94d04f31a663fae7f5c4e41fc20bed17123c9a4cccbaa901f4f2b5cc69c5c3b9",
+  "background_containers_count": 33,
+  "source_notebook_sha256": "5afa45c372a2267209aae0972c501c0a0111251a9f06c1d816ea6b4faf46f86e",
+  "preparation": "Feature Compose: HAProxy 1 CPU/256 MiB plus two Streaming replicas of 2 CPU/2 GiB each. Same Streaming image and JMeter plan as before; shared dependencies unchanged.",
+  "limitations": [
+    "JMeter and application share the physical host and Docker Desktop",
+    "Other projects/services remain active",
+    "Redis playlists warm; OS/MinIO page cache not controlled"
+  ]
+}

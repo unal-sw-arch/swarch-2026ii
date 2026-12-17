@@ -1,0 +1,121 @@
+{
+  "schema_version": "1.0",
+  "captured_at_utc": "2026-12-07T01:25:48.968351+00:00",
+  "captured_machine_id": "nexoplay-local-host",
+  "kernel_host": {
+    "os": "Windows",
+    "os_version": "10.0.26300",
+    "architecture": "AMD64",
+    "cpu_model": "Intel(R) Core(TM) Ultra 9 275HX",
+    "physical_cores": 24,
+    "logical_cores": 24,
+    "ram_total_bytes": 33752997888,
+    "ram_available_at_capture_bytes": 5785772032,
+    "working_disk_total_bytes": 511604420608,
+    "working_disk_free_bytes": 355380555776,
+    "execution_context": "entorno del kernel; confirmar si corre dentro de una VM"
+  },
+  "versions_detected": {
+    "python": "3.14.7",
+    "java": "no disponible",
+    "jmeter": "no disponible",
+    "docker": "Docker version 29.8.0, build 88096ef",
+    "docker_compose": "5.5.1"
+  },
+  "analysis_dependencies": {
+    "pandas": "2.3.3",
+    "matplotlib": "3.11.2",
+    "psutil": "7.2.2",
+    "nbformat": "5.11.1",
+    "nbclient": "0.11.0",
+    "ipykernel": "7.3.0",
+    "jupyterlab": "4.6.7"
+  },
+  "docker": {
+    "status": "detectado",
+    "project": "mvp1",
+    "engine_or_vm": {
+      "logical_cpus": 24,
+      "memory_bytes": 16466497536,
+      "operating_system": "Docker Desktop",
+      "os_type": "linux",
+      "architecture": "x86_64",
+      "server_version": "29.8.0"
+    },
+    "components": [
+      {
+        "id": "f5069f4b024a01d9c2fefdd661f72c85cebd6ce82bf679fdbd63fa5bbf7168b9",
+        "name": "/mvp1-streaming-service-1",
+        "image_id": "sha256:5d715106b68a029faa6abfe80395c8a00d25544f0741d2124b23e99c0c11ffd5",
+        "cpuset_cpus": "",
+        "memory_bytes": 2147483648,
+        "running": true,
+        "cpu_limit_cores": 2.0,
+        "service": "streaming-service",
+        "source": "Docker HostConfig: límites aplicados; null = sin límite explícito"
+      },
+      {
+        "id": "0dd5abb2ae4737e2b867cfad117a44dd4a12c81548009a3c5b7dea3cc1527456",
+        "name": "/metadataba-db",
+        "image_id": "sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea",
+        "cpuset_cpus": "",
+        "memory_bytes": null,
+        "running": true,
+        "cpu_limit_cores": null,
+        "service": "metadataba-db",
+        "source": "Docker HostConfig: límites aplicados; null = sin límite explícito"
+      },
+      {
+        "id": "53b1e152a69901dfe3ccda3d54273172c78089229b426a918134835f6b02a1d4",
+        "name": "/mvp1-redis-1",
+        "image_id": "sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499",
+        "cpuset_cpus": "",
+        "memory_bytes": null,
+        "running": true,
+        "cpu_limit_cores": null,
+        "service": "redis",
+        "source": "Docker HostConfig: límites aplicados; null = sin límite explícito"
+      },
+      {
+        "id": "abdb7cd0c7bdd00b002255aeecaaf9b5a61350a1197ef326f601b3194fc9f331",
+        "name": "/videos-db",
+        "image_id": "sha256:25348a257f1ece1b192f25f6cd9854618fa86422ac87b494b5d4e629c556d4bd",
+        "cpuset_cpus": "",
+        "memory_bytes": null,
+        "running": true,
+        "cpu_limit_cores": null,
+        "service": "videos-db",
+        "source": "Docker HostConfig: límites aplicados; null = sin límite explícito"
+      }
+    ],
+    "streaming_running_replicas": 1,
+    "note": "NCPU/MemTotal son del motor Docker/VM, no necesariamente del equipo físico. No se midió uso ni velocidad de red."
+  },
+  "roles": {
+    "application_machine_id": "nexoplay-local-host",
+    "generator_machine_id": "nexoplay-local-host",
+    "load_generator_shares_application_machine": true
+  },
+  "manual_declarations": {
+    "captured_machine_id": "nexoplay-local-host",
+    "application_machine_id": "nexoplay-local-host",
+    "generator_machine_id": "nexoplay-local-host",
+    "load_generator_shares_application_machine": true,
+    "machines": {
+      "nexoplay-local-host": {
+        "application": "Docker Desktop: main Streaming",
+        "generator": "JMeter container on the same Docker Desktop"
+      }
+    },
+    "version_overrides": {
+      "java": "openjdk version \"17.0.21.1\" 2026-11-17\nOpenJDK Runtime Environment Temurin-17.0.21.1+2 (build 17.0.21.1+2)\nOpenJDK 64-Bit Server VM Temurin-17.0.21.1+2 (build 17.0.21.1+2, mixed mode, sharing)",
+      "jmeter": "WARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release\nWARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release\nWARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release\nWARN StatusConsoleListener The use of package scanning to locate plugins is deprecated and will be removed in a future release\n    _    ____   _    ____ _   _ _____       _ __  __ _____ _____ _____ ____\n   / \\  |  _ \\ / \\  / ___| | | | ____|     | |  \\/  | ____|_   _| ____|  _ \\\n  / _ \\ | |_) / _ \\| |   | |_| |  _|    _  | | |\\/| |  _|   | | |  _| | |_) |\n / ___ \\|  __/ ___ \\ |___|  _  | |___  | |_| | |  | | |___  | | | |___|  _ <\n/_/   \\_\\_| /_/   \\_\\____|_| |_|_____|  \\___/|_|  |_|_____| |_| |_____|_| \\_\\ 5.6.3\n\nCopyright (c) 1999-2024 The Apache Software Foundation\n\nDec 07, 2026 1:25:48 AM java.util.prefs.FileSystemPreferences$1 run\nINFO: Created user preferences directory."
+    }
+  },
+  "limitations": [
+    "El equipo del kernel no se asume automáticamente anfitrión de la aplicación ni generador.",
+    "Java/JMeter locales no equivalen a las versiones de una imagen Docker; declararlas por separado con evidencia.",
+    "Si generador y aplicación comparten host, compiten por CPU, memoria y red.",
+    "No se infiere velocidad de red del modelo de interfaz. Un dato ausente no bloquea el análisis."
+  ]
+}

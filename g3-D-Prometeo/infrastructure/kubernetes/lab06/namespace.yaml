@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: prometeo-lab06
+  labels:
+    app.kubernetes.io/part-of: prometeo
+    lab: lab06

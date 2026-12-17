@@ -1,0 +1,39 @@
+=== Inicio (UTC): 2026-12-15T00:22:05+00:00 ===
+=== Pods antes de la prueba ===
+operation-65fffbdb9f-n5n4g 10.244.1.6 prometeo-lab06-worker2
+operation-65fffbdb9f-sbtcd 10.244.2.4 prometeo-lab06-worker
+=== Comandos (desde la raíz de Prometeo) ===
+SERVICE_IP=10.96.239.174
+for port in $(seq 46200 46219); do
+  docker exec -i prometeo-lab06-control-plane curl -fsS --max-time 3 \
+    --cacert /dev/stdin --resolve "operation:8080:$SERVICE_IP" \
+    --local-port "$port" -o /dev/null -w "%{http_code}\n" \
+    https://operation:8080/health < .local/tls/operation/ca.crt
+done
+docker exec prometeo-lab06-control-plane conntrack -L -p tcp \
+  --orig-dst "$SERVICE_IP" --dport 8080
+=== Respuestas y flujos correlacionados por puerto de origen ===
+46200 HTTP 200 tcp      6 8 CLOSE src=172.23.0.2 dst=10.96.239.174 sport=46200 dport=8080 src=10.244.2.4 dst=172.23.0.2 sport=8080 dport=9722 [ASSURED] mark=0 use=1
+46201 HTTP 200 tcp      6 8 CLOSE src=172.23.0.2 dst=10.96.239.174 sport=46201 dport=8080 src=10.244.1.6 dst=172.23.0.2 sport=8080 dport=5627 [ASSURED] mark=0 use=1
+46202 HTTP 200 tcp      6 8 CLOSE src=172.23.0.2 dst=10.96.239.174 sport=46202 dport=8080 src=10.244.2.4 dst=172.23.0.2 sport=8080 dport=8283 [ASSURED] mark=0 use=1
+46203 HTTP 200 tcp      6 8 CLOSE src=172.23.0.2 dst=10.96.239.174 sport=46203 dport=8080 src=10.244.1.6 dst=172.23.0.2 sport=8080 dport=23492 [ASSURED] mark=0 use=1
+46204 HTTP 200 tcp      6 8 CLOSE src=172.23.0.2 dst=10.96.239.174 sport=46204 dport=8080 src=10.244.1.6 dst=172.23.0.2 sport=8080 dport=23840 [ASSURED] mark=0 use=1
+46205 HTTP 200 tcp      6 8 CLOSE src=172.23.0.2 dst=10.96.239.174 sport=46205 dport=8080 src=10.244.1.6 dst=172.23.0.2 sport=8080 dport=18824 [ASSURED] mark=0 use=1
+46206 HTTP 200 tcp      6 8 CLOSE src=172.23.0.2 dst=10.96.239.174 sport=46206 dport=8080 src=10.244.2.4 dst=172.23.0.2 sport=8080 dport=50915 [ASSURED] mark=0 use=1
+46207 HTTP 200 tcp      6 8 CLOSE src=172.23.0.2 dst=10.96.239.174 sport=46207 dport=8080 src=10.244.2.4 dst=172.23.0.2 sport=8080 dport=36719 [ASSURED] mark=0 use=1
+46208 HTTP 200 tcp      6 8 CLOSE src=172.23.0.2 dst=10.96.239.174 sport=46208 dport=8080 src=10.244.2.4 dst=172.23.0.2 sport=8080 dport=17412 [ASSURED] mark=0 use=1
+46209 HTTP 200 tcp      6 9 CLOSE src=172.23.0.2 dst=10.96.239.174 sport=46209 dport=8080 src=10.244.2.4 dst=172.23.0.2 sport=8080 dport=31199 [ASSURED] mark=0 use=1
+46210 HTTP 200 tcp      6 9 CLOSE src=172.23.0.2 dst=10.96.239.174 sport=46210 dport=8080 src=10.244.2.4 dst=172.23.0.2 sport=8080 dport=23712 [ASSURED] mark=0 use=1
+46211 HTTP 200 tcp      6 9 CLOSE src=172.23.0.2 dst=10.96.239.174 sport=46211 dport=8080 src=10.244.1.6 dst=172.23.0.2 sport=8080 dport=54065 [ASSURED] mark=0 use=1
+46212 HTTP 200 tcp      6 9 CLOSE src=172.23.0.2 dst=10.96.239.174 sport=46212 dport=8080 src=10.244.1.6 dst=172.23.0.2 sport=8080 dport=36501 [ASSURED] mark=0 use=1
+46213 HTTP 200 tcp      6 9 CLOSE src=172.23.0.2 dst=10.96.239.174 sport=46213 dport=8080 src=10.244.2.4 dst=172.23.0.2 sport=8080 dport=7642 [ASSURED] mark=0 use=1
+46214 HTTP 200 tcp      6 9 CLOSE src=172.23.0.2 dst=10.96.239.174 sport=46214 dport=8080 src=10.244.2.4 dst=172.23.0.2 sport=8080 dport=26820 [ASSURED] mark=0 use=1
+46215 HTTP 200 tcp      6 9 CLOSE src=172.23.0.2 dst=10.96.239.174 sport=46215 dport=8080 src=10.244.2.4 dst=172.23.0.2 sport=8080 dport=64149 [ASSURED] mark=0 use=1
+46216 HTTP 200 tcp      6 9 CLOSE src=172.23.0.2 dst=10.96.239.174 sport=46216 dport=8080 src=10.244.1.6 dst=172.23.0.2 sport=8080 dport=30451 [ASSURED] mark=0 use=1
+46217 HTTP 200 tcp      6 9 CLOSE src=172.23.0.2 dst=10.96.239.174 sport=46217 dport=8080 src=10.244.2.4 dst=172.23.0.2 sport=8080 dport=4324 [ASSURED] mark=0 use=1
+46218 HTTP 200 tcp      6 9 CLOSE src=172.23.0.2 dst=10.96.239.174 sport=46218 dport=8080 src=10.244.1.6 dst=172.23.0.2 sport=8080 dport=5967 [ASSURED] mark=0 use=1
+46219 HTTP 200 tcp      6 9 CLOSE src=172.23.0.2 dst=10.96.239.174 sport=46219 dport=8080 src=10.244.2.4 dst=172.23.0.2 sport=8080 dport=8377 [ASSURED] mark=0 use=1
+=== Solicitudes exitosas por Pod ===
+operation-65fffbdb9f-n5n4g 10.244.1.6: 8
+operation-65fffbdb9f-sbtcd 10.244.2.4: 12
+Total: 20/20 HTTP 200

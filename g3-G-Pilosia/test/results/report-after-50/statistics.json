@@ -1,0 +1,34 @@
+{
+  "GET Courses Catalog" : {
+    "transaction" : "GET Courses Catalog",
+    "sampleCount" : 50,
+    "errorCount" : 0,
+    "errorPct" : 0.0,
+    "meanResTime" : 39.360000000000014,
+    "medianResTime" : 23.0,
+    "minResTime" : 19.0,
+    "maxResTime" : 381.0,
+    "pct1ResTime" : 37.699999999999996,
+    "pct2ResTime" : 196.29999999999893,
+    "pct3ResTime" : 381.0,
+    "throughput" : 1.7038677798602828,
+    "receivedKBytesPerSec" : 5.9685290296473,
+    "sentKBytesPerSec" : 0.3094916084511842
+  },
+  "Total" : {
+    "transaction" : "Total",
+    "sampleCount" : 50,
+    "errorCount" : 0,
+    "errorPct" : 0.0,
+    "meanResTime" : 39.360000000000014,
+    "medianResTime" : 23.0,
+    "minResTime" : 19.0,
+    "maxResTime" : 381.0,
+    "pct1ResTime" : 37.699999999999996,
+    "pct2ResTime" : 196.29999999999893,
+    "pct3ResTime" : 381.0,
+    "throughput" : 1.7038677798602828,
+    "receivedKBytesPerSec" : 5.9685290296473,
+    "sentKBytesPerSec" : 0.3094916084511842
+  }
+}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
-import { APP_NAME } from "../config";
+import { APP_NAME, STUDIO_URL } from "../config";
 import { CloseIcon, MenuIcon, PlayIcon } from "./Icons";
 
 const linkClass = ({ isActive }) =>
@@ -64,11 +64,9 @@ export default function Navbar() {
       <NavLink to="/catalog" className={linkClass}>
         Catalog
       </NavLink>
-      {token && (
-        <NavLink to="/upload" className={linkClass}>
-          Upload
-        </NavLink>
-      )}
+      <a href={`${STUDIO_URL}/videos`} className="text-sm text-zinc-400 transition hover:text-zinc-200">
+        Creator Studio ↗
+      </a>
     </>
   );
 

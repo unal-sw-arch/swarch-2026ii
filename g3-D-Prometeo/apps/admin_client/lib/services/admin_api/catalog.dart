@@ -18,7 +18,7 @@ Future<CatalogIngredient> createIngredient({
   final body = await _catalogRequest(
     token: token,
     method: 'POST',
-    path: '/api/v1/admin/ingredients',
+    path: '/api/v1/catalog/admin/ingredients',
     payload: {
       'name': name,
       'description': description,
@@ -36,7 +36,7 @@ Future<IngredientCategory> createIngredientCategory({
   final body = await _catalogRequest(
     token: token,
     method: 'POST',
-    path: '/api/v1/admin/ingredient-categories',
+    path: '/api/v1/catalog/admin/ingredient-categories',
     payload: {'name': name},
     expectedStatus: 201,
   );
@@ -51,7 +51,7 @@ Future<RestaurantMenu> createMenu({
   final body = await _catalogRequest(
     token: token,
     method: 'POST',
-    path: '/api/v1/admin/menus',
+    path: '/api/v1/catalog/admin/menus',
     payload: {
       'name': name,
       'hallAssignments': [
@@ -72,7 +72,7 @@ Future<void> updateRoomMenus({
   await _catalogRequest(
     token: token,
     method: 'PUT',
-    path: '/api/v1/admin/halls/$roomId/menus',
+    path: '/api/v1/catalog/admin/halls/$roomId/menus',
     payload: {
       'primaryMenuId': configuration.primaryMenuId,
       'secondaryMenus': [
@@ -93,7 +93,7 @@ Future<MenuCategory> createMenuCategory({
   final body = await _catalogRequest(
     token: token,
     method: 'POST',
-    path: '/api/v1/admin/menus/$menuId/categories',
+    path: '/api/v1/catalog/admin/menus/$menuId/categories',
     payload: {
       'name': name,
       'parentCategoryId': parentCategoryId,
@@ -117,7 +117,7 @@ Future<CatalogProduct> createMenuProduct({
   final body = await _catalogRequest(
     token: token,
     method: 'POST',
-    path: '/api/v1/admin/menus/$menuId/products',
+    path: '/api/v1/catalog/admin/menus/$menuId/products',
     payload: {
       'name': name,
       'description': description,
@@ -143,7 +143,7 @@ Future<CatalogProduct> updateMenuProduct({
   final body = await _catalogRequest(
     token: token,
     method: 'PATCH',
-    path: '/api/v1/admin/products/$productId',
+    path: '/api/v1/catalog/admin/products/$productId',
     payload: {
       'name': name,
       'description': description,
@@ -159,12 +159,11 @@ Future<void> deactivateMenuProduct({
   required String token,
   required int productId,
 }) async {
-  final endpoint = getCloudApiBaseUri().resolve(
-    '/api/v1/admin/products/$productId',
+  final response = await _catalogResponse(
+    token: token,
+    method: 'DELETE',
+    path: '/api/v1/catalog/admin/products/$productId',
   );
-  final response = await http
-      .delete(endpoint, headers: _headers(token, mutation: true))
-      .timeout(const Duration(seconds: 12));
   if (response.statusCode != 204) {
     throw AdminRegistrationException(
       'PRODUCT_DEACTIVATION_FAILED',
@@ -181,7 +180,7 @@ Future<void> reorderMenuProducts({
   await _catalogRequest(
     token: token,
     method: 'PUT',
-    path: '/api/v1/admin/categories/$categoryId/product-order',
+    path: '/api/v1/catalog/admin/categories/$categoryId/product-order',
     payload: {'productIds': productIds},
   );
 }
@@ -195,7 +194,7 @@ Future<void> reorderMenuCategories({
   await _catalogRequest(
     token: token,
     method: 'PUT',
-    path: '/api/v1/admin/menus/$menuId/category-order',
+    path: '/api/v1/catalog/admin/menus/$menuId/category-order',
     payload: {'parentCategoryId': parentCategoryId, 'categoryIds': categoryIds},
   );
 }
@@ -208,7 +207,7 @@ Future<void> renameMenuCategory({
   await _catalogRequest(
     token: token,
     method: 'PATCH',
-    path: '/api/v1/admin/categories/$categoryId',
+    path: '/api/v1/catalog/admin/categories/$categoryId',
     payload: {'name': name},
   );
 }
@@ -220,15 +219,12 @@ Future<Map<String, dynamic>> _catalogRequest({
   Map<String, Object?>? payload,
   int expectedStatus = 200,
 }) async {
-  final endpoint = getCloudApiBaseUri().resolve(path);
-  final request = http.Request(method, endpoint)
-    ..headers.addAll(_headers(token, mutation: method != 'GET'));
-  if (payload != null) {
-    request.headers['content-type'] = 'application/json';
-    request.body = jsonEncode(payload);
-  }
-  final streamed = await request.send().timeout(const Duration(seconds: 12));
-  final response = await http.Response.fromStream(streamed);
+  final response = await _catalogResponse(
+    token: token,
+    method: method,
+    path: path,
+    payload: payload,
+  );
   Object? decoded;
   try {
     decoded = jsonDecode(response.body);
@@ -243,4 +239,22 @@ Future<Map<String, dynamic>> _catalogRequest({
       ? decoded['error'] as String
       : 'CATALOG_REQUEST_FAILED';
   throw AdminRegistrationException(code, statusCode: response.statusCode);
+}
+
+Future<http.Response> _catalogResponse({
+  required String token,
+  required String method,
+  required String path,
+  Map<String, Object?>? payload,
+}) async {
+  try {
+    return await adminIdentity.authenticatedRequest(
+      token: token,
+      method: method,
+      path: path,
+      body: payload,
+    );
+  } on IdentityException catch (error) {
+    throw AdminRegistrationException(error.code, statusCode: error.statusCode);
+  }
 }

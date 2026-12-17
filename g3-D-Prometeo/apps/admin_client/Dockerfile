@@ -11,10 +11,10 @@
 # ---------- Stage 1: build ----------
 FROM debian:bookworm-slim AS build
 
-ARG FLUTTER_VERSION=3.47.7
+ARG FLUTTER_VERSION=3.44.7
 # URL del backend que el NAVEGADOR del usuario debe alcanzar (no la red interna
-# de Docker). Para el stack local contenerizado es el Worker en localhost:8787.
-ARG RESTAURANT_API_URL=http://localhost:8787
+# de Docker). Debe coincidir con PUBLIC_API_ORIGIN del gateway local.
+ARG RESTAURANT_API_URL=https://localhost:8443
 
 ENV DEBIAN_FRONTEND=noninteractive \
     FLUTTER_HOME=/opt/flutter \
@@ -36,6 +36,7 @@ WORKDIR /workspace
 # Se copian ambos clientes porque admin depende de operational por path.
 COPY operational_client ./operational_client
 COPY admin_client ./admin_client
+COPY packages/device_auth ./packages/device_auth
 
 WORKDIR /workspace/admin_client
 RUN flutter pub get \

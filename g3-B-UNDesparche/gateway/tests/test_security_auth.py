@@ -60,28 +60,9 @@ class DemoAuthToggleTests(unittest.IsolatedAsyncioTestCase):
             status="ACT",
             is_active=True,
         )
-        with (
-            patch.object(deps, "get_user_by_email", new=AsyncMock(return_value={
-                "firebase_uid": expected_user.firebase_uid,
-            })),
-            patch.object(deps, "_load_or_create_user", new=AsyncMock(return_value=expected_user)),
-        ):
+        with patch.object(deps, "_load_or_create_user", new=AsyncMock(return_value=expected_user)):
             user = await deps._authenticate("demo_user_dbarragang@unal.edu.co")
         self.assertEqual(user, expected_user)
-
-    async def test_get_user_by_email_uses_normalized_exact_filter(self):
-        upstream = MagicMock()
-        upstream.json.return_value = {
-            "results": [{"email": "persona@unal.edu.co", "firebase_uid": "real-uid"}]
-        }
-        request = AsyncMock(return_value=upstream)
-        with patch.object(clients.users_service, "request", new=request):
-            user = await clients.get_user_by_email(" Persona@UNAL.EDU.CO ")
-
-        self.assertEqual(user["firebase_uid"], "real-uid")
-        request.assert_awaited_once_with(
-            "GET", "/users/", params={"email": "persona@unal.edu.co"}
-        )
 
     async def test_startup_logs_warning_only_when_demo_auth_enabled(self):
         with (

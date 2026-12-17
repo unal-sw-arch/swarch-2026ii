@@ -1,0 +1,6 @@
+{
+  "phase": "before",
+  "branch": "main",
+  "before_analysis_directory": null,
+  "note": "Fases separadas por carpeta dentro de main; after lee before sin copiar sus JTL."
+}

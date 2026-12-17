@@ -1,0 +1,21 @@
+== Antes de la falla (2026-12-14T23:14:17.188Z)
+NAME                    STATUS   ROLES           AGE   VERSION
+kanasta-control-plane   Ready    control-plane   11m   v1.31.0
+kanasta-worker          Ready    <none>          11m   v1.31.0
+kanasta-worker2         Ready    <none>          11m   v1.31.0
+kanasta-worker3         Ready    <none>          11m   v1.31.0
+NAME             READY   STATUS    RESTARTS   AGE   IP            NODE              NOMINATED NODE   READINESS GATES   MEMBER   ACTIVE
+catalog-db-a-0   1/1     Running   0          81s   10.244.2.4    kanasta-worker3   <none>           <none>            a        true
+catalog-db-b-0   1/1     Running   0          81s   10.244.1.17   kanasta-worker2   <none>           <none>            b        
+NAME               ADDRESSTYPE   PORTS   ENDPOINTS    AGE
+catalog-db-79xdd   IPv4          5432    10.244.2.4   81s
+
+catalog-db-a-0: en recuperación (réplica)? f  | conexiones de la aplicación: 4
+catalog-db-b-0: en recuperación (réplica)? t  | conexiones de la aplicación: 0
+
+Replicación vista desde catalog-db-a-0:
+standby_b|streaming|async|0/30508F8|0/30508F8|0
+2026-12-14T23:14:18.193Z  opiniones de prueba en a: 145  en b: 147  (b recibe los cambios sin atender clientes)
+2026-12-14T23:14:19.524Z  opiniones de prueba en a: 156  en b: 157  (b recibe los cambios sin atender clientes)
+2026-12-14T23:14:20.857Z  opiniones de prueba en a: 166  en b: 168  (b recibe los cambios sin atender clientes)
+Memoria usada por la réplica en espera: 38 MiB

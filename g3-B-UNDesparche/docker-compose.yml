@@ -124,26 +124,16 @@ services:
       DB_PASSWORD: undesparche_pass
       DB_HOST: db
       DB_PORT: "5432"
-      DB_CONNECT_TIMEOUT_SECONDS: ${DB_CONNECT_TIMEOUT_SECONDS:-2}
-      HEALTHCHECK_DB_TIMEOUT_MS: ${HEALTHCHECK_DB_TIMEOUT_MS:-1000}
-      EVENTS_INSTANCE_NAME: events-1
-      EVENTS_GUNICORN_WORKERS: ${EVENTS_GUNICORN_WORKERS:-2}
-      EVENTS_GUNICORN_WORKER_CLASS: ${EVENTS_GUNICORN_WORKER_CLASS:-gthread}
-      EVENTS_GUNICORN_THREADS: ${EVENTS_GUNICORN_THREADS:-4}
-      EVENTS_GUNICORN_TIMEOUT: ${EVENTS_GUNICORN_TIMEOUT:-30}
-      ENABLE_BACKGROUND_TASKS: "0"
       RABBITMQ_URL: amqp://undesparche:undesparche@rabbitmq:5672/%2F
-      REDIS_URL: redis://redis:6379/0
       NOTIFICATIONS_ENABLED: ${NOTIFICATIONS_ENABLED:-true}
       FIREBASE_STORAGE_BUCKET: ${FIREBASE_STORAGE_BUCKET:-undesparche.firebasestorage.app}
     expose:
       - "8002"
     networks:
-      - events_backend
+      - backend
       - data
       - messaging
       - egress_events
-      - cache
     volumes:
       - ./events_service:/app
       - ./events_service/firebase_credentials.json:/app/firebase_credentials.json:ro
@@ -307,7 +297,6 @@ services:
       DB_HOST: db
       DB_PORT: "5432"
       RABBITMQ_URL: amqp://undesparche:undesparche@rabbitmq:5672/%2F
-      REDIS_URL: redis://redis:6379/1
       NOTIFICATIONS_ENABLED: ${NOTIFICATIONS_ENABLED:-true}
       FIREBASE_STORAGE_BUCKET: ${FIREBASE_STORAGE_BUCKET:-undesparche.firebasestorage.app}
     expose:
@@ -317,7 +306,6 @@ services:
       - data
       - messaging
       - egress_inventory
-      - cache
     volumes:
       - ./inventory_service:/app
       - ./inventory_service/firebase_credentials.json:/app/firebase_credentials.json:ro
@@ -403,7 +391,6 @@ services:
     networks:
       - messaging
       - egress_notifications
-      - data
     env_file:
       - path: ./notifications_service/.env
         required: false
@@ -423,43 +410,10 @@ services:
       start_period: 30s
     restart: unless-stopped
 
-  redis:
-    image: redis:7-alpine
-    container_name: undesparche_redis
-    # notify-keyspace-events Ex: emite eventos keyevent de expiracion (claves con TTL)
-    command: ["redis-server", "--notify-keyspace-events", "Ex"]
-    expose:
-      - "6379"
-    networks:
-      - cache
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-    restart: unless-stopped
-
-  brevo_fault:
-    build: ./notifications_service
-    container_name: brevo_fault
-    profiles: ["fault"]
-    command: ["uvicorn", "tools.brevo_fault_server:app", "--host", "0.0.0.0", "--port", "8099"]
-    volumes:
-      - ./notifications_service/tools:/app/tools:ro
-    networks:
-      - egress_notifications
-    ports:
-      - "127.0.0.1:8099:8099"
-
 networks:
   public:
     driver: bridge
   backend:
-    driver: bridge
-    internal: true
-  events_backend:
     driver: bridge
     internal: true
   data:
@@ -474,9 +428,6 @@ networks:
     driver: bridge
   egress_notifications:
     driver: bridge
-  cache:
-    driver: bridge
-    internal: true
 
 volumes:
   postgres_data:

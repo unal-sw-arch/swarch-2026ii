@@ -1,0 +1,9 @@
+# T5 — catalog → 1.1.1.1:443 (salida a Internet)
+# fecha: 2026-11-30T06:16:26Z  modo: baseline
+# origen: namespace de red del servicio 'catalog'  destino: 1.1.1.1:443
+# comando: docker run --rm -i --network container:<catalog> --entrypoint bash <imagen postgres del proyecto> -s  (HOST=1.1.1.1 PORT=443; getent + /dev/tcp, timeout 5 s)
+ATTEMPT 1 rc=0 class=REACHABLE t=0.160
+ATTEMPT 2 rc=0 class=REACHABLE t=0.100
+ATTEMPT 3 rc=0 class=REACHABLE t=0.101
+ATTEMPT 4 rc=0 class=REACHABLE t=0.101
+ATTEMPT 5 rc=0 class=REACHABLE t=0.112

@@ -35,6 +35,7 @@ SUBSCRIPTION_THROTTLE_ENABLED = os.getenv(
     "SUBSCRIPTION_THROTTLE_ENABLED", "true"
 ).strip().lower() in {"1", "true", "yes", "on"}
 
+# Orígenes permitidos para CORS (separados por coma en el .env)
 # Tokens de demostración/mock: desactivados por defecto por seguridad.
 ALLOW_DEMO_AUTH = os.getenv("ALLOW_DEMO_AUTH", "false").strip().lower() in {
     "1",

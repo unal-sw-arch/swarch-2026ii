@@ -1,0 +1,18 @@
+2026-12-14T23:49:41.332Z primaria actual: bd-pedidos-a · se reconstruye bd-pedidos-b como réplica
+pod "bd-pedidos-b" deleted from buffit namespace
+pod/bd-pedidos-b created
+pod/bd-pedidos-b condition met
+pg_basebackup: renaming backup_manifest.tmp to backup_manifest
+pg_basebackup: base backup completed
+[b] copia base lista; standby.signal y primary_conninfo configurados
+2026-12-14T23:49:52.287Z estado de la replicación en la primaria bd-pedidos-a:
+ application_name | client_addr |   state   | sync_state 
+------------------+-------------+-----------+------------
+ walreceiver      | 10.1.0.46   | streaming | async
+(1 row)
+
+ es_replica | pedidos 
+------------+---------
+ t          |    1793
+(1 row)
+

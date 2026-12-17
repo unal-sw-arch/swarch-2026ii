@@ -1,0 +1,11 @@
+/README.md
+/analysis/build_report.py
+/figures/
+/results/
+/before/results/
+/before/figures/
+/after/results/
+/after/figures/
+**/__pycache__/
+**/.ipynb_checkpoints/
+**/.venv/

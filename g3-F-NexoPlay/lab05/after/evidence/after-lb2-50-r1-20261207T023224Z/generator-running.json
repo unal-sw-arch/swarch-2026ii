@@ -1,0 +1,9 @@
+{
+  "id": "e2892d892f6fbb92b4fafd65d8190dcf300500988c3abec684aa602ddda6e5f2",
+  "image_id": "sha256:94d04f31a663fae7f5c4e41fc20bed17123c9a4cccbaa901f4f2b5cc69c5c3b9",
+  "name": "/wonderful_moore",
+  "cpu_nanos": 2000000000,
+  "memory_bytes": 3221225472,
+  "running": true,
+  "ports": {}
+}

@@ -1,0 +1,10 @@
+{
+  "branch": "main",
+  "commit": "28c7704f515dcab52baadee7b75113e1925d9b78",
+  "feature_branch": "feature/lab05-streaming-load-balancer",
+  "original_architecture": "Frontend -> Streaming -> PostgreSQL / Redis / MinIO",
+  "baseline_measured": true,
+  "note": "Referencia histórica del código de Streaming. Los datos before/after y su análisis se conservan ahora separados por carpeta dentro de main.",
+  "before_directory": "lab05/before",
+  "after_directory": "lab05/after"
+}

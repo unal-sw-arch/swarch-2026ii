@@ -1,0 +1,31 @@
+=== date -u ===
+2026-12-15T00:08:36Z
+=== Client: HTTPS GET /health through Service NodePort 30080 (host 127.0.0.1:18080), TLS verified with CA and server name operation ===
+=== Victim pod deleted during traffic: operation-65fffbdb9f-g6x4c ===
+=== Pods before traffic ===
+NAME                         READY   STATUS    RESTARTS   AGE    IP           NODE                     NOMINATED NODE   READINESS GATES
+operation-65fffbdb9f-g6x4c   1/1     Running   0          41s    10.244.1.5   prometeo-lab06-worker2   <none>           <none>
+operation-65fffbdb9f-sbtcd   1/1     Running   0          104s   10.244.2.4   prometeo-lab06-worker    <none>           <none>
+=== Continuity trace ===
+t=  5.05s event=delete_pod name=operation-65fffbdb9f-g6x4c
+requests_total=200 success=200 failed=0
+max_gap_between_successes=0.148s
+latency_ms min=9.37 median=10.55 p95=12.12 max=23.91
+failures=none
+=== Pods after traffic ===
+NAME                         READY   STATUS    RESTARTS   AGE    IP           NODE                     NOMINATED NODE   READINESS GATES
+operation-65fffbdb9f-n5n4g   1/1     Running   0          15s    10.244.1.6   prometeo-lab06-worker2   <none>           <none>
+operation-65fffbdb9f-sbtcd   1/1     Running   0          2m4s   10.244.2.4   prometeo-lab06-worker    <none>           <none>
+NAME        READY   UP-TO-DATE   AVAILABLE   AGE    CONTAINERS   IMAGES                     SELECTOR
+operation   2/2     2            2           4m5s   operation    prometeo-operation:lab06   app.kubernetes.io/name=operation
+=== Endpoints after traffic ===
+NAME              ADDRESSTYPE   PORTS   ENDPOINTS               AGE
+operation-xl84t   IPv4          8080    10.244.2.4,10.244.1.6   4m6s
+=== Final health ===
+HTTP/1.1 200 OK
+content-length: 31
+content-type: application/json; charset=utf-8
+cache-control: no-store
+date: Tue, 15 Dec 2026 00:08:57 GMT
+
+{"database":"ok","status":"ok"}

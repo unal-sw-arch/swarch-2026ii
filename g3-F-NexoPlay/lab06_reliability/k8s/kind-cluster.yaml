@@ -1,0 +1,32 @@
+# Local Kubernetes cluster for Lab 6.
+# Part A: two "app" workers, so the two Streaming replicas run on different nodes.
+# Part B: two "data" workers, one per Metadata DB instance (primary and warm
+# standby). They are tainted so that only the database Pods land there, and a
+# fault injected into one data node does not touch the Streaming replicas.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: nexoplay
+nodes:
+  - role: control-plane
+  - role: worker
+  - role: worker
+  - role: worker
+    labels:
+      nexoplay/data-slot: a
+    kubeadmConfigPatches:
+      - |
+        kind: JoinConfiguration
+        nodeRegistration:
+          taints:
+            - key: nexoplay/data
+              effect: NoSchedule
+  - role: worker
+    labels:
+      nexoplay/data-slot: b
+    kubeadmConfigPatches:
+      - |
+        kind: JoinConfiguration
+        nodeRegistration:
+          taints:
+            - key: nexoplay/data
+              effect: NoSchedule

@@ -1,0 +1,186 @@
+=== injection.jsonl ===
+{"ts":"2026-12-14T03:30:16.730Z","event":"run_started","hall_id":1,"delay_s":20,"duration_s":90}
+{"ts":"2026-12-14T03:30:40.203Z","event":"fault_injected","container":"9668419de2e4","signal":"KILL"}
+{"ts":"2026-12-14T03:31:09.920Z","event":"converged","consistent":1}
+{"ts":"2026-12-14T03:31:52.072Z","event":"run_finished"}
+{"ts":"2026-12-14T03:32:00.315Z","event":"compared","consistent":1}
+
+=== states-before.txt ===
+catalog running
+discovery running
+gateway running
+identity running
+mongo running
+operation running
+operation running
+operation running
+postgres running
+rabbitmq running
+realtime running
+reports running
+reports-spare exited
+
+=== stats-before.txt ===
+prometeolab06-gateway-1 0.00% 11.68MiB / 8.697GiB
+prometeolab06-reports-1 0.08% 2.773MiB / 8.697GiB
+prometeolab06-realtime-1 0.23% 4.824MiB / 8.697GiB
+prometeolab06-mongo-1 0.99% 393.7MiB / 8.697GiB
+prometeolab06-identity-1 0.11% 6.086MiB / 8.697GiB
+prometeolab06-operation-1 0.18% 6.977MiB / 8.697GiB
+prometeolab06-operation-3 0.17% 6.609MiB / 8.697GiB
+prometeolab06-operation-2 0.15% 6.621MiB / 8.697GiB
+prometeolab06-catalog-1 0.03% 6.18MiB / 8.697GiB
+prometeolab06-discovery-1 0.00% 9.527MiB / 8.697GiB
+prometeolab06-postgres-1 0.01% 51.42MiB / 8.697GiB
+prometeolab06-rabbitmq-1 0.31% 123.1MiB / 8.697GiB
+
+=== monitor.jsonl ===
+{"ts": "2026-12-14T03:30:20.359Z", "event": "baseline", "states": {"reports": "running", "reports-spare": "exited"}}
+{"ts": "2026-12-14T03:30:20.360Z", "event": "watching", "interval_s": 2.0, "threshold": 3}
+{"ts": "2026-12-14T03:30:43.033Z", "event": "probe_failed", "attempt": 1, "status": null, "error": "TimeoutError"}
+{"ts": "2026-12-14T03:30:47.045Z", "event": "probe_failed", "attempt": 2, "status": null, "error": "TimeoutError"}
+{"ts": "2026-12-14T03:30:51.053Z", "event": "probe_failed", "attempt": 3, "status": null, "error": "TimeoutError"}
+{"ts": "2026-12-14T03:30:51.053Z", "event": "fault_detected", "consecutive_failures": 3}
+{"ts": "2026-12-14T03:30:51.053Z", "event": "spare_activation_started", "service": "reports-spare"}
+{"ts": "2026-12-14T03:30:52.744Z", "event": "spare_activation_finished", "service": "reports-spare"}
+{"ts": "2026-12-14T03:30:56.767Z", "event": "waiting_for_spare", "state": "unreachable", "status": null, "error": "TimeoutError"}
+{"ts": "2026-12-14T03:30:58.849Z", "event": "restored", "status": 200, "seconds_since_activation": 6.104}
+{"ts": "2026-12-14T03:31:00.156Z", "event": "final_states", "states": {"reports": "exited", "reports-spare": "running"}}
+
+=== probe.jsonl ===
+{"ts": "2026-12-14T03:30:21.338Z", "event": "probe_started", "hall_id": 1, "date": "2026-12-14", "interval_s": 1.0, "duration_s": 90.0}
+{"ts": "2026-12-14T03:30:21.412Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 73.0}
+{"ts": "2026-12-14T03:30:22.484Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 72.4}
+{"ts": "2026-12-14T03:30:23.559Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 74.3}
+{"ts": "2026-12-14T03:30:24.638Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 78.0}
+{"ts": "2026-12-14T03:30:25.736Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 97.5}
+{"ts": "2026-12-14T03:30:26.802Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 64.2}
+{"ts": "2026-12-14T03:30:27.861Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 58.9}
+{"ts": "2026-12-14T03:30:28.940Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 77.8}
+{"ts": "2026-12-14T03:30:30.024Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 83.8}
+{"ts": "2026-12-14T03:30:31.101Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 78.3}
+{"ts": "2026-12-14T03:30:32.181Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 79.0}
+{"ts": "2026-12-14T03:30:33.254Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 71.8}
+{"ts": "2026-12-14T03:30:34.373Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 111.6}
+{"ts": "2026-12-14T03:30:35.453Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 79.2}
+{"ts": "2026-12-14T03:30:36.557Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 102.0}
+{"ts": "2026-12-14T03:30:37.676Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 117.9}
+{"ts": "2026-12-14T03:30:38.774Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 97.6}
+{"ts": "2026-12-14T03:30:39.846Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 70.6}
+{"ts": "2026-12-14T03:30:45.874Z", "event": "query", "status": 504, "error": null, "ok": false, "latency_ms": 5027.6}
+{"ts": "2026-12-14T03:30:51.901Z", "event": "query", "status": 504, "error": null, "ok": false, "latency_ms": 5027.0}
+{"ts": "2026-12-14T03:30:57.969Z", "event": "query", "status": null, "error": "TimeoutError", "ok": false, "latency_ms": 5066.6}
+{"ts": "2026-12-14T03:30:59.161Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 178.3}
+{"ts": "2026-12-14T03:31:00.252Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 88.2}
+{"ts": "2026-12-14T03:31:01.327Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 77.2}
+{"ts": "2026-12-14T03:31:02.404Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 75.8}
+{"ts": "2026-12-14T03:31:03.496Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 91.2}
+{"ts": "2026-12-14T03:31:04.589Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 92.9}
+{"ts": "2026-12-14T03:31:05.664Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 73.8}
+{"ts": "2026-12-14T03:31:06.759Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 93.8}
+{"ts": "2026-12-14T03:31:07.844Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 84.1}
+{"ts": "2026-12-14T03:31:08.927Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 82.8}
+{"ts": "2026-12-14T03:31:10.011Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 83.6}
+{"ts": "2026-12-14T03:31:11.089Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 73.8}
+{"ts": "2026-12-14T03:31:12.159Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 69.1}
+{"ts": "2026-12-14T03:31:13.231Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 71.8}
+{"ts": "2026-12-14T03:31:14.332Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 99.8}
+{"ts": "2026-12-14T03:31:15.423Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 88.3}
+{"ts": "2026-12-14T03:31:16.508Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 83.7}
+{"ts": "2026-12-14T03:31:17.553Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 44.9}
+{"ts": "2026-12-14T03:31:18.640Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 86.2}
+{"ts": "2026-12-14T03:31:19.719Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 77.8}
+{"ts": "2026-12-14T03:31:20.812Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 92.1}
+{"ts": "2026-12-14T03:31:21.896Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 75.5}
+{"ts": "2026-12-14T03:31:22.967Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 68.2}
+{"ts": "2026-12-14T03:31:24.042Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 74.1}
+{"ts": "2026-12-14T03:31:25.144Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 98.2}
+{"ts": "2026-12-14T03:31:26.212Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 67.0}
+{"ts": "2026-12-14T03:31:27.284Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 71.1}
+{"ts": "2026-12-14T03:31:28.360Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 75.5}
+{"ts": "2026-12-14T03:31:29.431Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 71.3}
+{"ts": "2026-12-14T03:31:30.495Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 63.3}
+{"ts": "2026-12-14T03:31:31.526Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 33.1}
+{"ts": "2026-12-14T03:31:32.596Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 69.8}
+{"ts": "2026-12-14T03:31:33.678Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 80.7}
+{"ts": "2026-12-14T03:31:34.838Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 139.3}
+{"ts": "2026-12-14T03:31:35.913Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 73.9}
+{"ts": "2026-12-14T03:31:37.018Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 102.3}
+{"ts": "2026-12-14T03:31:38.092Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 73.6}
+{"ts": "2026-12-14T03:31:39.164Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 71.9}
+{"ts": "2026-12-14T03:31:40.236Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 71.0}
+{"ts": "2026-12-14T03:31:41.308Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 71.6}
+{"ts": "2026-12-14T03:31:42.385Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 75.9}
+{"ts": "2026-12-14T03:31:43.452Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 67.3}
+{"ts": "2026-12-14T03:31:44.545Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 89.2}
+{"ts": "2026-12-14T03:31:45.580Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 34.6}
+{"ts": "2026-12-14T03:31:46.689Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 108.0}
+{"ts": "2026-12-14T03:31:47.772Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 83.3}
+{"ts": "2026-12-14T03:31:48.876Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 92.2}
+{"ts": "2026-12-14T03:31:49.955Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 77.8}
+{"ts": "2026-12-14T03:31:51.024Z", "event": "query", "status": 200, "error": null, "ok": true, "latency_ms": 68.9}
+{"ts": "2026-12-14T03:31:52.025Z", "event": "summary", "queries": 70, "failed": 3, "first_failure": "2026-12-14T03:30:45.874Z", "first_success_after_failure": "2026-12-14T03:30:59.161Z", "longest_outage_s": 13.287, "unrecovered": false}
+
+=== queue.jsonl ===
+{"ts":"2026-12-14T03:30:22.148Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-14T03:30:27.867Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-14T03:30:32.531Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-14T03:30:38.327Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-14T03:30:43.052Z","event":"queue","messages":20,"consumers":0}
+{"ts":"2026-12-14T03:30:48.145Z","event":"queue","messages":55,"consumers":0}
+{"ts":"2026-12-14T03:30:55.328Z","event":"queue","messages":1,"consumers":1}
+{"ts":"2026-12-14T03:31:02.197Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-14T03:31:09.463Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-14T03:31:13.759Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-14T03:31:18.749Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-14T03:31:24.635Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-14T03:31:28.648Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-14T03:31:32.320Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-14T03:31:37.747Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-14T03:31:41.785Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-14T03:31:46.077Z","event":"queue","messages":0,"consumers":1}
+{"ts":"2026-12-14T03:31:51.262Z","event":"queue","messages":0,"consumers":1}
+
+=== convergence.jsonl ===
+{"ts": "2026-12-14T03:31:09.855Z", "event": "comparison", "window": {"from": "2026-12-14T03:30:11Z", "to": "2026-12-14T03:31:00Z"}, "closed_in_postgres": 88, "sales_in_mongo": 88, "missing_in_reports": [], "unexpected_in_reports": [], "consistent": true, "elapsed_s": 3.701, "queue": {"messages": 0, "consumers": 1}}
+
+=== load.out ===
+salón=4 producto=5: esperando la proyección de catálogo
+ciclos completos 150/150 en 63.8 s; respuestas {('crear', 201): 150, ('lote', 200): 150, ('cobrar', 200): 150}
+
+=== states-after.txt ===
+catalog running
+discovery running
+gateway running
+identity running
+mongo running
+operation running
+operation running
+operation running
+postgres running
+rabbitmq running
+realtime running
+reports exited
+reports-spare running
+
+=== stats-after.txt ===
+prometeolab06-reports-spare-1 0.56% 5.051MiB / 8.697GiB
+prometeolab06-gateway-1 0.00% 11.65MiB / 8.697GiB
+prometeolab06-realtime-1 0.21% 4.812MiB / 8.697GiB
+prometeolab06-mongo-1 1.55% 393.8MiB / 8.697GiB
+prometeolab06-identity-1 0.10% 6.168MiB / 8.697GiB
+prometeolab06-operation-1 0.15% 7MiB / 8.697GiB
+prometeolab06-operation-3 0.22% 6.621MiB / 8.697GiB
+prometeolab06-operation-2 0.20% 6.629MiB / 8.697GiB
+prometeolab06-catalog-1 0.03% 6.207MiB / 8.697GiB
+prometeolab06-discovery-1 0.00% 9.527MiB / 8.697GiB
+prometeolab06-postgres-1 0.02% 51.61MiB / 8.697GiB
+prometeolab06-rabbitmq-1 0.99% 123.1MiB / 8.697GiB
+
+=== compare.jsonl ===
+{"ts": "2026-12-14T03:32:00.257Z", "event": "comparison", "window": {"from": "2026-12-14T03:30:11Z", "to": "2026-12-14T03:32:00Z"}, "closed_in_postgres": 150, "sales_in_mongo": 150, "missing_in_reports": [], "unexpected_in_reports": [], "consistent": true, "elapsed_s": 2.28, "queue": {"messages": 0, "consumers": 1}}
+
+=== failback.jsonl ===
+{"ts": "2026-12-14T03:32:00.869Z", "event": "failback_started", "states": {"reports": "exited", "reports-spare": "running"}}
+{"ts": "2026-12-14T03:32:02.034Z", "event": "health_ok", "status": 200}
+{"ts": "2026-12-14T03:32:03.684Z", "event": "failback_finished", "states": {"reports": "running", "reports-spare": "exited"}}

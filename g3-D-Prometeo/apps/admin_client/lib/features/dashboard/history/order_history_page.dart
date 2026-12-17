@@ -10,34 +10,21 @@ typedef LoadHistorySummary =
       required String token,
       required int roomId,
     });
-typedef DeleteHistoryOrders =
-    Future<int> Function({
-      required String token,
-      required int roomId,
-      required Set<String> statuses,
-    });
 typedef LoadHistoryEntries =
     Future<List<AdminOrderHistoryEntry>> Function({
       required String token,
       required int roomId,
     });
-typedef DeleteHistoryOrder =
-    Future<void> Function({
-      required String token,
-      required int roomId,
-      required int orderId,
-    });
 
+/// Consulta de pedidos por salón. Es de solo lectura: no elimina pedidos.
 class OrderHistoryPage extends StatefulWidget {
   const OrderHistoryPage({
     super.key,
     required this.spanish,
     required this.token,
-    this.loadRooms = getRooms,
+    this.loadRooms = getOperationRooms,
     this.loadSummary = getOrderHistorySummary,
     this.loadEntries = getOrderHistoryEntries,
-    this.deleteOrders = deleteRoomOrders,
-    this.deleteOrder = deleteRoomOrder,
   });
 
   final bool spanish;
@@ -45,8 +32,6 @@ class OrderHistoryPage extends StatefulWidget {
   final LoadHistoryRooms loadRooms;
   final LoadHistorySummary loadSummary;
   final LoadHistoryEntries loadEntries;
-  final DeleteHistoryOrders deleteOrders;
-  final DeleteHistoryOrder deleteOrder;
 
   @override
   State<OrderHistoryPage> createState() => _OrderHistoryPageState();
@@ -60,8 +45,6 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
   final Set<String> _selected = {};
   bool _loadingRooms = true;
   bool _loadingSummary = false;
-  bool _deleting = false;
-  final Set<int> _deletingEntries = {};
   String? _error;
 
   bool get _es => widget.spanish;
@@ -131,118 +114,6 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
     }
   }
 
-  Future<void> _deleteEntry(AdminOrderHistoryEntry entry) async {
-    final room = _room;
-    if (room == null || _deletingEntries.contains(entry.id)) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(_es ? 'Eliminar pedido' : 'Delete order'),
-        content: Text(
-          _es
-              ? 'Se eliminará permanentemente el pedido de ${entry.label}.'
-              : 'The order for ${entry.label} will be permanently deleted.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(_es ? 'Cancelar' : 'Cancel'),
-          ),
-          FilledButton(
-            key: ValueKey('confirm-delete-order-${entry.id}'),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(_es ? 'Eliminar' : 'Delete'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    setState(() => _deletingEntries.add(entry.id));
-    try {
-      await widget.deleteOrder(
-        token: widget.token,
-        roomId: room.id,
-        orderId: entry.id,
-      );
-      if (!mounted) return;
-      await _loadSummary();
-    } on Object {
-      if (mounted) {
-        setState(() {
-          _error = _es
-              ? 'No se pudo eliminar el pedido.'
-              : 'The order could not be deleted.';
-        });
-      }
-    } finally {
-      if (mounted) setState(() => _deletingEntries.remove(entry.id));
-    }
-  }
-
-  Future<void> _deleteSelected() async {
-    final room = _room;
-    if (room == null || _selected.isEmpty || _deleting) return;
-    final count = _selected.fold<int>(
-      0,
-      (total, status) => total + (_summary?.countFor(status) ?? 0),
-    );
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(_es ? 'Eliminar órdenes' : 'Delete orders'),
-        content: Text(
-          _es
-              ? 'Se eliminarán permanentemente $count órdenes de ${room.name}. Esta acción no se puede deshacer.'
-              : '$count orders from ${room.name} will be permanently deleted. This cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(_es ? 'Cancelar' : 'Cancel'),
-          ),
-          FilledButton(
-            key: const ValueKey('confirm-delete-order-history'),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(_es ? 'Eliminar' : 'Delete'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    setState(() => _deleting = true);
-    try {
-      final deleted = await widget.deleteOrders(
-        token: widget.token,
-        roomId: room.id,
-        statuses: Set.unmodifiable(_selected),
-      );
-      if (!mounted) return;
-      _selected.clear();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _es
-                ? 'Se eliminaron $deleted órdenes.'
-                : '$deleted orders were deleted.',
-          ),
-        ),
-      );
-      await _loadSummary();
-    } on Object {
-      if (mounted) {
-        setState(() {
-          _error = _es
-              ? 'No se pudieron eliminar las órdenes.'
-              : 'The orders could not be deleted.';
-        });
-      }
-    } finally {
-      if (mounted) setState(() => _deleting = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     if (_loadingRooms) return const Center(child: CircularProgressIndicator());
@@ -256,7 +127,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                _es ? 'Eliminar historial' : 'Delete history',
+                _es ? 'Historial' : 'History',
                 style: const TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.w700,
@@ -265,10 +136,12 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
               const SizedBox(height: 6),
               Text(
                 _es
-                    ? 'Escoge un salón y los tipos de órdenes que quieres eliminar.'
-                    : 'Choose a room and the order types you want to delete.',
+                    ? 'Pedidos recientes del salón, con su estado y sus importes.'
+                    : 'Recent room orders, with their status and amounts.',
                 style: const TextStyle(color: Color(0xFF6F747A), fontSize: 15),
               ),
+              const SizedBox(height: 14),
+              _readOnlyNotice(),
               const SizedBox(height: 28),
               if (_rooms.isEmpty)
                 _message(
@@ -288,17 +161,15 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
                     for (final room in _rooms)
                       DropdownMenuItem(value: room.id, child: Text(room.name)),
                   ],
-                  onChanged: _deleting
-                      ? null
-                      : (id) {
-                          setState(() {
-                            _room = _rooms.firstWhere((room) => room.id == id);
-                            _summary = null;
-                            _entries = const [];
-                            _selected.clear();
-                          });
-                          _loadSummary();
-                        },
+                  onChanged: (id) {
+                    setState(() {
+                      _room = _rooms.firstWhere((room) => room.id == id);
+                      _summary = null;
+                      _entries = const [];
+                      _selected.clear();
+                    });
+                    _loadSummary();
+                  },
                 ),
                 const SizedBox(height: 22),
                 if (_loadingSummary)
@@ -336,38 +207,9 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
                     icon: Icons.receipt_long_rounded,
                     color: const Color(0xFF71859B),
                   ),
-                  const SizedBox(height: 24),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: FilledButton.icon(
-                      key: const ValueKey('delete-order-history'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.red.shade700,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 22,
-                          vertical: 16,
-                        ),
-                      ),
-                      onPressed: _selected.isEmpty || _deleting
-                          ? null
-                          : _deleteSelected,
-                      icon: _deleting
-                          ? const SizedBox.square(
-                              dimension: 17,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.delete_sweep_outlined),
-                      label: Text(
-                        _es ? 'Eliminar selección' : 'Delete selection',
-                      ),
-                    ),
-                  ),
                   const SizedBox(height: 30),
                   Text(
-                    _es ? 'Pedidos individuales' : 'Individual orders',
+                    _es ? 'Pedidos recientes' : 'Recent orders',
                     style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w800,
@@ -376,8 +218,8 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
                   const SizedBox(height: 5),
                   Text(
                     _es
-                        ? 'Se muestran los 50 pedidos más recientes. La selección de arriba también filtra esta lista.'
-                        : 'The 50 most recent orders are shown. The selection above also filters this list.',
+                        ? 'Se muestran los 50 pedidos más recientes. La selección de arriba filtra esta lista.'
+                        : 'The 50 most recent orders are shown. The selection above filters this list.',
                     style: const TextStyle(color: Color(0xFF73777C)),
                   ),
                   const SizedBox(height: 14),
@@ -405,12 +247,38 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
     );
   }
 
+  Widget _readOnlyNotice() => Container(
+    key: const ValueKey('history-readonly'),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+    decoration: BoxDecoration(
+      color: const Color(0xFFF1F4F6),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      children: [
+        const Icon(
+          Icons.lock_outline_rounded,
+          size: 18,
+          color: Color(0xFF5D6872),
+        ),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Text(
+            _es
+                ? 'Solo consulta: aquí no se elimina ningún pedido.'
+                : 'Read-only: no order is deleted here.',
+            style: const TextStyle(color: Color(0xFF5D6872)),
+          ),
+        ),
+      ],
+    ),
+  );
+
   List<AdminOrderHistoryEntry> get _visibleEntries => _selected.isEmpty
       ? _entries
       : _entries.where((entry) => _selected.contains(entry.status)).toList();
 
   Widget _entryTile(AdminOrderHistoryEntry entry) {
-    final deleting = _deletingEntries.contains(entry.id);
     final color = switch (entry.status) {
       'waiting' => const Color(0xFFD39B24),
       'eating' => const Color(0xFF4E8B61),
@@ -429,7 +297,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
         '${local.minute.toString().padLeft(2, '0')}';
     return Container(
       key: ValueKey('history-order-${entry.id}'),
-      padding: const EdgeInsets.fromLTRB(16, 13, 8, 13),
+      padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(13),
@@ -470,17 +338,6 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
               formatPesos(entry.totalValue),
               style: const TextStyle(fontWeight: FontWeight.w800),
             ),
-          IconButton(
-            tooltip: _es ? 'Eliminar pedido' : 'Delete order',
-            onPressed: deleting || _deleting ? null : () => _deleteEntry(entry),
-            icon: deleting
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.delete_outline_rounded),
-            color: Colors.red.shade700,
-          ),
         ],
       ),
     );
@@ -494,7 +351,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
     required Color color,
   }) {
     final count = _summary!.countFor(status);
-    final enabled = count > 0 && !_deleting;
+    final enabled = count > 0;
     final selected = _selected.contains(status);
     return Material(
       color: selected ? color.withValues(alpha: 0.09) : Colors.white,

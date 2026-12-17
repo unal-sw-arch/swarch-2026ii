@@ -1,0 +1,62 @@
+# 00 — Entorno y topología observada (after, 20261130T060148Z)
+$ git rev-parse --short HEAD
+df3cf1e
+$ docker --version / docker compose version
+Docker version 29.10.1, build c48360f
+Docker Compose version v5.8.1
+$ sha256sum docker-compose.yml
+7f8f89eaac48943095cb3d2c4791366c0f528af12187cdf41f9f40f5ec09c049  /home/azura/Descargas/swarch-2026ii/g3-D-Prometeo/docker-compose.yml
+$ docker compose ps
+NAME                        IMAGE                                                                                    COMMAND                  SERVICE     CREATED          STATUS                    PORTS
+prometeologin-catalog-1     prometeologin-catalog                                                                    "/usr/local/bin/cata…"   catalog     43 minutes ago   Up 43 minutes             8080/tcp
+prometeologin-discovery-1   prometeologin-discovery                                                                  "python3 -B /app/res…"   discovery   43 minutes ago   Up 43 minutes             
+prometeologin-gateway-1     prometeologin-gateway                                                                    "/docker-entrypoint.…"   gateway     43 minutes ago   Up 43 minutes             80/tcp, 0.0.0.0:8443->443/tcp, [::]:8443->443/tcp
+prometeologin-identity-1    prometeologin-identity                                                                   "/usr/local/bin/iden…"   identity    43 minutes ago   Up 43 minutes             8080/tcp
+prometeologin-mongo-1       mongo:8.0                                                                                "/usr/local/bin/prom…"   mongo       43 minutes ago   Up 43 minutes (healthy)   27017/tcp
+prometeologin-operation-1   prometeologin-operation                                                                  "/usr/local/bin/oper…"   operation   43 minutes ago   Up 43 minutes             8080/tcp
+prometeologin-postgres-1    sha256:b784609340a3a570961b92ee3bfcba2d84dca2db999972d90922f582c0f75b1e                  "python3 -B /opt/pro…"   postgres    50 minutes ago   Up 50 minutes (healthy)   5432/tcp
+prometeologin-rabbitmq-1    rabbitmq:4.4.1@sha256:aa82e78ca0dfa59f4eeb9e8086ac7b5c8e0b31a7bb978d948c6d32756802fb27   "/usr/local/bin/prom…"   rabbitmq    50 minutes ago   Up 50 minutes (healthy)   4369/tcp, 5671-5672/tcp, 15691-15692/tcp, 25672/tcp
+prometeologin-realtime-1    prometeologin-realtime                                                                   "/usr/local/bin/real…"   realtime    43 minutes ago   Up 43 minutes             8080/tcp, 127.0.0.1:9443->8443/tcp
+prometeologin-reports-1     prometeologin-reports                                                                    "/usr/local/bin/repo…"   reports     43 minutes ago   Up 43 minutes             8080/tcp
+
+# Redes por servicio (nombre de red : internal)
+## postgres
+  prometeologin_database : internal=true
+## mongo
+  prometeologin_analytics : internal=true
+## rabbitmq
+  prometeologin_messaging : internal=true
+  prometeologin_wss_messaging : internal=true
+## identity
+  prometeologin_database : internal=true
+  prometeologin_messaging : internal=true
+  prometeologin_private_api : internal=true
+## catalog
+  prometeologin_database : internal=true
+  prometeologin_messaging : internal=true
+  prometeologin_private_api : internal=true
+## operation
+  prometeologin_database : internal=true
+  prometeologin_messaging : internal=true
+  prometeologin_private_api : internal=true
+## reports
+  prometeologin_analytics : internal=true
+  prometeologin_messaging : internal=true
+  prometeologin_private_api : internal=true
+## realtime
+  prometeologin_wss_edge : internal=false
+  prometeologin_wss_messaging : internal=true
+## gateway
+  prometeologin_https_edge : internal=false
+  prometeologin_private_api : internal=true
+
+# Puertos publicados por contenedor
+postgres: 
+mongo: 
+rabbitmq: 
+identity: 
+catalog: 
+operation: 
+reports: 
+realtime: 8443/tcp -> 127.0.0.1:9443 
+gateway: 443/tcp -> 0.0.0.0:8443 443/tcp -> [::]:8443 
