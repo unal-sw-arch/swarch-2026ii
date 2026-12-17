@@ -72,6 +72,14 @@ class HttpEventsRepository implements EventsRepository {
       }
       return currentEvent.copyWith(isSubscribed: !isSubscribed);
     } on DioException catch (e) {
+      if (e.response?.statusCode == 429) {
+        final data = e.response?.data;
+        final seconds = data is Map ? int.tryParse('${data['retry_after_seconds']}') : null;
+        final wait = seconds != null && seconds > 0 ? seconds : 1;
+        throw ServerEventsFailure(
+          'Hay muchas solicitudes. Espera $wait segundo${wait == 1 ? '' : 's'} y vuelve a intentarlo.',
+        );
+      }
       if (e.type == DioExceptionType.connectionTimeout || e.type == DioExceptionType.connectionError) {
         throw const NetworkFailure();
       }

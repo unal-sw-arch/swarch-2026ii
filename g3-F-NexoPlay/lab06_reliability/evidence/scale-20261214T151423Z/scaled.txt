@@ -1,0 +1,11 @@
+NAME                                READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS   IMAGES                             SELECTOR
+deployment.apps/streaming-service   4/4     4            4           3m15s   streaming    nexoplay/streaming-service:lab06   app=streaming-service
+
+NAME                                     READY   STATUS    RESTARTS   AGE     IP           NODE               NOMINATED NODE   READINESS GATES
+pod/probe                                1/1     Running   0          4s      10.244.1.6   nexoplay-worker    <none>           <none>
+pod/streaming-service-5865454b6d-9k7l2   1/1     Running   0          4s      10.244.1.7   nexoplay-worker    <none>           <none>
+pod/streaming-service-5865454b6d-l2dmp   1/1     Running   0          3m15s   10.244.1.3   nexoplay-worker    <none>           <none>
+pod/streaming-service-5865454b6d-m6rs4   1/1     Running   0          53s     10.244.2.5   nexoplay-worker2   <none>           <none>
+pod/streaming-service-5865454b6d-w7dj6   1/1     Running   0          4s      10.244.2.6   nexoplay-worker2   <none>           <none>
+NAME                      ADDRESSTYPE   PORTS   ENDPOINTS                                      AGE
+streaming-service-rcntt   IPv4          8082    10.244.1.3,10.244.2.5,10.244.2.6 + 1 more...   3m15s

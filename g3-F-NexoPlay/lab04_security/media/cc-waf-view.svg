@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1010" font-family="Helvetica, Arial, sans-serif" font-size="14" xmlns:c2pa="http://c2pa.org/manifest">
+  <style>text{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}</style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
+    <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b42318"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#067647"/></marker>
+  </defs>
+  <rect width="1500" height="1010" fill="#fff"/>
+
+  <!-- Untrusted zone -->
+  <rect x="30" y="85" width="1440" height="140" rx="10" fill="#fafafa" stroke="#999" stroke-dasharray="6 5"/>
+  <rect x="120" y="125" width="230" height="70" rx="6" fill="#ecfdf3" stroke="#067647" stroke-width="2"/>
+  <rect x="1050" y="125" width="260" height="70" rx="6" fill="#fef3f2" stroke="#b42318" stroke-width="2"/>
+
+  <!-- public zone -->
+  <rect x="30" y="245" width="1440" height="380" rx="10" fill="#f5f8ff" stroke="#2e5aac" stroke-width="2"/>
+
+  <rect x="70" y="290" width="200" height="70" rx="6" fill="#fff" stroke="#333"/>
+  <rect x="70" y="520" width="200" height="70" rx="6" fill="#fff" stroke="#333"/>
+
+  <!-- API gateway with WAF -->
+  <rect x="330" y="285" width="1110" height="320" rx="8" fill="#fff" stroke="#333" stroke-width="2"/>
+
+  <rect x="350" y="350" width="150" height="80" rx="6" fill="#fff4e5" stroke="#e8590c" stroke-width="2"/>
+
+  <rect x="525" y="350" width="120" height="80" rx="6" fill="#fff" stroke="#333"/>
+
+  <rect x="670" y="345" width="250" height="90" rx="6" fill="#fff4e5" stroke="#e8590c" stroke-width="3"/>
+
+  <rect x="945" y="350" width="140" height="80" rx="6" fill="#fff" stroke="#333"/>
+
+  <rect x="1110" y="350" width="310" height="80" rx="6" fill="#fff" stroke="#333"/>
+
+  <line x1="500" y1="390" x2="523" y2="390" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="645" y1="390" x2="668" y2="390" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="920" y1="390" x2="943" y2="390" stroke="#067647" stroke-width="2.5" marker-end="url(#g)"/>
+  <line x1="1085" y1="390" x2="1108" y2="390" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+
+  <rect x="670" y="470" width="250" height="60" rx="6" fill="#fef3f2" stroke="#b42318" stroke-width="2"/>
+  <line x1="795" y1="435" x2="795" y2="468" stroke="#b42318" stroke-width="2.5" marker-end="url(#r)"/>
+
+  <rect x="350" y="470" width="290" height="115" rx="6" fill="#fff4e5" stroke="#e8590c" stroke-width="2"/>
+  <line x1="668" y1="415" x2="642" y2="490" stroke="#e8590c" stroke-width="1.5" stroke-dasharray="4 3"/>
+
+
+  <!-- client arrows -->
+  <path d="M235,195 L235,240 L425,240 L425,348" fill="none" stroke="#067647" stroke-width="2.5" marker-end="url(#g)"/>
+  <path d="M1180,195 L1180,232 L795,232 L795,343" fill="none" stroke="#b42318" stroke-width="2.5" marker-end="url(#r)"/>
+  <line x1="270" y1="325" x2="328" y2="325" stroke="#333" stroke-width="1.5" marker-end="url(#a)"/>
+
+  <!-- internal-app-zone -->
+  <rect x="30" y="645" width="1440" height="170" rx="10" fill="#f6fef9" stroke="#067647" stroke-width="2"/>
+  <g>
+    <rect x="340" y="690" width="200" height="70" rx="6" fill="#fff" stroke="#333"/>    <rect x="580" y="690" width="200" height="70" rx="6" fill="#fff" stroke="#333"/>    <rect x="820" y="690" width="230" height="70" rx="6" fill="#fff" stroke="#333" stroke-width="2"/>    <rect x="1090" y="690" width="210" height="70" rx="6" fill="#fff" stroke="#333"/>  </g>
+  <path d="M1170,430 L1170,620 L440,620 L440,688" fill="none" stroke="#067647" stroke-width="2" marker-end="url(#g)"/>
+  <path d="M1220,430 L1220,632 L680,632 L680,688" fill="none" stroke="#067647" stroke-width="2" marker-end="url(#g)"/>
+  <path d="M1290,430 L1290,640 L935,640 L935,688" fill="none" stroke="#067647" stroke-width="2.5" marker-end="url(#g)"/>
+  <path d="M1360,430 L1360,650 L1195,650 L1195,688" fill="none" stroke="#067647" stroke-width="2" marker-end="url(#g)"/>
+
+  <!-- restricted-data-zone -->
+  <rect x="30" y="835" width="1440" height="150" rx="10" fill="#fdf4ff" stroke="#9e2a9e" stroke-width="2"/>
+  <g>
+    <rect x="80" y="880" width="170" height="60" rx="20" fill="#fff" stroke="#333"/>    <rect x="280" y="880" width="190" height="60" rx="20" fill="#fff" stroke="#333"/>    <rect x="500" y="880" width="160" height="60" rx="20" fill="#fff" stroke="#333"/>    <rect x="690" y="880" width="160" height="60" rx="20" fill="#fff" stroke="#333"/>    <rect x="880" y="880" width="190" height="60" rx="20" fill="#fff" stroke="#333"/>    <rect x="1100" y="880" width="170" height="60" rx="20" fill="#fff" stroke="#333"/>  </g>
+
+  <g>
+  <text x="30" y="38" font-size="22" font-weight="bold">NexoPlay — C&amp;C View (Lab 4 · Web Application Firewall en el API Gateway)</text>
+  <text x="30" y="62" fill="#555">Elementos nuevos/modificados en naranja. Zonas = redes Docker de compose.yaml. Rojo = tráfico rechazado; verde = tráfico admitido.</text>
+  <text x="45" y="108" font-weight="bold" fill="#555">Red no confiable (host / Internet) — clientes HTTP</text>
+  <text x="235" y="152" text-anchor="middle" font-weight="bold">Usuario legítimo</text>
+  <text x="235" y="172" text-anchor="middle" font-size="12">Navegador (2 req/s)</text>
+  <text x="1180" y="152" text-anchor="middle" font-weight="bold">Cliente abusivo (fuente)</text>
+  <text x="1180" y="172" text-anchor="middle" font-size="12">Una IP, ráfaga de 100 req/s</text>
+  <text x="45" y="268" font-weight="bold" fill="#2e5aac">public-zone  (metadataba_public_zone, bridge con puertos publicados)</text>
+  <text x="170" y="312" text-anchor="middle" font-size="11">&lt;&lt;Web application&gt;&gt; :8080</text>
+  <text x="170" y="335" text-anchor="middle" font-weight="bold">Frontend</text>
+  <text x="170" y="542" text-anchor="middle" font-size="11">&lt;&lt;Service&gt;&gt; :8082</text>
+  <text x="170" y="565" text-anchor="middle" font-weight="bold">Streaming Service</text>
+  <text x="170" y="582" text-anchor="middle" font-size="11" fill="#555">(fuera del alcance del WAF)</text>
+  <text x="345" y="307" font-size="11">&lt;&lt;Orchestration&gt;&gt; :6767 · 1 réplica · cpus=WAF_CPU_CORES, mem_limit=WAF_MEMORY_BUDGET_MB</text>
+  <text x="345" y="328" font-weight="bold" font-size="16">API Gateway (Express 5) — pipeline de middleware</text>
+  <text x="425" y="378" text-anchor="middle" font-weight="bold" font-size="13">Request</text>
+  <text x="425" y="396" text-anchor="middle" font-weight="bold" font-size="13">Metrics</text>
+  <text x="425" y="415" text-anchor="middle" font-size="10">requestMetrics.js</text>
+  <text x="585" y="388" text-anchor="middle" font-weight="bold" font-size="13">CORS</text>
+  <text x="585" y="406" text-anchor="middle" font-size="10">preflight no evade</text>
+  <text x="795" y="368" text-anchor="middle" font-size="11">&lt;&lt;WAF filter&gt;&gt; NUEVO</text>
+  <text x="795" y="390" text-anchor="middle" font-weight="bold">WAF Rate Filter por IP</text>
+  <text x="795" y="408" text-anchor="middle" font-size="10">rateLimiter.js · wafConfig.js</text>
+  <text x="795" y="424" text-anchor="middle" font-size="10">30 req / 10 s · bloqueo 10 s · IP TCP</text>
+  <text x="1015" y="385" text-anchor="middle" font-weight="bold" font-size="13">JWT Auth</text>
+  <text x="1015" y="403" text-anchor="middle" font-size="10">requireAuth /</text>
+  <text x="1015" y="417" text-anchor="middle" font-size="10">optionalAuth</text>
+  <text x="1265" y="378" text-anchor="middle" font-weight="bold" font-size="13">Proxy routes (http-proxy-middleware)</text>
+  <text x="1265" y="398" text-anchor="middle" font-size="11">/auth · /api/videos · /api/recommendations</text>
+  <text x="1265" y="414" text-anchor="middle" font-size="11">/api/interactions</text>
+  <text x="795" y="494" text-anchor="middle" font-weight="bold" fill="#b42318">429 + Retry-After</text>
+  <text x="795" y="513" text-anchor="middle" font-size="11" fill="#b42318">(503 si la tabla de IP está llena)</text>
+  <text x="495" y="492" text-anchor="middle" font-size="11">&lt;&lt;Monitor&gt;&gt; NUEVO</text>
+  <text x="495" y="512" text-anchor="middle" font-weight="bold">Resource Monitor</text>
+  <text x="495" y="530" text-anchor="middle" font-size="10">resourceMonitor.js · CPU/RSS cada 1 s</text>
+  <text x="495" y="548" text-anchor="middle" font-size="10">Logs JSON: WAF_ALERT, WAF_RESOURCE_*</text>
+  <text x="495" y="566" text-anchor="middle" font-size="10">GET /health → waf · resources · requests</text>
+  <text x="250" y="232" font-size="11" fill="#067647">HTTP :6767 (permitido)</text>
+  <text x="900" y="225" font-size="11" fill="#b42318">HTTP :6767 ráfaga (exceso → 429)</text>
+  <text x="275" y="317" font-size="10">&lt;&lt;http&gt;&gt;</text>
+  <text x="45" y="668" font-weight="bold" fill="#067647">internal-app-zone  (metadataba_internal_app_zone, internal: true — sin acceso desde el host)</text>
+  <text x="440" y="712" text-anchor="middle" font-size="11">&lt;&lt;Service&gt;&gt; :8081</text>
+  <text font-size="12" x="440" y="735" text-anchor="middle" font-weight="bold">Auth Service</text>
+  <text x="680" y="712" text-anchor="middle" font-size="11">&lt;&lt;Service&gt;&gt; :8086</text>
+  <text font-size="12" x="680" y="735" text-anchor="middle" font-weight="bold">Processing Service</text>
+  <text x="935" y="712" text-anchor="middle" font-size="11">&lt;&lt;Service&gt;&gt; :8088 · artefacto</text>
+  <text font-size="12" x="935" y="735" text-anchor="middle" font-weight="bold">Recommendation Service</text>
+  <text x="1195" y="712" text-anchor="middle" font-size="11">&lt;&lt;Service&gt;&gt; :8087</text>
+  <text font-size="12" x="1195" y="735" text-anchor="middle" font-weight="bold">Interactions Service</text>
+  <text x="45" y="790" font-size="11" fill="#555">También: brokers RabbitMQ, workers, embeddings-service (sin cambios en este laboratorio)</text>
+  <text x="1310" y="615" font-size="10" fill="#067647">&lt;&lt;http&gt;&gt; solo tráfico admitido</text>
+  <text x="45" y="858" font-weight="bold" fill="#9e2a9e">restricted-data-zone  (metadataba_restricted_data_zone, internal: true)</text>
+  <text text-anchor="middle" font-size="12" x="165" y="915">Users DB (PostgreSQL)</text>
+  <text text-anchor="middle" font-size="12" x="375" y="915">Metadata DB (PostgreSQL)</text>
+  <text text-anchor="middle" font-size="12" x="580" y="915">Videos DB (MinIO)</text>
+  <text text-anchor="middle" font-size="12" x="770" y="915">Qdrant (vectores)</text>
+  <text text-anchor="middle" font-size="12" x="975" y="915">Interactions DB (Mongo)</text>
+  <text text-anchor="middle" font-size="12" x="1185" y="915">Streaming cache (Redis)</text>
+  <text x="1290" y="965" font-size="11" fill="#555">Protegidos indirectamente: menos</text>
+  <text x="1290" y="980" font-size="11" fill="#555">carga abusiva llega a las BD</text>
+  </g>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYToxNDY1NzcwMC1mMzVhLTRiNTUtYmMyMi1hZjQxYzJhNmYyMGIAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaLvwjW5tIWzJ+hhed3Z9iikAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDowOWE1MjgyNC0yOTEyLTQ4ZjYtOGNkYS04NTIzN2IzYTJkNWFscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNopGIBbTiWVTWK9tPz1Q4hRgAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggKZ/4FsdeUsXkVavespfdAW+Z0D9MyrHmFE31QNkOwbWkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaGc8RVDOQ4mnoP4DHrgX6UoAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIGeAPmZAbnqNUTud+XmtjMRxxsIsqsR9Y+MboO9tM3ocZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GSuAZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjE0NjU3NzAwLWYzNWEtNGI1NS1iYzIyLWFmNDFjMmE2ZjIwYi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjkxNWMzODBhLTI1YjgtNGI3YS04Y2Y1LTZmNzIxMGQ2NzU1NXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCApn/gWx15SxeRVq96yl90Bb5nQP0zKseYUTfVA2Q7BtaJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggUUUE7t9VaP602Ml46AGusnptOoRc6w41CkMrVemj/CqiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggc7nVX4Fn6oT/B/090HuA9teS7zHjV0/yBRHUtOPE5350Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQGOWxVYq5LkWijJOA+HJswd4CLICORGee4/53Dgryu0CkSSjuL5fF5i1FOliqr6AAnUvdCi6+FF8IFDFmARdPXg=</c2pa:manifest></metadata></svg>

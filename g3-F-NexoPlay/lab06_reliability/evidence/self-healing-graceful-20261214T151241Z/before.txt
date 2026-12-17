@@ -1,0 +1,16 @@
+NAME                                READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES                             SELECTOR
+deployment.apps/streaming-service   2/2     2            2           40s   streaming    nexoplay/streaming-service:lab06   app=streaming-service
+
+NAME                                           DESIRED   CURRENT   READY   AGE   CONTAINERS   IMAGES                             SELECTOR
+replicaset.apps/streaming-service-5865454b6d   2         2         2       40s   streaming    nexoplay/streaming-service:lab06   app=streaming-service,pod-template-hash=5865454b6d
+
+NAME                                     READY   STATUS        RESTARTS   AGE   IP           NODE               NOMINATED NODE   READINESS GATES
+pod/probe                                1/1     Terminating   0          32s   10.244.1.4   nexoplay-worker    <none>           <none>
+pod/streaming-service-5865454b6d-2snxf   1/1     Running       0          40s   10.244.2.2   nexoplay-worker2   <none>           <none>
+pod/streaming-service-5865454b6d-l2dmp   1/1     Running       0          40s   10.244.1.3   nexoplay-worker    <none>           <none>
+
+NAME                        TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)   AGE   SELECTOR
+service/streaming-service   ClusterIP   10.96.118.15   <none>        80/TCP    40s   app=streaming-service
+
+NAME                                                     ADDRESSTYPE   PORTS   ENDPOINTS               AGE
+endpointslice.discovery.k8s.io/streaming-service-rcntt   IPv4          8082    10.244.2.2,10.244.1.3   40s

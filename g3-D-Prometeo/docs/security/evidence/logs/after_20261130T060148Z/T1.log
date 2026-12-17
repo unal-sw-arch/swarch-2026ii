@@ -1,0 +1,9 @@
+# T1 — catalog → base prometeo_operation (credencial de catalog)
+# fecha: 2026-11-30T06:01:53Z  modo: after
+# origen: namespace de red del servicio 'catalog'  usuario: prometeo_catalog_service  base: prometeo_operation
+# comando: PGPASSWORD=**** psql "host=postgres port=5432 dbname=prometeo_operation user=prometeo_catalog_service sslmode=verify-full sslrootcert=/ca.crt connect_timeout=5" -tA -c 'SELECT 1'  (x5, dentro de un contenedor con --network container:<catalog>)
+ATTEMPT 1 rc=2 class=PERM_DENIED t=0.044 detail=psql: error: connection to server at "postgres" (172.20.0.2), port 5432 failed: FATAL:  permission denied for database "prometeo_operation"
+ATTEMPT 2 rc=2 class=PERM_DENIED t=0.042 detail=psql: error: connection to server at "postgres" (172.20.0.2), port 5432 failed: FATAL:  permission denied for database "prometeo_operation"
+ATTEMPT 3 rc=2 class=PERM_DENIED t=0.043 detail=psql: error: connection to server at "postgres" (172.20.0.2), port 5432 failed: FATAL:  permission denied for database "prometeo_operation"
+ATTEMPT 4 rc=2 class=PERM_DENIED t=0.043 detail=psql: error: connection to server at "postgres" (172.20.0.2), port 5432 failed: FATAL:  permission denied for database "prometeo_operation"
+ATTEMPT 5 rc=2 class=PERM_DENIED t=0.041 detail=psql: error: connection to server at "postgres" (172.20.0.2), port 5432 failed: FATAL:  permission denied for database "prometeo_operation"

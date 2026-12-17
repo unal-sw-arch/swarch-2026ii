@@ -1,0 +1,8 @@
+11m         Normal    Started             pod/bd-pedidos-b                          Started container postgres
+11m         Warning   Unhealthy           pod/bd-pedidos-b                          Readiness probe failed: dial tcp 10.1.0.46:5432: connect: connection refused
+4m48s       Normal    Killing             pod/bd-pedidos-a                          Stopping container postgres
+4m36s       Warning   Unhealthy           pod/gestor-pedidos-7b695cbb-h7gkp         Readiness probe failed: Get "http://10.1.0.41:8004/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+4m16s       Normal    Killing             pod/gestor-pedidos-7b695cbb-h7gkp         Container gestor-pedidos failed liveness probe, will be restarted
+4m          Normal    Pulled              pod/gestor-pedidos-7b695cbb-h7gkp         Container image "buffit/gestor-pedidos:lab6" already present on machine
+3m59s       Normal    Created             pod/gestor-pedidos-7b695cbb-h7gkp         Created container: gestor-pedidos
+3m55s       Normal    Started             pod/gestor-pedidos-7b695cbb-h7gkp         Started container gestor-pedidos

@@ -1,0 +1,734 @@
+timeStamp,elapsed,label,responseCode,responseMessage,threadName,dataType,success,failureMessage,bytes,sentBytes,grpThreads,allThreads,URL,Latency,IdleTime,Connect
+1796737826241,125,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,4,http://gateway:8000/events/,121,0,84
+1796737827423,27,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,6,http://gateway:8000/events/,27,0,0
+1796737827259,36,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,4,5,http://gateway:8000/events/1/subscribe/,36,0,4
+1796737827724,28,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,5,6,http://gateway:8000/events/1/subscribe/,28,0,2
+1796737827275,34,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,4,5,http://gateway:8000/events/1/subscribe/,34,0,1
+1796737827275,35,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,4,5,http://gateway:8000/events/1/subscribe/,35,0,1
+1796737828788,32,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,7,8,http://gateway:8000/events/1/subscribe/,32,0,0
+1796737828782,38,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,7,8,http://gateway:8000/events/1/subscribe/,38,0,1
+1796737828782,44,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,8,http://gateway:8000/events/,44,0,0
+1796737828800,37,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,7,8,http://gateway:8000/events/1/subscribe/,37,0,0
+1796737828800,40,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,7,8,http://gateway:8000/events/1/subscribe/,40,0,0
+1796737828800,41,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,7,8,http://gateway:8000/events/1/subscribe/,41,0,0
+1796737829017,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,7,8,http://gateway:8000/events/1/subscribe/,18,0,1
+1796737829684,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,8,9,http://gateway:8000/events/1/subscribe/,19,0,1
+1796737829777,40,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,9,http://gateway:8000/events/,40,0,0
+1796737829772,48,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,8,9,http://gateway:8000/events/1/subscribe/,48,0,0
+1796737829772,48,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,8,9,http://gateway:8000/events/1/subscribe/,48,0,0
+1796737829792,34,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,8,9,http://gateway:8000/events/1/subscribe/,34,0,0
+1796737829790,40,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,8,9,http://gateway:8000/events/1/subscribe/,40,0,0
+1796737829792,38,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,8,9,http://gateway:8000/events/1/subscribe/,38,0,0
+1796737829987,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,8,9,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737830351,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,9,10,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737830655,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,9,10,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737830773,25,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,10,11,http://gateway:8000/events/1/subscribe/,25,0,0
+1796737830769,35,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,11,http://gateway:8000/events/,34,0,0
+1796737830772,38,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,10,11,http://gateway:8000/events/1/subscribe/,38,0,0
+1796737830778,33,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,10,11,http://gateway:8000/events/1/subscribe/,33,0,0
+1796737830782,33,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,10,11,http://gateway:8000/events/1/subscribe/,33,0,0
+1796737830782,34,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,10,11,http://gateway:8000/events/1/subscribe/,34,0,0
+1796737830961,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,10,11,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737831018,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,10,11,http://gateway:8000/events/1/subscribe/,20,0,1
+1796737831322,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,10,11,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737831625,28,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,11,12,http://gateway:8000/events/1/subscribe/,28,0,0
+1796737831686,23,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,11,12,http://gateway:8000/events/1/subscribe/,23,0,1
+1796737831755,48,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,12,http://gateway:8000/events/,48,0,0
+1796737831750,54,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,11,12,http://gateway:8000/events/1/subscribe/,54,0,0
+1796737831763,51,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,11,12,http://gateway:8000/events/1/subscribe/,50,0,0
+1796737831763,56,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,11,12,http://gateway:8000/events/1/subscribe/,56,0,0
+1796737831767,55,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,11,12,http://gateway:8000/events/1/subscribe/,55,0,0
+1796737831767,75,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,11,12,http://gateway:8000/events/1/subscribe/,75,0,0
+1796737831932,24,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,11,12,http://gateway:8000/events/1/subscribe/,24,0,0
+1796737831991,27,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,11,12,http://gateway:8000/events/1/subscribe/,27,0,0
+1796737832293,28,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,12,13,http://gateway:8000/events/1/subscribe/,28,0,0
+1796737832353,25,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,12,13,http://gateway:8000/events/1/subscribe/,25,0,1
+1796737832606,28,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,12,13,http://gateway:8000/events/1/subscribe/,27,0,0
+1796737832661,78,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,13,14,http://gateway:8000/events/1/subscribe/,78,0,0
+1796737832756,58,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,13,14,http://gateway:8000/events/1/subscribe/,58,0,0
+1796737832755,85,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,14,http://gateway:8000/events/,84,0,0
+1796737832765,85,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,13,14,http://gateway:8000/events/1/subscribe/,85,0,0
+1796737832772,78,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,13,14,http://gateway:8000/events/1/subscribe/,78,0,0
+1796737832774,78,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,13,14,http://gateway:8000/events/1/subscribe/,78,0,0
+1796737832794,58,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,13,14,http://gateway:8000/events/1/subscribe/,58,0,0
+1796737832908,27,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,13,14,http://gateway:8000/events/1/subscribe/,27,0,0
+1796737832970,24,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,13,14,http://gateway:8000/events/1/subscribe/,24,0,0
+1796737833022,66,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,13,14,http://gateway:8000/events/1/subscribe/,66,0,1
+1796737833274,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,13,14,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737833330,27,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,13,14,http://gateway:8000/events/1/subscribe/,27,0,0
+1796737833587,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,14,15,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737833691,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,14,15,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737833687,25,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,14,15,http://gateway:8000/events/1/subscribe/,25,0,0
+1796737833769,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,14,15,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737833805,45,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,14,15,http://gateway:8000/events/1/subscribe/,45,0,0
+1796737833802,53,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,14,15,http://gateway:8000/events/1/subscribe/,52,0,0
+1796737833804,55,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,14,15,http://gateway:8000/events/1/subscribe/,55,0,0
+1796737833802,57,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,14,15,http://gateway:8000/events/1/subscribe/,57,0,0
+1796737833791,92,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,15,http://gateway:8000/events/,92,0,0
+1796737833888,67,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,14,15,http://gateway:8000/events/1/subscribe/,66,0,0
+1796737833946,24,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,14,15,http://gateway:8000/events/1/subscribe/,24,0,0
+1796737834041,23,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,14,15,http://gateway:8000/events/1/subscribe/,23,0,0
+1796737834247,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737834310,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737834355,64,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,63,0,1
+1796737834557,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737834664,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737834664,2,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-13,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,2,0,0
+1796737834742,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737834807,25,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,25,0,0
+1796737834803,29,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,29,0,0
+1796737834811,27,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,27,0,0
+1796737834811,33,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,33,0,0
+1796737834834,65,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,65,0,0
+1796737834923,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737834907,60,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,60,0,0
+1796737835016,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,22,0,0
+1796737835020,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,1
+1796737835219,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,22,0,0
+1796737835282,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737835370,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737835527,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737835634,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737835659,2,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-13,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,2,0,0
+1796737835712,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,22,0,0
+1796737835784,2,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-1,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,2,0,0
+1796737835790,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-4,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737835796,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-3,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737835784,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737835850,19,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,19,0,0
+1796737835918,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737835895,59,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,59,0,0
+1796737835990,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737835990,64,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,64,0,0
+1796737836193,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737836251,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737836340,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737836498,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737836604,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737836613,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737836685,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737836756,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-5,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737836744,23,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,23,0,0
+1796737836749,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737836738,60,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,60,0,0
+1796737836820,58,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,58,0,0
+1796737836906,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737836889,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737836962,60,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,60,0,0
+1796737837006,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737837162,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737837221,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737837310,24,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,24,0,0
+1796737837467,24,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,24,0,0
+1796737837581,3,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-13,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,3,0,0
+1796737837574,32,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,32,0,0
+1796737837654,28,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,27,0,0
+1796737837718,2,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-4,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,2,0,0
+1796737837718,27,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,27,0,0
+1796737837709,66,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,66,0,0
+1796737837750,65,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,65,0,0
+1796737837830,28,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,28,0,0
+1796737837902,29,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,29,0,0
+1796737837876,71,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,71,0,0
+1796737837975,32,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,32,0,0
+1796737837974,77,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,77,0,0
+1796737838133,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,22,0,0
+1796737838192,24,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,24,0,0
+1796737838286,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737838443,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737838537,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737838558,65,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,64,0,0
+1796737838672,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737838699,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-3,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737838634,68,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,68,0,0
+1796737838727,60,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,60,0,0
+1796737838767,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737838810,64,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,64,0,0
+1796737838899,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737838883,59,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,59,0,0
+1796737838958,60,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,60,0,0
+1796737839003,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737839107,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737839169,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737839256,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737839413,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737839507,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737839574,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737839654,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-2,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737839644,23,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,23,0,0
+1796737839654,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737839738,26,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,26,0,0
+1796737839738,28,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,28,0,0
+1796737839825,19,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,19,0,0
+1796737839894,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737839868,62,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,62,0,0
+1796737839972,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737839969,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,22,0,0
+1796737840075,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737840137,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737840225,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737840383,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737840477,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737840544,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737840618,2,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-4,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,2,0,0
+1796737840607,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737840626,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-3,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737840717,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737840715,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,22,0,0
+1796737840795,20,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,20,0,0
+1796737840863,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737840882,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737840942,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737840941,65,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,65,0,0
+1796737841045,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737841107,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737841194,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737841352,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737841447,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737841513,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737841579,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-3,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,0,0,0
+1796737841571,64,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,64,0,0
+1796737841576,62,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,62,0,0
+1796737841688,2,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-1,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,2,0,0
+1796737841688,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737841766,19,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,19,0,0
+1796737841833,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737841894,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737841957,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737841915,63,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,63,0,0
+1796737842016,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737842076,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737842164,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737842321,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737842416,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737842482,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737842532,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737842589,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737842586,24,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,24,0,0
+1796737842660,2,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-5,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737842641,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737842737,65,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,65,0,0
+1796737842802,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737842863,71,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,71,0,0
+1796737842926,25,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,25,0,0
+1796737842929,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737842984,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737843044,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737843132,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737843289,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737843384,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737843449,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737843500,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737843561,2,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-4,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,2,0,0
+1796737843561,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737843653,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737843613,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737843753,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,18,0,0
+1796737843814,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737843885,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737843902,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-12,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737843902,60,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,60,0,0
+1796737843954,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737844013,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737844100,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737844257,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737844351,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737844417,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737844470,60,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,60,0,0
+1796737844514,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737844530,64,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,64,0,0
+1796737844625,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737844621,65,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,65,0,0
+1796737844722,66,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,66,0,0
+1796737844784,66,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,66,0,0
+1796737844854,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-9,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737844854,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737844922,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737844913,62,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,62,0,0
+1796737844981,65,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,65,0,0
+1796737845068,58,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,58,0,0
+1796737845225,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737845320,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737845388,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737845483,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737845482,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,22,0,0
+1796737845545,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737845597,63,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,63,0,0
+1796737845638,24,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,24,0,0
+1796737845739,20,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,20,0,0
+1796737845802,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,22,0,0
+1796737845807,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737845866,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737845893,2,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-8,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,2,0,0
+1796737845926,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737845997,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737846077,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737846193,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737846292,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737846357,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737846454,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-4,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737846454,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737846513,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737846612,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737846611,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737846709,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,18,0,0
+1796737846776,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737846775,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,22,0,0
+1796737846836,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737846846,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737846897,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737846967,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737847047,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737847162,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737847261,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737847326,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737847407,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737847424,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-3,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737847481,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737847583,2,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-5,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,2,0,0
+1796737847583,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737847677,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,18,0,0
+1796737847748,23,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,23,0,0
+1796737847748,23,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,23,0,0
+1796737847807,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737847815,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737847865,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737847936,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737848016,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737848130,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737848229,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737848294,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,22,0,0
+1796737848376,27,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,27,0,0
+1796737848375,30,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,30,0,0
+1796737848449,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737848552,2,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-1,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,2,0,0
+1796737848536,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737848646,23,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,23,0,0
+1796737848723,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-6,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737848722,23,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,23,0,0
+1796737848786,23,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,23,0,0
+1796737848777,68,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,68,0,0
+1796737848834,67,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,67,0,0
+1796737848906,23,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,23,0,0
+1796737848983,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737849102,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737849200,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737849268,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737849354,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737849356,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737849420,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737849509,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737849505,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,22,0,0
+1796737849620,17,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,17,0,0
+1796737849675,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737849696,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-9,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737849760,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737849797,60,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,60,0,0
+1796737849852,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737849880,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737849955,58,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,58,0,0
+1796737850069,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737850168,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737850236,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737850325,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-4,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737850325,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737850387,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737850478,23,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,23,0,0
+1796737850478,23,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,23,0,0
+1796737850588,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,18,0,0
+1796737850643,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737850648,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737850727,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737850808,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737850821,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737850891,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737850963,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737851037,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737851136,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737851207,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737851293,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-3,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737851276,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737851355,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737851451,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-1,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737851451,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737851556,24,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,24,0,0
+1796737851615,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737851615,69,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,69,0,0
+1796737851695,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737851788,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737851778,62,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,62,0,0
+1796737851860,60,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,60,0,0
+1796737851931,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737852005,59,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,59,0,0
+1796737852104,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737852174,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737852245,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737852248,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737852324,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737852403,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737852419,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-5,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737852531,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,18,0,0
+1796737852587,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737852635,57,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,57,0,0
+1796737852707,65,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,65,0,0
+1796737852758,23,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,23,0,0
+1796737852791,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737852871,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737852943,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737853015,57,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,57,0,0
+1796737853073,59,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,59,0,0
+1796737853142,58,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,58,0,0
+1796737853216,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-4,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737853216,60,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,60,0,0
+1796737853291,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737853371,30,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,30,0,0
+1796737853371,69,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,69,0,0
+1796737853499,19,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,19,0,0
+1796737853555,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737853643,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737853723,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737853733,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737853803,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737853884,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737853973,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,22,0,0
+1796737854023,65,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,65,0,0
+1796737854083,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737854151,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737854168,64,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,64,0,0
+1796737854227,23,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,23,0,0
+1796737854303,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737854352,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-5,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737854391,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737854470,19,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,19,0,0
+1796737854524,60,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,60,0,0
+1796737854612,60,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,60,0,0
+1796737854702,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-15,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737854694,58,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,58,0,0
+1796737854772,64,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,64,0,0
+1796737854853,59,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,59,0,0
+1796737854946,58,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,58,0,0
+1796737855051,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737855038,62,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,62,0,0
+1796737855119,57,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,57,0,0
+1796737855201,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737855183,57,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,57,0,0
+1796737855304,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737855272,64,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,64,0,0
+1796737855362,62,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,62,0,0
+1796737855439,62,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,62,0,0
+1796737855535,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737855654,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737855623,65,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,65,0,0
+1796737855703,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737855787,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737855863,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737855955,57,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,57,0,0
+1796737856020,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-13,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737856051,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737856127,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737856191,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737856169,59,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,59,0,0
+1796737856273,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737856287,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737856375,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737856451,19,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,19,0,0
+1796737856547,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737856623,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737856639,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737856715,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737856800,60,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,60,0,0
+1796737856875,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737856972,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737857018,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-7,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737856963,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737857095,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737857159,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737857179,57,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,57,0,0
+1796737857254,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-2,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737857241,59,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,59,0,0
+1796737857343,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737857421,17,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,17,0,0
+1796737857516,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737857594,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737857651,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737857727,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737857811,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737857887,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737857940,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737857975,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737857970,62,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,62,0,0
+1796737858064,60,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,60,0,0
+1796737858127,62,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,62,0,0
+1796737858206,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737858187,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737858251,57,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,57,0,0
+1796737858310,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-1,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737858389,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,18,0,0
+1796737858483,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737858562,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737858618,23,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,23,0,0
+1796737858695,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,22,0,0
+1796737858778,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737858856,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737858909,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737858983,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737858943,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737859075,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737859140,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737859199,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737859174,62,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,62,0,0
+1796737859262,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737859259,69,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,69,0,0
+1796737859358,70,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,70,0,0
+1796737859451,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-9,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737859530,23,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,23,0,0
+1796737859592,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737859669,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737859747,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737859824,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737859877,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737859950,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737859955,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737860045,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737860110,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737860170,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737860187,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737860233,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737860279,62,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,62,0,0
+1796737860379,21,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,21,0,0
+1796737860404,64,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,64,0,0
+1796737860504,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-15,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737860564,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737860642,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737860716,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737860794,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737860846,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737860924,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-14,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737860922,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737861016,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737861078,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737861139,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737861199,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,22,0,0
+1796737861200,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,22,0,0
+1796737861292,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737861351,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,18,0,0
+1796737861419,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737861456,64,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,64,0,0
+1796737861532,60,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,60,0,0
+1796737861609,63,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,63,0,0
+1796737861684,64,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,64,0,0
+1796737861762,62,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,62,0,0
+1796737861815,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737861890,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-7,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737861876,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737861988,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737862048,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737862108,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737862172,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-1,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737862171,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737862260,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737862319,19,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,19,0,0
+1796737862388,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737862471,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737862544,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737862623,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737862699,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737862775,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737862783,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737862842,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,22,0,0
+1796737862845,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737862956,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737863017,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737863077,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737863142,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-2,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737863124,60,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,60,0,0
+1796737863228,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737863288,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,18,0,0
+1796737863355,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737863439,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737863512,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737863591,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737863666,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737863752,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-13,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737863745,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737863815,23,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,23,0,0
+1796737863815,24,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,24,0,0
+1796737863925,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737863985,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737864045,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737864135,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737864094,62,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,62,0,0
+1796737864195,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737864257,17,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,17,0,0
+1796737864324,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737864408,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737864479,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737864558,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737864635,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737864713,2,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-11,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,2,0,0
+1796737864704,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737864789,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-7,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737864789,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737864895,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737864954,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737865013,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737865103,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737865106,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737865163,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737865225,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,18,0,0
+1796737865292,15,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,15,0,0
+1796737865377,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737865447,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737865528,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737865602,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737865666,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,22,0,0
+1796737865672,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737865742,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737865758,2,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-14,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,2,0,0
+1796737865864,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737865923,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737865981,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737866073,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-2,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737866072,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737866131,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737866193,17,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,17,0,0
+1796737866258,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737866345,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737866415,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737866496,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737866570,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737866639,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,22,0,0
+1796737866642,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737866711,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,22,0,0
+1796737866711,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737866832,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737866893,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737866951,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737867025,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737867040,2,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-1,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,2,0,0
+1796737867098,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737867161,19,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,19,0,0
+1796737867229,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737867313,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737867383,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737867463,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737867538,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737867612,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-11,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737867612,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737867683,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737867683,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,22,0,0
+1796737867799,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737867860,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737867918,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737867992,40,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,40,0,0
+1796737867993,51,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,51,0,0
+1796737868068,60,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,60,0,0
+1796737868130,58,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,58,0,0
+1796737868197,59,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,59,0,0
+1796737868282,58,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,58,0,0
+1796737868351,61,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,61,0,0
+1796737868432,68,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,68,0,0
+1796737868508,64,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,64,0,0
+1796737868580,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-13,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737868564,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737868655,2,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-14,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,2,0,0
+1796737868655,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737868766,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737868828,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737868885,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737868982,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737868995,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737869079,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737869139,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,18,0,0
+1796737869207,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737869291,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737869363,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737869451,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737869523,24,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,24,0,0
+1796737869533,24,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,24,0,0
+1796737869532,25,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,25,0,0
+1796737869609,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737869626,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-7,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737869736,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737869797,21,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,21,0,0
+1796737869853,24,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,24,0,0
+1796737869962,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-1,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737869953,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737870046,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,22,0,0
+1796737870107,21,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,21,0,0
+1796737870179,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737870258,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737870330,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737870419,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737870508,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-13,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737870498,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737870508,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737870576,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737870578,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737870703,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737870769,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737870828,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737870915,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737870924,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737871020,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737871080,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,18,0,0
+1796737871150,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737871230,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737871300,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737871388,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737871470,2,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-12,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,2,0,0
+1796737871460,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737871477,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-11,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737871549,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737871548,22,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,22,0,0
+1796737871672,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737871737,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737871798,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737871885,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737871893,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737871987,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737872049,16,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,16,0,0
+1796737872118,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737872198,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737872268,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737872358,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737872428,2,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-11,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,2,0,0
+1796737872423,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737872428,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737872520,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-14,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737872519,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737872649,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737872705,18,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,18,0,0
+1796737872765,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737872853,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737872860,15,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-2,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,15,0,0
+1796737872954,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737873016,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,16,http://gateway:8000/events/,18,0,0
+1796737873085,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737873166,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737873236,15,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,15,0,0
+1796737873325,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737873396,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-13,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737873381,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737873394,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-12,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737873471,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737873486,59,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,59,0,0
+1796737873617,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737873674,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737873733,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,15,16,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737873826,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-2,text,true,,285,270,15,16,http://gateway:8000/events/1/subscribe/,1,0,0
+1796737873821,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-1,text,false,,222,270,14,15,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737873922,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-5,text,false,,222,270,13,14,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737873984,18,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,13,http://gateway:8000/events/,18,0,0
+1796737874052,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-9,text,false,,222,270,12,12,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737874134,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-15,text,false,,222,270,11,11,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737874202,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-6,text,false,,222,270,10,10,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737874292,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-8,text,false,,222,270,9,9,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737874361,1,POST subscribe,429,Too Many Requests,Subscriptions - target 30 per second 1-12,text,true,,285,270,8,8,http://gateway:8000/events/1/subscribe/,0,0,0
+1796737874347,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-13,text,false,,222,270,7,7,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737874348,20,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-11,text,false,,222,270,7,7,http://gateway:8000/events/1/subscribe/,20,0,0
+1796737874439,19,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-14,text,false,,222,270,5,5,http://gateway:8000/events/1/subscribe/,19,0,0
+1796737874496,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-7,text,false,,222,270,4,4,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737874584,16,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-10,text,false,,222,270,3,3,http://gateway:8000/events/1/subscribe/,16,0,0
+1796737874640,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-4,text,false,,222,270,2,2,http://gateway:8000/events/1/subscribe/,17,0,0
+1796737874700,17,POST subscribe,400,Unexpected status code: 400,Subscriptions - target 30 per second 1-3,text,false,,222,270,1,1,http://gateway:8000/events/1/subscribe/,17,0,0

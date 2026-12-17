@@ -1,0 +1,220 @@
+# Part B: Catalog DB with a warm spare (passive redundancy).
+# catalog-db-a starts as the active database; catalog-db-b is a streaming-replication standby
+# on another host that does not receive client traffic until the monitor promotes it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-db
+  namespace: kanasta
+spec:
+  # Only the pod labeled active=true (set by the monitor) receives connections.
+  selector:
+    app: catalog-db
+    active: "true"
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-db-a
+  namespace: kanasta
+spec:
+  clusterIP: None
+  selector:
+    app: catalog-db
+    member: a
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: catalog-db-a
+  namespace: kanasta
+spec:
+  serviceName: catalog-db-a
+  replicas: 1
+  selector:
+    matchLabels:
+      app: catalog-db
+      member: a
+  template:
+    metadata:
+      labels:
+        app: catalog-db
+        member: a
+    spec:
+      nodeSelector:
+        kanasta/db: a
+      initContainers:
+        # Copies the active database and configures streaming replication (only for the standby, only once).
+        - name: clone
+          image: postgres:16-alpine
+          command:
+            - sh
+            - -c
+            - |
+              if [ -z "$PEER" ] || [ -s "$PGDATA/PG_VERSION" ]; then exit 0; fi
+              until pg_isready -h "$PEER" -U "$POSTGRES_USER" -d catalog; do sleep 2; done
+              PGPASSWORD="$REPLICATION_PASSWORD" pg_basebackup -d "host=$PEER user=replicator application_name=$SLOT" -D "$PGDATA" -R -X stream -C -S "$SLOT"
+              chown -R postgres:postgres "$PGDATA" && chmod 700 "$PGDATA"
+          env: &env
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef: {name: catalog-db-credentials, key: user}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: catalog-db-credentials, key: password}
+            - name: REPLICATION_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: catalog-db-credentials, key: replication-password}
+            - name: POSTGRES_DB
+              value: catalog
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            - name: PEER
+              value: ""
+            - name: SLOT
+              value: standby_a
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          args: ["-c", "max_connections=200", "-c", "wal_level=replica", "-c", "hot_standby=on"]
+          env: *env
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d catalog"]
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+      volumes:
+        - name: init
+          configMap:
+            name: catalog-db-init
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-db-b
+  namespace: kanasta
+spec:
+  clusterIP: None
+  selector:
+    app: catalog-db
+    member: b
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: catalog-db-b
+  namespace: kanasta
+spec:
+  serviceName: catalog-db-b
+  replicas: 1
+  selector:
+    matchLabels:
+      app: catalog-db
+      member: b
+  template:
+    metadata:
+      labels:
+        app: catalog-db
+        member: b
+    spec:
+      nodeSelector:
+        kanasta/db: b
+      initContainers:
+        # Copies the active database and configures streaming replication (only for the standby, only once).
+        - name: clone
+          image: postgres:16-alpine
+          command:
+            - sh
+            - -c
+            - |
+              if [ -z "$PEER" ] || [ -s "$PGDATA/PG_VERSION" ]; then exit 0; fi
+              until pg_isready -h "$PEER" -U "$POSTGRES_USER" -d catalog; do sleep 2; done
+              PGPASSWORD="$REPLICATION_PASSWORD" pg_basebackup -d "host=$PEER user=replicator application_name=$SLOT" -D "$PGDATA" -R -X stream -C -S "$SLOT"
+              chown -R postgres:postgres "$PGDATA" && chmod 700 "$PGDATA"
+          env: &env
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef: {name: catalog-db-credentials, key: user}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: catalog-db-credentials, key: password}
+            - name: REPLICATION_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: catalog-db-credentials, key: replication-password}
+            - name: POSTGRES_DB
+              value: catalog
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            - name: PEER
+              value: "catalog-db-a-0.catalog-db-a"
+            - name: SLOT
+              value: standby_b
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          args: ["-c", "max_connections=200", "-c", "wal_level=replica", "-c", "hot_standby=on"]
+          env: *env
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d catalog"]
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+      volumes:
+        - name: init
+          configMap:
+            name: catalog-db-init
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

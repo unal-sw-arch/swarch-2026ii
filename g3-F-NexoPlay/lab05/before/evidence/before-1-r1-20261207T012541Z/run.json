@@ -1,0 +1,64 @@
+﻿{
+    "architecture":  "baseline",
+    "baseline_commit":  "c4a912d48f05ee4ad9e0e95e9663f9c5065e74f4",
+    "feature_head":  "8aa4437fac5e2abd79676a2cdb0c308d4f47a93f",
+    "working_tree_status":  [
+                                " M README.md"
+                            ],
+    "created_utc":  "2026-12-07T01:25:55.2089591Z",
+    "video_id":  "a6d084af-b091-4c9c-91c5-884ffd314260",
+    "users":  1,
+    "ramp_seconds":  60,
+    "steady_seconds":  300,
+    "base_url":  "http://host.docker.internal:8082",
+    "cache_condition":  "Redis playlists warm via inspector/preflight; OS/MinIO cache uncontrolled",
+    "functional_only":  false,
+    "generator":  "nexoplay-lab05-jmeter:local, 2 CPUs, 3 GiB; same limits for every architecture",
+    "plan_files":  [
+                       {
+                           "file":  "after-segment.groovy",
+                           "sha256":  "D180C8B49A9C1910A15C886923993BDE7075B9095F5D0AB694EBB88D093374BA"
+                       },
+                       {
+                           "file":  "Dockerfile",
+                           "sha256":  "6283DC851F62B044ED303451D5E5DE07F128D0A934D33F40756F924B8596F01E"
+                       },
+                       {
+                           "file":  "Hls.groovy",
+                           "sha256":  "A0B620EDD5DEF75887344CC29CBADF6D473F3E3BDEF128810ED4D37FB9E91480"
+                       },
+                       {
+                           "file":  "lab05.properties",
+                           "sha256":  "6257559BB451D2B96319E4DFC821FA0E70E11430AC887F490359D83D869DF9E0"
+                       },
+                       {
+                           "file":  "parse-master.groovy",
+                           "sha256":  "3CE62377682F0C58FDF46A0EAE0C905C84A574DE7D4C2214290228E5F276A024"
+                       },
+                       {
+                           "file":  "parse-media.groovy",
+                           "sha256":  "70246F2F347648687D6395D1F0CFDA77C36570A6930364EB1361F8B509445DFB"
+                       },
+                       {
+                           "file":  "preflight.groovy",
+                           "sha256":  "FDCEDC950F829BED4D2BD4B65E2C3218BD73C89D7CAC3523431FFD1B338B34EE"
+                       },
+                       {
+                           "file":  "prepare.groovy",
+                           "sha256":  "56FE323C456F3B23C028CA2B242D46749433B3A1FB804C03950FF2E5B98E4801"
+                       },
+                       {
+                           "file":  "record-sample.groovy",
+                           "sha256":  "531CC79A9CC6AC74D2BB86BA0CF6391371052445F280D74F3FE64ECF60992AB3"
+                       },
+                       {
+                           "file":  "select-segment.groovy",
+                           "sha256":  "427067FEC2E7D9D97E12A5B5A4F9CDED893068E685B5FED8D97F0D30E790072A"
+                       },
+                       {
+                           "file":  "streaming-playback.jmx",
+                           "sha256":  "ED6E4898335C92AEC62B93B871EAB024AE7E345B6523FFE24599F89C2A2DB27F"
+                       }
+                   ],
+    "note":  "Capture deployment image IDs, effective limits, Docker host resources and dependency metrics alongside this manifest. Architecture is an operator-supplied label, not automatic topology detection."
+}

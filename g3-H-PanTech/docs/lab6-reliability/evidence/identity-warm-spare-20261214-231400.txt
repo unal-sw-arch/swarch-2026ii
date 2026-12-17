@@ -1,0 +1,73 @@
+2026-12-14T23:14:00.9340929-05:00 pre_fault_active=identity-active-5799f45b8b-rhfgq active_ip=10.244.0.22 standby=identity-standby-775f975d48-czd8x standby_ip=10.244.0.20 standby_ready=True service_endpoints=10.244.0.22
+2026-12-14T23:14:04.3103013-05:00 pre_fault_registration_http=201 user_id=ed2a76e6-32be-4ebb-9872-8338aab85750 access_token_saved_in_memory=true refresh_token_saved_in_memory=true
+[2026-12-15T04:14:04.771Z] Inicio de prueba de failover (warm spare).
+[2026-12-15T04:14:04.781Z] Namespace=default Service=identity-service Active=identity-active Standby=identity-standby
+[2026-12-15T04:14:04.782Z] Estado antes de la falla:
+NAME                               READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS         IMAGES                          SELECTOR
+deployment.apps/identity-active    1/1     1            1           7m28s   identity-service   pantech-identity-service:lab6   app=identity,role=active
+deployment.apps/identity-standby   1/1     1            1           7m28s   identity-service   pantech-identity-service:lab6   app=identity,role=standby
+
+NAME                                    READY   STATUS    RESTARTS   AGE     IP            NODE                           NOMINATED NODE   READINESS GATES
+pod/identity-active-5799f45b8b-rhfgq    1/1     Running   0          113s    10.244.0.22   swarch-cluster-control-plane   <none>           <none>
+pod/identity-standby-775f975d48-czd8x   1/1     Running   0          7m28s   10.244.0.20   swarch-cluster-control-plane   <none>           <none>
+
+NAME                       TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE     SELECTOR
+service/identity-service   ClusterIP   10.96.240.121   <none>        8002/TCP   7m28s   app=identity,role=active
+
+NAME                                                    ADDRESSTYPE   PORTS   ENDPOINTS     AGE
+endpointslice.discovery.k8s.io/identity-service-2fkfb   IPv4          8002    10.244.0.22   7m28s
+[2026-12-15T04:14:05.080Z] Pod activo: identity-active-5799f45b8b-rhfgq
+[2026-12-15T04:14:05.081Z] Pod standby: identity-standby-775f975d48-czd8x
+[2026-12-15T04:14:05.081Z] Verificando que el standby esta listo antes de la falla (warm state)...
+pod/identity-standby-775f975d48-czd8x condition met
+[2026-12-15T04:14:05.510Z] Endpoints del Service antes de la falla: 10.244.0.22
+[2026-12-15T04:14:05.513Z] FAULT_INJECTION: eliminando deployment activo identity-active (simula caida del componente activo).
+deployment.apps/identity-active scaled
+[2026-12-15T04:14:05.604Z] Esperando deteccion: el endpoint activo debe desaparecer del Service.
+[2026-12-15T04:14:07.814Z] DETECTED: el endpoint activo desaparecio del Service. Endpoints actuales:
+[2026-12-15T04:14:07.816Z] PROMOTION: cambiando selector del Service a role=standby.
+service/identity-service patched
+[2026-12-15T04:14:07.942Z] Esperando que el Service exponga el endpoint standby...
+[2026-12-15T04:14:08.128Z] RECOVERED: Service apunta al standby. Endpoints: 10.244.0.20
+[2026-12-15T04:14:08.129Z] Estado despues del failover:
+NAME                               READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS         IMAGES                          SELECTOR
+deployment.apps/identity-active    0/0     0            0           7m32s   identity-service   pantech-identity-service:lab6   app=identity,role=active
+deployment.apps/identity-standby   1/1     1            1           7m32s   identity-service   pantech-identity-service:lab6   app=identity,role=standby
+
+NAME                                    READY   STATUS    RESTARTS   AGE     IP            NODE                           NOMINATED NODE   READINESS GATES
+pod/identity-standby-775f975d48-czd8x   1/1     Running   0          7m32s   10.244.0.20   swarch-cluster-control-plane   <none>           <none>
+
+NAME                       TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE     SELECTOR
+service/identity-service   ClusterIP   10.96.240.121   <none>        8002/TCP   7m32s   app=identity,role=standby
+
+NAME                                                    ADDRESSTYPE   PORTS   ENDPOINTS     AGE
+endpointslice.discovery.k8s.io/identity-service-2fkfb   IPv4          8002    10.244.0.20   7m32s
+[2026-12-15T04:14:08.233Z] RESUMEN:
+[2026-12-15T04:14:08.236Z]   fault_injection_at_utc=2026-12-15T04:14:05.511Z
+[2026-12-15T04:14:08.237Z]   detected_at_utc=2026-12-15T04:14:07.813Z
+[2026-12-15T04:14:08.238Z]   promoted_at_utc=2026-12-15T04:14:07.941Z
+[2026-12-15T04:14:08.239Z]   recovered_at_utc=2026-12-15T04:14:08.128Z
+[2026-12-15T04:14:08.241Z]   detection_seconds=2.3
+[2026-12-15T04:14:08.242Z]   promotion_to_ready_seconds=0.19
+[2026-12-15T04:14:08.243Z]   total_recovery_seconds=2.62
+[2026-12-15T04:14:08.245Z] Prueba de failover completada. Log: F:\swarch-2026ii\g3-H-PanTech\k8s\identity-warm-spare\failover-20261214-231404.log
+2026-12-14T23:14:08.7434635-05:00 post_failover_service_endpoints=10.244.0.20  expected_standby_ip=10.244.0.20
+2026-12-14T23:14:09.7906280-05:00 post_failover_preexisting_access_token_http=200 elapsed_ms=512
+2026-12-14T23:14:10.9742901-05:00 post_failover_new_login_http=200 elapsed_ms=1181
+2026-12-14T23:14:11.0908149-05:00 post_failover_old_refresh_token_http=200 elapsed_ms=115
+2026-12-14T23:14:11.0938462-05:00 functional_failover_checks=PASS; no token or password written to evidence.
+2026-12-14T23:14:11.2036913-05:00 failback=restoring identity-active
+NAME                               READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS         IMAGES                          SELECTOR
+deployment.apps/identity-active    1/1     1            1           8m17s   identity-service   pantech-identity-service:lab6   app=identity,role=active
+deployment.apps/identity-standby   1/1     1            1           8m17s   identity-service   pantech-identity-service:lab6   app=identity,role=standby
+
+NAME                                    READY   STATUS    RESTARTS   AGE     IP            NODE                           NOMINATED NODE   READINESS GATES
+pod/identity-active-5799f45b8b-lf7g7    1/1     Running   0          42s     10.244.0.23   swarch-cluster-control-plane   <none>           <none>
+pod/identity-standby-775f975d48-czd8x   1/1     Running   0          8m17s   10.244.0.20   swarch-cluster-control-plane   <none>           <none>
+
+NAME                       TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE     SELECTOR
+service/identity-service   ClusterIP   10.96.240.121   <none>        8002/TCP   8m17s   app=identity,role=active
+
+NAME                                                    ADDRESSTYPE   PORTS   ENDPOINTS     AGE
+endpointslice.discovery.k8s.io/identity-service-2fkfb   IPv4          8002    10.244.0.23   8m17s
+2026-12-14T23:14:53.9152375-05:00 evidence_file=F:\swarch-2026ii\g3-H-PanTech\docs\lab6-reliability\evidence\identity-warm-spare-20261214-231400.txt

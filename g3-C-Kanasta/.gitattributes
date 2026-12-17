@@ -1,0 +1,10 @@
+* text=auto
+*.sh text eol=lf
+*.py text eol=lf
+*.js text eol=lf
+*.go text eol=lf
+*.java text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.dot text eol=lf
+*.jmx text eol=lf

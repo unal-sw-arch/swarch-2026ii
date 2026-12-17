@@ -1,0 +1,9 @@
+# P1 — operation → su base prometeo_operation: SELECT 1
+# fecha: 2026-11-30T06:01:55Z  modo: after
+# origen: namespace de red del servicio 'operation'  usuario: prometeo_operation_service  base: prometeo_operation
+# comando: PGPASSWORD=**** psql "host=postgres port=5432 dbname=prometeo_operation user=prometeo_operation_service sslmode=verify-full sslrootcert=/ca.crt connect_timeout=5" -tA -c 'SELECT 1'  (x5, dentro de un contenedor con --network container:<operation>)
+ATTEMPT 1 rc=0 class=OK t=0.045 detail=1
+ATTEMPT 2 rc=0 class=OK t=0.043 detail=1
+ATTEMPT 3 rc=0 class=OK t=0.042 detail=1
+ATTEMPT 4 rc=0 class=OK t=0.043 detail=1
+ATTEMPT 5 rc=0 class=OK t=0.043 detail=1

@@ -1,0 +1,196 @@
+name: kanasta
+
+# Configuration BEFORE the Load Balancer: a single Catalog Service instance.
+# Used only as the baseline of the performance tests:
+#   docker compose -f docker-compose.base.yml up -d --build
+# It keeps the same connection pool and database limit as docker-compose.yml,
+# so the only difference between both files is the balancer and its replicas.
+
+# Network segmentation (security pattern):
+# - public: the only zone with published ports (front-ends and API Gateway).
+# - services: the gateway and the logic services, no Internet access.
+# - messaging: only the services that publish or consume events.
+# - data-*: one private network per database, shared only with its owner service.
+# - egress: Internet access, only for the Notifications Service (Resend API).
+networks:
+  public:
+  services:
+    internal: true
+  messaging:
+    internal: true
+  data-catalog:
+    internal: true
+  data-accounts:
+    internal: true
+  data-orders:
+    internal: true
+  data-notifications:
+    internal: true
+  egress:
+
+volumes:
+  catalog-data:
+  accounts-data:
+  orders-data:
+  notifications-data:
+  images-data:
+
+services:
+  # ---------- presentation ----------
+  web:
+    build: ./web
+    environment:
+      GATEWAY_URL: http://api-gateway:8000
+      TZ: America/Bogota
+    ports:
+      - "8080:8080"
+    networks: [public]
+    depends_on: [api-gateway]
+
+  admin-desktop:
+    build: ./admin-desktop
+    environment:
+      KANASTA_API: http://api-gateway:8000
+      TZ: America/Bogota
+    ports:
+      - "6080:6080"
+    networks: [public]
+    depends_on: [api-gateway]
+
+  # ---------- communication ----------
+  api-gateway:
+    build: ./api-gateway
+    environment:
+      CATALOG_URL: http://catalog-service:8001
+      ORDERS_URL: http://orders-service:8002
+      IMAGES_URL: http://image-provider:8003
+      ACCOUNTS_URL: http://accounts-service:8004
+      NOTIFICATIONS_URL: http://notifications-service:8005
+    ports:
+      - "8000:8000"
+    networks: [public, services]
+    depends_on: [catalog-service, orders-service, image-provider, accounts-service, notifications-service]
+
+  message-broker:
+    image: rabbitmq:3-management
+    networks: [messaging]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      retries: 12
+
+  # ---------- logic ----------
+  catalog-service:
+    build: ./catalog-service
+    environment:
+      DATABASE_URL: postgresql://kanasta:kanasta@catalog-db:5432/catalog
+      DB_POOL_MAX: "20"
+    networks: [services, data-catalog]
+    depends_on:
+      catalog-db:
+        condition: service_healthy
+
+  orders-service:
+    build: ./orders-service
+    environment:
+      MONGO_URL: mongodb://orders-db:27017
+      MONGO_DB: orders
+      CATALOG_URL: http://catalog-service:8001/api/catalog
+      RABBITMQ_URL: amqp://guest:guest@message-broker:5672
+    networks: [services, messaging, data-orders]
+    depends_on:
+      orders-db:
+        condition: service_healthy
+      message-broker:
+        condition: service_healthy
+      catalog-service:
+        condition: service_started
+
+  accounts-service:
+    build: ./accounts-service
+    environment:
+      DATABASE_URL: jdbc:postgresql://accounts-db:5432/accounts
+      DATABASE_USER: kanasta
+      DATABASE_PASSWORD: kanasta
+      RABBITMQ_HOST: message-broker
+    networks: [services, messaging, data-accounts]
+    depends_on:
+      accounts-db:
+        condition: service_healthy
+      message-broker:
+        condition: service_healthy
+
+  notifications-service:
+    build: ./notifications-service
+    environment:
+      MONGO_URL: mongodb://notifications-db:27017
+      MONGO_DB: notifications
+      RABBITMQ_URL: amqp://guest:guest@message-broker:5672/
+      CATALOG_URL: http://catalog-service:8001
+    networks: [services, messaging, data-notifications, egress]
+    depends_on:
+      notifications-db:
+        condition: service_healthy
+      message-broker:
+        condition: service_healthy
+
+  image-provider:
+    build: ./image-provider
+    environment:
+      IMAGES_DIR: /app/images
+    volumes:
+      - images-data:/app/images
+    networks: [services]
+
+  # ---------- data ----------
+  catalog-db:
+    image: postgres:16-alpine
+    command: ["postgres", "-c", "max_connections=200"]
+    environment:
+      POSTGRES_USER: kanasta
+      POSTGRES_PASSWORD: kanasta
+      POSTGRES_DB: catalog
+    volumes:
+      - ./catalog-service/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - catalog-data:/var/lib/postgresql/data
+    networks: [data-catalog]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kanasta -d catalog"]
+      interval: 5s
+      retries: 10
+
+  accounts-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: kanasta
+      POSTGRES_PASSWORD: kanasta
+      POSTGRES_DB: accounts
+    volumes:
+      - ./accounts-service/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - accounts-data:/var/lib/postgresql/data
+    networks: [data-accounts]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kanasta -d accounts"]
+      interval: 5s
+      retries: 10
+
+  orders-db:
+    image: mongo:7
+    volumes:
+      - ./orders-service/db/seed.js:/docker-entrypoint-initdb.d/seed.js:ro
+      - orders-data:/data/db
+    networks: [data-orders]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      retries: 10
+
+  notifications-db:
+    image: mongo:7
+    volumes:
+      - notifications-data:/data/db
+    networks: [data-notifications]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      retries: 10

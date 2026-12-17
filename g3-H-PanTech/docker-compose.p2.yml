@@ -8,7 +8,16 @@
 #
 # web-ssr (:3000) y api-gateway (:8080) son las entradas de usuario. También se
 # publican RabbitMQ (:15672) y RustFS (:9000 S3, :9001 consola) para gestión y
-# descargas firmadas. Los servicios y bases de datos quedan en panaderia-net.
+# descargas firmadas.
+#
+# El despliegue usa segmentación de red por zonas (Laboratorio 4):
+#   edge-net  -> presentación y borde (web-ssr, api-gateway)
+#   app-net   -> lógica de negocio y gateway
+#   data-net  -> bases de datos y almacenamiento de objetos (privada)
+#   cache-net -> Redis y consumidores de caché/rate limiting (interna)
+#   mq-net    -> RabbitMQ y productores/consumidores de eventos (privada)
+# web-ssr solo pertenece a edge-net, por lo que no puede resolver ni alcanzar
+# directamente postgres, mongodb, redis, rabbitmq ni rustfs.
 #
 # El KDS/POS es una aplicación de escritorio Flutter y no se despliega aquí.
 #
@@ -53,7 +62,7 @@ services:
       api-gateway:
         condition: service_started
     networks:
-      - panaderia-net
+      - edge-net
 
   # ---------------------------------------------------------------------------
   # Borde: API Gateway
@@ -98,7 +107,9 @@ services:
       redis:
         condition: service_healthy
     networks:
-      - panaderia-net
+      - edge-net
+      - app-net
+      - cache-net
 
   # ---------------------------------------------------------------------------
   # Lógica: identidad
@@ -135,7 +146,9 @@ services:
       redis:
         condition: service_healthy
     networks:
-      - panaderia-net
+      - app-net
+      - data-net
+      - cache-net
 
   # ---------------------------------------------------------------------------
   # Lógica: pedidos, pagos, reservas y catálogo
@@ -167,7 +180,10 @@ services:
       rabbitmq-init:
         condition: service_completed_successfully
     networks:
-      - panaderia-net
+      - app-net
+      - data-net
+      - cache-net
+      - mq-net
 
   # ---------------------------------------------------------------------------
   # Lógica: cola de cocina
@@ -204,7 +220,10 @@ services:
       rabbitmq-init:
         condition: service_completed_successfully
     networks:
-      - panaderia-net
+      - app-net
+      - data-net
+      - cache-net
+      - mq-net
 
   # ---------------------------------------------------------------------------
   # Lógica: reportes e historial
@@ -238,7 +257,8 @@ services:
       rustfs:
         condition: service_healthy
     networks:
-      - panaderia-net
+      - app-net
+      - data-net
 
   # ---------------------------------------------------------------------------
   # Asíncrono: Worker
@@ -278,7 +298,10 @@ services:
       kitchen-service:
         condition: service_started
     networks:
-      - panaderia-net
+      - app-net
+      - data-net
+      - cache-net
+      - mq-net
 
   # ---------------------------------------------------------------------------
   # Mensajería
@@ -306,7 +329,7 @@ services:
       retries: 12
       start_period: 20s
     networks:
-      - panaderia-net
+      - mq-net
 
   # ---------------------------------------------------------------------------
   # Job de importación de definiciones de RabbitMQ.
@@ -337,7 +360,7 @@ services:
         rabbitmqadmin -H rabbitmq -u "$$RABBITMQ_DEFAULT_USER" -p "$$RABBITMQ_DEFAULT_PASS" import /etc/rabbitmq/definitions.json
         echo "[rabbitmq-init] Definiciones importadas."
     networks:
-      - panaderia-net
+      - mq-net
 
   # ---------------------------------------------------------------------------
   # Datos: PostgreSQL
@@ -360,7 +383,7 @@ services:
       timeout: 5s
       retries: 12
     networks:
-      - panaderia-net
+      - data-net
 
   # ---------------------------------------------------------------------------
   # Datos: MongoDB
@@ -387,7 +410,7 @@ services:
       retries: 12
       start_period: 20s
     networks:
-      - panaderia-net
+      - data-net
 
   # ---------------------------------------------------------------------------
   # Datos: Redis
@@ -406,7 +429,7 @@ services:
       timeout: 3s
       retries: 12
     networks:
-      - panaderia-net
+      - cache-net
 
   # ---------------------------------------------------------------------------
   # Datos: RustFS (almacenamiento de objetos compatible con S3)
@@ -424,7 +447,7 @@ services:
       - rustfs_logs:/logs
     restart: "no"
     networks:
-      - panaderia-net
+      - data-net
 
   rustfs:
     image: rustfs/rustfs:1.0.4
@@ -457,7 +480,7 @@ services:
       retries: 12
       start_period: 20s
     networks:
-      - panaderia-net
+      - data-net
 
   # ---------------------------------------------------------------------------
   # Job de inicialización de RustFS (no se ejecuta en el arranque normal).
@@ -485,7 +508,7 @@ services:
       - ./infrastructure/rustfs/init.sh:/init/init.sh:ro
     entrypoint: ["/bin/sh", "/init/init.sh"]
     networks:
-      - panaderia-net
+      - data-net
 
 volumes:
   postgres_data:
@@ -497,6 +520,25 @@ volumes:
   identity_keys:
 
 networks:
-  panaderia-net:
-    name: ${NETWORK_NAME:-panaderia-net}
+  # Zona pública: solo presentación y borde. Es la única red con exposición al host.
+  edge-net:
+    driver: bridge
+
+  # Zona de aplicación: gateway y servicios de lógica.
+  app-net:
+    driver: bridge
+
+  # Zona de datos: PostgreSQL, MongoDB y RustFS. Aislada de edge-net.
+  # No se marca internal:true porque RustFS publica 9000/9001 al host.
+  data-net:
+    driver: bridge
+
+  # Zona de caché: Redis y los servicios que lo consumen. Sin salida a Internet.
+  cache-net:
+    driver: bridge
+    internal: true
+
+  # Zona de mensajería: RabbitMQ y sus productores/consumidores. Aislada de edge-net.
+  # No se marca internal:true porque la consola de RabbitMQ publica 15672 al host.
+  mq-net:
     driver: bridge

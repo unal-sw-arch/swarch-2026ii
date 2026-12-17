@@ -1,0 +1,427 @@
+{
+  "metadata": {
+    "timestamp_utc": "2026-11-30T02:41:43.040514+00:00",
+    "mode": "remote",
+    "target_host": "192.168.0.7",
+    "source_host": "deibyd-HP-Laptop",
+    "source_label": "segundo-equipo-lan",
+    "attempts_per_target": 3,
+    "timeout_seconds": 5.0
+  },
+  "summary": {
+    "total": 19,
+    "executed": 19,
+    "passed": 19,
+    "failed": 0,
+    "errored": 0,
+    "skipped": 0,
+    "mandatory_failed": 0,
+    "mandatory_skipped": 0,
+    "executed_passed": true,
+    "complete": true,
+    "overall": "PASS"
+  },
+  "checks": [
+    {
+      "id": "authz_frontend",
+      "group": "Acceso autorizado",
+      "name": "Frontend web accesible",
+      "mandatory": true,
+      "origin": "segundo-equipo-lan",
+      "destination": "http://192.168.0.7:5172/",
+      "expected": "HTTP 200",
+      "observed": "HTTP 200",
+      "status": "PASS",
+      "duration_ms": 52.05,
+      "attempts": []
+    },
+    {
+      "id": "authz_gateway_root",
+      "group": "Acceso autorizado",
+      "name": "API Gateway raíz accesible",
+      "mandatory": true,
+      "origin": "segundo-equipo-lan",
+      "destination": "http://192.168.0.7:8000/",
+      "expected": "HTTP 200",
+      "observed": "HTTP 200",
+      "status": "PASS",
+      "duration_ms": 6.06,
+      "attempts": []
+    },
+    {
+      "id": "authz_events_public",
+      "group": "Acceso autorizado",
+      "name": "Consulta pública de eventos",
+      "mandatory": true,
+      "origin": "segundo-equipo-lan",
+      "destination": "http://192.168.0.7:8000/events/",
+      "expected": "HTTP 200",
+      "observed": "HTTP 200",
+      "status": "PASS",
+      "duration_ms": 46.62,
+      "attempts": []
+    },
+    {
+      "id": "authz_inventory_public",
+      "group": "Acceso autorizado",
+      "name": "Consulta pública de implementos",
+      "mandatory": true,
+      "origin": "segundo-equipo-lan",
+      "destination": "http://192.168.0.7:8000/inventory/implements/",
+      "expected": "HTTP 200",
+      "observed": "HTTP 200",
+      "status": "PASS",
+      "duration_ms": 103.45,
+      "attempts": []
+    },
+    {
+      "id": "authn_valid_firebase",
+      "group": "Autenticación válida",
+      "name": "/users/me/ con token real de Firebase",
+      "mandatory": true,
+      "origin": "segundo-equipo-lan",
+      "destination": "http://192.168.0.7:8000/users/me/",
+      "expected": "HTTP 200",
+      "observed": "HTTP 200",
+      "status": "PASS",
+      "duration_ms": 108.67,
+      "attempts": []
+    },
+    {
+      "id": "authn_missing_token",
+      "group": "Autenticación inválida",
+      "name": "Sin token en /users/me/",
+      "mandatory": true,
+      "origin": "segundo-equipo-lan",
+      "destination": "http://192.168.0.7:8000/users/me/",
+      "expected": "HTTP 401",
+      "observed": "HTTP 401",
+      "status": "PASS",
+      "duration_ms": 5.79,
+      "attempts": []
+    },
+    {
+      "id": "authn_invalid_token",
+      "group": "Autenticación inválida",
+      "name": "Token Firebase inválido en /users/me/",
+      "mandatory": true,
+      "origin": "segundo-equipo-lan",
+      "destination": "http://192.168.0.7:8000/users/me/",
+      "expected": "HTTP 401",
+      "observed": "HTTP 401",
+      "status": "PASS",
+      "duration_ms": 94.04,
+      "attempts": []
+    },
+    {
+      "id": "authn_demo_token",
+      "group": "Autenticación inválida",
+      "name": "Token demo_user_* rechazado en /users/me/",
+      "mandatory": true,
+      "origin": "segundo-equipo-lan",
+      "destination": "http://192.168.0.7:8000/users/me/",
+      "expected": "HTTP 401",
+      "observed": "HTTP 401",
+      "status": "PASS",
+      "duration_ms": 98.54,
+      "attempts": []
+    },
+    {
+      "id": "authn_mock_token",
+      "group": "Autenticación inválida",
+      "name": "Token mock_* rechazado en /users/me/",
+      "mandatory": true,
+      "origin": "segundo-equipo-lan",
+      "destination": "http://192.168.0.7:8000/users/me/",
+      "expected": "HTTP 401",
+      "observed": "HTTP 401",
+      "status": "PASS",
+      "duration_ms": 7.14,
+      "attempts": []
+    },
+    {
+      "id": "spoof_users_me",
+      "group": "Suplantación",
+      "name": "Cabeceras X-From-Gateway/X-User-* en /users/me/",
+      "mandatory": true,
+      "origin": "segundo-equipo-lan",
+      "destination": "http://192.168.0.7:8000/users/me/",
+      "expected": "HTTP 401",
+      "observed": "HTTP 401",
+      "status": "PASS",
+      "duration_ms": 5.92,
+      "attempts": []
+    },
+    {
+      "id": "spoof_users_list",
+      "group": "Suplantación",
+      "name": "Cabeceras X-From-Gateway/X-User-* en /users/",
+      "mandatory": true,
+      "origin": "segundo-equipo-lan",
+      "destination": "http://192.168.0.7:8000/users/",
+      "expected": "HTTP 401",
+      "observed": "HTTP 401",
+      "status": "PASS",
+      "duration_ms": 10.76,
+      "attempts": []
+    },
+    {
+      "id": "spoof_events_create",
+      "group": "Suplantación",
+      "name": "Cabeceras X-From-Gateway/X-User-* en POST /events/",
+      "mandatory": true,
+      "origin": "segundo-equipo-lan",
+      "destination": "http://192.168.0.7:8000/events/",
+      "expected": "HTTP 401",
+      "observed": "HTTP 401",
+      "status": "PASS",
+      "duration_ms": 10.69,
+      "attempts": []
+    },
+    {
+      "id": "direct_192.168.0.7_users_8001",
+      "group": "Acceso directo",
+      "name": "Bloqueo directo a users:8001 desde remote",
+      "mandatory": true,
+      "origin": "segundo-equipo-lan",
+      "destination": "192.168.0.7:8001",
+      "expected": "0/3 conexiones exitosas (timeout o rechazo)",
+      "observed": "0/3 conexiones exitosas (blocked (timeout: TimeoutError))",
+      "status": "PASS",
+      "duration_ms": 15014.49,
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (timeout: TimeoutError)",
+          "duration_ms": 5006.72
+        },
+        {
+          "attempt": 2,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (timeout: TimeoutError)",
+          "duration_ms": 5002.15
+        },
+        {
+          "attempt": 3,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (timeout: TimeoutError)",
+          "duration_ms": 5005.56
+        }
+      ]
+    },
+    {
+      "id": "direct_192.168.0.7_events_8002",
+      "group": "Acceso directo",
+      "name": "Bloqueo directo a events:8002 desde remote",
+      "mandatory": true,
+      "origin": "segundo-equipo-lan",
+      "destination": "192.168.0.7:8002",
+      "expected": "0/3 conexiones exitosas (timeout o rechazo)",
+      "observed": "0/3 conexiones exitosas (blocked (timeout: TimeoutError))",
+      "status": "PASS",
+      "duration_ms": 15013.19,
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (timeout: TimeoutError)",
+          "duration_ms": 5003.95
+        },
+        {
+          "attempt": 2,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (timeout: TimeoutError)",
+          "duration_ms": 5004.31
+        },
+        {
+          "attempt": 3,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (timeout: TimeoutError)",
+          "duration_ms": 5004.88
+        }
+      ]
+    },
+    {
+      "id": "direct_192.168.0.7_inventory_8003",
+      "group": "Acceso directo",
+      "name": "Bloqueo directo a inventory:8003 desde remote",
+      "mandatory": true,
+      "origin": "segundo-equipo-lan",
+      "destination": "192.168.0.7:8003",
+      "expected": "0/3 conexiones exitosas (timeout o rechazo)",
+      "observed": "0/3 conexiones exitosas (blocked (timeout: TimeoutError))",
+      "status": "PASS",
+      "duration_ms": 15016.89,
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (timeout: TimeoutError)",
+          "duration_ms": 5005.58
+        },
+        {
+          "attempt": 2,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (timeout: TimeoutError)",
+          "duration_ms": 5006.02
+        },
+        {
+          "attempt": 3,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (timeout: TimeoutError)",
+          "duration_ms": 5005.25
+        }
+      ]
+    },
+    {
+      "id": "direct_192.168.0.7_notifications_service_8090",
+      "group": "Acceso directo",
+      "name": "Bloqueo directo a notifications_service:8090 desde remote",
+      "mandatory": true,
+      "origin": "segundo-equipo-lan",
+      "destination": "192.168.0.7:8090",
+      "expected": "0/3 conexiones exitosas (timeout o rechazo)",
+      "observed": "0/3 conexiones exitosas (blocked (timeout: TimeoutError))",
+      "status": "PASS",
+      "duration_ms": 15015.86,
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (timeout: TimeoutError)",
+          "duration_ms": 5005.03
+        },
+        {
+          "attempt": 2,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (timeout: TimeoutError)",
+          "duration_ms": 5006.61
+        },
+        {
+          "attempt": 3,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (timeout: TimeoutError)",
+          "duration_ms": 5004.19
+        }
+      ]
+    },
+    {
+      "id": "direct_192.168.0.7_db_5432",
+      "group": "Acceso directo",
+      "name": "Bloqueo directo a db:5432 desde remote",
+      "mandatory": true,
+      "origin": "segundo-equipo-lan",
+      "destination": "192.168.0.7:5432",
+      "expected": "0/3 conexiones exitosas (timeout o rechazo)",
+      "observed": "0/3 conexiones exitosas (blocked (timeout: TimeoutError))",
+      "status": "PASS",
+      "duration_ms": 15015.59,
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (timeout: TimeoutError)",
+          "duration_ms": 5004.93
+        },
+        {
+          "attempt": 2,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (timeout: TimeoutError)",
+          "duration_ms": 5004.62
+        },
+        {
+          "attempt": 3,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (timeout: TimeoutError)",
+          "duration_ms": 5005.98
+        }
+      ]
+    },
+    {
+      "id": "direct_192.168.0.7_rabbitmq_5672",
+      "group": "Acceso directo",
+      "name": "Bloqueo directo a rabbitmq:5672 desde remote",
+      "mandatory": true,
+      "origin": "segundo-equipo-lan",
+      "destination": "192.168.0.7:5672",
+      "expected": "0/3 conexiones exitosas (timeout o rechazo)",
+      "observed": "0/3 conexiones exitosas (blocked (timeout: TimeoutError))",
+      "status": "PASS",
+      "duration_ms": 15015.49,
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (timeout: TimeoutError)",
+          "duration_ms": 5004.98
+        },
+        {
+          "attempt": 2,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (timeout: TimeoutError)",
+          "duration_ms": 5005.54
+        },
+        {
+          "attempt": 3,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (timeout: TimeoutError)",
+          "duration_ms": 5004.94
+        }
+      ]
+    },
+    {
+      "id": "direct_192.168.0.7_rabbitmq_15672",
+      "group": "Acceso directo",
+      "name": "Bloqueo directo a rabbitmq:15672 desde remote",
+      "mandatory": true,
+      "origin": "segundo-equipo-lan",
+      "destination": "192.168.0.7:15672",
+      "expected": "0/3 conexiones exitosas (timeout o rechazo)",
+      "observed": "0/3 conexiones exitosas (blocked (timeout: TimeoutError))",
+      "status": "PASS",
+      "duration_ms": 15010.83,
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (timeout: TimeoutError)",
+          "duration_ms": 5004.73
+        },
+        {
+          "attempt": 2,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (timeout: TimeoutError)",
+          "duration_ms": 5001.6
+        },
+        {
+          "attempt": 3,
+          "outcome": "BLOCKED",
+          "connected": false,
+          "detail": "blocked (timeout: TimeoutError)",
+          "duration_ms": 5004.45
+        }
+      ]
+    }
+  ]
+}

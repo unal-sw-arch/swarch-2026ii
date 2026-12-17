@@ -1,0 +1,25 @@
+2m1s        Normal    Killing                 pod/probe                                    Stopping container probe
+2m1s        Normal    Killing                 pod/writer                                   Stopping container writer
+2m1s        Warning   Unhealthy               pod/metadata-db-a-0                          Liveness probe failed: 127.0.0.1:5432 - rejecting connections
+2m1s        Warning   Unhealthy               pod/metadata-db-a-0                          Readiness probe failed: 127.0.0.1:5432 - rejecting connections
+69s         Normal    SuccessfulCreate        statefulset/metadata-db-a                    Create Pod metadata-db-a-0 in StatefulSet metadata-db-a successful
+69s         Normal    SuccessfulCreate        statefulset/metadata-db-a                    Create Claim data-metadata-db-a-0 Pod metadata-db-a-0 in StatefulSet metadata-db-a success
+69s         Normal    WaitForFirstConsumer    persistentvolumeclaim/data-metadata-db-a-0   waiting for first consumer to be created before binding
+69s         Normal    Provisioning            persistentvolumeclaim/data-metadata-db-a-0   External provisioner is provisioning volume for claim "nexoplay/data-metadata-db-a-0"
+67s         Normal    ExternalProvisioning    persistentvolumeclaim/data-metadata-db-a-0   Waiting for a volume to be created either by the external provisioner 'rancher.io/local-path' or manually by the system administrator. If volume creation is delayed, please verify that the provisioner is running and correctly registered.
+67s         Normal    ProvisioningSucceeded   persistentvolumeclaim/data-metadata-db-a-0   Successfully provisioned volume pvc-ac3b2f9a-5901-449f-9a6c-2bdf1c9e797d
+66s         Normal    Created                 pod/metadata-db-a-0                          Container created
+66s         Normal    Scheduled               pod/metadata-db-a-0                          Successfully assigned nexoplay/metadata-db-a-0 to nexoplay-worker3
+66s         Normal    Pulled                  pod/metadata-db-a-0                          Container image "postgres:16-alpine" already present on machine and can be accessed by the pod
+66s         Normal    Started                 pod/metadata-db-a-0                          Container started
+29s         Normal    Scheduled               pod/probe                                    Successfully assigned nexoplay/probe to nexoplay-worker
+29s         Normal    Pulled                  pod/probe                                    Container image "nexoplay/streaming-service:lab06" already present on machine and can be accessed by the pod
+29s         Normal    Created                 pod/probe                                    Container created
+29s         Normal    Started                 pod/probe                                    Container started
+19s         Normal    Killing                 pod/streaming-service-74b7ddf4b6-7q54d       Stopping container streaming
+19s         Normal    SuccessfulCreate        replicaset/streaming-service-74b7ddf4b6      Created pod: streaming-service-74b7ddf4b6-hm4h9
+19s         Normal    Scheduled               pod/streaming-service-74b7ddf4b6-hm4h9       Successfully assigned nexoplay/streaming-service-74b7ddf4b6-hm4h9 to nexoplay-worker
+19s         Normal    Pulled                  pod/streaming-service-74b7ddf4b6-hm4h9       Container image "nexoplay/streaming-service:lab06" already present on machine and can be accessed by the pod
+19s         Normal    Created                 pod/streaming-service-74b7ddf4b6-hm4h9       Container created
+18s         Normal    Started                 pod/streaming-service-74b7ddf4b6-hm4h9       Container started
+0s          Normal    Killing                 pod/probe                                    Stopping container probe

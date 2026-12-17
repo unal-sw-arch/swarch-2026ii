@@ -1,0 +1,40 @@
+fault injected (docker pause of the primary's node): 2026-12-14T19:06:34.940000+00:00
+
+== failover controller timeline
+  last heartbeat before fault      -0.281 s  primary lsn 0/5008E40  standby replay lsn 0/5008E40  replicas [{'standby': 'metadata-db-a', 'state': 'streaming', 'replay_lsn': '0/5008E40', 'lag_bytes': 0, 'replay_lag_ms': 1}]
+  primary_check_failed             +1.512 s  {"primary": "metadata-db-b", "node": "nexoplay-worker4", "consecutive_failures": 1, "threshold": 3, "error": "timeout expired", "check_ms": 801}
+  primary_check_failed             +2.515 s  {"primary": "metadata-db-b", "node": "nexoplay-worker4", "consecutive_failures": 2, "threshold": 3, "error": "timeout expired", "check_ms": 801}
+  primary_check_failed             +3.515 s  {"primary": "metadata-db-b", "node": "nexoplay-worker4", "consecutive_failures": 3, "threshold": 3, "error": "timeout expired", "check_ms": 801}
+  failure_detected                 +3.515 s  {"failed_primary": "metadata-db-b", "node": "nexoplay-worker4", "consecutive_failures": 3, "first_failed_check": "2026-12-14T19:06:36.452Z", "last_ok_check": "2026-12-14T19:06:34.659Z", "primary_lsn_at_last_ok": "0/5008E40", "standby": "metadata-db-a", "standby_replay_lsn": "0/5008F58", "standby_last_replayed_commit": "2026-12-14T19:06:34.830Z"}
+  route_set                        +3.529 s  {"service": "metadata-db", "endpoint": null}
+  old_primary_unrouted             +3.529 s  {"instance": "metadata-db-b"}
+  old_primary_fenced               +3.543 s  {"statefulset": "metadata-db-b", "replicas": 0}
+  standby_promoted                 +3.656 s  {"instance": "metadata-db-a", "pod": "metadata-db-a-0", "promote_ms": 112, "promoted": true, "recovery": false, "lsn": "0/5008F88"}
+  route_set                        +3.658 s  {"service": "metadata-db", "endpoint": {"pod": "metadata-db-a-0", "ip": "10.244.1.9", "node": "nexoplay-worker3"}}
+  failover_completed               +3.660 s  {"new_primary": "metadata-db-a", "fenced": "metadata-db-b", "detection_ms": 2003, "takeover_ms": 145, "since_last_ok_check_ms": 3941}
+
+== user flow: GET /videos through Streaming (probe every 100 ms)
+  requests: 430 total, 138 before fault (0 failed), 292 after fault (27 failed)
+  first failed request             sent +0.094 s  (503 after 1506 ms)
+  last failure answered            +6.111 s  (sent +3.110 s)
+  first success answered           +5.221 s  (sent +2.509 s, 2712 ms, newest entry lab06-190620-000081)
+  stable restoration               +6.212 s  (sent +3.613 s, newest entry lab06-190620-000086)
+  requests sent before restoration and failed: 27
+  failures by cause: {'503': 2, 'TimeoutError': 25}
+  availability after fault: 90.75 %
+
+== writes: INSERT into video_metadata every 200 ms
+  attempts 201, acknowledged 193, failed 8
+  last ack before fault            seq 69  -0.111 s  server 10.244.3.6/32
+  first ack after fault            seq 78  +4.605 s  server 10.244.1.9/32
+  servers that acknowledged writes: ['10.244.1.9/32', '10.244.3.6/32']
+
+== state on the new primary
+  rows of this run on new primary: 193
+  acknowledged writes missing (lost): 0 []
+  duplicated rows: 0 []
+  rows present whose write was not acknowledged (client saw an error, commit had happened): 0 []
+  failed writes absent on new primary: 8
+  freshness: last write acked before fault = seq 69; first catalog answer after failover shows lab06-190620-000081
+
+RESULT: failover completed at +3.660 s after the fault (detection 2003 ms after the first failed check, takeover 145 ms); lost acknowledged writes: 0; duplicates: 0

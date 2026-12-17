@@ -1,4 +1,5 @@
 @startuml
+!pragma layout smetana
 !theme plain
 top to bottom direction
 skinparam shadowing false
@@ -24,7 +25,7 @@ node "Cliente o empleado\n(navegador web)" as Browser #FFF9C4;line:F9A825
 node "Cocina / despacho\n(KDS/POS de escritorio)" as KDS #FFF9C4;line:F9A825
 
 node "Host Docker" as Host #FAFAFA;line:757575 {
-  node "Red interna panaderia-net" as Net #E3F2FD;line:1565C0 {
+  node "Redes segmentadas por zona\nedge-net / app-net / data-net\ncache-net / mq-net" as Net #E3F2FD;line:1565C0 {
     node "Contenedor web-ssr\n:3000\nNext.js (SSR)" as Web <<Docker>> #BBDEFB;line:1565C0
     node "Contenedor api-gateway\n:8080\nGo" as GW <<Docker>> #E1BEE7;line:6A1B9A
 

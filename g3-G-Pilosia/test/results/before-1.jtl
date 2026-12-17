@@ -1,0 +1,2 @@
+timeStamp,elapsed,label,responseCode,responseMessage,threadName,dataType,success,failureMessage,bytes,sentBytes,grpThreads,allThreads,URL,Latency,IdleTime,Connect
+1796861029674,856,GET Courses Catalog,200,OK,Courses Workload 1-1,text,true,,3557,186,1,1,http://localhost:8000/api/courses,848,0,28

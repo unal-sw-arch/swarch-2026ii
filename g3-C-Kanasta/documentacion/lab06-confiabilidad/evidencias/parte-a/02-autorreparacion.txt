@@ -1,0 +1,27 @@
+== Autorreparación
+NAME                             READY   STATUS    RESTARTS   AGE    IP           NODE              NOMINATED NODE   READINESS GATES
+catalog-service-88958687-trd7v   1/1     Running   0          102s   10.244.3.6   kanasta-worker    <none>           <none>
+catalog-service-88958687-xrwn5   1/1     Running   0          78s    10.244.1.8   kanasta-worker2   <none>           <none>
+18:07:46.749  se borra el Pod catalog-service-88958687-trd7v
+pod "catalog-service-88958687-trd7v" deleted
+NAME                             READY   STATUS              RESTARTS   AGE    IP           NODE              NOMINATED NODE   READINESS GATES
+catalog-service-88958687-r26vj   0/1     ContainerCreating   0          0s     <none>       kanasta-worker    <none>           <none>
+catalog-service-88958687-trd7v   1/1     Terminating         0          102s   10.244.3.6   kanasta-worker    <none>           <none>
+catalog-service-88958687-xrwn5   1/1     Running             0          78s    10.244.1.8   kanasta-worker2   <none>           <none>
+18:07:51.484  el Deployment vuelve a 2 réplicas listas
+NAME                             READY   STATUS    RESTARTS   AGE   IP           NODE              NOMINATED NODE   READINESS GATES
+catalog-service-88958687-r26vj   1/1     Running   0          5s    10.244.3.8   kanasta-worker    <none>           <none>
+catalog-service-88958687-xrwn5   1/1     Running   0          83s   10.244.1.8   kanasta-worker2   <none>           <none>
+NAME              READY   UP-TO-DATE   AVAILABLE   AGE
+catalog-service   2/2     2            2           3m3s
+Tiempo hasta volver a 2 réplicas listas: 4.7 s
+
+== Eventos del ReplicaSet
+48s         Normal   SuccessfulCreate   replicaset/catalog-service-88958687       Created pod: catalog-service-88958687-65srr
+42s         Normal   SuccessfulDelete   replicaset/catalog-service-88958687       Deleted pod: catalog-service-88958687-65srr
+42s         Normal   SuccessfulDelete   replicaset/catalog-service-88958687       Deleted pod: catalog-service-88958687-rb6zv
+5s          Normal   SuccessfulCreate   replicaset/catalog-service-88958687       Created pod: catalog-service-88958687-r26vj
+Cliente durante la prueba: 358 peticiones, 0 fallidas
+  catalog-service-88958687-xrwn5: 198
+  catalog-service-88958687-trd7v: 26
+  catalog-service-88958687-r26vj: 134

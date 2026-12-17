@@ -1,0 +1,26 @@
+=== 4. Auto-recuperación: se borra un Pod mientras un cliente usa el sistema
+2026-12-14T23:26:49.788Z Pods antes:
+NAME                              READY   STATUS    RESTARTS   AGE     IP          NODE             NOMINATED NODE   READINESS GATES
+gestor-pedidos-5dd6789c66-9s7tn   1/1     Running   0          4m24s   10.1.0.24   docker-desktop   <none>           <none>
+gestor-pedidos-5dd6789c66-g27cc   1/1     Running   0          4m6s    10.1.0.25   docker-desktop   <none>           <none>
+2026-12-14T23:26:51.759Z kubectl delete pod gestor-pedidos-5dd6789c66-9s7tn
+pod "gestor-pedidos-5dd6789c66-9s7tn" deleted from buffit namespace
+NAME                              READY   STATUS        RESTARTS   AGE     IP          NODE             NOMINATED NODE   READINESS GATES
+gestor-pedidos-5dd6789c66-9s7tn   1/1     Terminating   0          4m26s   10.1.0.24   docker-desktop   <none>           <none>
+gestor-pedidos-5dd6789c66-g27cc   1/1     Running       0          4m8s    10.1.0.25   docker-desktop   <none>           <none>
+gestor-pedidos-5dd6789c66-wjp4p   0/1     Pending       0          1s      <none>      docker-desktop   <none>           <none>
+2026-12-14T23:27:13.642Z De nuevo 2/2 réplicas listas. Tiempo de recuperación: 21.9 s
+NAME                              READY   STATUS        RESTARTS   AGE     IP          NODE             NOMINATED NODE   READINESS GATES
+gestor-pedidos-5dd6789c66-9s7tn   1/1     Terminating   0          4m50s   10.1.0.24   docker-desktop   <none>           <none>
+gestor-pedidos-5dd6789c66-g27cc   1/1     Running       0          4m32s   10.1.0.25   docker-desktop   <none>           <none>
+gestor-pedidos-5dd6789c66-wjp4p   1/1     Running       0          25s     10.1.0.29   docker-desktop   <none>           <none>
+NAME             READY   UP-TO-DATE   AVAILABLE   AGE
+gestor-pedidos   2/2     2            2           18m
+
+Peticiones del cliente durante el borrado (código HTTP):
+     27 200
+Eventos del ReplicaSet:
+4m33s       Normal   SuccessfulDelete   replicaset/gestor-pedidos-796d959f6       Deleted pod: gestor-pedidos-796d959f6-p26pq
+4m33s       Normal   SuccessfulCreate   replicaset/gestor-pedidos-5dd6789c66      Created pod: gestor-pedidos-5dd6789c66-g27cc
+4m          Normal   SuccessfulDelete   replicaset/gestor-pedidos-796d959f6       Deleted pod: gestor-pedidos-796d959f6-z9pc5
+26s         Normal   SuccessfulCreate   replicaset/gestor-pedidos-5dd6789c66      Created pod: gestor-pedidos-5dd6789c66-wjp4p

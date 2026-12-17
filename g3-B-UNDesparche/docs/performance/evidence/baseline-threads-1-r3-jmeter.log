@@ -1,0 +1,24 @@
+﻿START Running Jmeter on Tue Dec  8 00:23:42 CET 2026
+JVM_ARGS=-Xmn128m -Xms256m -Xmx1024m
+jmeter args=-n -t /tests/subscriptions-load.jmx -JHOST=gateway -JPORT=8000 -JEVENT_ID=1 -JTHREADS=1 -JRAMP_SECONDS=10 -JDURATION_SECONDS=50 -JPOST_DELAY_MS=950 -JRESULTS_FILE=/work/baseline-threads-1-r3.jtl
+jmeter ALL ARGS=-Dlog4j2.formatMsgNoLookups=true -n -t /tests/subscriptions-load.jmx -JHOST=gateway -JPORT=8000 -JEVENT_ID=1 -JTHREADS=1 -JRAMP_SECONDS=10 -JDURATION_SECONDS=50 -JPOST_DELAY_MS=950 -JRESULTS_FILE=/work/baseline-threads-1-r3.jtl
+docker.exe : Dec 08, 2026 12:23:43 AM java.util.prefs.FileSystemPreferences$1 run
+En C:\Users\Usuario\Documents\Proyectos\swarch-2026ii\g3-B-UNDesparche\docs\performance\run-sweep.ps1: 112 Carácter: 13
++             & docker @jmeterArgs 2>&1 | Out-File -FilePath $consoleFi ...
++             ~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Dec 08, 2026 12...eferences$1 run:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+INFO: Created user preferences directory.
+Creating summariser <summary>
+Created the tree successfully using /tests/subscriptions-load.jmx
+Starting standalone test @ December 8, 2026 12:23:44 AM CET (1796685824767)
+Waiting for possible Shutdown/StopTestNow/HeapDump/ThreadDump message on port 4445
+summary +     27 in 00:00:15 =    1.8/s Avg:    28 Min:    17 Max:   118 Err:     0 (0.00%) Active: 2 Started: 2 Finished: 0
+summary +     61 in 00:00:30 =    2.0/s Avg:    22 Min:    16 Max:    37 Err:     0 (0.00%) Active: 2 Started: 2 Finished: 0
+summary =     88 in 00:00:45 =    2.0/s Avg:    24 Min:    16 Max:   118 Err:     0 (0.00%)
+summary +     11 in 00:00:05 =    2.1/s Avg:    23 Min:    18 Max:    32 Err:     0 (0.00%) Active: 0 Started: 2 Finished: 2
+summary =     99 in 00:00:50 =    2.0/s Avg:    24 Min:    16 Max:   118 Err:     0 (0.00%)
+Tidying up ...    @ December 8, 2026 12:24:35 AM CET (1796685875363)
+... end of run
+END Running Jmeter on Tue Dec  8 00:24:35 CET 2026

@@ -1,0 +1,22 @@
+﻿START Running Jmeter on Wed Dec  9 01:32:31 CET 2026
+JVM_ARGS=-Xmn128m -Xms256m -Xmx1024m
+jmeter args=-n -t /tests/subscriptions-load.jmx -JHOST=gateway -JPORT=8000 -JEVENT_ID=1 -JTHREADS=1 -JRAMP_SECONDS=10 -JDURATION_SECONDS=50 -JPOST_DELAY_MS=950 -JEMAIL_PREFIX=active-threads-1-r1-fixture-v3 -JRESULTS_FILE=/work/active-threads-1-r1-fixture-v3.jtl
+jmeter ALL ARGS=-Dlog4j2.formatMsgNoLookups=true -n -t /tests/subscriptions-load.jmx -JHOST=gateway -JPORT=8000 -JEVENT_ID=1 -JTHREADS=1 -JRAMP_SECONDS=10 -JDURATION_SECONDS=50 -JPOST_DELAY_MS=950 -JEMAIL_PREFIX=active-threads-1-r1-fixture-v3 -JRESULTS_FILE=/work/active-threads-1-r1-fixture-v3.jtl
+docker.exe : Dec 09, 2026 1:32:33 AM java.util.prefs.FileSystemPreferences$1 run
+En C:\Users\Usuario\Documents\Proyectos\swarch-2026ii\g3-B-UNDesparche\docs\performance\run-sweep.ps1: 130 Carácter: 13
++             & docker @jmeterArgs 2>&1 | Out-File -FilePath $consoleFi ...
++             ~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Dec 09, 2026 1:...eferences$1 run:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+INFO: Created user preferences directory.
+Creating summariser <summary>
+Created the tree successfully using /tests/subscriptions-load.jmx
+Starting standalone test @ December 9, 2026 1:32:34 AM CET (1796776354323)
+Waiting for possible Shutdown/StopTestNow/HeapDump/ThreadDump message on port 4445
+summary +     48 in 00:00:26 =    1.9/s Avg:    28 Min:    17 Max:   196 Err:     0 (0.00%) Active: 2 Started: 2 Finished: 0
+summary +     50 in 00:00:24 =    2.1/s Avg:    28 Min:    17 Max:   182 Err:     0 (0.00%) Active: 0 Started: 2 Finished: 2
+summary =     98 in 00:00:50 =    2.0/s Avg:    28 Min:    17 Max:   196 Err:     0 (0.00%)
+Tidying up ...    @ December 9, 2026 1:33:24 AM CET (1796776404821)
+... end of run
+END Running Jmeter on Wed Dec  9 01:33:25 CET 2026

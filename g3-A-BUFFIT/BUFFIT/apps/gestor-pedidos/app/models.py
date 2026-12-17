@@ -26,6 +26,8 @@ class Order(db.Model):
     total_price = db.Column(db.Float, nullable=False)             # Tarifa fija calculada según user_type
     status = db.Column(db.String(30), default="CONFIRMED")
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    # Clave que envía el cliente (cabecera Idempotency-Key) para que un reintento no duplique el pedido
+    idempotency_key = db.Column(db.String(80), unique=True, nullable=True)
 
     items = db.relationship("OrderItem", backref="order", cascade="all, delete-orphan", lazy=True)
 

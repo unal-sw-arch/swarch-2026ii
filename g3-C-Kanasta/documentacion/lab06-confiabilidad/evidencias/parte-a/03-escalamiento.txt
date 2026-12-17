@@ -1,0 +1,30 @@
+== Escalamiento a 4 réplicas
+18:08:21.759  kubectl scale deployment/catalog-service --replicas=4
+deployment.apps/catalog-service scaled
+Waiting for deployment "catalog-service" rollout to finish: 2 of 4 updated replicas are available...
+Waiting for deployment "catalog-service" rollout to finish: 3 of 4 updated replicas are available...
+deployment "catalog-service" successfully rolled out
+18:08:26.395  4 réplicas listas en 4.6 s
+NAME                             READY   STATUS    RESTARTS   AGE    IP            NODE              NOMINATED NODE   READINESS GATES
+catalog-service-88958687-cmctx   1/1     Running   0          5s     10.244.1.10   kanasta-worker2   <none>           <none>
+catalog-service-88958687-kn4wp   1/1     Running   0          5s     10.244.3.9    kanasta-worker    <none>           <none>
+catalog-service-88958687-r26vj   1/1     Running   0          40s    10.244.3.8    kanasta-worker    <none>           <none>
+catalog-service-88958687-xrwn5   1/1     Running   0          118s   10.244.1.8    kanasta-worker2   <none>           <none>
+NAME                    ADDRESSTYPE   PORTS   ENDPOINTS                                       AGE
+catalog-service-hhq65   IPv4          8001    10.244.1.8,10.244.3.8,10.244.1.10 + 1 more...   3m38s
+
+Reparto de 40 peticiones entre las 4 réplicas:
+      7 catalog-service-88958687-cmctx
+     10 catalog-service-88958687-kn4wp
+     10 catalog-service-88958687-r26vj
+     13 catalog-service-88958687-xrwn5
+
+== Regreso al estado normal (2 réplicas)
+18:08:27.159  kubectl scale deployment/catalog-service --replicas=2
+deployment.apps/catalog-service scaled
+18:08:28.559  2 réplicas en 1.4 s
+NAME              READY   UP-TO-DATE   AVAILABLE   AGE
+catalog-service   2/2     2            2           3m40s
+NAME                             READY   STATUS    RESTARTS   AGE   IP           NODE              NOMINATED NODE   READINESS GATES
+catalog-service-88958687-r26vj   1/1     Running   0          42s   10.244.3.8   kanasta-worker    <none>           <none>
+catalog-service-88958687-xrwn5   1/1     Running   0          2m    10.244.1.8   kanasta-worker2   <none>           <none>

@@ -1,0 +1,7 @@
+users,admitted_rps_before,admitted_p95_ms_before,error_pct_before,throttled_pct_before,admitted_rps_after,admitted_p95_ms_after,error_pct_after,throttled_pct_after
+1,1.0,39.0,0.0,0.0,1.0,26.0,0.0,0.0
+50,50.0,43.0,0.0,0.0,50.0,44.0,0.0,0.0
+200,199.9,22.0,0.0,0.0,200.0,23.0,0.0,0.0
+300,299.8,81.0,0.03,0.0,299.9,64.0,0.0,0.04
+400,364.2,1321.0,0.0,0.0,300.0,73.0,0.0,24.99
+500,359.8,1604.0,0.0,0.0,300.0,36.0,0.0,40.0

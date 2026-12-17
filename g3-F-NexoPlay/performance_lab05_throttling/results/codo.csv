@@ -1,0 +1,13 @@
+phase,users,from_users,signals
+after,1,,-
+after,50,1.0,-
+after,200,50.0,-
+after,300,200.0,-
+after,400,300.0,throughput admitido crece < 50 % de lo que crecen los usuarios
+after,500,400.0,throughput admitido crece < 50 % de lo que crecen los usuarios
+before,1,,-
+before,50,1.0,-
+before,200,50.0,-
+before,300,200.0,-
+before,400,300.0,latencia p95 > 2x y > 500 ms
+before,500,400.0,throughput admitido crece < 50 % de lo que crecen los usuarios

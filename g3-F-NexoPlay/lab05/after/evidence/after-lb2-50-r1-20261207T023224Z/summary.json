@@ -1,0 +1,39 @@
+﻿{
+  "accepted": true,
+  "users": 50,
+  "ramp_seconds": 60,
+  "steady_seconds": 300,
+  "checks": {
+    "preflight_succeeded": true,
+    "performance_video_not_functional_override": true,
+    "one_test_epoch": true,
+    "steady_coverage_at_least_95_percent": true,
+    "requested_concurrency_observed": true,
+    "achieved_segment_rate_at_least_90_percent_of_schedule": true,
+    "playlist_p95_ms_at_most_500": true,
+    "segment_p95_ms_at_most_1000": true,
+    "unexpected_errors_below_1_percent": true
+  },
+  "steady_samples": 4248,
+  "playlist_samples": 500,
+  "segment_samples": 3748,
+  "unexpected_errors": 0,
+  "unexpected_error_rate": 0.0,
+  "playlist_p95_elapsed_ms": 7.0,
+  "playlist_p95_elapsed_ms_by_label": {
+    "playlist_master": 7.0,
+    "playlist_720p": 7.0
+  },
+  "segment_p95_elapsed_ms": 114.0,
+  "segment_requests_per_s": 12.493333333333334,
+  "all_http_requests_per_s": 14.16,
+  "expected_segment_requests_per_s_from_observed_extinf": 12.5,
+  "covered_steady_seconds": 299.693,
+  "minimum_interior_concurrency": 50,
+  "segment_body_mib_per_s": 7.498855641682943,
+  "backends": [
+    "streaming1",
+    "streaming2"
+  ],
+  "note": "elapsed includes complete response download. Load/coverage checks qualify the experiment; SLO checks are separate. No synthetic performance results are generated."
+}

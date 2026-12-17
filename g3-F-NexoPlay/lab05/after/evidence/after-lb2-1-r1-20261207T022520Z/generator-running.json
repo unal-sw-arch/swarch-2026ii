@@ -1,0 +1,9 @@
+{
+  "id": "1db76cec66d6da2c8efa671d96dbf77cc603f55857249baa17064415ae27550e",
+  "image_id": "sha256:94d04f31a663fae7f5c4e41fc20bed17123c9a4cccbaa901f4f2b5cc69c5c3b9",
+  "name": "/silly_taussig",
+  "cpu_nanos": 2000000000,
+  "memory_bytes": 3221225472,
+  "running": true,
+  "ports": {}
+}

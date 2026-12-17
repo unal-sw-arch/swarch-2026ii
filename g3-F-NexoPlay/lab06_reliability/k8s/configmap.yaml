@@ -1,0 +1,19 @@
+# Non-secret settings of Streaming Service. The hostnames are the Docker
+# Compose containers of the data zone: the kind nodes are attached to that
+# network (scripts/up.sh), and cluster DNS forwards those names to Docker.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: streaming-config
+  namespace: nexoplay
+  labels:
+    app: streaming-service
+data:
+  STREAMING_PORT: "8082"
+  POSTGRES_HOST: metadataba-db
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: metadataba_db
+  MINIO_ENDPOINT_URL: http://videos-db:9000
+  MINIO_BUCKET_NAME: streaming-videos
+  REDIS_URL: redis://redis:6379
+  NODE_ENV: production

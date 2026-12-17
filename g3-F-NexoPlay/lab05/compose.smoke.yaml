@@ -1,0 +1,48 @@
+# Bounded functional validation ONLY. No database containers or volumes created.
+# This explicit exception may coexist with main on another port. Full stacks
+# still share fixed names, networks and volumes and must be switched serially.
+services:
+  streaming-service:
+    image: ${STREAMING_SMOKE_IMAGE:-mvp1-streaming-service:latest}
+    restart: "no"
+    cpus: ${STREAMING_CPU_CORES:-2}
+    mem_limit: ${STREAMING_MEMORY_LIMIT:-2g}
+    deploy:
+      replicas: ${STREAMING_REPLICAS:-2}
+    env_file:
+      - ${NEXOPLAY_ENV_FILE:?Set the absolute path of the existing private .env}
+    environment:
+      STREAMING_PORT: "8082"
+      POSTGRES_HOST: metadataba-db
+      POSTGRES_PORT: "5432"
+      MINIO_ENDPOINT_URL: http://videos-db:9000
+      REDIS_URL: redis://redis:6379
+    networks:
+      - default
+      - existing-data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8082/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+  streaming-load-balancer:
+    image: ${STREAMING_LB_IMAGE:-haproxy:3.2-alpine}
+    restart: "no"
+    cpus: ${STREAMING_LB_CPU_CORES:-1}
+    mem_limit: ${STREAMING_LB_MEMORY_LIMIT:-256m}
+    ports:
+      - "127.0.0.1:${STREAMING_SMOKE_PORT:-18082}:8082"
+    volumes:
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    depends_on:
+      streaming-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "2", "-O", "/dev/null", "http://127.0.0.1:8082/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+networks:
+  existing-data:
+    external: true
+    name: metadataba_restricted_data_zone

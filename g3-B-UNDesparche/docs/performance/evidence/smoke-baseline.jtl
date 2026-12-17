@@ -1,0 +1,2 @@
+timeStamp,elapsed,label,responseCode,responseMessage,threadName,dataType,success,failureMessage,bytes,sentBytes,grpThreads,allThreads,URL,Latency,IdleTime,Connect
+1796683161067,128,GET events,200,OK,Public GET events - target 1 per second 2-1,text,true,,540,124,1,1,http://gateway:8000/events/,123,0,71

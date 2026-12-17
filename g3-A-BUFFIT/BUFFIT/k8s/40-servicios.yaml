@@ -1,0 +1,211 @@
+# Servicios de BUFF/T. El gestor de pedidos es el componente de la Parte A (Cluster Pattern, 2 réplicas).
+# ------------------------------------------------------------ Gestor de Pedidos (Parte A)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gestor-pedidos
+  namespace: buffit
+  labels: {app: gestor-pedidos, tier: logica}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: gestor-pedidos}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  template:
+    metadata:
+      labels: {app: gestor-pedidos, tier: logica}
+    spec:
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 10   # python es PID 1 e ignora SIGTERM: no esperar 30 s
+      containers:
+        - name: gestor-pedidos
+          image: buffit/gestor-pedidos:lab6
+          imagePullPolicy: IfNotPresent
+          ports: [{name: http, containerPort: 8004}]
+          env:
+            - {name: PORT, value: "8004"}
+            - {name: FLASK_DEBUG, value: "0"}
+            - {name: POSTGRES_USER, valueFrom: {secretKeyRef: {name: buffit-secretos, key: POSTGRES_USER}}}
+            - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: buffit-secretos, key: POSTGRES_PASSWORD}}}
+            # "db-pedidos" es el Service que el monitor de failover redirige (Parte B)
+            - {name: DATABASE_URL, value: "postgresql+psycopg2://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@db-pedidos:5432/bd_pedidos"}
+            - {name: INVENTORY_GRPC_TARGET, value: "gestor-inventario:50051"}
+            - {name: INVENTORY_HTTP_URL, value: "http://gestor-inventario:8003"}
+            - {name: JWT_SECRET_KEY, valueFrom: {secretKeyRef: {name: buffit-secretos, key: JWT_SECRET_KEY}}}
+            - {name: JWT_ALGORITHM, value: HS256}
+            - {name: RABBIT_USER, valueFrom: {secretKeyRef: {name: buffit-secretos, key: RABBITMQ_USER}}}
+            - {name: RABBIT_PASS, valueFrom: {secretKeyRef: {name: buffit-secretos, key: RABBITMQ_PASSWORD}}}
+            - {name: RABBITMQ_URL, value: "amqp://$(RABBIT_USER):$(RABBIT_PASS)@rabbitmq:5672/"}
+          # /health no consulta la BD a propósito: si la BD está en failover, el pod sigue listo
+          # y responde 503 "reintentable" en lugar de salir del Service.
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 3
+            periodSeconds: 3
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 384Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gestor-pedidos
+  namespace: buffit
+  labels: {app: gestor-pedidos}
+spec:
+  type: ClusterIP
+  selector: {app: gestor-pedidos}
+  ports: [{name: http, port: 8004, targetPort: http}]
+---
+# ------------------------------------------------------------ Gestor de Usuarios
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gestor-usuarios
+  namespace: buffit
+  labels: {app: gestor-usuarios, tier: logica}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: gestor-usuarios}
+  template:
+    metadata:
+      labels: {app: gestor-usuarios, tier: logica}
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: gestor-usuarios
+          image: buffit/gestor-usuarios:lab6
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 8002}]
+          env:
+            - {name: PORT, value: "8002"}
+            - {name: FLASK_DEBUG, value: "0"}
+            - {name: POSTGRES_USER, valueFrom: {secretKeyRef: {name: buffit-secretos, key: POSTGRES_USER}}}
+            - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: buffit-secretos, key: POSTGRES_PASSWORD}}}
+            - {name: DATABASE_URL, value: "postgresql+psycopg2://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@db-usuarios:5432/bd_usuarios"}
+          readinessProbe:
+            tcpSocket: {port: 8002}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: "1", memory: 256Mi}   # el hash de contraseñas (scrypt) es intensivo en CPU
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gestor-usuarios
+  namespace: buffit
+spec:
+  selector: {app: gestor-usuarios}
+  ports: [{port: 8002, targetPort: 8002}]
+---
+# ------------------------------------------------------------ Gestor de Inventario (HTTP + gRPC)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gestor-inventario
+  namespace: buffit
+  labels: {app: gestor-inventario, tier: logica}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: gestor-inventario}
+  template:
+    metadata:
+      labels: {app: gestor-inventario, tier: logica}
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: gestor-inventario
+          image: buffit/gestor-inventario:lab6
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8003}
+            - {name: grpc, containerPort: 50051}
+          env:
+            - {name: PORT, value: "8003"}
+            - {name: GRPC_PORT, value: "50051"}
+            - {name: MONGO_USER, valueFrom: {secretKeyRef: {name: buffit-secretos, key: MONGO_USER}}}
+            - {name: MONGO_PASSWORD, valueFrom: {secretKeyRef: {name: buffit-secretos, key: MONGO_PASSWORD}}}
+            - {name: MONGO_URI, value: "mongodb://$(MONGO_USER):$(MONGO_PASSWORD)@db-inventario:27017/?authSource=admin"}
+            - {name: MONGO_DB, value: bd_inventario}
+            - {name: JWT_SECRET_KEY, valueFrom: {secretKeyRef: {name: buffit-secretos, key: JWT_SECRET_KEY}}}
+            - {name: JWT_ALGORITHM, value: HS256}
+            - {name: ENFORCE_ROLES, value: "true"}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 384Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gestor-inventario
+  namespace: buffit
+spec:
+  selector: {app: gestor-inventario}
+  ports:
+    - {name: http, port: 8003, targetPort: http}
+    - {name: grpc, port: 50051, targetPort: grpc}
+---
+# ------------------------------------------------------------ API Gateway (entrada pública)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: buffit
+  labels: {app: api-gateway, tier: publica}
+spec:
+  replicas: 1   # 1 sola: el Throttling guarda su contador en memoria (ver README)
+  selector:
+    matchLabels: {app: api-gateway}
+  template:
+    metadata:
+      labels: {app: api-gateway, tier: publica}
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: api-gateway
+          image: buffit/api-gateway:lab6
+          imagePullPolicy: IfNotPresent
+          ports: [{name: http, containerPort: 8000}]
+          env:
+            - {name: JWT_SECRET_KEY, valueFrom: {secretKeyRef: {name: buffit-secretos, key: JWT_SECRET_KEY}}}
+            - {name: JWT_ALGORITHM, value: HS256}
+            - {name: USERS_SERVICE_URL, value: "http://gestor-usuarios:8002"}
+            - {name: ORDERS_SERVICE_URL, value: "http://gestor-pedidos:8004"}
+            - {name: INVENTORY_SERVICE_URL, value: "http://gestor-inventario:8003"}
+            - {name: STATS_SERVICE_URL, value: "http://gestor-estadisticas:8005"}
+            - {name: THROTTLING_ENABLED, value: "true"}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 384Mi}
+---
+# NodePort: Docker Desktop lo publica en localhost:30800 (el 8000 lo usa el docker-compose)
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+  namespace: buffit
+spec:
+  type: NodePort
+  selector: {app: api-gateway}
+  ports: [{name: http, port: 8000, targetPort: http, nodePort: 30800}]

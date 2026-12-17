@@ -1,0 +1,124 @@
+[2026-12-14T19:07:25.194Z] run 190725: primary=metadata-db-a (node nexoplay-worker3) standby=metadata-db-b
+### 2026-12-14T19:07:25.201Z
+NAME                     STATUS   ROLES           AGE     VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION            CONTAINER-RUNTIME
+nexoplay-control-plane   Ready    control-plane   5m40s   v1.37.0   172.19.0.3    <none>        Debian GNU/Linux 13 (trixie)   7.0.14-linuxkit (arm64)   containerd://2.3.4
+nexoplay-worker          Ready    <none>          5m26s   v1.37.0   172.19.0.5    <none>        Debian GNU/Linux 13 (trixie)   7.0.14-linuxkit (arm64)   containerd://2.3.4
+nexoplay-worker2         Ready    <none>          5m26s   v1.37.0   172.19.0.2    <none>        Debian GNU/Linux 13 (trixie)   7.0.14-linuxkit (arm64)   containerd://2.3.4
+nexoplay-worker3         Ready    <none>          5m26s   v1.37.0   172.19.0.6    <none>        Debian GNU/Linux 13 (trixie)   7.0.14-linuxkit (arm64)   containerd://2.3.4
+nexoplay-worker4         Ready    <none>          5m26s   v1.37.0   172.19.0.4    <none>        Debian GNU/Linux 13 (trixie)   7.0.14-linuxkit (arm64)   containerd://2.3.4
+NAME                             READY   AGE     CONTAINERS   IMAGES
+statefulset.apps/metadata-db-a   1/1     3m58s   postgres     postgres:16-alpine
+statefulset.apps/metadata-db-b   1/1     3m58s   postgres     postgres:16-alpine
+
+NAME                                       READY   STATUS        RESTARTS   AGE     IP            NODE                     NOMINATED NODE   READINESS GATES
+pod/metadata-db-a-0                        1/1     Running       0          87s     10.244.1.9    nexoplay-worker3         <none>           <none>
+pod/metadata-db-b-0                        1/1     Running       0          19s     10.244.3.9    nexoplay-worker4         <none>           <none>
+pod/metadata-db-failover-899f79cd4-k7nm4   1/1     Running       0          3m46s   10.244.0.7    nexoplay-control-plane   <none>           <none>
+pod/probe                                  1/1     Terminating   0          65s     10.244.0.11   nexoplay-control-plane   <none>           <none>
+pod/streaming-service-74b7ddf4b6-7q54d     1/1     Running       0          3m45s   10.244.2.4    nexoplay-worker          <none>           <none>
+pod/streaming-service-74b7ddf4b6-slmjd     1/1     Running       0          3m42s   10.244.4.4    nexoplay-worker2         <none>           <none>
+pod/writer                                 1/1     Terminating   0          65s     10.244.0.10   nexoplay-control-plane   <none>           <none>
+NAME                  ADDRESSTYPE   PORTS   ENDPOINTS    AGE
+metadata-db-primary   IPv4          5432    10.244.1.9   3m52s
+--- metadata-db-state
+{"epoch":"3","last_failover_at":"2026-12-14T19:06:38.455Z","previous_primary":"","primary":"metadata-db-a","standby":"metadata-db-b"}
+### primary metadata-db-a: replication (pg_stat_replication)
+metadata-db-b | 10.244.3.9 | streaming | async | 0/700B6B0 | 0/700B6B0 | 00:00:00.000419
+### primary metadata-db-a: client sessions (application traffic)
+3
+### standby metadata-db-b: in recovery, WAL receiver, client sessions
+t | streaming | 0/700B6B0 | 0
+[2026-12-14T19:07:35.259Z] writer and probe running (run 190725)
+[2026-12-14T19:07:35.270Z] primary rows=1 lsn=0/700EA48 repl=[metadata-db-b streaming lag_bytes=0 replay_lag=00:00:00.000271]
+[2026-12-14T19:07:35.397Z] standby rows=2 replay_lsn=0/700EA48 recovery=t client_sessions=0
+[2026-12-14T19:07:36.582Z] primary rows=8 lsn=0/700F0D8 repl=[metadata-db-b streaming lag_bytes=0 replay_lag=00:00:00.000328]
+[2026-12-14T19:07:36.764Z] standby rows=9 replay_lsn=0/700F1F0 recovery=t client_sessions=0
+[2026-12-14T19:07:37.948Z] primary rows=15 lsn=0/700F880 repl=[metadata-db-b streaming lag_bytes=0 replay_lag=00:00:00.000688]
+[2026-12-14T19:07:38.136Z] standby rows=16 replay_lsn=0/70107F8 recovery=t client_sessions=0
+[2026-12-14T19:07:39.325Z] primary rows=22 lsn=0/7021050 repl=[metadata-db-b streaming lag_bytes=0 replay_lag=00:00:00.00049]
+[2026-12-14T19:07:39.515Z] standby rows=23 replay_lsn=0/7021168 recovery=t client_sessions=0
+[2026-12-14T19:07:40.707Z] primary rows=29 lsn=0/70217F8 repl=[metadata-db-b streaming lag_bytes=0 replay_lag=00:00:00.000408]
+[2026-12-14T19:07:40.882Z] standby rows=29 replay_lsn=0/70217F8 recovery=t client_sessions=0
+[2026-12-14T19:07:42.063Z] primary rows=35 lsn=0/7021FA0 repl=[metadata-db-b streaming lag_bytes=0 replay_lag=00:00:00.000651]
+[2026-12-14T19:07:42.245Z] standby rows=36 replay_lsn=0/7021FA0 recovery=t client_sessions=0
+[2026-12-14T19:07:43.431Z] primary rows=42 lsn=0/7022760 repl=[metadata-db-b streaming lag_bytes=0 replay_lag=00:00:00.000359]
+[2026-12-14T19:07:43.629Z] standby rows=43 replay_lsn=0/7022760 recovery=t client_sessions=0
+[2026-12-14T19:07:44.806Z] primary rows=49 lsn=0/7022DF0 repl=[metadata-db-b streaming lag_bytes=0 replay_lag=00:00:00.000414]
+[2026-12-14T19:07:44.976Z] standby rows=50 replay_lsn=0/7022F08 recovery=t client_sessions=0
+[2026-12-14T19:07:46.155Z] primary rows=56 lsn=0/7023598 repl=[metadata-db-b streaming lag_bytes=0 replay_lag=00:00:00.00063]
+[2026-12-14T19:07:46.335Z] standby rows=56 replay_lsn=0/70236B0 recovery=t client_sessions=0
+[2026-12-14T19:07:47.520Z] primary rows=63 lsn=0/7023D40 repl=[metadata-db-b streaming lag_bytes=0 replay_lag=00:00:00.000767]
+[2026-12-14T19:07:47.713Z] standby rows=63 replay_lsn=0/7023E58 recovery=t client_sessions=0
+[2026-12-14T19:07:48.913Z] FAULT: docker pause nexoplay-worker3 (host of primary metadata-db-a)
+nexoplay-worker3
+[2026-12-14T19:07:53.132Z] controller reports failover_completed; observing the restored flow for 25s
+### 2026-12-14T19:08:18.464Z
+NAME                     STATUS   ROLES           AGE     VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION            CONTAINER-RUNTIME
+nexoplay-control-plane   Ready    control-plane   6m33s   v1.37.0   172.19.0.3    <none>        Debian GNU/Linux 13 (trixie)   7.0.14-linuxkit (arm64)   containerd://2.3.4
+nexoplay-worker          Ready    <none>          6m19s   v1.37.0   172.19.0.5    <none>        Debian GNU/Linux 13 (trixie)   7.0.14-linuxkit (arm64)   containerd://2.3.4
+nexoplay-worker2         Ready    <none>          6m19s   v1.37.0   172.19.0.2    <none>        Debian GNU/Linux 13 (trixie)   7.0.14-linuxkit (arm64)   containerd://2.3.4
+nexoplay-worker3         Ready    <none>          6m19s   v1.37.0   172.19.0.6    <none>        Debian GNU/Linux 13 (trixie)   7.0.14-linuxkit (arm64)   containerd://2.3.4
+nexoplay-worker4         Ready    <none>          6m19s   v1.37.0   172.19.0.4    <none>        Debian GNU/Linux 13 (trixie)   7.0.14-linuxkit (arm64)   containerd://2.3.4
+NAME                             READY   AGE     CONTAINERS   IMAGES
+statefulset.apps/metadata-db-a   1/0     4m51s   postgres     postgres:16-alpine
+statefulset.apps/metadata-db-b   1/1     4m51s   postgres     postgres:16-alpine
+
+NAME                                       READY   STATUS        RESTARTS   AGE     IP            NODE                     NOMINATED NODE   READINESS GATES
+pod/metadata-db-a-0                        1/1     Terminating   0          2m20s   10.244.1.9    nexoplay-worker3         <none>           <none>
+pod/metadata-db-b-0                        1/1     Running       0          72s     10.244.3.9    nexoplay-worker4         <none>           <none>
+pod/metadata-db-failover-899f79cd4-k7nm4   1/1     Running       0          4m39s   10.244.0.7    nexoplay-control-plane   <none>           <none>
+pod/probe                                  1/1     Terminating   0          44s     10.244.0.13   nexoplay-control-plane   <none>           <none>
+pod/streaming-service-74b7ddf4b6-7q54d     1/1     Running       0          4m38s   10.244.2.4    nexoplay-worker          <none>           <none>
+pod/streaming-service-74b7ddf4b6-slmjd     1/1     Running       0          4m35s   10.244.4.4    nexoplay-worker2         <none>           <none>
+pod/writer                                 1/1     Terminating   0          44s     10.244.0.12   nexoplay-control-plane   <none>           <none>
+NAME                  ADDRESSTYPE   PORTS   ENDPOINTS    AGE
+metadata-db-primary   IPv4          5432    10.244.3.9   4m45s
+--- metadata-db-state
+{"epoch":"4","last_failover_at":"2026-12-14T19:07:52.497Z","previous_primary":"metadata-db-a","primary":"metadata-db-b","standby":""}
+### new primary metadata-db-b
+f | 0/7032290
+3
+[2026-12-14T19:08:18.699Z] RESTORE: docker unpause nexoplay-worker3
+nexoplay-worker3
+[2026-12-14T19:08:29.439Z] node nexoplay-worker3 Ready
+[2026-12-14T19:08:29.513Z] old primary pod metadata-db-a-0 present after restore: no (terminated by fencing)
+fault injected (docker pause of the primary's node): 2026-12-14T19:07:48.894000+00:00
+
+== failover controller timeline
+  last heartbeat before fault      -4.198 s  primary lsn 0/7022CD8  standby replay lsn 0/7022CD8  replicas [{'standby': 'metadata-db-b', 'state': 'streaming', 'replay_lsn': '0/7022CD8', 'lag_bytes': 0, 'replay_lag_ms': 1}]
+  primary_check_failed             +1.599 s  {"primary": "metadata-db-a", "node": "nexoplay-worker3", "consecutive_failures": 1, "threshold": 3, "error": "timeout expired", "check_ms": 802}
+  primary_check_failed             +2.600 s  {"primary": "metadata-db-a", "node": "nexoplay-worker3", "consecutive_failures": 2, "threshold": 3, "error": "timeout expired", "check_ms": 800}
+  primary_check_failed             +3.603 s  {"primary": "metadata-db-a", "node": "nexoplay-worker3", "consecutive_failures": 3, "threshold": 3, "error": "timeout expired", "check_ms": 803}
+  failure_detected                 +3.603 s  {"failed_primary": "metadata-db-a", "node": "nexoplay-worker3", "consecutive_failures": 3, "first_failed_check": "2026-12-14T19:07:50.493Z", "last_ok_check": "2026-12-14T19:07:48.700Z", "primary_lsn_at_last_ok": "0/70242D0", "standby": "metadata-db-b", "standby_replay_lsn": "0/70243E8", "standby_last_replayed_commit": "2026-12-14T19:07:48.773Z"}
+  route_set                        +3.617 s  {"service": "metadata-db", "endpoint": null}
+  old_primary_unrouted             +3.617 s  {"instance": "metadata-db-a"}
+  old_primary_fenced               +3.628 s  {"statefulset": "metadata-db-a", "replicas": 0}
+  standby_promoted                 +3.738 s  {"instance": "metadata-db-b", "pod": "metadata-db-b-0", "promote_ms": 110, "promoted": true, "recovery": false, "lsn": "0/7024418"}
+  route_set                        +3.740 s  {"service": "metadata-db", "endpoint": {"pod": "metadata-db-b-0", "ip": "10.244.3.9", "node": "nexoplay-worker4"}}
+  failover_completed               +3.742 s  {"new_primary": "metadata-db-b", "fenced": "metadata-db-a", "detection_ms": 2004, "takeover_ms": 139, "since_last_ok_check_ms": 3936}
+
+== user flow: GET /videos through Streaming (probe every 100 ms)
+  requests: 430 total, 137 before fault (0 failed), 293 after fault (23 failed)
+  first failed request             +0.111 s  (503)
+  last failed request              +2.322 s
+  first success after last failure +2.422 s  newest entry served: lab06-190725-000077
+  user-visible outage (first failure -> restored) 2.311 s
+  requests issued in that window: 24, failed: 23
+  failures by cause: {'503': 2, 'TimeoutError': 21}
+  availability after fault: 92.15 %
+
+== writes: INSERT into video_metadata every 200 ms
+  attempts 197, acknowledged 192, failed 5
+  last ack before fault            seq 69  -0.121 s  server 10.244.1.9/32
+  first ack after fault            seq 75  +4.802 s  server 10.244.3.9/32
+  servers that acknowledged writes: ['10.244.1.9/32', '10.244.3.9/32']
+
+== state on the new primary
+  rows of this run on new primary: 192
+  acknowledged writes missing (lost): 0 []
+  duplicated rows: 0 []
+  rows present whose write was not acknowledged (client saw an error, commit had happened): 0 []
+  failed writes absent on new primary: 5
+  freshness: last write acked before fault = seq 69; first catalog answer after failover shows lab06-190725-000069
+
+RESULT: failover completed at +3.742 s after the fault (detection 2004 ms after the first failed check, takeover 139 ms); lost acknowledged writes: 0; duplicates: 0

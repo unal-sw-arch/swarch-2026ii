@@ -1,0 +1,12 @@
+{
+  "streaming": {
+    "cpu.stat": "usage_usec 297958428\nuser_usec 220247502\nsystem_usec 77710926\nnice_usec 0\nnr_periods 8462\nnr_throttled 5\nthrottled_usec 38307\nnr_bursts 0\nburst_usec 0",
+    "cpu.max": "200000 100000",
+    "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0"
+  },
+  "generator": {
+    "cpu.stat": "usage_usec 175714441\nuser_usec 90555683\nsystem_usec 85158758\nnice_usec 0\nnr_periods 1805\nnr_throttled 108\nthrottled_usec 7147766\nnr_bursts 0\nburst_usec 0",
+    "cpu.max": "200000 100000",
+    "memory.events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0"
+  }
+}

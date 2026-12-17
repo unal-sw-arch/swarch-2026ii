@@ -1,0 +1,24 @@
+﻿START Running Jmeter on Tue Dec  8 01:00:55 CET 2026
+JVM_ARGS=-Xmn128m -Xms256m -Xmx1024m
+jmeter args=-n -t /tests/subscriptions-load.jmx -JHOST=gateway -JPORT=8000 -JEVENT_ID=1 -JTHREADS=10 -JRAMP_SECONDS=10 -JDURATION_SECONDS=50 -JPOST_DELAY_MS=950 -JEMAIL_PREFIX=active-threads-10-r1 -JRESULTS_FILE=/work/active-threads-10-r1.jtl
+jmeter ALL ARGS=-Dlog4j2.formatMsgNoLookups=true -n -t /tests/subscriptions-load.jmx -JHOST=gateway -JPORT=8000 -JEVENT_ID=1 -JTHREADS=10 -JRAMP_SECONDS=10 -JDURATION_SECONDS=50 -JPOST_DELAY_MS=950 -JEMAIL_PREFIX=active-threads-10-r1 -JRESULTS_FILE=/work/active-threads-10-r1.jtl
+docker.exe : Dec 08, 2026 1:00:56 AM java.util.prefs.FileSystemPreferences$1 run
+En C:\Users\Usuario\Documents\Proyectos\swarch-2026ii\g3-B-UNDesparche\docs\performance\run-sweep.ps1: 127 Carácter: 13
++             & docker @jmeterArgs 2>&1 | Out-File -FilePath $consoleFi ...
++             ~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Dec 08, 2026 1:...eferences$1 run:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+INFO: Created user preferences directory.
+Creating summariser <summary>
+Created the tree successfully using /tests/subscriptions-load.jmx
+Starting standalone test @ December 8, 2026 1:00:57 AM CET (1796688057436)
+Waiting for possible Shutdown/StopTestNow/HeapDump/ThreadDump message on port 4445
+summary +      1 in 00:00:02 =    0.5/s Avg:   143 Min:   143 Max:   143 Err:     0 (0.00%) Active: 4 Started: 4 Finished: 0
+summary +    297 in 00:00:30 =   10.0/s Avg:    36 Min:    17 Max:   100 Err:     0 (0.00%) Active: 11 Started: 11 Finished: 0
+summary =    298 in 00:00:32 =    9.3/s Avg:    36 Min:    17 Max:   143 Err:     0 (0.00%)
+summary +    203 in 00:00:18 =   11.3/s Avg:    30 Min:    17 Max:    75 Err:     0 (0.00%) Active: 0 Started: 11 Finished: 11
+summary =    501 in 00:00:50 =   10.0/s Avg:    34 Min:    17 Max:   143 Err:     0 (0.00%)
+Tidying up ...    @ December 8, 2026 1:01:48 AM CET (1796688108016)
+... end of run
+END Running Jmeter on Tue Dec  8 01:01:48 CET 2026

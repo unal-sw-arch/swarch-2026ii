@@ -18,7 +18,6 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path
 $override = Join-Path $PSScriptRoot "docker-compose.smoke.yml"
 Set-Location $root
 
-$env:NETWORK_NAME = "panaderia-smoke-net"
 $compose = @("compose", "-p", "panaderia-smoke", "-f", "docker-compose.p2.yml", "-f", $override, "--env-file", ".env.p2.example")
 
 $code = 1

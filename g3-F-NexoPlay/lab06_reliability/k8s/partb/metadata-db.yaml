@@ -1,0 +1,169 @@
+# Lab 6 Part B: Metadata DB (PostgreSQL) with a warm spare.
+#
+#  metadata-db-a  initial PRIMARY   data node slot a  (nexoplay-worker3)
+#  metadata-db-b  initial STANDBY   data node slot b  (nexoplay-worker4)
+#
+# The standby replays the primary's WAL continuously (streaming replication
+# through a replication slot) but receives no client traffic: the client
+# Service "metadata-db" has no selector, and its only EndpointSlice is written
+# by the failover controller (failover-controller.yaml) with the IP of the
+# current primary. The current roles live in ConfigMap metadata-db-state.
+apiVersion: v1
+kind: Service
+metadata:
+  name: metadata-db
+  namespace: nexoplay
+  labels: { app: metadata-db, app.kubernetes.io/part-of: nexoplay }
+spec:
+  type: ClusterIP
+  ports: [{ name: postgres, port: 5432, targetPort: 5432, protocol: TCP }]
+---
+# Stable DNS name of one instance: metadata-db-a-0.metadata-db-a.nexoplay.svc.cluster.local
+apiVersion: v1
+kind: Service
+metadata:
+  name: metadata-db-a
+  namespace: nexoplay
+  labels: { app: metadata-db, instance: metadata-db-a }
+spec:
+  clusterIP: None
+  selector: { app: metadata-db, instance: metadata-db-a }
+  ports: [{ name: postgres, port: 5432, targetPort: 5432 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: metadata-db-a
+  namespace: nexoplay
+  labels: { app: metadata-db, instance: metadata-db-a, app.kubernetes.io/part-of: nexoplay }
+spec:
+  serviceName: metadata-db-a
+  replicas: 1
+  selector:
+    matchLabels: { app: metadata-db, instance: metadata-db-a }
+  template:
+    metadata:
+      labels: { app: metadata-db, instance: metadata-db-a, app.kubernetes.io/part-of: nexoplay }
+    spec:
+      # Pinned to its own data node: the volume is node-local, so the instance
+      # cannot move when that node fails. That is why a spare is needed.
+      nodeSelector: { nexoplay/data-slot: "a" }
+      tolerations: [{ key: nexoplay/data, operator: Exists, effect: NoSchedule }]
+      terminationGracePeriodSeconds: 10
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "/scripts/entrypoint.sh"]
+          env:
+            - { name: INSTANCE, value: metadata-db-a }
+            # Used only when the data directory is empty (first start or rejoin).
+            - { name: BOOTSTRAP, value: primary }
+            - { name: UPSTREAM_HOST, value: "" }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+            - { name: POSTGRES_DB, value: metadataba_db }
+            - { name: POSTGRES_USER, valueFrom: { secretKeyRef: { name: metadata-db-credentials, key: POSTGRES_USER } } }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: metadata-db-credentials, key: POSTGRES_PASSWORD } } }
+            - { name: REPLICATION_PASSWORD, valueFrom: { secretKeyRef: { name: metadata-db-credentials, key: REPLICATION_PASSWORD } } }
+          ports: [{ name: postgres, containerPort: 5432 }]
+          startupProbe:   # covers initdb or the base backup
+            exec: { command: ["sh", "-c", "pg_isready -h 127.0.0.1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""] }
+            periodSeconds: 2
+            failureThreshold: 90
+          readinessProbe:
+            exec: { command: ["sh", "-c", "pg_isready -h 127.0.0.1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""] }
+            periodSeconds: 5
+          livenessProbe:
+            exec: { command: ["sh", "-c", "pg_isready -h 127.0.0.1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""] }
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: scripts, mountPath: /scripts }
+            - { name: initdb, mountPath: /docker-entrypoint-initdb.d }
+      volumes:
+        - { name: scripts, configMap: { name: metadata-db-scripts } }
+        - { name: initdb, configMap: { name: metadata-db-initdb } }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 1Gi } }
+---
+# Stable DNS name of one instance: metadata-db-b-0.metadata-db-b.nexoplay.svc.cluster.local
+apiVersion: v1
+kind: Service
+metadata:
+  name: metadata-db-b
+  namespace: nexoplay
+  labels: { app: metadata-db, instance: metadata-db-b }
+spec:
+  clusterIP: None
+  selector: { app: metadata-db, instance: metadata-db-b }
+  ports: [{ name: postgres, port: 5432, targetPort: 5432 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: metadata-db-b
+  namespace: nexoplay
+  labels: { app: metadata-db, instance: metadata-db-b, app.kubernetes.io/part-of: nexoplay }
+spec:
+  serviceName: metadata-db-b
+  replicas: 1
+  selector:
+    matchLabels: { app: metadata-db, instance: metadata-db-b }
+  template:
+    metadata:
+      labels: { app: metadata-db, instance: metadata-db-b, app.kubernetes.io/part-of: nexoplay }
+    spec:
+      # Pinned to its own data node: the volume is node-local, so the instance
+      # cannot move when that node fails. That is why a spare is needed.
+      nodeSelector: { nexoplay/data-slot: "b" }
+      tolerations: [{ key: nexoplay/data, operator: Exists, effect: NoSchedule }]
+      terminationGracePeriodSeconds: 10
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "/scripts/entrypoint.sh"]
+          env:
+            - { name: INSTANCE, value: metadata-db-b }
+            # Used only when the data directory is empty (first start or rejoin).
+            - { name: BOOTSTRAP, value: standby }
+            - { name: UPSTREAM_HOST, value: "metadata-db-a-0.metadata-db-a.nexoplay.svc.cluster.local" }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+            - { name: POSTGRES_DB, value: metadataba_db }
+            - { name: POSTGRES_USER, valueFrom: { secretKeyRef: { name: metadata-db-credentials, key: POSTGRES_USER } } }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: metadata-db-credentials, key: POSTGRES_PASSWORD } } }
+            - { name: REPLICATION_PASSWORD, valueFrom: { secretKeyRef: { name: metadata-db-credentials, key: REPLICATION_PASSWORD } } }
+          ports: [{ name: postgres, containerPort: 5432 }]
+          startupProbe:   # covers initdb or the base backup
+            exec: { command: ["sh", "-c", "pg_isready -h 127.0.0.1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""] }
+            periodSeconds: 2
+            failureThreshold: 90
+          readinessProbe:
+            exec: { command: ["sh", "-c", "pg_isready -h 127.0.0.1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""] }
+            periodSeconds: 5
+          livenessProbe:
+            exec: { command: ["sh", "-c", "pg_isready -h 127.0.0.1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""] }
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: scripts, mountPath: /scripts }
+            - { name: initdb, mountPath: /docker-entrypoint-initdb.d }
+      volumes:
+        - { name: scripts, configMap: { name: metadata-db-scripts } }
+        - { name: initdb, configMap: { name: metadata-db-initdb } }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 1Gi } }

@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="440" viewBox="0 0 820 440">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="410.0" y="28" text-anchor="middle" font-family="Segoe UI, Arial" font-size="16" font-weight="bold" fill="#14253f">(b) Throughput vs. Usuarios Activos (Before vs After)</text>
+<line x1="75" y1="375.0" x2="790" y2="375.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="67" y="379.0" text-anchor="end" font-family="Segoe UI, Arial" font-size="11" fill="#4b5563">0.0</text>
+<line x1="75" y1="311.0" x2="790" y2="311.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="67" y="315.0" text-anchor="end" font-family="Segoe UI, Arial" font-size="11" fill="#4b5563">27.9</text>
+<line x1="75" y1="247.0" x2="790" y2="247.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="67" y="251.0" text-anchor="end" font-family="Segoe UI, Arial" font-size="11" fill="#4b5563">55.8</text>
+<line x1="75" y1="183.0" x2="790" y2="183.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="67" y="187.0" text-anchor="end" font-family="Segoe UI, Arial" font-size="11" fill="#4b5563">83.8</text>
+<line x1="75" y1="119.0" x2="790" y2="119.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="67" y="123.0" text-anchor="end" font-family="Segoe UI, Arial" font-size="11" fill="#4b5563">111.7</text>
+<line x1="75" y1="55.0" x2="790" y2="55.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="67" y="59.0" text-anchor="end" font-family="Segoe UI, Arial" font-size="11" fill="#4b5563">139.6</text>
+<line x1="75" y1="55" x2="75" y2="375" stroke="#374151" stroke-width="1.5"/>
+<line x1="75" y1="375" x2="790" y2="375" stroke="#374151" stroke-width="1.5"/>
+<line x1="75.0" y1="375" x2="75.0" y2="380" stroke="#374151"/>
+<text x="75.0" y="395" text-anchor="middle" font-family="Segoe UI, Arial" font-size="11" fill="#374151">1</text>
+<line x1="215.7" y1="375" x2="215.7" y2="380" stroke="#374151"/>
+<text x="215.7" y="395" text-anchor="middle" font-family="Segoe UI, Arial" font-size="11" fill="#374151">50</text>
+<line x1="502.9" y1="375" x2="502.9" y2="380" stroke="#374151"/>
+<text x="502.9" y="395" text-anchor="middle" font-family="Segoe UI, Arial" font-size="11" fill="#374151">150</text>
+<line x1="790.0" y1="375" x2="790.0" y2="380" stroke="#374151"/>
+<text x="790.0" y="395" text-anchor="middle" font-family="Segoe UI, Arial" font-size="11" fill="#374151">250</text>
+<text x="432.5" y="425" text-anchor="middle" font-family="Segoe UI, Arial" font-size="12" font-weight="bold" fill="#1f2937">Usuarios activos (VUs)</text>
+<text x="18" y="215.0" text-anchor="middle" transform="rotate(-90 18 215.0)" font-family="Segoe UI, Arial" font-size="12" font-weight="bold" fill="#1f2937">Peticiones / Órdenes por segundo</text>
+<line x1="502.9" y1="55" x2="502.9" y2="375" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="6,4"/>
+<text x="496.9" y="69" text-anchor="end" font-family="Segoe UI, Arial" font-size="11" font-weight="bold" fill="#dc2626">Knee (~150 VUs)</text>
+<polyline fill="none" stroke="#dc2626" stroke-width="2.5" points="75.0,372.5 215.7,274.5 502.9,211.9 790.0,207.1"/>
+<circle cx="75.0" cy="372.5" r="4.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.2"/>
+<circle cx="215.7" cy="274.5" r="4.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.2"/>
+<circle cx="502.9" cy="211.9" r="4.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.2"/>
+<circle cx="790.0" cy="207.1" r="4.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.2"/>
+<polyline fill="none" stroke="#f97316" stroke-width="2.5" points="75.0,374.2 215.7,341.9 502.9,321.9 790.0,321.1"/>
+<circle cx="75.0" cy="374.2" r="4.5" fill="#f97316" stroke="#ffffff" stroke-width="1.2"/>
+<circle cx="215.7" cy="341.9" r="4.5" fill="#f97316" stroke="#ffffff" stroke-width="1.2"/>
+<circle cx="502.9" cy="321.9" r="4.5" fill="#f97316" stroke="#ffffff" stroke-width="1.2"/>
+<circle cx="790.0" cy="321.1" r="4.5" fill="#f97316" stroke="#ffffff" stroke-width="1.2"/>
+<polyline fill="none" stroke="#2563eb" stroke-width="2.5" points="75.0,372.6 215.7,273.9 502.9,140.4 790.0,96.7"/>
+<circle cx="75.0" cy="372.6" r="4.5" fill="#2563eb" stroke="#ffffff" stroke-width="1.2"/>
+<circle cx="215.7" cy="273.9" r="4.5" fill="#2563eb" stroke="#ffffff" stroke-width="1.2"/>
+<circle cx="502.9" cy="140.4" r="4.5" fill="#2563eb" stroke="#ffffff" stroke-width="1.2"/>
+<circle cx="790.0" cy="96.7" r="4.5" fill="#2563eb" stroke="#ffffff" stroke-width="1.2"/>
+<polyline fill="none" stroke="#16a34a" stroke-width="2.5" points="75.0,374.2 215.7,341.7 502.9,331.7 790.0,330.9"/>
+<circle cx="75.0" cy="374.2" r="4.5" fill="#16a34a" stroke="#ffffff" stroke-width="1.2"/>
+<circle cx="215.7" cy="341.7" r="4.5" fill="#16a34a" stroke="#ffffff" stroke-width="1.2"/>
+<circle cx="502.9" cy="331.7" r="4.5" fill="#16a34a" stroke="#ffffff" stroke-width="1.2"/>
+<circle cx="790.0" cy="330.9" r="4.5" fill="#16a34a" stroke="#ffffff" stroke-width="1.2"/>
+<rect x="90" y="57" width="14" height="4" fill="#dc2626"/>
+<text x="110" y="62" font-family="Segoe UI, Arial" font-size="11" fill="#111827">Before - Throughput (req/s)</text>
+<rect x="90" y="75" width="14" height="4" fill="#f97316"/>
+<text x="110" y="80" font-family="Segoe UI, Arial" font-size="11" fill="#111827">Before - Admitted (ord/s)</text>
+<rect x="90" y="93" width="14" height="4" fill="#2563eb"/>
+<text x="110" y="98" font-family="Segoe UI, Arial" font-size="11" fill="#111827">After - Throughput (req/s)</text>
+<rect x="90" y="111" width="14" height="4" fill="#16a34a"/>
+<text x="110" y="116" font-family="Segoe UI, Arial" font-size="11" fill="#111827">After - Admitted (ord/s)</text>
+</svg>

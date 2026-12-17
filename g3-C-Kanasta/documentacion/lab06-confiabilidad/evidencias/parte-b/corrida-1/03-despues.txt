@@ -1,0 +1,15 @@
+== Después de la falla (2026-12-14T23:09:48.363Z)
+NAME                    STATUS     ROLES           AGE     VERSION
+kanasta-control-plane   Ready      control-plane   7m19s   v1.31.0
+kanasta-worker          Ready      <none>          7m5s    v1.31.0
+kanasta-worker2         Ready      <none>          7m6s    v1.31.0
+kanasta-worker3         NotReady   <none>          7m6s    v1.31.0
+NAME           READY   AGE
+catalog-db-a   0/0     4m33s
+catalog-db-b   1/1     4m33s
+NAME             READY   STATUS        RESTARTS   AGE     IP           NODE              NOMINATED NODE   READINESS GATES   MEMBER   ACTIVE
+catalog-db-a-0   1/1     Terminating   0          4m33s   10.244.2.6   kanasta-worker3   <none>           <none>            a        
+catalog-db-b-0   1/1     Running       0          4m33s   10.244.1.7   kanasta-worker2   <none>           <none>            b        true
+NAME               ADDRESSTYPE   PORTS   ENDPOINTS    AGE
+catalog-db-s874p   IPv4          5432    10.244.1.7   4m33s
+catalog-db-b-0: en recuperación? f  | conexiones de la aplicación: 7

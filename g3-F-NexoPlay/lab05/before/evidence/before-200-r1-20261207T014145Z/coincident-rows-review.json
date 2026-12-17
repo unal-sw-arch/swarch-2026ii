@@ -1,0 +1,8 @@
+{
+  "users": 200,
+  "coincident_metric_rows": 2,
+  "coincident_groups": 1,
+  "fully_identical_rows": 0,
+  "all_coincident_groups_have_distinct_threads": true,
+  "decision": "Keep all original rows: distinct concurrent clients; no evidence of duplicated export."
+}

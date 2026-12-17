@@ -1,0 +1,37 @@
+# P2 — Eventos catalog → RabbitMQ → operation (informativo)
+$ docker compose exec -T rabbitmq rabbitmqctl list_connections user vhost state
+Listing connections ...
+user	vhost	state
+prometeo_p2b_client	prometeo-p2b-lab	running
+prometeo_catalog_publisher	prometeo-operation-lab	running
+prometeo_operation_service	prometeo-operation-lab	running
+prometeo_operation_realtime	prometeo-operation-lab	running
+prometeo_operation_catalog	prometeo-operation-lab	running
+prometeo_p2b_worker	prometeo-p2b-lab	running
+prometeo_reports_consumer	prometeo-operation-lab	running
+$ docker compose exec -T rabbitmq rabbitmqctl list_vhosts
+Listing vhosts ...
+name
+prometeo-p2b-lab
+prometeo-operation-lab
+prometeo-p1-lab
+$ docker compose exec -T rabbitmq rabbitmqctl -p prometeo-operation-lab list_queues name consumers messages
+Timeout: 60.0 seconds ...
+Listing queues for vhost prometeo-operation-lab ...
+name	consumers	messages
+prometeo.operation.catalog.q	1	0
+prometeo.operation.permissions.reply.q	0	0
+prometeo.operation.realtime.52fe6350d47bb255	1	0
+prometeo.reports.operation.q	1	0
+prometeo.operation.permissions.request.q	1	0
+$ docker compose exec -T rabbitmq rabbitmqctl -p prometeo-operation-lab list_consumers queue_name
+Listing consumers in vhost prometeo-operation-lab ...
+queue_name
+prometeo.operation.catalog.q
+prometeo.operation.realtime.52fe6350d47bb255
+prometeo.reports.operation.q
+prometeo.operation.permissions.request.q
+$ psql (como operation) SELECT count(*) FROM catalog_products;
+1
+$ docker compose logs --no-color --tail 200 operation | grep -iE "rabbit|amqp|consum|catalog"
+(sin líneas coincidentes)

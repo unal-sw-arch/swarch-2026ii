@@ -1,10 +1,38 @@
 import { ApiErrorResponse } from '../types/common';
 
-const API_GATEWAY_URL = (
-  import.meta.env.VITE_API_GATEWAY_URL ||
-  import.meta.env.VITE_API_BASE_URL ||
-  'http://127.0.0.1:8000'
-).replace(/\/+$/, '');
+function isLoopbackHost(hostname: string): boolean {
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+}
+
+function resolveGatewayUrl(): string {
+  const configured = (
+    import.meta.env.VITE_API_GATEWAY_URL ||
+    import.meta.env.VITE_API_BASE_URL ||
+    ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
+
+  if (typeof window !== 'undefined' && window.location?.hostname) {
+    const browserHost = window.location.hostname;
+    if (!configured) {
+      return `${window.location.protocol}//${browserHost}:8000`;
+    }
+    try {
+      const parsed = new URL(configured);
+      if (isLoopbackHost(parsed.hostname) && !isLoopbackHost(browserHost)) {
+        const port = parsed.port || '8000';
+        return `${window.location.protocol}//${browserHost}:${port}`;
+      }
+    } catch {
+      // Mantiene la URL configurada si es una ruta relativa o no estándar.
+    }
+  }
+
+  return configured || 'http://127.0.0.1:8000';
+}
+
+const API_GATEWAY_URL = resolveGatewayUrl();
 
 export interface RequestOptions extends Omit<RequestInit, 'body'> {
   token?: string | null;
@@ -121,6 +149,12 @@ export async function apiRequest<T>(
           if (fieldErrors) {
             errorMessage = fieldErrors;
           }
+        }
+        if (response.status === 429) {
+          const wait = Number(json.retry_after_seconds);
+          errorMessage = Number.isFinite(wait) && wait > 0
+            ? `Hay muchas solicitudes. Espera ${wait} segundo${wait === 1 ? '' : 's'} y vuelve a intentarlo.`
+            : 'Hay muchas solicitudes. Espera unos segundos y vuelve a intentarlo.';
         }
       } catch {
         try {

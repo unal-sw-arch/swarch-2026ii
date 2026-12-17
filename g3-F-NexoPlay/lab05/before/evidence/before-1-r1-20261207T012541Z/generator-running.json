@@ -1,0 +1,9 @@
+{
+  "id": "3e390e7967233d66e7ab4294935e04ce231836075693741fb01d0f63b9ddcada",
+  "image_id": "sha256:94d04f31a663fae7f5c4e41fc20bed17123c9a4cccbaa901f4f2b5cc69c5c3b9",
+  "name": "/dazzling_bell",
+  "cpu_nanos": 2000000000,
+  "memory_bytes": 3221225472,
+  "running": true,
+  "ports": {}
+}

@@ -102,7 +102,7 @@ Estos son los diez requisitos del documento del proyecto y la forma en que Panad
 
 | # | Requisito del documento | Cómo se cumple en Panadería Express |
 |---:|---|---|
-| 1 | Arquitectura distribuida | 12 contenedores independientes orquestados con Docker Compose y comunicados por la red `panaderia-net`; además, un cliente de escritorio KDS/POS. |
+| 1 | Arquitectura distribuida | 12 contenedores independientes orquestados con Docker Compose y comunicados por redes segmentadas por zona (`edge-net`, `app-net`, `data-net`, `cache-net`, `mq-net`); además, un cliente de escritorio KDS/POS. |
 | 2 | Al menos dos componentes de presentación, uno web | **Web SSR** (Next.js) para clientes y personal, y **KDS/POS** (Flutter) para cocina y despacho. |
 | 3 | El front-end web debe usar SSR | **Web SSR** se ejecuta con Node.js y renderiza en el servidor con Next.js; no es una SPA estática. |
 | 4 | Al menos cuatro componentes de lógica | **Identity Service**, **Order Service**, **Kitchen Service** y **Reporting Service** (más el **Worker** asíncrono). |
@@ -269,9 +269,13 @@ La vista C&C del Prototipo 2 muestra dos actores externos, dos componentes de pr
 
 ![Vista de despliegue - Prototipo 2](docs/tiers_despliegue%20P2.png)
 
-El despliegue del Prototipo 2 usa **12 contenedores** sobre Docker Compose y un **cliente de escritorio KDS/POS** que no se containeriza. Los contenedores comparten la red interna `panaderia-net`. `web-ssr` (:3000) y `api-gateway` (:8080) son las entradas de usuario; también se publican RabbitMQ (:15672) y RustFS (:9000 para S3 y :9001 para la consola). Los servicios de lógica y las bases de datos no se publican. El Compose local usa HTTP sin TLS; HTTPS requiere terminación TLS externa.
+El despliegue del Prototipo 2 usa **12 contenedores** sobre Docker Compose y un **cliente de escritorio KDS/POS** que no se containeriza. Los contenedores se distribuyen en redes segmentadas por zona: `edge-net` (presentación y borde), `app-net` (lógica), `data-net` (bases de datos y objetos), `cache-net` (Redis) y `mq-net` (RabbitMQ). `web-ssr` (:3000) y `api-gateway` (:8080) son las entradas de usuario; también se publican RabbitMQ (:15672) y RustFS (:9000 para S3 y :9001 para la consola). Los servicios de lógica y las bases de datos no se publican. El Compose local usa HTTP sin TLS; HTTPS requiere terminación TLS externa.
 
-**Elementos:** un host Docker, la red `panaderia-net`, 12 contenedores, siete volúmenes persistentes y dos clientes externos (navegador y KDS/POS de escritorio).
+> **Laboratorio 4:** la red única original fue reemplazada por segmentación por zonas para impedir el acceso lateral desde `web-ssr` a las bases de datos. Ver la guía y la evidencia en [`docs/lab4-seguridad/README.md`](docs/lab4-seguridad/README.md).
+
+> **Laboratorio 5 (rendimiento y escalabilidad):** se agregó el patrón **Load Balancer** con HAProxy delante de tres réplicas de `order-service`, más un experimento JMeter antes/después sobre el flujo real de pedidos. Ver la guía, el método y las evidencias en [`docs/lab5-performance/README.md`](docs/lab5-performance/README.md).
+
+**Elementos:** un host Docker, cinco redes por zona, 12 contenedores, siete volúmenes persistentes y dos clientes externos (navegador y KDS/POS de escritorio).
 
 **Relaciones:** el navegador accede a `web-ssr`; el KDS/POS accede al Gateway; `web-ssr` accede al Gateway por la red interna; el Gateway enruta a los servicios de lógica; los servicios acceden a los almacenes y a RabbitMQ; RustFS publica el endpoint S3 para descargas firmadas; los volúmenes se montan en PostgreSQL, MongoDB, Redis, RustFS y RabbitMQ.
 
@@ -462,7 +466,7 @@ El cliente crea, consulta y cancela sus propias reservas. La reserva queda asoci
 
 | # | Requisito | Evidencia en el diseño |
 |---:|---|---|
-| 1 | Arquitectura distribuida | 12 contenedores independientes en Docker Compose, red `panaderia-net` y un cliente de escritorio. |
+| 1 | Arquitectura distribuida | 12 contenedores independientes en Docker Compose, redes segmentadas por zona y un cliente de escritorio. |
 | 2 | Al menos dos componentes de presentación, uno web | `web-ssr` (Next.js) y `kds-pos` (Flutter). |
 | 3 | Front-end web con SSR | `web-ssr` ejecuta Next.js en Node.js y renderiza en el servidor. |
 | 4 | Al menos cuatro componentes de lógica | `identity-service`, `order-service`, `kitchen-service` y `reporting-service`; además, `worker`. |
@@ -683,3 +687,59 @@ g3-H-PanTech/
 - **La consistencia entre PostgreSQL y MongoDB es eventual.** Los read models se actualizan por eventos; PostgreSQL sigue siendo la fuente de verdad para pedidos, pagos y reservas.
 - **La entrega formal del PDF usa la rama `prototype_2` y la carpeta `project/prototype_2/X`.** El repositorio del curso está organizado por carpetas de equipo (`g3-H-PanTech`) y la rama de trabajo es `g3-H/Pantech-P2`. Antes de la entrega hay que confirmar con el profesor si se mantiene el esquema del repositorio o se replica literalmente el del documento.
 - **El PDF está fechado 2025-10-08 y fija entrega para el 22/10/2025.** Si la fecha ya no aplica, hay que confirmar la vigente; el contenido y el formato de las cuatro vistas siguen siendo la referencia.
+
+## Laboratorio 6 - Parte A - Cluster Pattern
+
+El grupo H implementa la Parte A con el **API Gateway real** de Panadería Express. El componente se despliega como un Kubernetes Deployment con 2 replicas normales y se publica mediante un Service `ClusterIP`. La guía de la Parte B —Warm Spare para Identity— está en [`docs/lab06/parte-b-redundancia.md`](docs/lab06/parte-b-redundancia.md), con manifiestos y scripts en [`k8s/identity-warm-spare/`](k8s/identity-warm-spare/).
+
+### Archivos principales
+
+| Archivo | Contenido |
+|---|---|
+| [`k8s/api-gateway-deployment.yaml`](k8s/api-gateway-deployment.yaml) | Deployment de Gateway con 2 replicas, recursos y probes `/health` y `/ready`. |
+| [`k8s/api-gateway-service.yaml`](k8s/api-gateway-service.yaml) | Service estable `pantech-api-gateway` en el puerto 80. |
+| [`k8s/redis-deployment.yaml`](k8s/redis-deployment.yaml) | Redis usado por `/ready` y rate limiting. |
+| [`k8s/redis-service.yaml`](k8s/redis-service.yaml) | Service interno `redis:6379`. |
+| [`k8s/README.md`](k8s/README.md) | Procedimiento reproducible y formulario de evidencia. |
+| [`docs/lab6-reliability/cluster-view.puml`](docs/lab6-reliability/cluster-view.puml) | Vista arquitectónica del cluster. |
+| [`docs/lab06/parte-b-redundancia.md`](docs/lab06/parte-b-redundancia.md) | Escenario, implementación y evidencia requerida de Warm Spare. |
+| [`scripts/run-lab6-cluster.ps1`](scripts/run-lab6-cluster.ps1) | Construcción, carga opcional y despliegue automatizado. |
+
+### Patrón implementado
+
+El Gateway se clasifica como **Active/Active**: las replicas son equivalentes y el Service puede enviarlas solicitudes simultaneamente. No hay una replica principal ni una replica pasiva definida. Kubernetes aporta reconciliación del Deployment, reemplazo de Pods y escalado.
+
+El `/health` confirma que el proceso responde; el `/ready` exige además una respuesta exitosa de Redis. Esta separación permite que Pods no listos sean excluidos del EndpointSlice.
+
+### Comandos esenciales
+
+```powershell
+cd g3-H-PanTech
+
+docker build -t pantech-api-gateway:lab6 ./api-gateway
+kubectl apply -f k8s/redis-deployment.yaml
+kubectl apply -f k8s/redis-service.yaml
+kubectl apply -f k8s/api-gateway-deployment.yaml
+kubectl apply -f k8s/api-gateway-service.yaml
+
+kubectl rollout status deployment/pantech-api-gateway
+kubectl get deployment,replicaset,pods,services,endpointslices -o wide
+
+kubectl port-forward service/pantech-api-gateway 8080:80
+curl.exe --fail http://localhost:8080/health
+curl.exe --fail http://localhost:8080/ready
+```
+
+### Evidencia exigida
+
+El laboratorio debe registrar timestamps y conservar:
+
+1. Nodos y contexto del cluster.
+2. Estado inicial con 2 replicas Ready.
+3. Service, endpoints y respuesta real de `/health` y `/ready`.
+4. Nombre del Pod eliminado, nombre del reemplazo y tiempo hasta recuperar 2/2 Ready.
+5. Escalado a 4 replicas y regreso a 2.
+6. Numero de solicitudes continuas exitosas y fallidas durante el reemplazo.
+7. Limitaciones observadas y ubicación del diagrama.
+
+La guía detallada está en [`k8s/README.md`](k8s/README.md). Los resultados reales y las limitaciones de esta ejecución están en [`docs/lab6-reliability/evidence/`](docs/lab6-reliability/evidence/), incluida la prueba funcional de Warm Spare para Identity. No se debe sustituir readiness por continuidad de servicio ni afirmar recuperación de PostgreSQL, que usa almacenamiento efímero en esta demo.

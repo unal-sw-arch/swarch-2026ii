@@ -1,11 +1,10 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
-import ProtectedRoute from "./auth/ProtectedRoute";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import AuthPage from "./pages/AuthPage";
 import Catalog from "./pages/Catalog";
-import Upload from "./pages/Upload";
+import StudioRedirect from "./pages/StudioRedirect";
 import OAuthCallback from "./pages/OAuthCallback";
 
 // Lazy so hls.js only downloads when someone opens a video
@@ -30,15 +29,8 @@ export default function App() {
             <Route path="/login" element={<AuthPage mode="login" />} />
             <Route path="/register" element={<AuthPage mode="register" />} />
             <Route path="/oauth/callback" element={<OAuthCallback />} />
-            {/* Protected: requires login */}
-            <Route
-              path="/upload"
-              element={
-                <ProtectedRoute>
-                  <Upload />
-                </ProtectedRoute>
-              }
-            />
+            {/* Creator workflows are deployed independently in Studio. */}
+            <Route path="/upload" element={<StudioRedirect />} />
             <Route path="*" element={<Navigate to="/catalog" replace />} />
           </Routes>
         </Suspense>

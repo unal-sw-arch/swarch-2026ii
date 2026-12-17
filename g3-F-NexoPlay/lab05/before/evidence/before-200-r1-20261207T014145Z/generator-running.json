@@ -1,0 +1,9 @@
+{
+  "id": "a3071e29644b4c9b99395606a88b5f2c1f46d8cb8eb4886b033ba84e51078d37",
+  "image_id": "sha256:94d04f31a663fae7f5c4e41fc20bed17123c9a4cccbaa901f4f2b5cc69c5c3b9",
+  "name": "/agitated_morse",
+  "cpu_nanos": 2000000000,
+  "memory_bytes": 3221225472,
+  "running": true,
+  "ports": {}
+}

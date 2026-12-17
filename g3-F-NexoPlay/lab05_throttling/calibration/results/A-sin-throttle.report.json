@@ -1,0 +1,170 @@
+{
+  "gateway": "http://api-gateway:6767",
+  "timeoutMs": 10000,
+  "stages": [
+    {
+      "rps": 100,
+      "sec": 30
+    },
+    {
+      "rps": 600,
+      "sec": 90
+    },
+    {
+      "rps": 100,
+      "sec": 60
+    }
+  ],
+  "maxInFlight": 8861,
+  "perStage": [
+    {
+      "targetRps": 100,
+      "seconds": 30,
+      "reco": {
+        "sent": 2999,
+        "offeredRps": 100,
+        "ok200Rps": 100,
+        "status": {
+          "200": 2999
+        },
+        "modes": {
+          "PERSONALIZED": 2999
+        },
+        "errorPct": 0,
+        "latency200": {
+          "p50": 4,
+          "p95": 11,
+          "p99": 289,
+          "max": 438
+        },
+        "latencyAll": {
+          "p50": 4,
+          "p95": 11
+        }
+      },
+      "probe": {
+        "sent": 149,
+        "offeredRps": 5,
+        "ok200Rps": 5,
+        "status": {
+          "200": 149
+        },
+        "modes": {
+          "undefined": 149
+        },
+        "errorPct": 0,
+        "latency200": {
+          "p50": 2,
+          "p95": 3,
+          "p99": 8,
+          "max": 71
+        },
+        "latencyAll": {
+          "p50": 2,
+          "p95": 3
+        }
+      }
+    },
+    {
+      "targetRps": 600,
+      "seconds": 90,
+      "reco": {
+        "sent": 53902,
+        "offeredRps": 598.9,
+        "ok200Rps": 112.2,
+        "status": {
+          "200": 10095,
+          "timeout": 43754,
+          "neterr": 53
+        },
+        "modes": {
+          "PERSONALIZED": 10095
+        },
+        "errorPct": 81.3,
+        "latency200": {
+          "p50": 8618,
+          "p95": 12805,
+          "p99": 12896,
+          "max": 12964
+        },
+        "latencyAll": {
+          "p50": 10123,
+          "p95": 12475
+        }
+      },
+      "probe": {
+        "sent": 450,
+        "offeredRps": 5,
+        "ok200Rps": 4.7,
+        "status": {
+          "200": 424,
+          "timeout": 24,
+          "neterr": 2
+        },
+        "modes": {
+          "undefined": 424
+        },
+        "errorPct": 5.8,
+        "latency200": {
+          "p50": 96,
+          "p95": 9555,
+          "p99": 10832,
+          "max": 10832
+        },
+        "latencyAll": {
+          "p50": 215,
+          "p95": 10832
+        }
+      }
+    },
+    {
+      "targetRps": 100,
+      "seconds": 60,
+      "reco": {
+        "sent": 6098,
+        "offeredRps": 101.6,
+        "ok200Rps": 94.7,
+        "status": {
+          "200": 5683,
+          "timeout": 415
+        },
+        "modes": {
+          "PERSONALIZED": 5683
+        },
+        "errorPct": 6.8,
+        "latency200": {
+          "p50": 5,
+          "p95": 7424,
+          "p99": 9522,
+          "max": 9973
+        },
+        "latencyAll": {
+          "p50": 5,
+          "p95": 10003
+        }
+      },
+      "probe": {
+        "sent": 300,
+        "offeredRps": 5,
+        "ok200Rps": 5,
+        "status": {
+          "200": 300
+        },
+        "modes": {
+          "undefined": 300
+        },
+        "errorPct": 0,
+        "latency200": {
+          "p50": 2,
+          "p95": 687,
+          "p99": 2283,
+          "max": 2301
+        },
+        "latencyAll": {
+          "p50": 2,
+          "p95": 687
+        }
+      }
+    }
+  ]
+}

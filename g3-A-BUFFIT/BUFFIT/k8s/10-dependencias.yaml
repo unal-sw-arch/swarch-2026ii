@@ -1,0 +1,126 @@
+# Dependencias que el flujo de pedidos necesita para funcionar de verdad.
+# Una sola réplica cada una: no son el objeto de este laboratorio.
+# ------------------------------------------------------------ BD Usuarios (PostgreSQL)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bd-usuarios
+  namespace: buffit
+  labels: {app: bd-usuarios, tier: almacenamiento}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: bd-usuarios}
+  template:
+    metadata:
+      labels: {app: bd-usuarios, tier: almacenamiento}
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: postgres
+          image: postgres:15-alpine
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: POSTGRES_DB, value: bd_usuarios}
+            - {name: POSTGRES_USER, valueFrom: {secretKeyRef: {name: buffit-secretos, key: POSTGRES_USER}}}
+            - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: buffit-secretos, key: POSTGRES_PASSWORD}}}
+          ports: [{containerPort: 5432}]
+          readinessProbe:
+            tcpSocket: {port: 5432}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db-usuarios
+  namespace: buffit
+spec:
+  selector: {app: bd-usuarios}
+  ports: [{port: 5432, targetPort: 5432}]
+---
+# ------------------------------------------------------------ BD Inventario (MongoDB)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bd-inventario
+  namespace: buffit
+  labels: {app: bd-inventario, tier: almacenamiento}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: bd-inventario}
+  template:
+    metadata:
+      labels: {app: bd-inventario, tier: almacenamiento}
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: mongo
+          image: mongo:6.0
+          imagePullPolicy: IfNotPresent
+          args: ["--wiredTigerCacheSizeGB", "0.25"]   # cabe dentro del límite de memoria del Pod
+          env:
+            - {name: MONGO_INITDB_DATABASE, value: bd_inventario}
+            - {name: MONGO_INITDB_ROOT_USERNAME, valueFrom: {secretKeyRef: {name: buffit-secretos, key: MONGO_USER}}}
+            - {name: MONGO_INITDB_ROOT_PASSWORD, valueFrom: {secretKeyRef: {name: buffit-secretos, key: MONGO_PASSWORD}}}
+          ports: [{containerPort: 27017}]
+          readinessProbe:
+            tcpSocket: {port: 27017}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: "1", memory: 768Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db-inventario
+  namespace: buffit
+spec:
+  selector: {app: bd-inventario}
+  ports: [{port: 27017, targetPort: 27017}]
+---
+# ------------------------------------------------------------ Broker (RabbitMQ)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rabbitmq
+  namespace: buffit
+  labels: {app: rabbitmq, tier: logica}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: rabbitmq}
+  template:
+    metadata:
+      labels: {app: rabbitmq, tier: logica}
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:3.13-management-alpine
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: RABBITMQ_DEFAULT_USER, valueFrom: {secretKeyRef: {name: buffit-secretos, key: RABBITMQ_USER}}}
+            - {name: RABBITMQ_DEFAULT_PASS, valueFrom: {secretKeyRef: {name: buffit-secretos, key: RABBITMQ_PASSWORD}}}
+          ports: [{containerPort: 5672}]
+          readinessProbe:
+            tcpSocket: {port: 5672}
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+  namespace: buffit
+spec:
+  selector: {app: rabbitmq}
+  ports: [{port: 5672, targetPort: 5672}]
