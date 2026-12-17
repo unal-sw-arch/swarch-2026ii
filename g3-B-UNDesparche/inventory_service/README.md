@@ -13,42 +13,48 @@ No tiene tabla de usuarios propia. Identifica al usuario a través del `firebase
 - Crear, confirmar y cancelar reservas (10 minutos de expiración).
 - Gestionar préstamos y devoluciones de implementos.
 - Subir y eliminar imágenes de implementos en Firebase Storage.
-- Liberar automáticamente reservas expiradas.
+- Liberar automáticamente las reservas expiradas, mediante Redis.
 
 ---
+
+## Transporte: uvicorn sobre TLS/mTLS
+
+El servicio se sirve con **uvicorn** sobre su aplicación ASGI (`inventory_service.asgi:application`) y escucha **solo en TLS** en el puerto 8003. No existe un puerto de texto plano.
+
+Cada conexión exige **mTLS**: uvicorn arranca con `--ssl-ca-certs` y `--ssl-cert-reqs 2`, de modo que solo el Gateway, que presenta su certificado de cliente firmado por la CA interna, completa el handshake. Una conexión HTTP en claro o una conexión TLS sin certificado de cliente válido se rechazan. El hilo de fondo que libera las reservas vencidas (`ENABLE_BACKGROUND_TASKS`) sigue funcionando igual bajo uvicorn. Detalle en [Secure Channel (TLS/mTLS)](../docs/security/secure-channel/README.md).
 
 ## Endpoints del servicio (vía API Gateway)
 
 Este servicio **no se expone directamente al front**. Todas las peticiones pasan por el API Gateway en el puerto 8000.
 
-El servicio escucha en el puerto 8003, pero su CORS solo acepta peticiones originadas desde el Gateway (`http://localhost:8000`).
+El servicio escucha en el puerto 8003 sobre TLS; su CORS solo acepta peticiones originadas desde el Gateway (`http://localhost:8000`). La "ruta directa" solo es alcanzable desde la red `backend` y únicamente por el Gateway autenticado con mTLS.
 
 ### Implementos
 
-| Método | Ruta (vía Gateway) | Ruta directa (solo Gateway) | Descripción | Autenticación |
+| Método | Ruta (vía Gateway) | Ruta directa (solo Gateway, mTLS) | Descripción | Autenticación |
 |--------|-------------------|----------------------------|-------------|---------------|
-| `GET` | `/inventory/implements/` | `http://localhost:8003/implements/` | Listar implementos (filtros: category, faculty, state, search) | Público |
-| `GET` | `/inventory/implements/{pk}/` | `http://localhost:8003/implements/{pk}/` | Obtener un implemento por ID | Público |
-| `POST` | `/inventory/implements/` | `http://localhost:8003/implements/` | Crear implemento (multipart: imagen opcional) | `X-From-Gateway` + `X-User-*` |
-| `PATCH` | `/inventory/implements/{pk}/` | `http://localhost:8003/implements/{pk}/` | Actualizar implemento | `X-From-Gateway` + `X-User-*` + facultad |
-| `DELETE` | `/inventory/implements/{pk}/` | `http://localhost:8003/implements/{pk}/` | Eliminar implemento | `X-From-Gateway` + `X-User-*` |
+| `GET` | `/inventory/implements/` | `https://inventory:8003/implements/` | Listar implementos (filtros: category, faculty, state, search) | Público |
+| `GET` | `/inventory/implements/{pk}/` | `https://inventory:8003/implements/{pk}/` | Obtener un implemento por ID | Público |
+| `POST` | `/inventory/implements/` | `https://inventory:8003/implements/` | Crear implemento (multipart: imagen opcional) | `X-From-Gateway` + `X-User-*` |
+| `PATCH` | `/inventory/implements/{pk}/` | `https://inventory:8003/implements/{pk}/` | Actualizar implemento | `X-From-Gateway` + `X-User-*` + facultad |
+| `DELETE` | `/inventory/implements/{pk}/` | `https://inventory:8003/implements/{pk}/` | Eliminar implemento | `X-From-Gateway` + `X-User-*` |
 
 ### Reservas
 
-| Método | Ruta (vía Gateway) | Ruta directa (solo Gateway) | Descripción | Autenticación |
+| Método | Ruta (vía Gateway) | Ruta directa (solo Gateway, mTLS) | Descripción | Autenticación |
 |--------|-------------------|----------------------------|-------------|---------------|
-| `GET` | `/inventory/reserves/` | `http://localhost:8003/reserves/` | Listar reservas del usuario | `X-From-Gateway` + `X-User-*` |
-| `POST` | `/inventory/reserves/` | `http://localhost:8003/reserves/` | Crear reserva (10 min expiración) | `X-From-Gateway` + `X-User-*` |
-| `POST` | `/inventory/reserves/{pk}/confirm/` | `http://localhost:8003/reserves/{pk}/confirm/` | Confirmar reserva (pasa a préstamo) | `X-From-Gateway` + `X-User-*` |
-| `POST` | `/inventory/reserves/{pk}/cancel/` | `http://localhost:8003/reserves/{pk}/cancel/` | Cancelar reserva | `X-From-Gateway` + `X-User-*` |
+| `GET` | `/inventory/reserves/` | `https://inventory:8003/reserves/` | Listar reservas del usuario | `X-From-Gateway` + `X-User-*` |
+| `POST` | `/inventory/reserves/` | `https://inventory:8003/reserves/` | Crear reserva (10 min expiración) | `X-From-Gateway` + `X-User-*` |
+| `POST` | `/inventory/reserves/{pk}/confirm/` | `https://inventory:8003/reserves/{pk}/confirm/` | Confirmar reserva (pasa a préstamo) | `X-From-Gateway` + `X-User-*` |
+| `POST` | `/inventory/reserves/{pk}/cancel/` | `https://inventory:8003/reserves/{pk}/cancel/` | Cancelar reserva | `X-From-Gateway` + `X-User-*` |
 
 ### Préstamos
 
-| Método | Ruta (vía Gateway) | Ruta directa (solo Gateway) | Descripción | Autenticación |
+| Método | Ruta (vía Gateway) | Ruta directa (solo Gateway, mTLS) | Descripción | Autenticación |
 |--------|-------------------|----------------------------|-------------|---------------|
-| `GET` | `/inventory/borrowings/` | `http://localhost:8003/borrowings/` | Listar préstamos del usuario | `X-From-Gateway` + `X-User-*` |
-| `GET` | `/inventory/borrowings/{pk}/` | `http://localhost:8003/borrowings/{pk}/` | Obtener un préstamo por ID | `X-From-Gateway` + `X-User-*` |
-| `POST` | `/inventory/borrowings/{pk}/return/` | `http://localhost:8003/borrowings/{pk}/return/` | Devolver implemento prestado | `X-From-Gateway` + `X-User-*` |
+| `GET` | `/inventory/borrowings/` | `https://inventory:8003/borrowings/` | Listar préstamos del usuario | `X-From-Gateway` + `X-User-*` |
+| `GET` | `/inventory/borrowings/{pk}/` | `https://inventory:8003/borrowings/{pk}/` | Obtener un préstamo por ID | `X-From-Gateway` + `X-User-*` |
+| `POST` | `/inventory/borrowings/{pk}/return/` | `https://inventory:8003/borrowings/{pk}/return/` | Devolver implemento prestado | `X-From-Gateway` + `X-User-*` |
 
 > El servicio también expone las mismas rutas bajo el prefijo `/inventory/` (por configuración de enrutamiento), pero el API Gateway llama directamente a `/implements/`, `/reserves/` y `/borrowings/`.
 
@@ -67,7 +73,7 @@ El servicio escucha en el puerto 8003, pero su CORS solo acepta peticiones origi
 | `X-User-Faculty` | `ING` | Facultad (crítico para IMPLEMENT_ADMIN) |
 | `X-User-Status` | `ACTIVE` | Estado (ACTIVE/SANCTIONED) |
 
-Si no se envía `X-From-Gateway` ni `X-User-Id`, la petición se trata como **anónima**.
+Si no se envía `X-From-Gateway` ni `X-User-Id`, la petición se trata como **anónima**. Estas cabeceras solo llegan por el canal mTLS: al exigir el certificado de cliente del Gateway, el servicio impide que un tercero en la red las falsifique.
 
 ---
 
@@ -173,3 +179,22 @@ Soporta `application/json` o `multipart/form-data` (para subir imagen).
 | `MED` | Medicina |
 | `MVZ` | Medicina Veterinaria y Zootecnia |
 | `ODO` | Odontología |
+
+---
+
+## Liberación automática de reservas
+
+Al crear una reserva, el servicio escribe en Redis una clave cuyo tiempo de vida es el plazo de retiro de diez minutos. Cuando la clave expira, Redis publica el aviso en el canal `__keyevent@1__:expired`; el servicio lo recibe, libera la reserva y notifica al usuario mediante RabbitMQ.
+
+| Clave | Expira en | Efecto al expirar |
+|-------|-----------|-------------------|
+| `inv:reserve:{id}` | `datetime_expiration` | La reserva pasa a inactiva y el implemento vuelve de `RES` a `DIS`. Notificación `implement.reserve_expired`. |
+
+La clave se elimina cuando la reserva se confirma o se cancela antes del vencimiento. Si al expirar la clave la reserva ya no está activa, no se aplica ningún cambio. Si el implemento ya no está en `RES`, la reserva se desactiva pero el estado del implemento no se modifica.
+
+Al iniciar, y cada vez que recupera la conexión con Redis, el servicio libera las reservas que vencieron sin aviso y vuelve a programar las claves de las reservas activas. Si Redis no responde, reintenta la conexión cada cinco segundos; mientras tanto, la API sigue atendiendo solicitudes.
+
+| Variable | Valor en Docker Compose | Descripción |
+|----------|-------------------------|-------------|
+| `REDIS_URL` | `redis://redis:6379/1` | Conexión a Redis. Inventory usa la base de datos lógica `1`. |
+| `ENABLE_BACKGROUND_TASKS` | `1` | Activa la escucha de expiraciones. Solo se define para el servidor, no para `migrate` ni para las pruebas. |

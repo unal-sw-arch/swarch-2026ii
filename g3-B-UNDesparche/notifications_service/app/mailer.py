@@ -8,11 +8,11 @@ from email.utils import formataddr
 import aiosmtplib
 import httpx
 
+from .circuit_breaker import CircuitBreaker
 from .config import Settings
 
 logger = logging.getLogger(__name__)
 
-BREVO_URL = "https://api.brevo.com/v3/smtp/email"
 MAX_PARALLEL_SENDS = 5
 
 
@@ -21,11 +21,18 @@ class EmailError(Exception):
 
 
 class TransientEmailError(EmailError):
-    """Vale la pena reintentar (429, 5xx, red, SMTP 4xx)."""
+    """Vale la pena reintentar (408, 425, 429, 5xx, red, SMTP 4xx)."""
 
 
 class PermanentEmailError(EmailError):
     """Reintentar no sirve (dirección inválida, remitente no verificado, credenciales)."""
+
+
+class DeferredEmailError(EmailError):
+    """El circuit breaker de Brevo está abierto: el correo no se intentó.
+
+    No cuenta como reintento: el consumidor lo reencola sin incrementar x-retry-count.
+    """
 
 
 @dataclass
@@ -37,20 +44,23 @@ class OutgoingEmail:
 
 
 class Mailer:
-    """Envía un correo por destinatario con Brevo (API HTTPS) o SMTP (respaldo)."""
+    """Envía un correo por destinatario con Brevo (API HTTPS, con circuit breaker) o SMTP (respaldo)."""
 
     def __init__(self, settings: Settings):
         self._s = settings
-        self._client = httpx.AsyncClient(timeout=15)
+        self._client = httpx.AsyncClient(timeout=settings.brevo_timeout_s)
         self._sem = asyncio.Semaphore(MAX_PARALLEL_SENDS)
+        self.breaker = CircuitBreaker(
+            threshold=settings.breaker_failure_threshold,
+            cooldown_s=settings.breaker_cooldown_s,
+            name="brevo",
+        )
 
     async def close(self) -> None:
         await self._client.aclose()
 
     async def send_all(self, emails: list[OutgoingEmail]) -> list[EmailError | None]:
-        """Devuelve, por cada correo y en el mismo orden, None si salió o el error si falló.
-
-        Los fallos son por destinatario: el consumer reintenta solo a quienes fallaron."""
+        """Devuelve, por cada correo y en el mismo orden, None si salió o el error si falló."""
         return list(await asyncio.gather(*(self._send_one(e) for e in emails)))
 
     async def _send_one(self, email: OutgoingEmail) -> EmailError | None:
@@ -75,8 +85,12 @@ class Mailer:
         else:
             await self._send_smtp(to, subject, email)
 
-    # ---------------- Brevo (API REST) ----------------
+    # ---------------- Brevo (API REST, con circuit breaker) ----------------
     async def _send_brevo(self, to: str, subject: str, email: OutgoingEmail) -> None:
+        ticket = self.breaker.allow_request()
+        if ticket is None:
+            raise DeferredEmailError("Brevo no disponible (circuit breaker abierto)")
+
         payload: dict = {
             "sender": {"name": self._s.mail_from_name, "email": self._s.mail_from_email},
             "to": [{"email": to}],
@@ -87,19 +101,33 @@ class Mailer:
             payload["headers"] = email.headers
         if self._s.mail_reply_to:
             payload["replyTo"] = {"email": self._s.mail_reply_to}
+
         try:
             resp = await self._client.post(
-                BREVO_URL, json=payload,
+                f"{self._s.brevo_base_url}/v3/smtp/email",
+                json=payload,
                 headers={"api-key": self._s.brevo_api_key or "", "accept": "application/json"},
             )
+        except asyncio.CancelledError:
+            self.breaker.abandon(ticket)
+            raise
         except httpx.HTTPError as exc:
+            self.breaker.record_failure(ticket)
             raise TransientEmailError(f"Error de red hacia Brevo: {exc}") from exc
+        except Exception:
+            # Error imprevisto de transporte: contabilizarlo sin absorber excepciones de control.
+            self.breaker.record_failure(ticket)
+            raise
 
         if resp.status_code in (200, 201, 202):
+            self.breaker.record_success(ticket)
             return
         detail = f"Brevo respondió {resp.status_code}: {resp.text[:300]}"
-        if resp.status_code == 429 or resp.status_code >= 500:
+        if resp.status_code in (408, 425, 429) or resp.status_code >= 500:
+            self.breaker.record_failure(ticket)
             raise TransientEmailError(detail)
+        # Un 4xx significa que Brevo respondió: el servicio está vivo, no cuenta como falla del breaker
+        self.breaker.record_success(ticket)
         raise PermanentEmailError(detail)
 
     # ---------------- SMTP (respaldo: Gmail, Mailpit, ...) ----------------

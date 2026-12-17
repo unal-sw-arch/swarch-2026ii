@@ -5,22 +5,27 @@ El **API Gateway** es el punto de entrada único del sistema. Es una aplicación
 1. Verifica los tokens de Firebase (solo aquí, una vez por petición).
 2. Consulta o crea al usuario en el servicio de Users.
 3. Guarda los datos del usuario en un **caché TTL en memoria** (60 segundos por defecto).
-4. Reenvía (proxy) las peticiones a los tres microservicios: **Users**, **Events** e **Inventory**, inyectando los headers de identidad del usuario (`X-User-*`) para que ellos no tengan que autenticar con Firebase.
+4. Reenvía (proxy) las peticiones a los tres microservicios: **Users**, **Events** e **Inventory** sobre un canal cifrado con autenticación mutua (TLS/mTLS), inyectando los headers de identidad del usuario (`X-User-*`) para que ellos no tengan que autenticar con Firebase.
 
-El front **no habla directamente con los servicios**, todo pasa por el gateway.
+El front **no habla directamente con los servicios**, todo pasa por el gateway. Y el gateway habla con los servicios únicamente por mTLS: presenta su certificado de cliente y cada servicio lo verifica contra una CA interna.
 
 ---
 
 ## Arquitectura
 
 ```
-Frontend  -->  API Gateway (FastAPI, puerto 8000)
-                    |
-         +------------+------------+------------+
-         |            |            |            |
-      Users       Events      Inventory
-     (8001)       (8002)      (8003)
+Frontend  --HTTP-->  API Gateway (FastAPI, puerto 8000)
+                          |
+                 HTTPS + mTLS (cert de cliente del gateway)
+                          |
+         +----------------+----------------+
+         |                |                |
+      Users            Events          Inventory
+    (TLS 8001)       (TLS 8002)       (TLS 8003)
 ```
+
+El canal interno se describe en detalle en
+[Secure Channel (TLS/mTLS)](../docs/security/secure-channel/README.md).
 
 ---
 
@@ -43,7 +48,7 @@ Authorization: Bearer <FIREBASE_ID_TOKEN>
    - Si no existe o expiró → consulta a Users Service: `GET /users/?firebase_uid=<uid>`.
 6. Si el usuario no existe en Users, el gateway pide crearlo (`POST /users/` con `firebase_uid`, `email`, `name`; Users fija `role=COMMUNITY`, `status=ACTIVE`, `faculty=null`).
 7. Guarda el usuario en el caché y devuelve el objeto `CurrentUser`.
-8. Reenvía la petición al servicio destino inyectando los headers `X-User-*`.
+8. Reenvía la petición al servicio destino por el canal mTLS, inyectando los headers `X-User-*`.
 
 **Cuentas bloqueadas**: si `is_active` es `false`, el gateway responde **403 Forbidden**.
 
@@ -473,15 +478,40 @@ El front **no debe enviar** estos headers. El gateway los añade automáticament
 
 **Nota importante:** `X-User-Name` **no se envía** por headers porque los nombres con tildes o eñes pueden romperse en HTTP (solo ASCII). El nombre viaja en el body cuando es necesario (crear/actualizar evento o implemento).
 
+Estas cabeceras nunca viajan en claro: el canal mTLS las cifra y, al exigir el certificado de cliente del gateway, impide que otro contenedor de la red las falsifique.
+
+---
+
+## Canal seguro hacia los servicios (mTLS)
+
+El gateway es el **cliente mTLS** del canal. Su `httpx.AsyncClient` se construye con un contexto TLS que:
+
+- valida el certificado de servidor de cada servicio contra la **CA interna** (`INTERNAL_CA_PATH`), con verificación de hostname contra el SAN (`users`, `events`, `inventory`);
+- presenta el **certificado de cliente del gateway** (`GATEWAY_CLIENT_CERT_PATH` / `GATEWAY_CLIENT_KEY_PATH`) en cada conexión.
+
+Comportamiento relevante:
+
+- Las URLs de los servicios usan esquema `https://` (`USERS_SERVICE_URL=https://users:8001`, etc.).
+- Si `INTERNAL_TLS_ENABLED=true` y falta la CA o el par certificado/clave del gateway, `validate_config()` **aborta el arranque** con un mensaje que nombra el archivo faltante.
+- `INTERNAL_TLS_ENABLED=false` solo se usa en pruebas unitarias que no levantan el stack TLS; en despliegue debe quedar en `true`.
+- Si un servicio presentara un certificado no firmado por la CA o con hostname incorrecto, `httpx` lanza un error TLS y el gateway responde `502/503` sin reenviar.
+
+La generación y rotación de certificados, y la evidencia de funcionamiento, están en
+[Secure Channel (TLS/mTLS)](../docs/security/secure-channel/README.md).
+
 ---
 
 ## Variables de entorno (`.env` del gateway)
 
 ```
 FIREBASE_CREDENTIALS_PATH=firebase_credentials.json
-USERS_SERVICE_URL=http://localhost:8001
-EVENTS_SERVICE_URL=http://localhost:8002
-INVENTORY_SERVICE_URL=http://localhost:8003
+USERS_SERVICE_URL=https://users:8001
+EVENTS_SERVICE_URL=https://events-lb:8080
+INVENTORY_SERVICE_URL=https://inventory:8003
+INTERNAL_TLS_ENABLED=true
+INTERNAL_CA_PATH=/certs/ca.crt
+GATEWAY_CLIENT_CERT_PATH=/certs/gateway-client.crt
+GATEWAY_CLIENT_KEY_PATH=/certs/gateway-client.key
 USER_CACHE_TTL_SECONDS=60
 HTTP_TIMEOUT_SECONDS=30
 SUBSCRIPTION_RATE_LIMIT=15
@@ -500,7 +530,8 @@ python -m uvicorn app.main:app --reload --port 8000
 
 Requisitos previos:
 - `firebase-credentials.json` en la carpeta del gateway (o ruta definida en `FIREBASE_CREDENTIALS_PATH`).
-- Los tres servicios levantados en sus respectivos puertos (8001, 8002, 8003).
+- Los tres servicios levantados sobre TLS en sus respectivos puertos (8001, 8002, 8003).
+- Los certificados del canal seguro generados (`bash certs/generate_certs.sh`) y montados; con el stack de Docker Compose esto ya está cableado. Para una ejecución local sin certificados, se puede poner `INTERNAL_TLS_ENABLED=false` (solo para pruebas).
 
 ---
 

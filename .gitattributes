@@ -1,3 +1,6 @@
 # Los workflows se ejecutan en Linux y deben conservar LF.
 .github/workflows/*.yml text eol=lf
 .github/workflows/*.yaml text eol=lf
+
+# Los scripts shell corren en contenedores Linux y deben conservar LF.
+*.sh text eol=lf

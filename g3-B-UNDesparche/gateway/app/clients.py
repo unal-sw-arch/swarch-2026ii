@@ -1,4 +1,5 @@
 import logging
+import ssl
 
 import httpx
 
@@ -7,13 +8,32 @@ from .config import (
     EVENTS_SERVICE_URL,
     INVENTORY_SERVICE_URL,
     HTTP_TIMEOUT_SECONDS,
+    INTERNAL_TLS_ENABLED,
+    INTERNAL_CA_PATH,
+    GATEWAY_CLIENT_CERT_PATH,
+    GATEWAY_CLIENT_KEY_PATH,
 )
 from .schemas import CurrentUser
 
 logger = logging.getLogger(__name__)
 
-# Cliente HTTP compartido (reutiliza conexiones) para hablar con los microservicios.
-_http_client = httpx.AsyncClient(timeout=HTTP_TIMEOUT_SECONDS)
+
+def _build_http_client() -> httpx.AsyncClient:
+    """Crea el cliente HTTP compartido hacia los microservicios (mTLS si está activo)."""
+    if not INTERNAL_TLS_ENABLED:
+        return httpx.AsyncClient(timeout=HTTP_TIMEOUT_SECONDS)
+
+    ctx = ssl.create_default_context(cafile=INTERNAL_CA_PATH)
+    ctx.load_cert_chain(
+        certfile=GATEWAY_CLIENT_CERT_PATH,
+        keyfile=GATEWAY_CLIENT_KEY_PATH,
+    )
+    ctx.check_hostname = True
+    ctx.verify_mode = ssl.CERT_REQUIRED
+    return httpx.AsyncClient(timeout=HTTP_TIMEOUT_SECONDS, verify=ctx)
+
+
+_http_client = _build_http_client()
 
 
 async def close_http_client():
@@ -106,6 +126,20 @@ async def get_user_by_firebase_uid(firebase_uid: str) -> dict | None:
         # firebase_uid es único: más de un resultado significa que el filtro no se aplicó.
         logger.error("Users devolvió %d usuarios para un mismo firebase_uid", len(results))
         raise ValueError("Users devolvió más de un usuario para un firebase_uid.")
+    return results[0] if results else None
+
+
+async def get_user_by_email(email: str) -> dict | None:
+    """Consulta a Users por correo. Se usa solo para el acceso demo explícito."""
+    upstream = await users_service.request(
+        "GET", "/users/", params={"email": email.strip().lower()}
+    )
+    upstream.raise_for_status()
+    payload = upstream.json()
+    results = payload.get("results", []) if isinstance(payload, dict) else payload
+    if len(results) > 1:
+        logger.error("Users devolvió %d usuarios para un mismo correo", len(results))
+        raise ValueError("Users devolvió más de un usuario para un correo.")
     return results[0] if results else None
 
 

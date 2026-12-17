@@ -88,6 +88,9 @@ DATABASES = {
         "PASSWORD": os.getenv("DB_PASSWORD"),
         "HOST": os.getenv("DB_HOST"),
         "PORT": os.getenv("DB_PORT"),
+        "OPTIONS": {
+            "connect_timeout": int(os.getenv("DB_CONNECT_TIMEOUT_SECONDS", "2")),
+        },
     }
 }
 
@@ -159,3 +162,5 @@ REST_FRAMEWORK = {
 
 FIREBASE_CREDENTIALS_PATH = BASE_DIR / "firebase_credentials.json"
 FIREBASE_STORAGE_BUCKET = os.getenv("FIREBASE_STORAGE_BUCKET")
+
+REDIS_URL = os.getenv("REDIS_URL")

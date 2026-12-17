@@ -44,6 +44,33 @@ services:
           cpus: "1.0"
           memory: 768M
 
+  events-replica:
+    profiles: ["lab5-disabled"]
+
+  events-migrate:
+    container_name: !reset null
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 384M
+
+  events-worker:
+    container_name: !reset null
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 384M
+
+  events-lb:
+    container_name: !reset null
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+
   notifications_service:
     container_name: !reset null
     environment:

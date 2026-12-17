@@ -7,6 +7,7 @@ from fastapi import FastAPI, HTTPException
 from .catalog import CATALOG
 from .config import load_settings
 from .consumer import DEAD_QUEUE, EXCHANGE, QUEUE, SEND_KEY, NotificationConsumer
+from .leader_election import WarmSpareCoordinator
 from .mailer import Mailer
 from .schemas import NotificationMessage
 
@@ -18,13 +19,32 @@ settings = load_settings()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     mailer = Mailer(settings)
-    consumer = NotificationConsumer(settings, mailer)
+    coordinator = WarmSpareCoordinator(
+        db_dsn=settings.database_url,
+        lease_ttl_seconds=settings.lease_ttl_seconds,
+        check_interval=settings.lease_check_interval,
+    )
+    consumer = NotificationConsumer(settings, mailer, coordinator)
+
+    app.state.coordinator = coordinator
     app.state.consumer = consumer
-    task = asyncio.create_task(consumer.run(), name="notifications-consumer")
+
+    consumer_task = asyncio.create_task(consumer.run(), name="notifications-consumer")
+    leader_task = asyncio.create_task(
+        coordinator.run_loop(
+            on_promote=consumer.start_consuming,
+            on_demote=consumer.stop_consuming,
+        ),
+        name="notifications-leader-election",
+    )
+
     yield
+
+    await coordinator.stop()
     await consumer.stop()
-    task.cancel()
-    await asyncio.gather(task, return_exceptions=True)
+    leader_task.cancel()
+    consumer_task.cancel()
+    await asyncio.gather(leader_task, consumer_task, return_exceptions=True)
     await mailer.close()
 
 
@@ -34,8 +54,16 @@ app = FastAPI(title="UNdesparche - Notifications", version="1.0.0", lifespan=lif
 @app.get("/health")
 async def health():
     ok = app.state.consumer.connected
-    body = {"status": "ok" if ok else "degraded", "rabbitmq": ok, "provider": settings.provider,
-            "email_mode": "dry-run" if settings.dry_run else ("sandbox" if settings.sandbox_to else "live")}
+    coord: WarmSpareCoordinator = app.state.coordinator
+    body = {
+        "status": "ok" if ok else "degraded",
+        "rabbitmq": ok,
+        "role": "active" if coord.is_leader else "warm_spare",
+        "instance_id": coord.instance_id,
+        "last_checkpoint": coord.last_checkpoint,
+        "provider": settings.provider,
+        "email_mode": "dry-run" if settings.dry_run else ("sandbox" if settings.sandbox_to else "live"),
+    }
     if not ok:
         raise HTTPException(status_code=503, detail=body)
     return body
