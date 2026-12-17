@@ -1,0 +1,9 @@
+{
+  "id": "0347c8c0f78c26a8a169e89d914c21a314eb7fcc56a8c68ff71b4f8c5030a5ad",
+  "image_id": "sha256:94d04f31a663fae7f5c4e41fc20bed17123c9a4cccbaa901f4f2b5cc69c5c3b9",
+  "name": "/exciting_cannon",
+  "cpu_nanos": 2000000000,
+  "memory_bytes": 3221225472,
+  "running": true,
+  "ports": {}
+}

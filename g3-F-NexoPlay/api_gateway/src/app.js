@@ -25,7 +25,9 @@ export function createGateway({ env = process.env, logger = console, rateLimit =
   });
   app.use(metrics.middleware);
   // Preflights receive CORS headers, but cannot bypass inspection or logging.
-  app.use(cors({ origin: env.FRONTEND_ORIGIN, preflightContinue: true }));
+  const frontendOrigins = [env.FRONTEND_ORIGIN, env.STUDIO_ORIGIN]
+    .filter(Boolean).flatMap((value) => value.split(",").map((origin) => origin.trim())).filter(Boolean);
+  app.use(cors({ origin: frontendOrigins, preflightContinue: true }));
   app.use(limiter);
   app.use((req, res, next) => req.method === "OPTIONS" ? res.sendStatus(204) : next());
 

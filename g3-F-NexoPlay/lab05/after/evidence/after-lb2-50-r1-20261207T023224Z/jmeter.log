@@ -1,0 +1,196 @@
+2026-12-07 02:32:43,085 INFO o.a.j.u.JMeterUtils: Setting Locale to en_EN
+2026-12-07 02:32:43,101 INFO o.a.j.JMeter: Loading user properties from: /opt/jmeter/bin/user.properties
+2026-12-07 02:32:43,102 INFO o.a.j.JMeter: Loading system properties from: /opt/jmeter/bin/system.properties
+2026-12-07 02:32:43,103 INFO o.a.j.JMeter: Loading additional properties from: lab05/jmeter/lab05.properties
+2026-12-07 02:32:43,107 INFO o.a.j.JMeter: Setting JMeter property: base_url=http://host.docker.internal:8082
+2026-12-07 02:32:43,108 INFO o.a.j.JMeter: Setting JMeter property: video_id=a6d084af-b091-4c9c-91c5-884ffd314260
+2026-12-07 02:32:43,109 INFO o.a.j.JMeter: Setting JMeter property: users=50
+2026-12-07 02:32:43,109 INFO o.a.j.JMeter: Setting JMeter property: ramp_seconds=60
+2026-12-07 02:32:43,110 INFO o.a.j.JMeter: Setting JMeter property: steady_seconds=300
+2026-12-07 02:32:43,111 INFO o.a.j.JMeter: Setting JMeter property: run_id=after-lb2-50-r1-20261207T023224Z
+2026-12-07 02:32:43,111 INFO o.a.j.JMeter: Setting JMeter property: functional_only=false
+2026-12-07 02:32:43,116 INFO o.a.j.JMeter: Copyright (c) 1998-2024 The Apache Software Foundation
+2026-12-07 02:32:43,117 INFO o.a.j.JMeter: Version 5.6.3
+2026-12-07 02:32:43,117 INFO o.a.j.JMeter: java.version=17.0.21.1
+2026-12-07 02:32:43,118 INFO o.a.j.JMeter: java.vm.name=OpenJDK 64-Bit Server VM
+2026-12-07 02:32:43,118 INFO o.a.j.JMeter: os.name=Linux
+2026-12-07 02:32:43,119 INFO o.a.j.JMeter: os.arch=amd64
+2026-12-07 02:32:43,120 INFO o.a.j.JMeter: os.version=6.18.33.2-microsoft-standard-WSL2
+2026-12-07 02:32:43,120 INFO o.a.j.JMeter: file.encoding=UTF-8
+2026-12-07 02:32:43,121 INFO o.a.j.JMeter: java.awt.headless=true
+2026-12-07 02:32:43,121 INFO o.a.j.JMeter: Max memory     =2147483648
+2026-12-07 02:32:43,122 INFO o.a.j.JMeter: Available Processors =2
+2026-12-07 02:32:43,126 INFO o.a.j.JMeter: Default Locale=English (EN)
+2026-12-07 02:32:43,127 INFO o.a.j.JMeter: JMeter  Locale=English (EN)
+2026-12-07 02:32:43,128 INFO o.a.j.JMeter: JMeterHome=/opt/jmeter
+2026-12-07 02:32:43,129 INFO o.a.j.JMeter: user.dir  =/work
+2026-12-07 02:32:43,129 INFO o.a.j.JMeter: PWD       =/work
+2026-12-07 02:32:43,130 INFO o.a.j.JMeter: IP: 172.17.0.2 Name: e2892d892f6f FullName: e2892d892f6f
+2026-12-07 02:32:43,147 INFO o.a.j.s.FileServer: Default base='/work'
+2026-12-07 02:32:43,149 INFO o.a.j.s.FileServer: Set new base='/work/lab05/jmeter'
+2026-12-07 02:32:43,289 INFO o.a.j.s.SaveService: Testplan (JMX) version: 2.2. Testlog (JTL) version: 2.2
+2026-12-07 02:32:43,310 INFO o.a.j.s.SaveService: Using SaveService properties version 5.0
+2026-12-07 02:32:43,315 INFO o.a.j.s.SaveService: Using SaveService properties file encoding UTF-8
+2026-12-07 02:32:43,317 INFO o.a.j.s.SaveService: Loading file: lab05/jmeter/streaming-playback.jmx
+2026-12-07 02:32:43,400 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for text/html is org.apache.jmeter.protocol.http.parser.LagartoBasedHtmlParser
+2026-12-07 02:32:43,402 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for application/xhtml+xml is org.apache.jmeter.protocol.http.parser.LagartoBasedHtmlParser
+2026-12-07 02:32:43,403 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for application/xml is org.apache.jmeter.protocol.http.parser.LagartoBasedHtmlParser
+2026-12-07 02:32:43,404 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for text/xml is org.apache.jmeter.protocol.http.parser.LagartoBasedHtmlParser
+2026-12-07 02:32:43,405 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for text/vnd.wap.wml is org.apache.jmeter.protocol.http.parser.RegexpHTMLParser
+2026-12-07 02:32:43,406 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for text/css is org.apache.jmeter.protocol.http.parser.CssParser
+2026-12-07 02:32:43,451 INFO o.a.j.JMeter: Creating summariser <summary>
+2026-12-07 02:32:43,470 INFO o.a.j.e.StandardJMeterEngine: Running the test!
+2026-12-07 02:32:43,473 INFO o.a.j.s.SampleEvent: List of sample_variables: [phase, backend, segment_duration_s, body_bytes, video_id, run_id, test_start_ms, measurement]
+2026-12-07 02:32:43,474 INFO o.a.j.s.SampleEvent: List of sample_variables: [phase, backend, segment_duration_s, body_bytes, video_id, run_id, test_start_ms, measurement]
+2026-12-07 02:32:43,481 INFO o.a.j.e.u.CompoundVariable: Note: Function class names must contain the string: '.functions.'
+2026-12-07 02:32:43,483 INFO o.a.j.e.u.CompoundVariable: Note: Function class names must not contain the string: '.gui.'
+2026-12-07 02:32:43,746 INFO o.a.j.JMeter: Running test (1796610763746)
+2026-12-07 02:32:43,750 INFO o.a.j.e.StandardJMeterEngine: Starting setUp thread groups
+2026-12-07 02:32:43,751 INFO o.a.j.e.StandardJMeterEngine: Starting setUp ThreadGroup: 1 : Validate real video before starting load 
+2026-12-07 02:32:43,751 INFO o.a.j.e.StandardJMeterEngine: Starting 1 threads for group Validate real video before starting load.
+2026-12-07 02:32:43,752 INFO o.a.j.e.StandardJMeterEngine: Thread will continue on error
+2026-12-07 02:32:43,752 INFO o.a.j.t.ThreadGroup: Starting thread group... number=1 threads=1 ramp-up=0 delayedStart=false
+2026-12-07 02:32:43,755 INFO o.a.j.t.ThreadGroup: Started thread group number 1
+2026-12-07 02:32:43,756 INFO o.a.j.e.StandardJMeterEngine: Waiting for all setup thread groups to exit
+2026-12-07 02:32:43,756 INFO o.a.j.t.JMeterThread: Thread started: Validate real video before starting load 1-1
+2026-12-07 02:32:43,759 INFO o.a.j.s.SampleResult: Note: Sample TimeStamps are START times
+2026-12-07 02:32:43,759 INFO o.a.j.s.SampleResult: sampleresult.default.encoding is set to UTF-8
+2026-12-07 02:32:43,760 INFO o.a.j.s.SampleResult: sampleresult.useNanoTime=true
+2026-12-07 02:32:43,760 INFO o.a.j.s.SampleResult: sampleresult.nanoThreadSleep=5000
+2026-12-07 02:32:44,494 INFO o.a.j.t.JMeterThread: Thread is done: Validate real video before starting load 1-1
+2026-12-07 02:32:44,495 INFO o.a.j.t.JMeterThread: Thread finished: Validate real video before starting load 1-1
+2026-12-07 02:32:44,496 INFO o.a.j.e.StandardJMeterEngine: All Setup Threads have ended
+2026-12-07 02:32:44,533 INFO o.a.j.e.StandardJMeterEngine: Starting ThreadGroup: 1 : Playback users
+2026-12-07 02:32:44,534 INFO o.a.j.e.StandardJMeterEngine: Starting 50 threads for group Playback users.
+2026-12-07 02:32:44,535 INFO o.a.j.e.StandardJMeterEngine: Thread will continue on error
+2026-12-07 02:32:44,535 INFO o.a.j.t.ThreadGroup: Starting thread group... number=1 threads=50 ramp-up=60 delayedStart=false
+2026-12-07 02:32:44,550 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-1
+2026-12-07 02:32:44,600 INFO o.a.j.t.ThreadGroup: Started thread group number 1
+2026-12-07 02:32:44,601 INFO o.a.j.e.StandardJMeterEngine: All thread groups have been started
+2026-12-07 02:32:44,626 INFO o.a.j.p.h.s.HTTPHCAbstractImpl: Local host = e2892d892f6f
+2026-12-07 02:32:44,632 INFO o.a.j.p.h.s.HTTPHC4Impl: HTTP request retry count = 0
+2026-12-07 02:32:45,739 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-2
+2026-12-07 02:32:46,937 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-3
+2026-12-07 02:32:48,139 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-4
+2026-12-07 02:32:49,337 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-5
+2026-12-07 02:32:50,537 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-6
+2026-12-07 02:32:51,737 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-7
+2026-12-07 02:32:52,937 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-8
+2026-12-07 02:32:54,139 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-9
+2026-12-07 02:32:55,339 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-10
+2026-12-07 02:32:56,539 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-11
+2026-12-07 02:32:57,737 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-12
+2026-12-07 02:32:58,938 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-13
+2026-12-07 02:33:00,137 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-14
+2026-12-07 02:33:00,156 INFO o.a.j.r.Summariser: summary +     74 in 00:00:16 =    4.5/s Avg:    33 Min:     4 Max:   731 Err:     0 (0.00%) Active: 14 Started: 14 Finished: 0
+2026-12-07 02:33:01,337 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-15
+2026-12-07 02:33:02,537 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-16
+2026-12-07 02:33:03,737 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-17
+2026-12-07 02:33:04,937 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-18
+2026-12-07 02:33:06,137 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-19
+2026-12-07 02:33:07,338 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-20
+2026-12-07 02:33:08,538 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-21
+2026-12-07 02:33:09,753 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-22
+2026-12-07 02:33:10,939 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-23
+2026-12-07 02:33:12,137 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-24
+2026-12-07 02:33:13,338 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-25
+2026-12-07 02:33:14,538 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-26
+2026-12-07 02:33:15,737 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-27
+2026-12-07 02:33:16,937 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-28
+2026-12-07 02:33:18,137 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-29
+2026-12-07 02:33:19,338 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-30
+2026-12-07 02:33:20,537 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-31
+2026-12-07 02:33:21,736 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-32
+2026-12-07 02:33:22,938 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-33
+2026-12-07 02:33:24,138 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-34
+2026-12-07 02:33:25,337 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-35
+2026-12-07 02:33:26,537 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-36
+2026-12-07 02:33:27,738 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-37
+2026-12-07 02:33:28,936 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-38
+2026-12-07 02:33:30,137 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-39
+2026-12-07 02:33:30,155 INFO o.a.j.r.Summariser: summary +    282 in 00:00:30 =    9.4/s Avg:    38 Min:     2 Max:   102 Err:     0 (0.00%) Active: 39 Started: 39 Finished: 0
+2026-12-07 02:33:30,156 INFO o.a.j.r.Summariser: summary =    356 in 00:00:46 =    7.7/s Avg:    37 Min:     2 Max:   731 Err:     0 (0.00%)
+2026-12-07 02:33:31,337 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-40
+2026-12-07 02:33:32,537 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-41
+2026-12-07 02:33:33,738 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-42
+2026-12-07 02:33:34,937 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-43
+2026-12-07 02:33:36,136 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-44
+2026-12-07 02:33:37,338 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-45
+2026-12-07 02:33:38,537 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-46
+2026-12-07 02:33:39,737 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-47
+2026-12-07 02:33:40,937 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-48
+2026-12-07 02:33:42,137 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-49
+2026-12-07 02:33:43,338 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-50
+2026-12-07 02:34:00,244 INFO o.a.j.r.Summariser: summary +    430 in 00:00:30 =   14.3/s Avg:    64 Min:     3 Max:   175 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+2026-12-07 02:34:00,245 INFO o.a.j.r.Summariser: summary =    786 in 00:01:16 =   10.3/s Avg:    52 Min:     2 Max:   731 Err:     0 (0.00%)
+2026-12-07 02:34:30,250 INFO o.a.j.r.Summariser: summary +    425 in 00:00:30 =   14.2/s Avg:    64 Min:     2 Max:   137 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+2026-12-07 02:34:30,251 INFO o.a.j.r.Summariser: summary =   1211 in 00:01:47 =   11.4/s Avg:    56 Min:     2 Max:   731 Err:     0 (0.00%)
+2026-12-07 02:35:00,231 INFO o.a.j.r.Summariser: summary +    425 in 00:00:30 =   14.2/s Avg:    78 Min:     3 Max:   163 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+2026-12-07 02:35:00,232 INFO o.a.j.r.Summariser: summary =   1636 in 00:02:16 =   12.0/s Avg:    62 Min:     2 Max:   731 Err:     0 (0.00%)
+2026-12-07 02:35:30,275 INFO o.a.j.r.Summariser: summary +    425 in 00:00:30 =   14.1/s Avg:    71 Min:     3 Max:   149 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+2026-12-07 02:35:30,277 INFO o.a.j.r.Summariser: summary =   2061 in 00:02:47 =   12.4/s Avg:    64 Min:     2 Max:   731 Err:     0 (0.00%)
+2026-12-07 02:36:00,208 INFO o.a.j.r.Summariser: summary +    425 in 00:00:30 =   14.2/s Avg:    53 Min:     3 Max:   121 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+2026-12-07 02:36:00,209 INFO o.a.j.r.Summariser: summary =   2486 in 00:03:16 =   12.7/s Avg:    62 Min:     2 Max:   731 Err:     0 (0.00%)
+2026-12-07 02:36:30,288 INFO o.a.j.r.Summariser: summary +    425 in 00:00:30 =   14.1/s Avg:    46 Min:     3 Max:   104 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+2026-12-07 02:36:30,290 INFO o.a.j.r.Summariser: summary =   2911 in 00:03:47 =   12.8/s Avg:    60 Min:     2 Max:   731 Err:     0 (0.00%)
+2026-12-07 02:37:00,288 INFO o.a.j.r.Summariser: summary +    425 in 00:00:30 =   14.2/s Avg:    52 Min:     3 Max:   115 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+2026-12-07 02:37:00,289 INFO o.a.j.r.Summariser: summary =   3336 in 00:04:17 =   13.0/s Avg:    59 Min:     2 Max:   731 Err:     0 (0.00%)
+2026-12-07 02:37:30,312 INFO o.a.j.r.Summariser: summary +    425 in 00:00:30 =   14.2/s Avg:    59 Min:     2 Max:   130 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+2026-12-07 02:37:30,313 INFO o.a.j.r.Summariser: summary =   3761 in 00:04:47 =   13.1/s Avg:    59 Min:     2 Max:   731 Err:     0 (0.00%)
+2026-12-07 02:38:00,256 INFO o.a.j.r.Summariser: summary +    425 in 00:00:30 =   14.2/s Avg:    50 Min:     3 Max:   120 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+2026-12-07 02:38:00,257 INFO o.a.j.r.Summariser: summary =   4186 in 00:05:17 =   13.2/s Avg:    58 Min:     2 Max:   731 Err:     0 (0.00%)
+2026-12-07 02:38:30,270 INFO o.a.j.r.Summariser: summary +    425 in 00:00:30 =   14.2/s Avg:    50 Min:     3 Max:   133 Err:     0 (0.00%) Active: 50 Started: 50 Finished: 0
+2026-12-07 02:38:30,271 INFO o.a.j.r.Summariser: summary =   4611 in 00:05:47 =   13.3/s Avg:    57 Min:     2 Max:   731 Err:     0 (0.00%)
+2026-12-07 02:38:40,709 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-31
+2026-12-07 02:38:40,710 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-41
+2026-12-07 02:38:40,747 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-21
+2026-12-07 02:38:40,747 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-11
+2026-12-07 02:38:40,994 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-1
+2026-12-07 02:38:41,078 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-8
+2026-12-07 02:38:41,084 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-38
+2026-12-07 02:38:41,084 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-18
+2026-12-07 02:38:41,088 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-48
+2026-12-07 02:38:41,088 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-28
+2026-12-07 02:38:41,468 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-35
+2026-12-07 02:38:41,477 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-45
+2026-12-07 02:38:41,477 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-15
+2026-12-07 02:38:41,492 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-5
+2026-12-07 02:38:41,537 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-25
+2026-12-07 02:38:41,851 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-42
+2026-12-07 02:38:41,853 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-32
+2026-12-07 02:38:41,901 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-12
+2026-12-07 02:38:41,926 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-2
+2026-12-07 02:38:41,965 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-22
+2026-12-07 02:38:42,290 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-49
+2026-12-07 02:38:42,304 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-9
+2026-12-07 02:38:42,304 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-19
+2026-12-07 02:38:42,306 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-39
+2026-12-07 02:38:42,321 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-29
+2026-12-07 02:38:42,689 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-46
+2026-12-07 02:38:42,691 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-26
+2026-12-07 02:38:42,696 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-6
+2026-12-07 02:38:42,696 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-36
+2026-12-07 02:38:42,703 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-16
+2026-12-07 02:38:43,123 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-43
+2026-12-07 02:38:43,131 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-33
+2026-12-07 02:38:43,156 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-3
+2026-12-07 02:38:43,163 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-13
+2026-12-07 02:38:43,174 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-23
+2026-12-07 02:38:43,454 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-30
+2026-12-07 02:38:43,454 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-10
+2026-12-07 02:38:43,467 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-20
+2026-12-07 02:38:43,467 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-50
+2026-12-07 02:38:43,483 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-40
+2026-12-07 02:38:43,878 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-47
+2026-12-07 02:38:43,878 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-27
+2026-12-07 02:38:43,878 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-17
+2026-12-07 02:38:43,902 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-37
+2026-12-07 02:38:43,916 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-7
+2026-12-07 02:38:44,230 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-34
+2026-12-07 02:38:44,258 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-44
+2026-12-07 02:38:44,320 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-14
+2026-12-07 02:38:44,320 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-24
+2026-12-07 02:38:44,331 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-4
+2026-12-07 02:38:44,332 INFO o.a.j.e.StandardJMeterEngine: Notifying test listeners of end of test
+2026-12-07 02:38:44,337 INFO o.a.j.r.Summariser: summary +    203 in 00:00:14 =   14.4/s Avg:    63 Min:     3 Max:   159 Err:     0 (0.00%) Active: 0 Started: 50 Finished: 50
+2026-12-07 02:38:44,338 INFO o.a.j.r.Summariser: summary =   4814 in 00:06:01 =   13.4/s Avg:    57 Min:     2 Max:   731 Err:     0 (0.00%)

@@ -1,0 +1,50 @@
+{
+  "phase": "after",
+  "published_at_utc": "2026-12-07T03:11:05.183313+00:00",
+  "runs": [
+    {
+      "run_id": "after-lb2-1-r1-20261207T022520Z",
+      "users_target": 1,
+      "phase": "after",
+      "jtl": "data/raw/after-lb2-1-r1-20261207T022520Z.jtl",
+      "source_jtl_sha256": "302cb0f39d37c6a39d319c3cf2875018ab66e80c9c1a9c65d7ba1064bb26a997",
+      "evidence": "evidence/after-lb2-1-r1-20261207T022520Z",
+      "log_complete": true
+    },
+    {
+      "run_id": "after-lb2-50-r1-20261207T023224Z",
+      "users_target": 50,
+      "phase": "after",
+      "jtl": "data/raw/after-lb2-50-r1-20261207T023224Z.jtl",
+      "source_jtl_sha256": "66b3cb83b28d29400c9a40924ec9bbc4d7294e828467f1241a155ab145b6dad8",
+      "evidence": "evidence/after-lb2-50-r1-20261207T023224Z",
+      "log_complete": true
+    },
+    {
+      "run_id": "after-lb2-200-r1-20261207T023912Z",
+      "users_target": 200,
+      "phase": "after",
+      "jtl": "data/raw/after-lb2-200-r1-20261207T023912Z.jtl",
+      "source_jtl_sha256": "bb14634d5e9471c83387118b1c5880041aa1166b58d509d95ef12903a3cbfc1b",
+      "evidence": "evidence/after-lb2-200-r1-20261207T023912Z",
+      "log_complete": true
+    },
+    {
+      "run_id": "after-lb2-500-r1-20261207T024605Z",
+      "users_target": 500,
+      "phase": "after",
+      "jtl": "data/raw/after-lb2-500-r1-20261207T024605Z.jtl",
+      "source_jtl_sha256": "57e74f707ad4061aa9c113698a1a447b94fb5cade627e91c93840e15ce638c09",
+      "evidence": "evidence/after-lb2-500-r1-20261207T024605Z",
+      "log_complete": true
+    }
+  ],
+  "scope": "Una repetición real por nivel. JTL inalterados; before y after en ramas separadas.",
+  "branch": "main",
+  "phase_directory": "lab05/after",
+  "local_outputs": {
+    "results": "results/",
+    "figures": "figures/"
+  },
+  "note": "Datos medidos versionados. Informes, gráficas y copias ejecutadas se generan localmente y no se publican en esta reorganización."
+}

@@ -1,0 +1,98 @@
+2026-12-07 02:25:40,239 INFO o.a.j.u.JMeterUtils: Setting Locale to en_EN
+2026-12-07 02:25:40,255 INFO o.a.j.JMeter: Loading user properties from: /opt/jmeter/bin/user.properties
+2026-12-07 02:25:40,259 INFO o.a.j.JMeter: Loading system properties from: /opt/jmeter/bin/system.properties
+2026-12-07 02:25:40,261 INFO o.a.j.JMeter: Loading additional properties from: lab05/jmeter/lab05.properties
+2026-12-07 02:25:40,264 INFO o.a.j.JMeter: Setting JMeter property: base_url=http://host.docker.internal:8082
+2026-12-07 02:25:40,265 INFO o.a.j.JMeter: Setting JMeter property: video_id=a6d084af-b091-4c9c-91c5-884ffd314260
+2026-12-07 02:25:40,266 INFO o.a.j.JMeter: Setting JMeter property: users=1
+2026-12-07 02:25:40,267 INFO o.a.j.JMeter: Setting JMeter property: ramp_seconds=60
+2026-12-07 02:25:40,267 INFO o.a.j.JMeter: Setting JMeter property: steady_seconds=300
+2026-12-07 02:25:40,268 INFO o.a.j.JMeter: Setting JMeter property: run_id=after-lb2-1-r1-20261207T022520Z
+2026-12-07 02:25:40,268 INFO o.a.j.JMeter: Setting JMeter property: functional_only=false
+2026-12-07 02:25:40,272 INFO o.a.j.JMeter: Copyright (c) 1998-2024 The Apache Software Foundation
+2026-12-07 02:25:40,273 INFO o.a.j.JMeter: Version 5.6.3
+2026-12-07 02:25:40,274 INFO o.a.j.JMeter: java.version=17.0.21.1
+2026-12-07 02:25:40,274 INFO o.a.j.JMeter: java.vm.name=OpenJDK 64-Bit Server VM
+2026-12-07 02:25:40,275 INFO o.a.j.JMeter: os.name=Linux
+2026-12-07 02:25:40,276 INFO o.a.j.JMeter: os.arch=amd64
+2026-12-07 02:25:40,276 INFO o.a.j.JMeter: os.version=6.18.33.2-microsoft-standard-WSL2
+2026-12-07 02:25:40,277 INFO o.a.j.JMeter: file.encoding=UTF-8
+2026-12-07 02:25:40,277 INFO o.a.j.JMeter: java.awt.headless=true
+2026-12-07 02:25:40,278 INFO o.a.j.JMeter: Max memory     =2147483648
+2026-12-07 02:25:40,279 INFO o.a.j.JMeter: Available Processors =2
+2026-12-07 02:25:40,284 INFO o.a.j.JMeter: Default Locale=English (EN)
+2026-12-07 02:25:40,284 INFO o.a.j.JMeter: JMeter  Locale=English (EN)
+2026-12-07 02:25:40,285 INFO o.a.j.JMeter: JMeterHome=/opt/jmeter
+2026-12-07 02:25:40,286 INFO o.a.j.JMeter: user.dir  =/work
+2026-12-07 02:25:40,287 INFO o.a.j.JMeter: PWD       =/work
+2026-12-07 02:25:40,287 INFO o.a.j.JMeter: IP: 172.17.0.2 Name: 1db76cec66d6 FullName: 1db76cec66d6
+2026-12-07 02:25:40,296 INFO o.a.j.s.FileServer: Default base='/work'
+2026-12-07 02:25:40,297 INFO o.a.j.s.FileServer: Set new base='/work/lab05/jmeter'
+2026-12-07 02:25:40,388 INFO o.a.j.s.SaveService: Testplan (JMX) version: 2.2. Testlog (JTL) version: 2.2
+2026-12-07 02:25:40,404 INFO o.a.j.s.SaveService: Using SaveService properties version 5.0
+2026-12-07 02:25:40,412 INFO o.a.j.s.SaveService: Using SaveService properties file encoding UTF-8
+2026-12-07 02:25:40,414 INFO o.a.j.s.SaveService: Loading file: lab05/jmeter/streaming-playback.jmx
+2026-12-07 02:25:40,459 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for text/html is org.apache.jmeter.protocol.http.parser.LagartoBasedHtmlParser
+2026-12-07 02:25:40,460 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for application/xhtml+xml is org.apache.jmeter.protocol.http.parser.LagartoBasedHtmlParser
+2026-12-07 02:25:40,461 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for application/xml is org.apache.jmeter.protocol.http.parser.LagartoBasedHtmlParser
+2026-12-07 02:25:40,462 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for text/xml is org.apache.jmeter.protocol.http.parser.LagartoBasedHtmlParser
+2026-12-07 02:25:40,463 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for text/vnd.wap.wml is org.apache.jmeter.protocol.http.parser.RegexpHTMLParser
+2026-12-07 02:25:40,464 INFO o.a.j.p.h.s.HTTPSamplerBase: Parser for text/css is org.apache.jmeter.protocol.http.parser.CssParser
+2026-12-07 02:25:40,488 INFO o.a.j.JMeter: Creating summariser <summary>
+2026-12-07 02:25:40,499 INFO o.a.j.e.StandardJMeterEngine: Running the test!
+2026-12-07 02:25:40,500 INFO o.a.j.s.SampleEvent: List of sample_variables: [phase, backend, segment_duration_s, body_bytes, video_id, run_id, test_start_ms, measurement]
+2026-12-07 02:25:40,501 INFO o.a.j.s.SampleEvent: List of sample_variables: [phase, backend, segment_duration_s, body_bytes, video_id, run_id, test_start_ms, measurement]
+2026-12-07 02:25:40,504 INFO o.a.j.e.u.CompoundVariable: Note: Function class names must contain the string: '.functions.'
+2026-12-07 02:25:40,505 INFO o.a.j.e.u.CompoundVariable: Note: Function class names must not contain the string: '.gui.'
+2026-12-07 02:25:40,656 INFO o.a.j.JMeter: Running test (1796610340656)
+2026-12-07 02:25:40,657 INFO o.a.j.e.StandardJMeterEngine: Starting setUp thread groups
+2026-12-07 02:25:40,658 INFO o.a.j.e.StandardJMeterEngine: Starting setUp ThreadGroup: 1 : Validate real video before starting load 
+2026-12-07 02:25:40,659 INFO o.a.j.e.StandardJMeterEngine: Starting 1 threads for group Validate real video before starting load.
+2026-12-07 02:25:40,660 INFO o.a.j.e.StandardJMeterEngine: Thread will continue on error
+2026-12-07 02:25:40,660 INFO o.a.j.t.ThreadGroup: Starting thread group... number=1 threads=1 ramp-up=0 delayedStart=false
+2026-12-07 02:25:40,663 INFO o.a.j.t.ThreadGroup: Started thread group number 1
+2026-12-07 02:25:40,663 INFO o.a.j.e.StandardJMeterEngine: Waiting for all setup thread groups to exit
+2026-12-07 02:25:40,664 INFO o.a.j.t.JMeterThread: Thread started: Validate real video before starting load 1-1
+2026-12-07 02:25:40,665 INFO o.a.j.s.SampleResult: Note: Sample TimeStamps are START times
+2026-12-07 02:25:40,666 INFO o.a.j.s.SampleResult: sampleresult.default.encoding is set to UTF-8
+2026-12-07 02:25:40,667 INFO o.a.j.s.SampleResult: sampleresult.useNanoTime=true
+2026-12-07 02:25:40,667 INFO o.a.j.s.SampleResult: sampleresult.nanoThreadSleep=5000
+2026-12-07 02:25:41,396 INFO o.a.j.t.JMeterThread: Thread is done: Validate real video before starting load 1-1
+2026-12-07 02:25:41,397 INFO o.a.j.t.JMeterThread: Thread finished: Validate real video before starting load 1-1
+2026-12-07 02:25:41,397 INFO o.a.j.e.StandardJMeterEngine: All Setup Threads have ended
+2026-12-07 02:25:41,433 INFO o.a.j.e.StandardJMeterEngine: Starting ThreadGroup: 1 : Playback users
+2026-12-07 02:25:41,434 INFO o.a.j.e.StandardJMeterEngine: Starting 1 threads for group Playback users.
+2026-12-07 02:25:41,435 INFO o.a.j.e.StandardJMeterEngine: Thread will continue on error
+2026-12-07 02:25:41,436 INFO o.a.j.t.ThreadGroup: Starting thread group... number=1 threads=1 ramp-up=60 delayedStart=false
+2026-12-07 02:25:41,443 INFO o.a.j.t.ThreadGroup: Started thread group number 1
+2026-12-07 02:25:41,444 INFO o.a.j.t.JMeterThread: Thread started: Playback users 1-1
+2026-12-07 02:25:41,444 INFO o.a.j.e.StandardJMeterEngine: All thread groups have been started
+2026-12-07 02:25:41,487 INFO o.a.j.p.h.s.HTTPHCAbstractImpl: Local host = 1db76cec66d6
+2026-12-07 02:25:41,491 INFO o.a.j.p.h.s.HTTPHC4Impl: HTTP request retry count = 0
+2026-12-07 02:26:01,725 INFO o.a.j.r.Summariser: summary +     10 in 00:00:21 =    0.5/s Avg:   106 Min:     4 Max:   727 Err:     0 (0.00%) Active: 1 Started: 1 Finished: 0
+2026-12-07 02:26:33,752 INFO o.a.j.r.Summariser: summary +      8 in 00:00:32 =    0.2/s Avg:    59 Min:    29 Max:    84 Err:     0 (0.00%) Active: 1 Started: 1 Finished: 0
+2026-12-07 02:26:33,753 INFO o.a.j.r.Summariser: summary =     18 in 00:00:53 =    0.3/s Avg:    85 Min:     4 Max:   727 Err:     0 (0.00%)
+2026-12-07 02:27:01,719 INFO o.a.j.r.Summariser: summary +      9 in 00:00:28 =    0.3/s Avg:    48 Min:     6 Max:   105 Err:     0 (0.00%) Active: 1 Started: 1 Finished: 0
+2026-12-07 02:27:01,719 INFO o.a.j.r.Summariser: summary =     27 in 00:01:21 =    0.3/s Avg:    73 Min:     4 Max:   727 Err:     0 (0.00%)
+2026-12-07 02:27:33,777 INFO o.a.j.r.Summariser: summary +      8 in 00:00:32 =    0.2/s Avg:    79 Min:    35 Max:   127 Err:     0 (0.00%) Active: 1 Started: 1 Finished: 0
+2026-12-07 02:27:33,778 INFO o.a.j.r.Summariser: summary =     35 in 00:01:53 =    0.3/s Avg:    74 Min:     4 Max:   727 Err:     0 (0.00%)
+2026-12-07 02:28:01,741 INFO o.a.j.r.Summariser: summary +      9 in 00:00:28 =    0.3/s Avg:    42 Min:     5 Max:   103 Err:     0 (0.00%) Active: 1 Started: 1 Finished: 0
+2026-12-07 02:28:01,742 INFO o.a.j.r.Summariser: summary =     44 in 00:02:21 =    0.3/s Avg:    67 Min:     4 Max:   727 Err:     0 (0.00%)
+2026-12-07 02:28:33,716 INFO o.a.j.r.Summariser: summary +      8 in 00:00:32 =    0.3/s Avg:    35 Min:    21 Max:    48 Err:     0 (0.00%) Active: 1 Started: 1 Finished: 0
+2026-12-07 02:28:33,717 INFO o.a.j.r.Summariser: summary =     52 in 00:02:53 =    0.3/s Avg:    62 Min:     4 Max:   727 Err:     0 (0.00%)
+2026-12-07 02:29:01,742 INFO o.a.j.r.Summariser: summary +      9 in 00:00:28 =    0.3/s Avg:    28 Min:     5 Max:    57 Err:     0 (0.00%) Active: 1 Started: 1 Finished: 0
+2026-12-07 02:29:01,743 INFO o.a.j.r.Summariser: summary =     61 in 00:03:21 =    0.3/s Avg:    57 Min:     4 Max:   727 Err:     0 (0.00%)
+2026-12-07 02:29:33,732 INFO o.a.j.r.Summariser: summary +      8 in 00:00:32 =    0.3/s Avg:    48 Min:    26 Max:    96 Err:     0 (0.00%) Active: 1 Started: 1 Finished: 0
+2026-12-07 02:29:33,733 INFO o.a.j.r.Summariser: summary =     69 in 00:03:53 =    0.3/s Avg:    56 Min:     4 Max:   727 Err:     0 (0.00%)
+2026-12-07 02:30:01,754 INFO o.a.j.r.Summariser: summary +      9 in 00:00:28 =    0.3/s Avg:    32 Min:     5 Max:    50 Err:     0 (0.00%) Active: 1 Started: 1 Finished: 0
+2026-12-07 02:30:01,756 INFO o.a.j.r.Summariser: summary =     78 in 00:04:21 =    0.3/s Avg:    53 Min:     4 Max:   727 Err:     0 (0.00%)
+2026-12-07 02:30:33,750 INFO o.a.j.r.Summariser: summary +      8 in 00:00:32 =    0.3/s Avg:    39 Min:    30 Max:    47 Err:     0 (0.00%) Active: 1 Started: 1 Finished: 0
+2026-12-07 02:30:33,750 INFO o.a.j.r.Summariser: summary =     86 in 00:04:53 =    0.3/s Avg:    52 Min:     4 Max:   727 Err:     0 (0.00%)
+2026-12-07 02:31:01,771 INFO o.a.j.r.Summariser: summary +      9 in 00:00:28 =    0.3/s Avg:    32 Min:     5 Max:    74 Err:     0 (0.00%) Active: 1 Started: 1 Finished: 0
+2026-12-07 02:31:01,772 INFO o.a.j.r.Summariser: summary =     95 in 00:05:21 =    0.3/s Avg:    50 Min:     4 Max:   727 Err:     0 (0.00%)
+2026-12-07 02:31:33,748 INFO o.a.j.r.Summariser: summary +      8 in 00:00:32 =    0.3/s Avg:    53 Min:    28 Max:   123 Err:     0 (0.00%) Active: 1 Started: 1 Finished: 0
+2026-12-07 02:31:33,749 INFO o.a.j.r.Summariser: summary =    103 in 00:05:53 =    0.3/s Avg:    50 Min:     4 Max:   727 Err:     0 (0.00%)
+2026-12-07 02:31:37,816 INFO o.a.j.t.JMeterThread: Thread finished: Playback users 1-1
+2026-12-07 02:31:37,819 INFO o.a.j.e.StandardJMeterEngine: Notifying test listeners of end of test
+2026-12-07 02:31:37,828 INFO o.a.j.r.Summariser: summary +      3 in 00:00:04 =    0.7/s Avg:    21 Min:     6 Max:    52 Err:     0 (0.00%) Active: 0 Started: 1 Finished: 1
+2026-12-07 02:31:37,830 INFO o.a.j.r.Summariser: summary =    106 in 00:05:57 =    0.3/s Avg:    50 Min:     4 Max:   727 Err:     0 (0.00%)

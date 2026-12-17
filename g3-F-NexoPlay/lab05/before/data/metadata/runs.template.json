@@ -1,0 +1,5 @@
+{
+  "schema_version": "1.0",
+  "runs": [],
+  "note": "Copiar a runs.json y añadir un manifiesto por ejecución REAL; manifest.template.json contiene sus campos. No se cargan automáticamente los archivos template."
+}

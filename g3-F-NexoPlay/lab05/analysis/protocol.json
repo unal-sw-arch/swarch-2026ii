@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.0",
+  "source": "Lab_05_Performance_Scalability_2026-II (1).pdf, páginas 1–5",
+  "project": "NexoPlay",
+  "pattern": "Load Balancer",
+  "tactic": "Mantener múltiples copias del cómputo y gestionar recursos",
+  "baseline_commit": "28c7704f515dcab52baadee7b75113e1925d9b78",
+  "reference_loads": [
+    1,
+    50,
+    200,
+    500
+  ],
+  "recommended_repetitions": 3,
+  "planned_conditions": [
+    {
+      "phase": "before",
+      "condition": "baseline"
+    },
+    {
+      "phase": "after",
+      "condition": "lb2"
+    }
+  ],
+  "omitted_loads": [],
+  "quality_scenario": {
+    "source": "Usuarios simulados por Apache JMeter que reproducen un video público real COMPLETED.",
+    "stimulus": "1, 50, 200 y 500 clientes activos; cada cliente obtiene catálogo, master, playlist 720p y segmentos con el ritmo EXTINF real, sin reintentos.",
+    "artifact": "Recorrido público de Streaming: catálogo y HLS, Streaming Node/Express, PostgreSQL, Redis y MinIO; en after se añade HAProxy y se replican instancias.",
+    "environment": "Despliegue de pruebas, mismo video, plan, generador, caché, dependencias, ramp-up y ventana por par. Before: Streaming directo. After: HAProxy y dos réplicas. Los datos se conservan en carpetas separadas de main.",
+    "response": "Servir las mismas playlists y bytes de segmentos. En after, distribuir solicitudes round-robin entre réplicas y excluir las que fallen /health; registrar errores y deterioro al aumentar la carga.",
+    "response_measure": "Medir media y p95 de elapsed, solicitudes/s totales y exitosas, errores y concurrencia observada en todos los niveles. Como metas propuestas de NexoPlay a 200 usuarios: p95 de cada playlist ≤500 ms, segmentos ≤1000 ms y errores <1 %, con carga sostenida. Localizar un intervalo de codo solo si los datos lo respaldan."
+  },
+  "architecture_justification": "La reproducción pública usa Streaming directamente por :8082 y no pasa por el Gateway. Es el recorrido real del frontend: consulta PostgreSQL para validar el video, Redis para playlists y MinIO para objetos HLS. JMeter reproduce ese cliente HTTP; /health solo valida funcionamiento. Las llamadas de autenticación/gestión por :6767 están fuera de esta funcionalidad pública.",
+  "hypothesis": "Replicar Streaming puede repartir su cómputo y conexiones. PostgreSQL, Redis, MinIO y red siguen compartidos; HAProxy añade coste y puede convertirse en límite. La mejora es una hipótesis hasta tener pares medidos comparables.",
+  "project_choices": {
+    "ramp_up_s": 60,
+    "steady_duration_s": 300,
+    "video_resolution_height": 720,
+    "minimum_video_duration_s": 600,
+    "note": "Son decisiones del protocolo HLS existente, no exigencias universales del PDF. El generador actual exige un video de al menos 600 s; no basta con cambiar el análisis para relajar su preflight."
+  },
+  "slo_200": {
+    "playlist_p95_ms": 500,
+    "segment_p95_ms": 1000,
+    "error_pct_strictly_less_than": 1,
+    "origin": "Metas propuestas para NexoPlay; el ejemplo de búsquedas del PDF no es un criterio universal.",
+    "rationale": "El p95 de descarga de cada segmento debe quedar por debajo de su intervalo nominal de reproducción (~4 s), con margen para variación. Las playlists afectan el inicio/refresco. JMeter no mide arranque del reproductor, buffering ni QoE."
+  },
+  "submission": {
+    "team_members": [],
+    "open_pr_url": null,
+    "final_pdf": null,
+    "note": "Completar y verificar manualmente. El análisis no abre PR, publica ni entrega el PDF."
+  }
+}

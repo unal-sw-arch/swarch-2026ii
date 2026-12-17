@@ -1,0 +1,9 @@
+{
+  "id": "8b0cc0a66be7adff7c42d5e2555227f007f25d36c79d384a312eba22bb87272b",
+  "image_id": "sha256:94d04f31a663fae7f5c4e41fc20bed17123c9a4cccbaa901f4f2b5cc69c5c3b9",
+  "name": "/inspiring_montalcini",
+  "cpu_nanos": 2000000000,
+  "memory_bytes": 3221225472,
+  "running": true,
+  "ports": {}
+}

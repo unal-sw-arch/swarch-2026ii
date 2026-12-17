@@ -1,0 +1,43 @@
+{
+  "kind": "functional_only",
+  "catalog_query": "ok",
+  "cors_options": "ok",
+  "relative_redirect": "ok",
+  "valid_master_720p_ts": "ok",
+  "backends": {
+    "streaming1": 6,
+    "streaming2": 6
+  },
+  "video": {
+    "video_id": "a6d084af-b091-4c9c-91c5-884ffd314260",
+    "base_url": "http://127.0.0.1:8082",
+    "metadata_duration_s": 1256.269,
+    "media_duration_s": 1256.2,
+    "eligible_10_min_720p": true,
+    "master_url": "http://127.0.0.1:8082/videos/a6d084af-b091-4c9c-91c5-884ffd314260/hls/master.m3u8",
+    "rendition_url": "http://127.0.0.1:8082/videos/a6d084af-b091-4c9c-91c5-884ffd314260/hls/720p/index.m3u8",
+    "segment_count": 315,
+    "mean_segment_duration_s": 3.987936507936508,
+    "segment_requests_per_s_at_200_users": 50.1512498009871,
+    "advertised_peak_bandwidth_bps": 5707680,
+    "sampled_segments": [
+      {
+        "url": "http://127.0.0.1:8082/videos/a6d084af-b091-4c9c-91c5-884ffd314260/hls/720p/segment_000.ts",
+        "duration_s": 4.0,
+        "bytes": 457780,
+        "mbps": 0.91556
+      },
+      {
+        "url": "http://127.0.0.1:8082/videos/a6d084af-b091-4c9c-91c5-884ffd314260/hls/720p/segment_001.ts",
+        "duration_s": 4.0,
+        "bytes": 647096,
+        "mbps": 1.294192
+      }
+    ],
+    "sample_mean_mbps": 1.104876,
+    "all_segment_body_bytes": null,
+    "exact_mean_media_mbps": null,
+    "note": "CRF output: sample bitrate is not an exact full-video mean; use --all-heads for all segment sizes."
+  },
+  "in_flight_failover_tested": false
+}

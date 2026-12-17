@@ -1,0 +1,50 @@
+{
+  "phase": "before",
+  "published_at_utc": "2026-12-07T03:11:04.921095+00:00",
+  "runs": [
+    {
+      "run_id": "before-1-r1-20261207T012541Z",
+      "users_target": 1,
+      "phase": "before",
+      "jtl": "data/raw/before-1-r1-20261207T012541Z.jtl",
+      "source_jtl_sha256": "d5328af8978bef3efd69dc6eadd9b2850570becfcba38c705cb1200ee7a5a4d4",
+      "evidence": "evidence/before-1-r1-20261207T012541Z",
+      "log_complete": true
+    },
+    {
+      "run_id": "before-50-r1-20261207T013506Z",
+      "users_target": 50,
+      "phase": "before",
+      "jtl": "data/raw/before-50-r1-20261207T013506Z.jtl",
+      "source_jtl_sha256": "905c420deaeb6fdca3f1795a6257d993aa589988d3e7d9c1d4ba5689bc467d19",
+      "evidence": "evidence/before-50-r1-20261207T013506Z",
+      "log_complete": true
+    },
+    {
+      "run_id": "before-200-r1-20261207T014145Z",
+      "users_target": 200,
+      "phase": "before",
+      "jtl": "data/raw/before-200-r1-20261207T014145Z.jtl",
+      "source_jtl_sha256": "acc482afd3df0d3341eca1b643074ee8e3fdee88c91df65c973e16cbb73cb4d4",
+      "evidence": "evidence/before-200-r1-20261207T014145Z",
+      "log_complete": true
+    },
+    {
+      "run_id": "before-500-r1-20261207T014835Z",
+      "users_target": 500,
+      "phase": "before",
+      "jtl": "data/raw/before-500-r1-20261207T014835Z.jtl",
+      "source_jtl_sha256": "6e866606d42e8803b158fcd68c76d85c7fcbdb5d7fb30999bf9d90571c18026c",
+      "evidence": "evidence/before-500-r1-20261207T014835Z",
+      "log_complete": true
+    }
+  ],
+  "scope": "Una repetición real por nivel. JTL inalterados; before y after en ramas separadas.",
+  "branch": "main",
+  "phase_directory": "lab05/before",
+  "local_outputs": {
+    "results": "results/",
+    "figures": "figures/"
+  },
+  "note": "Datos medidos versionados. Informes, gráficas y copias ejecutadas se generan localmente y no se publican en esta reorganización."
+}

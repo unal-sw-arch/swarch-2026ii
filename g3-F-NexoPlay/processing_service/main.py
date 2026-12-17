@@ -1,11 +1,11 @@
 from contextlib import asynccontextmanager
 from pathlib import Path, PurePosixPath
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from botocore.exceptions import BotoCoreError, ClientError
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Response, UploadFile, status
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Response, UploadFile, status
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -20,6 +20,7 @@ from processing_service.services.delete_video import DeleteVideoService, VideoUp
 from shared.services.video_metadata_service import VideoMetadataService
 from shared.services.processing_jobs import ProcessingJobService
 from shared.dto.video_metadata import VideoMetadata
+from processing_service.services.creator_videos import CreatorVideoService
 
 
 @asynccontextmanager
@@ -120,6 +121,22 @@ def load_video(video_id: UUID) -> dict:
     if result is None:
         raise HTTPException(404, "Video not found.")
     return result
+
+
+@app.get("/videos")
+def list_owned_videos(
+    user_id: Annotated[UUID, Depends(authenticated_user)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    cursor: Annotated[str | None, Query(max_length=512)] = None,
+    status_filter: Annotated[Literal["PENDING", "PROCESSING", "COMPLETED", "FAILED"] | None, Query(alias="status")] = None,
+    q: Annotated[str, Query(max_length=255)] = "",
+) -> dict:
+    try:
+        return CreatorVideoService().list_owned(user_id, limit=limit, cursor=cursor, status=status_filter, query=q)
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+    except SQLAlchemyError as error:
+        raise HTTPException(503, "Video metadata storage is temporarily unavailable.") from error
 
 
 @app.get("/videos/{video_id}")

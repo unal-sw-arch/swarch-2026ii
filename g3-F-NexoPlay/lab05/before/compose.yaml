@@ -1,0 +1,14 @@
+# Apply after the root compose.yaml. The proxy is stopped by Set-Architecture.ps1.
+services:
+  streaming-service:
+    deploy:
+      replicas: 1
+    ports:
+      - "127.0.0.1:${STREAMING_PORT:-8082}:8082"
+    networks:
+      - public-zone
+      - internal-app-zone
+      - restricted-data-zone
+  streaming-load-balancer:
+    profiles:
+      - after

@@ -1,0 +1,5 @@
+# Apply after the root compose.yaml: HAProxy owns the published port.
+services:
+  streaming-service:
+    deploy:
+      replicas: 2

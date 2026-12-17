@@ -1,0 +1,11 @@
+{
+  "note": "Datos opcionales declarados manualmente; no incluir contraseñas, tokens ni variables de entorno. Los null significan no disponible.",
+  "captured_machine_id": "equipo-local",
+  "application_machine_id": null,
+  "generator_machine_id": null,
+  "load_generator_shares_application_machine": null,
+  "machines": {},
+  "version_overrides": {"java": null, "jmeter": null},
+  "network": {"measured_link_mbps": null, "measurement_method": null},
+  "observations": []
+}

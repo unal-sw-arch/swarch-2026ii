@@ -1,0 +1,16 @@
+{
+  "run_id": "before-1-r1-20261207T012541Z",
+  "evidence_directory": "D:\\UNAL\\ARQUISOFT\\MVP1\\artifacts\\lab05\\before-1-r1-20261207T012541Z-session",
+  "run_directory": "D:\\UNAL\\ARQUISOFT\\MVP1\\artifacts\\lab05\\before-1-r1-20261207T012541Z",
+  "before_analysis": "D:\\UNAL\\ARQUISOFT\\MVP1\\artifacts\\worktrees\\lab05-before-main\\performance_lab05",
+  "capture_start_utc": "2026-12-07T01:25:54.400940+00:00",
+  "users": 1,
+  "ramp_seconds": 60,
+  "steady_seconds": 300,
+  "equipment_file": "D:\\UNAL\\ARQUISOFT\\MVP1\\artifacts\\worktrees\\lab05-before-main\\performance_lab05\\data\\metadata\\equipment-before-1-r1-20261207T012541Z.json",
+  "resource_samples_file": "D:\\UNAL\\ARQUISOFT\\MVP1\\artifacts\\worktrees\\lab05-before-main\\performance_lab05\\data\\raw\\before-1-r1-20261207T012541Z-resources.jsonl",
+  "generator_resource_samples_file": "D:\\UNAL\\ARQUISOFT\\MVP1\\artifacts\\worktrees\\lab05-before-main\\performance_lab05\\data\\raw\\before-1-r1-20261207T012541Z-generator-resources.jsonl",
+  "helper_exit_code": 0,
+  "capture_end_utc": "2026-12-07T01:32:07.983899+00:00",
+  "collector_exit_code": 1
+}

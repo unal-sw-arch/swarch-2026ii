@@ -1,0 +1,19 @@
+{
+  "video_id": "a6d084af-b091-4c9c-91c5-884ffd314260",
+  "title": "Si la France avait Mélenchon en président, ça donnerait quoi ?",
+  "base_url": "http://127.0.0.1:8082",
+  "metadata_duration_s": 1256.269,
+  "media_duration_s": 1256.2,
+  "eligible_10_min_720p": true,
+  "resolution_height": 720,
+  "master_url": "http://127.0.0.1:8082/videos/a6d084af-b091-4c9c-91c5-884ffd314260/hls/master.m3u8",
+  "rendition_url": "http://127.0.0.1:8082/videos/a6d084af-b091-4c9c-91c5-884ffd314260/hls/720p/index.m3u8",
+  "segment_count": 315,
+  "mean_segment_duration_s": 3.987936507936508,
+  "segment_requests_per_s_at_200_users": 50.1512498009871,
+  "advertised_peak_bandwidth_bps": 5707680,
+  "all_segment_body_bytes": 229348720,
+  "exact_mean_media_mbps": 1.460587295016717,
+  "measurement_type": "video_characterization",
+  "note": "Resultado de inspect_video.py --all-heads: se descargaron los tres primeros segmentos y se consultó Content-Length de los 315. Es caracterización del video, no una medición JMeter. Seleccionado por ser el más corto de los dos videos largos del catálogo y disponer de HLS 720p válido."
+}
