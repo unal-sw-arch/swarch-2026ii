@@ -6,8 +6,18 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
+	"net"
+	"sync"
+	"golang.org/x/time/rate"
+)
+
+var (
+    rateLimitEnabled = envBool("RATE_LIMIT_ENABLED", true)
+    rateLimitRPS     = envFloat("RATE_LIMIT_RPS", 5)
+    rateLimitBurst   = envInt("RATE_LIMIT_BURST", 5)
 )
 
 func main() {
@@ -27,7 +37,7 @@ func main() {
 
 	server := &http.Server{
 		Addr:              ":" + env("PORT", "8080"),
-		Handler:           logging(mux),
+		Handler:           logging(rateLimit(mux)),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	log.Printf("api gateway listening on %s", server.Addr)
@@ -90,4 +100,121 @@ func env(name, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+// Lab 4 Security
+type clientLimiter struct {
+    limiter *rate.Limiter
+    lastSeen time.Time
+}
+
+var (
+    clients = make(map[string]*clientLimiter)
+    clientsMu sync.Mutex
+)
+
+func getLimiter(ip string) *rate.Limiter {
+    clientsMu.Lock()
+    defer clientsMu.Unlock()
+
+    client, exists := clients[ip]
+
+    if !exists {
+        // 5 requests per second, with a burst capacity of 5.
+        limiter := rate.NewLimiter(
+			rate.Limit(rateLimitRPS),
+			rateLimitBurst,
+		)
+
+        clients[ip] = &clientLimiter{
+            limiter: limiter,
+            lastSeen: time.Now(),
+        }
+
+        return limiter
+    }
+
+    client.lastSeen = time.Now()
+    return client.limiter
+}
+
+// middleware para el throttling
+func rateLimit(next http.Handler) http.Handler {
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+
+		// enable and disable throttling through env 
+		if !rateLimitEnabled {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+        // excepcion del health check (evitar problemas con docker) 
+        if r.URL.Path == "/health" {
+            next.ServeHTTP(w, r)
+            return
+        }
+
+        // obtener ip del pedido
+        ip, _, err := net.SplitHostPort(r.RemoteAddr)
+        if err != nil {
+            ip = r.RemoteAddr
+        }
+
+        limiter := getLimiter(ip)
+
+        // responder con 429 ("Too many requests")
+        if !limiter.Allow() {
+            w.Header().Set("Retry-After", "1")
+            http.Error(
+                w,
+                "Too Many Requests",
+                http.StatusTooManyRequests,
+            )
+            return
+        }
+
+        next.ServeHTTP(w, r)
+    })
+}
+
+func envBool(key string, fallback bool) bool {
+    value := strings.TrimSpace(os.Getenv(key))
+    if value == "" {
+        return fallback
+    }
+
+    parsed, err := strconv.ParseBool(value)
+    if err != nil {
+        return fallback
+    }
+
+    return parsed
+}
+
+func envFloat(key string, fallback float64) float64 {
+    value := strings.TrimSpace(os.Getenv(key))
+    if value == "" {
+        return fallback
+    }
+
+    parsed, err := strconv.ParseFloat(value, 64)
+    if err != nil || parsed <= 0 {
+        return fallback
+    }
+
+    return parsed
+}
+
+func envInt(key string, fallback int) int {
+    value := strings.TrimSpace(os.Getenv(key))
+    if value == "" {
+        return fallback
+    }
+
+    parsed, err := strconv.Atoi(value)
+    if err != nil || parsed <= 0 {
+        return fallback
+    }
+
+    return parsed
 }
